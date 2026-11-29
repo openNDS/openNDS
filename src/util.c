@@ -75,6 +75,7 @@
 #include "debug.h"
 #include "fw_iptables.h"
 #include "http_microhttpd_utils.h"
+#include "lib/crypto.h"
 
 // Defined in main.c
 extern time_t started_time;
@@ -666,23 +667,25 @@ int get_client_interface(char* clientif, int clientif_len, const char *climac)
 }
 
 
+/* SHA-256 of src as lowercase hex, in C (v11 built a shell command line
+ * from src, which could be injected). src is not logged: it can hold the faskey.
+ */
 int hash_str(char* hash, int hash_len, const char *src)
 {
-	char *hashcmd = NULL;
-	s_config *config = config_get_config();
+	char hex[CRYPTO_SHA256_HEX_SIZE];
 
-	hashcmd = safe_calloc(SMALL_BUF);
-	safe_snprintf(hashcmd, SMALL_BUF, "printf '%s' | %s | awk -F' ' '{printf $1}'", src, config->fas_hid);
-
-	if (execute_ret_url_encoded(hash, hash_len - 1, hashcmd) == 0) {
-		debug(LOG_DEBUG, "Source string: %s", src);
-		debug(LOG_DEBUG, "Hashed string: %s", hash);
-	} else {
-		debug(LOG_ERR, "Failed to hash string");
-		free (hashcmd);
+	if (hash_len < (int)sizeof(hex)) {
+		debug(LOG_ERR, "Failed to hash string - buffer too small");
 		return -1;
 	}
-	free (hashcmd);
+
+	if (crypto_sha256_hex(src, hex) != 0) {
+		debug(LOG_ERR, "Failed to hash string");
+		return -1;
+	}
+
+	memcpy(hash, hex, sizeof(hex));
+	debug(LOG_DEBUG, "Hashed string: %s", hash);
 	return 0;
 }
 

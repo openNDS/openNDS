@@ -58,6 +58,8 @@
 #include "http_microhttpd_utils.h"
 #include "safe.h"
 #include "debug.h"
+#include "lib/crypto.h"
+#include "lib/codec.h"
 #include "conf.h"
 #include "main.h"
 #include "commandline.h"
@@ -145,6 +147,9 @@ static void request_termination(int s)
 
 	errno = saved_errno;
 }
+
+/* SHA-256 of "test", for the self test at startup */
+#define SHA256_OF_TEST "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 
 static void catcher(int sig) {
 }
@@ -331,14 +336,15 @@ setup_from_config(void)
 	char port[8] = {0};
 	char *msg;
 	char *mark_auth;
-	char *lib_cmd;
+	char mark_hex[16] = {0};
+	char mark_padded[16] = {0};
+	char test_hash[CRYPTO_SHA256_HEX_SIZE] = {0};
 	char gwhash[66] = {0};
 	char authmonpid[16] = {0};
 	char *socket;
 	char *fasurl = NULL;
 	char *fasssl = NULL;
 	char *gatewayhash = NULL;
-	char *fashid = NULL;
 	char *phpcmd = NULL;
 	char *preauth_dir = NULL;
 	char *debuglevel = NULL;
@@ -356,16 +362,16 @@ setup_from_config(void)
 
 	config = config_get_config();
 
-	safe_asprintf(&lib_cmd, "/usr/lib/opennds/libopennds.sh \"pad_string\" \"left\" \"00000000\" \"%x\"", config->fw_mark_authenticated);
-	msg = safe_calloc(SMALL_BUF);
+	// The authentication mark as 0x followed by eight hex digits
+	snprintf(mark_hex, sizeof(mark_hex), "%x", config->fw_mark_authenticated);
 
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, lib_cmd);
+	if (codec_pad_string("left", "00000000", mark_hex, mark_padded, sizeof(mark_padded)) != 0) {
+		snprintf(mark_padded, sizeof(mark_padded), "%s", mark_hex);
+	}
 
-	safe_asprintf(&mark_auth, "0x%s", msg);
+	safe_asprintf(&mark_auth, "0x%s", mark_padded);
 	config->authentication_mark = safe_strdup(mark_auth);
 	debug(LOG_DEBUG, "Authentication mark: %s", config->authentication_mark);
-	free(msg);
-	free(lib_cmd);
 	free(mark_auth);
 
 	// Revert any uncommitted uci configs
@@ -669,21 +675,17 @@ setup_from_config(void)
 		}
 	}
 
-	// Check sha256sum command is available
-	msg = safe_calloc(SMALL_BUF);
-
-	if (execute_ret_url_encoded(msg, SMALL_BUF - 1, "printf 'test' | sha256sum") == 0) {
-		safe_asprintf(&fashid, "sha256sum");
-		debug(LOG_NOTICE, "sha256sum provider is available");
+	// Check SHA-256 works. It is built in (the crypto library), so sha256sum is no longer needed.
+	if (crypto_sha256_hex("test", test_hash) == 0 && strcmp(test_hash, SHA256_OF_TEST) == 0) {
+		debug(LOG_NOTICE, "SHA-256 is available (%s)", crypto_backend());
 	} else {
-		debug(LOG_ERR, "sha256sum provider not available - please install package to provide it");
+		debug(LOG_ERR, "SHA-256 self test failed (%s)", crypto_backend());
 		debug(LOG_ERR, "Exiting...");
 		exit(1);
 	}
 
-	config->fas_hid = safe_strdup(fashid);
-	free(fashid);
-	free(msg);
+	// fas_hid only says hid mode is available; the name is kept from v11
+	config->fas_hid = safe_strdup("sha256sum");
 
 	// If fasport not set, override any FAS configuration
 	if (config->fas_port == 443 && config->login_option_enabled > 0) {
@@ -815,12 +817,7 @@ setup_from_config(void)
 		if (config->fas_key && config->fas_secure_enabled >= 3) {
 
 			// Get the sha256 digest of gatewayname
-			safe_asprintf(&fasssl,
-				"/usr/lib/opennds/libopennds.sh hash_str \"%s\"",
-				config->url_encoded_gw_name
-			);
-
-			if (execute_ret_url_encoded(gwhash, sizeof(gwhash), fasssl) == 0) {
+			if (hash_str(gwhash, sizeof(gwhash), config->url_encoded_gw_name) == 0) {
 				safe_asprintf(&gatewayhash, "%s", gwhash);
 				debug(LOG_DEBUG, "gatewayname digest is: %s\n", gwhash);
 			} else {
@@ -828,7 +825,6 @@ setup_from_config(void)
 				debug(LOG_ERR, "Exiting...");
 				exit(1);
 			}
-			free(fasssl);
 
 			// Start authmon in the background
 			safe_asprintf(&fasssl,
@@ -1005,6 +1001,12 @@ main_loop(int argc, char **argv)
 	s_config *config;
 
 	config = config_get_config();
+
+	// Initialise the crypto library before anything uses it
+	if (crypto_init() != 0) {
+		debug(LOG_ERR, "Unable to initialise the crypto library (%s) - exiting", crypto_backend());
+		exit(1);
+	}
 
 	// Initialize the config
 	config_init(argc, argv);

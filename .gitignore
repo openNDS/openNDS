@@ -3,3 +3,5 @@
 /dist
 /docs/build
 *.o
+*.a
+/tests/test_spawn

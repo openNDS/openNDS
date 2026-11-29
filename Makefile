@@ -1,6 +1,8 @@
 
 CC?=gcc
 CFLAGS?=-O2 -g -Wall
+# Only -Isrc: library headers are included as "lib/name.h", so src/lib/spawn.h
+# never hides the system <spawn.h>
 CFLAGS+=-Isrc
 #CFLAGS+=-Wall -Wwrite-strings -pedantic -std=gnu99
 LDFLAGS+=-pthread
@@ -12,21 +14,36 @@ NDS_OBJS=src/auth.o src/client_list.o src/commandline.o src/conf.o \
 	src/debug.o src/fw_iptables.o src/main.o src/http_microhttpd.o src/http_microhttpd_utils.o \
 	src/ndsctl_thread.o src/safe.o src/util.o
 
-.PHONY: all clean install
+# The openNDS C library (src/lib), linked into opennds and ndsctl
+NDS_LIB_OBJS=src/lib/spawn.o
+NDS_LIB=src/lib/libnds.a
+
+.PHONY: all clean install test
 
 all: opennds ndsctl
 
 %.o : %.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
-opennds: $(NDS_OBJS) $(LIBHTTPD_OBJS)
+$(NDS_LIB): $(NDS_LIB_OBJS)
+	rm -f $@
+	$(AR) rcs $@ $+
+
+opennds: $(NDS_OBJS) $(LIBHTTPD_OBJS) $(NDS_LIB)
 	$(CC) $(LDFLAGS) -o opennds $+ $(LDLIBS)
 
-ndsctl: src/ndsctl.o
+ndsctl: src/ndsctl.o $(NDS_LIB)
 	$(CC) $(LDFLAGS) -o ndsctl $+ $(LDLIBS)
 
+# Host tests for the library. Not part of the package build.
+tests/test_spawn: tests/test_spawn.c src/lib/spawn.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ tests/test_spawn.c src/lib/spawn.c
+
+test: tests/test_spawn
+	./tests/test_spawn
+
 clean:
-	rm -f opennds ndsctl src/*.o
+	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) tests/test_spawn
 	rm -rf dist
 
 install:

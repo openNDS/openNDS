@@ -68,7 +68,13 @@ Linux support is dropped in v12; see below.
     ndsctl stays as a thin compatibility wrapper so existing scripts
     keep working. See notes/v12-libopennds-port-plan.md for the
     libopennds.sh porting plan (item 1).
-13. **More to be added** as work proceeds.
+13. **Compatibility with mesh11sd and apmond.** UCI handling must stay
+    compatible with mesh11sd and apmond, as already considered for v11.
+14. **Optional apmond integration.** When apmond is installed, use it
+    for extra information such as client location on the network and
+    additional statistics. This is not a dependency; openNDS works
+    fully without it.
+15. **More to be added** as work proceeds.
 
 ## Parked from v11
 

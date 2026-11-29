@@ -47,7 +47,22 @@ v12 should comply with RFC 8910 and RFC 8908. Whether to drop generic
 9. **Manage the firewall directly with nft.** openNDS should own its
    own nft table. No fw4 include and no fw4 hook.
 
-10. **More to be added** as work proceeds.
+10. **Documented external FAS API.** Define the FAS interface as a
+    documented, language-neutral protocol (redirect parameters, encrypted
+    query format, auth callback), so a FAS can be hosted any way the user
+    chooses, at their own risk, with only API support provided. PHP stays
+    the reference example language. Existing v11 PHP FAS examples should
+    remain usable, ideally through a v11-compatible mode in the API, or
+    otherwise a helper, in the same way as legacy themespec scripts.
+11. **New look and feel.** A clean, simple, modern design for the
+    generated HTML, covering the FAS examples, the themespec examples and
+    the RFC 8910 status (CPI) page. No external assets or required
+    JavaScript, small enough for router flash, works in captive-portal
+    mini-browsers and old phones, and stays easy to brand through
+    splash.css and splash.jpg. Webby is doing the design as a static kit
+    (splash.css plus HTML mockups), which is then built into the generator
+    and examples.
+12. **More to be added** as work proceeds.
 
 ## Parked from v11
 

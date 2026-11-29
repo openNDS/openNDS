@@ -6,7 +6,25 @@ CFLAGS?=-O2 -g -Wall
 CFLAGS+=-Isrc
 #CFLAGS+=-Wall -Wwrite-strings -pedantic -std=gnu99
 LDFLAGS+=-pthread
-LDLIBS=-lmicrohttpd
+
+# Crypto backend, chosen at build time: mbedtls (default) or openssl.
+# The OpenWrt package builds one variant of each: opennds and opennds-openssl.
+CRYPTO_BACKEND?=mbedtls
+
+ifeq ($(CRYPTO_BACKEND),mbedtls)
+CRYPTO_OBJ=src/lib/crypto_mbedtls.o
+CRYPTO_LIBS=-lmbedcrypto
+else ifeq ($(CRYPTO_BACKEND),openssl)
+CRYPTO_OBJ=src/lib/crypto_openssl.o
+CRYPTO_LIBS=-lcrypto
+else
+$(error CRYPTO_BACKEND must be mbedtls or openssl, not $(CRYPTO_BACKEND))
+endif
+
+# OpenWrt libraries used directly by the C library (generic Linux is dropped in v12)
+OPENWRT_LIBS=-luci -lubox -lubus -lblobmsg_json -luclient
+
+LDLIBS=-lmicrohttpd $(OPENWRT_LIBS) $(CRYPTO_LIBS)
 
 STRIP=yes
 
@@ -15,7 +33,7 @@ NDS_OBJS=src/auth.o src/client_list.o src/commandline.o src/conf.o \
 	src/ndsctl_thread.o src/safe.o src/util.o
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
-NDS_LIB_OBJS=src/lib/spawn.o
+NDS_LIB_OBJS=src/lib/spawn.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -32,8 +50,9 @@ $(NDS_LIB): $(NDS_LIB_OBJS)
 opennds: $(NDS_OBJS) $(LIBHTTPD_OBJS) $(NDS_LIB)
 	$(CC) $(LDFLAGS) -o opennds $+ $(LDLIBS)
 
+# ndsctl needs none of the libraries the daemon links
 ndsctl: src/ndsctl.o $(NDS_LIB)
-	$(CC) $(LDFLAGS) -o ndsctl $+ $(LDLIBS)
+	$(CC) $(LDFLAGS) -o ndsctl $+
 
 # Host tests for the library. Not part of the package build.
 tests/test_spawn: tests/test_spawn.c src/lib/spawn.c

@@ -508,3 +508,16 @@ These go into the v12 documentation rewrite:
    is for scripts. Without a terminal and without `--yes` it refuses.
 4. **ndsctl base64.** The two v11 bug fixes stay.
 5. **Version.** The bump to 12.0.0 is left for the release step.
+
+## Decisions on phase 2 (Rob, Nov 29 2026)
+
+1. The daemon, the opennds CLI and ndsctl all read the socket name
+   from `ndsctlsocket`, the documented option, relative to the tmpfs
+   mountpoint. The daemon's undocumented `ndsctl_sock` is no longer
+   read.
+2. The v11 reading quirks are not copied: options come from the first
+   `opennds` section only, values are not cut at a single quote, and an
+   option name is not matched inside another line.
+3. A list read one value per line returns values containing quotes as
+   they are (the v11 shell aborted on them).
+4. An unreadable config gives the defaults and a logged error.

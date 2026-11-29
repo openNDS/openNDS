@@ -1,0 +1,133 @@
+# openNDS v12 requirements
+
+Working list for the 12.0.0beta branch. The 11.2.1beta branch remains
+for bugfixes until v12 is released. Items will be added as work
+proceeds.
+
+## Goals/scope
+
+Rewrite the shell helpers in C, make openNDS fully IPv4/IPv6 agnostic,
+add built-in TLS and certificate provisioning for local splash pages
+and the CPD redirect, replace php-cli for external FAS encryption, and
+manage the firewall directly with nft in openNDS's own table.
+
+v12 should comply with RFC 8910 and RFC 8908. Whether to drop generic
+(non-OpenWrt) Linux support is an open decision; see below.
+
+## Requirements
+
+1. **Rewrite libopennds.sh in C.** Incorporate the other helper
+   scripts, but exclude Themespec scripts (see 3 and 4).
+
+2. **Fully IPv4/IPv6 agnostic.** Include the IPv6 initial redirect that
+   was deferred from 11.2.0.
+
+3. **Themespec support in the C library.** Themespec scripts are a
+   special, local case of FAS, with everything served by libmicrohttpd.
+   Support them with the new C library. If necessary, support older
+   legacy themespec scripts with a helper.
+
+4. **New themespec format.** Provide an easier format for users to
+   write their own local splash page sequence.
+
+5. **Built-in TLS.** Needed for locally generated splash pages and the
+   CPD redirect. Serve HTTPS only where it is required.
+
+6. **Built-in, globally valid TLS certificate provisioning.** This is a
+   core requirement and must be solved in a built-in way, not left as
+   an option.
+
+7. **Built-in encryption for external FAS communication.** Replace the
+   php-cli mechanism used in v11.
+
+8. **RFC 8910 and RFC 8908 compliance.** Serve the Captive Portal API
+   over HTTPS. Current Apple and Android clients already follow that
+   route even without HTTPS, but v12 should comply with the RFCs.
+
+9. **Manage the firewall directly with nft.** openNDS should own its
+   own nft table. No fw4 include and no fw4 hook.
+
+10. **More to be added** as work proceeds.
+
+## Parked from v11
+
+- **Per-client rates and quotas on restore.** auth_restore currently
+  brings clients back with the global rates and quotas, so quotas reset
+  after a restart. The authlog needs to record each client's own values
+  and remaining quota.
+
+- **Single-option UCI commit.** After dropping the fw4 hook, revisit
+  committing single UCI options using `uci changes` instead of the
+  private-copy method.
+
+- **Offloaded flows after deauth.** Ensure a deauthenticated client's
+  existing offloaded or conntrack flows are torn down, not left to run
+  on.
+
+- **Migration from v11.** An upgrade must carry the config across
+  without locking anyone out, in the same spirit as auto_run.
+
+The nds_nftset typo and stray blank lines in the feed Makefile are v11
+bugfix items and belong on the 11.2.1beta branch, which remains for
+bugfixes until v12 is released.
+
+## Design notes
+
+**TLS (items 5 and 7).** Do the TLS inside openNDS with OpenWrt's
+libustream-ssl. Accept HTTPS on port 443, complete the handshake with
+ustream-ssl, and pass the decrypted stream to libmicrohttpd over a
+local socketpair using `MHD_add_connection()`. MHD stays on
+libmicrohttpd-no-ssl and never sees TLS, so the splash and themespec
+code is unchanged for HTTP and HTTPS. This avoids libgnutls, which
+libmicrohttpd-ssl depends on.
+
+Provide two package variants, as apmond does: mbedtls (default) and
+openssl. The same crypto library also serves item 7.
+
+To verify: whether libustream-mbedtls is already in the default 25.12
+images.
+
+**FAS encryption (item 7).** apmond 2.x uses application-level
+AES-256-GCM over plain HTTP, with PBKDF2 then HKDF key derivation from
+a shared passphrase, plus a replay cache (openNDS/apmond `src/lib`,
+`docs/PROTOCOL.md`). That is a candidate model for replacing php-cli.
+
+**Certificate (item 6).** A self-signed certificate causes a browser
+warning, so HTTPS only pays off with built-in globally valid
+provisioning or a user-supplied certificate. A globally valid
+certificate needs a public DNS name. Behind NAT this is likely to mean
+the ACME DNS-01 challenge rather than HTTP-01. The method should be
+decided early, as it shapes the design.
+
+**nft firewall (item 9).** Own table (for example `inet opennds`) with
+its own base chains at fixed priorities, driven by running the `nft`
+CLI. Each main loop does an idempotent check and re-adds anything
+missing, because a fw4 restart or stop flushes the whole ruleset,
+including other tables. Destroy the table at daemon start and delete it
+on service stop.
+
+Use a cheap marker-chain test more often than every 10 seconds, so the
+portal is not left open after a flush. An accept in our table does not
+override a drop in fw4, so authenticated traffic still relies on fw4's
+normal zone forwarding; document this. Keep fw4 offload off and let
+openNDS own its own flowtable, offloading only clients that have no
+rate or quota limits.
+
+**Library boundary (items 1, 3 and 4).** The boundary between the C
+library, ndsctl and the legacy themespec helper should be designed
+together so these items share one design.
+
+## Open decisions
+
+- **Drop generic (non-OpenWrt) Linux support in v12?** Recommendation:
+  drop it. Most of the v12 plan is tied to OpenWrt (libustream-ssl,
+  nft, UCI, procd). Keeping generic Linux would mean writing to mbedtls
+  or openssl directly, plus maintaining separate firewall, config and
+  init code that is not tested here. v11 would be the last version with
+  generic Linux support. NoDogSplash is moving towards generic Linux,
+  so the two projects would split that ground. Alternative: write the
+  TLS layer against mbedtls or openssl directly instead of ustream, to
+  stay portable at the cost of more code.
+
+- **Certificate method.** ACME DNS-01 versus other approaches. This
+  needs an early decision.

@@ -51,9 +51,9 @@ $(NDS_LIB): $(NDS_LIB_OBJS)
 opennds: $(NDS_OBJS) $(LIBHTTPD_OBJS) $(NDS_LIB)
 	$(CC) $(LDFLAGS) -o opennds $+ $(LDLIBS)
 
-# ndsctl needs none of the libraries the daemon links
+# ndsctl reads the config through libuci, but needs none of the other libraries the daemon links
 ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
-	$(CC) $(LDFLAGS) -o ndsctl $+
+	$(CC) $(LDFLAGS) -o ndsctl $+ -luci -lubox
 
 # Host tests for the library. Not part of the package build.
 # make test CRYPTO_BACKEND=openssl runs them on a build host with OpenSSL headers.

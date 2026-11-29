@@ -47,19 +47,9 @@
 #include "cli.h"
 #include "ndsctl.h"
 #include "common.h"
-#include "lib/spawn.h"
 #include "lib/codec.h"
 #include "lib/log.h"
-
-/* The legacy library, until phase 2 reads the socket name through libuci.
- * Can be overridden at build time for host tests.
- */
-#ifndef CLI_LIBRARY
-#define CLI_LIBRARY "/usr/lib/opennds/libopennds.sh"
-#endif
-
-/* How long the library may take to answer */
-#define CLI_LIBRARY_TIMEOUT_MS 10000
+#include "lib/cfg.h"
 
 struct argument {
 	const char *cmd;
@@ -365,33 +355,6 @@ static void cli_unlock(int *lockfd)
 	close(*lockfd);
 }
 
-/* Ask the library for one value. argv only: no shell is involved.
- * Returns 0 if the library answered with a non-empty value.
- */
-static int library_query(const char *subcommand, const char *option, char *out, size_t out_size)
-{
-	char *argv[4];
-	int rc;
-
-	argv[0] = CLI_LIBRARY;
-	argv[1] = (char *)subcommand;
-	argv[2] = (char *)option;
-	argv[3] = NULL;
-
-	rc = spawn_capture(argv, out, out_size, NULL, CLI_LIBRARY_TIMEOUT_MS);
-
-	if (rc < 0) {
-		out[0] = '\0';
-		return -1;
-	}
-
-	if (out[0] == '\0') {
-		return -1;
-	}
-
-	return 0;
-}
-
 int cli_main(const char *progname, int argc, char **argv)
 {
 	const struct argument *arg;
@@ -457,7 +420,7 @@ int cli_main(const char *progname, int argc, char **argv)
 		return 0;
 	}
 
-	// Check the command before asking the library anything
+	// Check the command before reading the config
 	arg = find_argument(argv[i]);
 
 	if (arg == NULL) {
@@ -479,7 +442,8 @@ int cli_main(const char *progname, int argc, char **argv)
 	}
 
 	// Get the configured socket filename if there is one
-	if (library_query("get_option_from_config", "ndsctlsocket", socket_file, sizeof(socket_file)) != 0) {
+	// Read as v11 read it (urlencoded), now through libuci instead of libopennds.sh
+	if (cfg_legacy_option("ndsctlsocket", socket_file, sizeof(socket_file)) != 0 || socket_file[0] == '\0') {
 		// Not set in config, so using default socket
 		snprintf(socket_file, sizeof(socket_file), "%s", DEFAULT_SOCKET_FILENAME);
 	}

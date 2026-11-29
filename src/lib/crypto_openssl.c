@@ -5,11 +5,17 @@
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
+#include <limits.h>
 #include <stdio.h>
 
 #include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
 
 #include "crypto.h"
+
+/* HMAC() needs a key pointer even for an empty key */
+static const unsigned char empty_key[1] = {0};
 
 const char *crypto_backend(void)
 {
@@ -23,6 +29,59 @@ const char *crypto_backend(void)
 int crypto_init(void)
 {
 	if (OPENSSL_init_crypto(0, NULL) != 1) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_sha256(const void *data, size_t len, unsigned char out[CRYPTO_SHA256_LEN])
+{
+	unsigned int out_len = 0;
+
+	if (EVP_Digest(data, len, out, &out_len, EVP_sha256(), NULL) != 1) {
+		return -1;
+	}
+
+	if (out_len != CRYPTO_SHA256_LEN) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_hmac_sha256(const void *key, size_t key_len, const void *data, size_t data_len, unsigned char out[CRYPTO_SHA256_LEN])
+{
+	unsigned int out_len = 0;
+
+	if (key_len > INT_MAX) {
+		return -1;
+	}
+
+	if (key_len == 0) {
+		key = empty_key;
+	}
+
+	if (HMAC(EVP_sha256(), key, (int)key_len, data, data_len, out, &out_len) == NULL) {
+		return -1;
+	}
+
+	if (out_len != CRYPTO_SHA256_LEN) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_pbkdf2_sha256(const void *password, size_t password_len, const void *salt, size_t salt_len,
+	unsigned int iterations, unsigned char *out, size_t out_len)
+{
+	if (password_len > INT_MAX || salt_len > INT_MAX || out_len > INT_MAX || iterations > INT_MAX) {
+		return -1;
+	}
+
+	if (PKCS5_PBKDF2_HMAC(password, (int)password_len, salt, (int)salt_len, (int)iterations,
+			EVP_sha256(), (int)out_len, out) != 1) {
 		return -1;
 	}
 

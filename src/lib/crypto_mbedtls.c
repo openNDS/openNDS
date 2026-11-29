@@ -5,10 +5,16 @@
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
+#include <mbedtls/md.h>
+#include <mbedtls/pkcs5.h>
+#include <mbedtls/sha256.h>
 #include <mbedtls/version.h>
 #include <psa/crypto.h>
 
 #include "crypto.h"
+
+/* mbedtls_md_hmac() needs a key pointer even for an empty key */
+static const unsigned char empty_key[1] = {0};
 
 const char *crypto_backend(void)
 {
@@ -19,10 +25,63 @@ int crypto_init(void)
 {
 	psa_status_t status;
 
-	/* mbedtls 3.x runs its hashes and MACs through PSA, which must be initialised first */
+	/* mbedtls 3.x can route hashes and MACs through PSA, which must be initialised first */
 	status = psa_crypto_init();
 
 	if (status != PSA_SUCCESS) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_sha256(const void *data, size_t len, unsigned char out[CRYPTO_SHA256_LEN])
+{
+	int ret;
+
+	/* The last argument 0 selects SHA-256, not SHA-224 */
+	ret = mbedtls_sha256(data, len, out, 0);
+
+	if (ret != 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_hmac_sha256(const void *key, size_t key_len, const void *data, size_t data_len, unsigned char out[CRYPTO_SHA256_LEN])
+{
+	const mbedtls_md_info_t *md;
+	int ret;
+
+	md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+
+	if (md == NULL) {
+		return -1;
+	}
+
+	if (key_len == 0) {
+		key = empty_key;
+	}
+
+	ret = mbedtls_md_hmac(md, key, key_len, data, data_len, out);
+
+	if (ret != 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_pbkdf2_sha256(const void *password, size_t password_len, const void *salt, size_t salt_len,
+	unsigned int iterations, unsigned char *out, size_t out_len)
+{
+	int ret;
+
+	ret = mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, password, password_len, salt, salt_len,
+		iterations, (uint32_t)out_len, out);
+
+	if (ret != 0) {
 		return -1;
 	}
 

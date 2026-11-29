@@ -34,7 +34,7 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o \
-	src/lib/crypto.o $(CRYPTO_OBJ)
+	src/lib/net.o src/lib/clientif.o src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -68,6 +68,10 @@ ifeq ($(TEST_UCI),1)
 TESTS+=tests/test_cfg
 endif
 
+# TEST_NET=1 adds the network test, run in new network and mount namespaces (unshare -rnm)
+# with a test network built by tests/net-setup.sh. Needs iproute2 on the build host.
+TEST_NET?=0
+
 tests/test_spawn: tests/test_spawn.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
@@ -86,13 +90,23 @@ tests/test_faskey: tests/test_faskey.c src/lib/faskey.c src/lib/crypto.c $(CRYPT
 tests/test_cfg: tests/test_cfg.c src/lib/cfg.c src/lib/codec.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luci -lubox
 
-test: $(TESTS)
+tests/test_net: tests/test_net.c src/lib/net.c src/lib/clientif.c src/lib/spawn.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -lubus -lblobmsg_json -ljson-c -lubox
+
+ifeq ($(TEST_NET),1)
+NET_TEST=tests/test_net
+endif
+
+test: $(TESTS) $(NET_TEST)
 	for t in $(TESTS); do \
 		$(TEST_RUN) ./$$t || exit 1; \
 	done
+ifeq ($(TEST_NET),1)
+	unshare -rnm sh tests/net-setup.sh $(TEST_RUN) ./tests/test_net
+endif
 
 clean:
-	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg
+	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg tests/test_net
 	rm -rf dist
 
 install:

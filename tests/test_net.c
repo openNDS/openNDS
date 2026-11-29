@@ -1,0 +1,279 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file test_net.c
+    @brief Tests for lib/net.c and lib/clientif.c. Run inside tests/net-setup.sh,
+    which builds the test network in a new network namespace.
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <libubox/blobmsg.h>
+#include <libubox/blobmsg_json.h>
+
+#include "test_common.h"
+#include "lib/net.h"
+#include "lib/clientif.h"
+
+static void write_text(const char *path, const char *text)
+{
+	FILE *fp = fopen(path, "w");
+
+	if (fp == NULL) {
+		perror(path);
+		exit(1);
+	}
+
+	fputs(text, fp);
+	fclose(fp);
+}
+
+/* Does the ping stub's log hold this line? */
+static int ping_logged(const char *line)
+{
+	const char *log = getenv("NDS_PING_LOG");
+	char buf[256];
+	FILE *fp;
+	int found = 0;
+
+	if (log == NULL) {
+		return 0;
+	}
+
+	fp = fopen(log, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	while (fgets(buf, sizeof(buf), fp) != NULL) {
+		buf[strcspn(buf, "\n")] = '\0';
+
+		if (strcmp(buf, line) == 0) {
+			found = 1;
+		}
+	}
+
+	fclose(fp);
+	return found;
+}
+
+static void test_interfaces(void)
+{
+	char text[NET_ADDR_SIZE];
+
+	check(net_iface_mac("br-test", text, sizeof(text)) == 0 && strcmp(text, "02:00:00:00:50:01") == 0, "mac of the gateway interface");
+	check(net_iface_mac("nosuch0", text, sizeof(text)) == -1 && text[0] == '\0', "mac of a missing interface");
+	check(net_iface_mac("../../etc", text, sizeof(text)) == -1, "an interface name with a slash is refused");
+	check(net_iface_mac("br-test", text, 5) == -1, "mac into a short buffer");
+
+	check(net_iface_is_up("br-test") == 1, "br-test is up");
+	check(net_iface_is_up("br-down") == 0, "br-down is down");
+	check(net_iface_is_up("nosuch0") == -1, "a missing interface is neither");
+
+	check(net_iface_is_noarp("ppp0") == 1, "a device with ARP off is NOARP, as PPPoE");
+	check(net_iface_is_noarp("wan0") == 0, "a veth is not NOARP");
+	check(net_iface_is_wireless("br-test") == 0, "a bridge is not wireless");
+
+	check(net_iface_addrs("br-test", AF_INET, text, sizeof(text)) == 1 && strcmp(text, "192.168.50.1") == 0,
+		"one IPv4 address: a labelled second address is not aliasing");
+	check(net_iface_addrs("br-alias", AF_INET, text, sizeof(text)) == 2, "two IPv4 addresses on one name is aliasing");
+	check(net_iface_addrs("br-test", AF_INET6, text, sizeof(text)) == 1 && strcmp(text, "2001:db8:50::1") == 0,
+		"IPv6: the global address, not the link-local one");
+	check(net_iface_addrs("br-down", AF_INET, text, sizeof(text)) == 0 && text[0] == '\0', "no address");
+}
+
+static void test_neighbours(void)
+{
+	char ip[NET_ADDR_SIZE];
+	char mac[NET_MAC_SIZE];
+
+	check(net_neigh_find("192.168.50.10", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
+		&& strcmp(ip, "192.168.50.10") == 0 && strcmp(mac, "02:00:00:00:00:10") == 0, "neighbour by IPv4 address");
+	check(net_neigh_find("02:00:00:00:00:AB", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
+		&& strcmp(ip, "192.168.50.11") == 0 && strcmp(mac, "02:00:00:00:00:ab") == 0,
+		"neighbour by mac in upper case (stale counts as up)");
+	check(net_neigh_find("02:00:00:00:00:10", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
+		&& strcmp(ip, "192.168.50.10") == 0, "a mac is looked up in the IPv4 table only");
+	check(net_neigh_find("02:00:00:00:00:1A", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_NONE
+		&& net_neigh_find("02:00:00:00:00:1a", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_NONE, "an unknown mac, either case");
+	check(net_neigh_find("192.168.50.12", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_DOWN && mac[0] == '\0',
+		"a failed neighbour is down");
+	check(net_neigh_find("192.168.50.99", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_NONE && ip[0] == '\0',
+		"an unknown address");
+	check(net_neigh_find("2001:db8:50::10", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
+		&& strcmp(mac, "02:00:00:00:00:10") == 0, "neighbour by IPv6 address");
+	check(net_neigh_find("", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_NONE, "an empty key");
+
+	check(net_neigh_state(AF_INET, "10.0.0.1", "wan0") == NET_NEIGH_UP, "gateway state on its device");
+	check(net_neigh_state(AF_INET, "10.0.0.1", "wan1") == NET_NEIGH_NONE, "gateway state on another device");
+	check(net_neigh_state(AF_INET, "10.1.0.1", "wan1") == NET_NEIGH_DOWN, "failed gateway");
+	check(net_neigh_state(AF_INET6, "2001:db8:1::1", "wan0") == NET_NEIGH_UP, "IPv6 gateway");
+}
+
+static void test_routes(void)
+{
+	struct net_route routes[16];
+	char ifname[IF_NAMESIZE];
+	int count;
+
+	check(net_route_dev("192.168.50.10", ifname, sizeof(ifname)) == 0 && strcmp(ifname, "br-test") == 0, "route get to a client");
+	check(net_route_dev("8.8.8.8", ifname, sizeof(ifname)) == 0 && strcmp(ifname, "wan0") == 0, "route get to the Internet");
+	check(net_route_dev("2001:db8:50::5", ifname, sizeof(ifname)) == 0 && strcmp(ifname, "br-test") == 0, "IPv6 route get");
+	check(net_route_dev("not an address", ifname, sizeof(ifname)) == -1 && ifname[0] == '\0', "route get to rubbish");
+
+	count = net_default_routes(AF_INET, routes, 16);
+	check(count == 6, "six IPv4 default routes, the multipath one counted per next hop");
+
+	if (count == 6) {
+		check(strcmp(routes[0].gateway, "10.0.0.1") == 0 && strcmp(routes[0].ifname, "wan0") == 0, "first default route");
+		check(routes[1].gateway[0] == '\0' && strcmp(routes[1].ifname, "ppp0") == 0, "a default route with no gateway");
+		check(strcmp(routes[4].gateway, "10.3.0.1") == 0 && strcmp(routes[5].gateway, "10.4.0.1") == 0, "multipath next hops");
+	}
+
+	count = net_default_routes(AF_INET6, routes, 16);
+	check(count == 2, "two IPv6 default routes");
+	check(net_default_routes(AF_INET, routes, 2) == 2, "at most max routes");
+}
+
+static void test_gateway_status(void)
+{
+	char status[512];
+	const char *expected =
+		"online:10.0.0.1,wan0 "
+		"online:none,ppp0 "
+		"offline:10.1.0.1,wan1 "
+		"online:10.2.0.1,wan2 "
+		"offline:10.3.0.1,wan3 "
+		"offline:10.4.0.1,wan3 "
+		"online:2001:db8:1::1,wan0 ";
+	int rc;
+
+	rc = net_gateway_status("br-test", "fas.example.test", status, sizeof(status));
+	check(rc == 0 && strcmp(status, expected) == 0, "upstream status for every default route, IPv4 then IPv6");
+
+	if (strcmp(status, expected) != 0) {
+		printf("     got [%s]\n", status);
+	}
+
+	check(ping_logged("-4 -c 1 -W 1 -I wan2 10.2.0.1"), "the gateway is pinged out of its device");
+	check(ping_logged("-4 -c 1 -w 1 -I wan3 fas.example.test"), "then fasremotefqdn, as the last resort");
+	check(!ping_logged("-4 -c 1 -W 1 -I wan1 10.1.0.1"), "a failed neighbour is not pinged");
+	check(!ping_logged("-4 -c 1 -W 1 -I wan0 10.0.0.1"), "a reachable neighbour is not pinged");
+
+	check(net_gateway_status("br-test", "", status, 8) == -1, "status into a short buffer");
+
+	rc = system("ip route add default via 192.168.50.254 dev br-test metric 99");
+	check(rc == 0, "add an IPv4 default route on the gateway interface");
+	rc = net_gateway_status("br-test", "", status, sizeof(status));
+	check(rc == 0 && strcmp(status, "-") == 0, "an IPv4 upstream on the gateway interface is refused (-)");
+	rc = system("ip route flush default");
+	rc |= system("ip -6 route flush default");
+	rc = net_gateway_status("br-test", "", status, sizeof(status));
+	check(rc == 0 && strcmp(status, "offline") == 0, "no default route is offline");
+}
+
+static void test_leases(void)
+{
+	char dir[] = "/tmp/nds-lease-test.XXXXXX";
+	char file[128];
+	char files[256];
+	char out[NET_ADDR_SIZE];
+
+	if (mkdtemp(dir) == NULL) {
+		check(0, "make a lease directory");
+		return;
+	}
+
+	snprintf(file, sizeof(file), "%s/dhcp.leases", dir);
+	write_text(file,
+		"1700000000 02:00:00:00:00:10 192.168.50.10 phone 01:02:00:00:00:00:10\n"
+		"1700000100 02:00:00:00:00:11 192.168.50.11 * *\n"
+		"1700000200 02:00:00:00:00:12 192.168.50.10 tablet *\n"
+		"1700000300 02:00:00:00:00:13 192.168.50.100 192.168.50.1 *\n");
+
+	snprintf(files, sizeof(files), "%s/missing %s", dir, file);
+
+	check(net_lease_lookup(files, "192.168.50.11", out, sizeof(out)) == 0 && strcmp(out, "02:00:00:00:00:11") == 0,
+		"a lease by ip, in the first file that exists");
+	check(net_lease_lookup(files, "192.168.50.10", out, sizeof(out)) == 0 && strcmp(out, "02:00:00:00:00:12") == 0,
+		"the last matching lease wins");
+	check(net_lease_lookup(files, "02:00:00:00:00:13", out, sizeof(out)) == 0 && strcmp(out, "02:00:00:00:00:13") == 0,
+		"a lease by mac");
+	check(net_lease_lookup(files, "192.168.50.1", out, sizeof(out)) == 0 && strcmp(out, "02:00:00:00:00:13") == 0,
+		"a whole field matches, as grep -w (here the hostname)");
+	check(net_lease_lookup(files, "192.168.50", out, sizeof(out)) == 1 && out[0] == '\0', "part of a field does not match");
+	check(net_lease_lookup(files, "", out, sizeof(out)) == 1, "an empty key");
+
+	snprintf(files, sizeof(files), "%s/missing", dir);
+	check(net_lease_lookup(files, "192.168.50.11", out, sizeof(out)) == 2, "no lease file");
+
+	unlink(file);
+	rmdir(dir);
+}
+
+static void test_resolve(void)
+{
+	char addr[NET_ADDR_SIZE];
+
+	check(net_resolve("127.0.0.1", AF_INET, addr, sizeof(addr)) == 0 && strcmp(addr, "127.0.0.1") == 0, "resolve an address");
+	check(net_resolve("::1", AF_INET6, addr, sizeof(addr)) == 0 && strcmp(addr, "::1") == 0, "resolve an IPv6 address");
+	check(net_resolve("::1", AF_INET, addr, sizeof(addr)) == -1, "an IPv6 address has no IPv4 address");
+	check(net_resolve("", AF_INET, addr, sizeof(addr)) == -1, "an empty name");
+}
+
+static void test_clientif(void)
+{
+	struct blob_buf b;
+	char out[128];
+	const char *reply =
+		"{\"clients\":["
+		"{\"client_mac\":\"aa:bb:cc:00:00:01\",\"node_mac\":\"94:83:c4:a1:b2:c3\",\"kind\":\"wifi\","
+		"\"ap_ssid\":\"Guest net\",\"ap_ifname\":\"phy0-ap0\"},"
+		"{\"client_mac\":\"aa:bb:cc:00:00:02\",\"node_mac\":\"94:83:c4:a1:b2:c4\",\"kind\":\"wired\","
+		"\"bridge\":\"br-lan\",\"port\":\"lan2\"},"
+		"{\"client_mac\":\"aa:bb:cc:00:00:03\",\"node_mac\":\"94:83:c4:a1:b2:c5\"},"
+		"{\"client_mac\":\"aa:bb:cc:00:00:04\",\"node_mac\":\"bad value\"}"
+		"]}";
+
+	memset(&b, 0, sizeof(b));
+	blob_buf_init(&b, 0);
+	check(blobmsg_add_json_from_string(&b, reply), "parse the apmond test reply");
+
+	check(clientif_from_apmond(b.head, "br-lan", "aa:bb:cc:00:00:01", out, sizeof(out)) == 0
+		&& strcmp(out, "br-lan 94:83:c4:a1:b2:c3 phy0-ap0") == 0, "a wireless client: node and access point interface");
+	check(clientif_from_apmond(b.head, "br-lan", "AA:BB:CC:00:00:02", out, sizeof(out)) == 0
+		&& strcmp(out, "br-lan 94:83:c4:a1:b2:c4 lan2") == 0, "a wired client: node and bridge port, any case");
+	check(clientif_from_apmond(b.head, "br-lan", "aa:bb:cc:00:00:03", out, sizeof(out)) == 0
+		&& strcmp(out, "br-lan 94:83:c4:a1:b2:c5") == 0, "a client with only its node");
+	check(clientif_from_apmond(b.head, "br-lan", "aa:bb:cc:00:00:04", out, sizeof(out)) == 1,
+		"a value with a space is not used");
+	check(clientif_from_apmond(b.head, "br-lan", "aa:bb:cc:00:00:09", out, sizeof(out)) == 1, "a client apmond does not know");
+	check(clientif_from_apmond(b.head, "br-lan", "aa:bb:cc:00:00:01", out, 10) == -1, "a short buffer");
+	check(clientif_from_apmond(NULL, "br-lan", "aa:bb:cc:00:00:01", out, sizeof(out)) == 1, "no reply");
+
+	blob_buf_free(&b);
+
+	// No ubusd here, so no apmond: the gatewayinterface
+	check(clientif_get("br-test", "aa:bb:cc:00:00:01", out, sizeof(out)) == 0 && strcmp(out, "br-test") == 0,
+		"without apmond the zone is the gatewayinterface");
+	check(clientif_get("br-test", "", out, sizeof(out)) == 0 && strcmp(out, "br-test") == 0, "no mac");
+}
+
+int main(void)
+{
+	test_interfaces();
+	test_neighbours();
+	test_routes();
+	test_leases();
+	test_resolve();
+	test_clientif();
+
+	// Last: it removes the default routes
+	test_gateway_status();
+
+	return finish("net");
+}

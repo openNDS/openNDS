@@ -31,6 +31,7 @@ for backend in mbedtls openssl; do
 		LDFLAGS="-L$target/usr/lib" \
 		CRYPTO_BACKEND="$backend" \
 		TEST_UCI=1 \
+		TEST_NET=1 \
 		TEST_RUN="$loader --library-path $toolchain/lib:$target/usr/lib"
 done
 

@@ -1,0 +1,124 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file net.h
+    @brief Read-only network queries for IPv4 and IPv6: interfaces, neighbours,
+    routes, DHCP leases and name lookups. No shell and no ip, iw or nslookup.
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+*/
+
+#ifndef _NDS_NET_H_
+#define _NDS_NET_H_
+
+#include <stddef.h>
+#include <net/if.h>
+#include <netinet/in.h>
+
+/** @brief Room for a MAC address as text, aa:bb:cc:dd:ee:ff */
+#define NET_MAC_SIZE 18
+
+/** @brief Room for an IPv4 or IPv6 address as text */
+#define NET_ADDR_SIZE INET6_ADDRSTRLEN
+
+/** @brief The DHCP lease files libopennds.sh dhcp_check looks in, when dhcp_leases_file is not set */
+#define NET_LEASE_FILES "/tmp/dhcp.leases /var/lib/misc/dnsmasq.leases /var/db/dnsmasq.leases"
+
+/* Neighbour states, as ip neigh shows them, reduced to what openNDS needs */
+
+/** @brief No neighbour entry */
+#define NET_NEIGH_NONE 0
+
+/** @brief REACHABLE, STALE, DELAY, NOARP or PERMANENT: the neighbour answers */
+#define NET_NEIGH_UP 1
+
+/** @brief INCOMPLETE, PROBE or FAILED: the neighbour does not answer */
+#define NET_NEIGH_DOWN 2
+
+/** @brief Any other state, such as NONE: not known yet */
+#define NET_NEIGH_UNKNOWN 3
+
+/** @brief One default route */
+struct net_route {
+	int family;				// AF_INET or AF_INET6
+	char gateway[NET_ADDR_SIZE];		// the next hop, or "" for a route with no gateway
+	char ifname[IF_NAMESIZE];		// the device the route goes out of
+};
+
+/** @brief The MAC address of an interface, from sysfs, as aa:bb:cc:dd:ee:ff.
+ * Returns 0, or -1 if the interface does not exist.
+ */
+int net_iface_mac(const char *ifname, char *mac, size_t mac_size);
+
+/** @brief Is the interface administratively up (the UP flag)?
+ * A bridge with no member up is still up here, as wait_for_interface tested it.
+ * Returns 1 if up, 0 if down, -1 if it does not exist.
+ */
+int net_iface_is_up(const char *ifname);
+
+/** @brief Does the interface have the NOARP flag, as point-to-point links such as PPPoE do?
+ * Returns 1 or 0.
+ */
+int net_iface_is_noarp(const char *ifname);
+
+/** @brief Is the interface a wireless interface (sysfs, no iw)? Returns 1 or 0. */
+int net_iface_is_wireless(const char *ifname);
+
+/** @brief The addresses of an interface for one family.
+ * IPv4 counts the addresses whose label is the interface name, as
+ * "ip -f inet addr" lines ending in the name. IPv6 counts global addresses
+ * only (no link-local). The first one is copied into first.
+ * Returns the number of addresses, or -1 on error.
+ */
+int net_iface_addrs(const char *ifname, int family, char *first, size_t first_size);
+
+/** @brief Find a neighbour by IP address (IPv4 or IPv6) or by MAC address.
+ * A MAC is looked up in the IPv4 neighbour table only, since clients are
+ * still IPv4 in the firewall. The first entry that matches is used, as ip
+ * neigh lists them.
+ * ip and mac receive the entry's address and MAC.
+ * Returns NET_NEIGH_NONE, NET_NEIGH_UP, NET_NEIGH_DOWN or NET_NEIGH_UNKNOWN, or -1 on error.
+ */
+int net_neigh_find(const char *key, char *ip, size_t ip_size, char *mac, size_t mac_size);
+
+/** @brief The state of the neighbour entry for gateway on ifname.
+ * Returns NET_NEIGH_NONE, NET_NEIGH_UP, NET_NEIGH_DOWN or NET_NEIGH_UNKNOWN, or -1 on error.
+ */
+int net_neigh_state(int family, const char *gateway, const char *ifname);
+
+/** @brief The interface the kernel would send a packet for ip out of, as "ip route get".
+ * Returns 0, or -1 if there is no route or ip is not an address.
+ */
+int net_route_dev(const char *ip, char *ifname, size_t ifname_size);
+
+/** @brief The default routes of the main table for one family, as "ip route" lists them.
+ * Multipath routes give one entry for each next hop. IPv6 source-specific
+ * default routes count too, with duplicates left out.
+ * Returns the number of routes stored (at most max), or -1 on error.
+ */
+int net_default_routes(int family, struct net_route *routes, int max);
+
+/** @brief Look up an IP or MAC address in the DHCP lease files.
+ * files is a space separated list; the first one that exists is read, as
+ * dhcp_check did. The second field of the last lease line with a field equal
+ * to key is copied into out: the MAC for an IPv4 lease.
+ * Returns 0 if found, 1 if not found, 2 if none of the files exists.
+ */
+int net_lease_lookup(const char *files, const char *key, char *out, size_t out_size);
+
+/** @brief Resolve a name to its first address of one family (AF_INET or AF_INET6).
+ * Returns 0, or -1 if it does not resolve.
+ */
+int net_resolve(const char *name, int family, char *addr, size_t addr_size);
+
+/** @brief The upstream gateway status, as libopennds.sh gatewayroute printed it.
+ * out receives "online:<gateway>,<device> " or "offline:<gateway>,<device> " for
+ * each default route, IPv4 first and then IPv6, or "offline" if there is no
+ * default route, or "-" if an IPv4 default route goes out of gw_interface
+ * itself (a router configuration openNDS cannot work with).
+ * A route is online if its gateway is in the neighbour table, or answers a
+ * ping, or ping_name (or one.one.one.one if empty) answers a ping out of
+ * its device. A route on a NOARP device such as PPPoE is online.
+ * Returns 0, or -1 if out is too small.
+ */
+int net_gateway_status(const char *gw_interface, const char *ping_name, char *out, size_t out_size);
+
+#endif /* _NDS_NET_H_ */

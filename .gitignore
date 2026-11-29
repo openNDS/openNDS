@@ -6,3 +6,4 @@
 *.a
 /tests/test_spawn
 /tests/test_crypto
+/tests/test_codec

@@ -48,6 +48,7 @@
 #include "ndsctl.h"
 #include "common.h"
 #include "lib/spawn.h"
+#include "lib/codec.h"
 
 /* The legacy library, until phase 2 reads these through libuci.
  * Can be overridden at build time for host tests.
@@ -78,105 +79,6 @@ static const struct argument arguments[] = {
 	{"b64encode", NULL, NULL},
 	{NULL, NULL, NULL}
 };
-
-static int b64decode(char *buf, int blen, const void *src, int slen)
-{
-	const unsigned char *str = src;
-	unsigned int cout = 0;
-	unsigned int cin = 0;
-	int len = 0;
-	int i = 0;
-
-	for (i = 0; (i <= slen) && (str[i] != 0); i++) {
-		cin = str[i];
-
-		if ((cin >= '0') && (cin <= '9')) {
-			cin = cin - '0' + 52;
-		} else if ((cin >= 'A') && (cin <= 'Z')) {
-			cin = cin - 'A';
-		} else if ((cin >= 'a') && (cin <= 'z')) {
-			cin = cin - 'a' + 26;
-		} else if (cin == '+') {
-			cin = 62;
-		} else if (cin == '/') {
-			cin = 63;
-		} else if (cin == '=') {
-			cin = 0;
-		} else {
-			continue;
-		}
-
-		cout = (cout << 6) | cin;
-
-		if ((i % 4) != 3) {
-			continue;
-		}
-
-		if ((len + 3) >= blen) {
-			break;
-		}
-
-		buf[len] = (char)(cout >> 16);
-		len++;
-		buf[len] = (char)(cout >> 8);
-		len++;
-		buf[len] = (char)(cout);
-		len++;
-	}
-
-	buf[len] = 0;
-	len++;
-	return len;
-}
-
-static int b64encode(char *buf, int blen, const char *src, int slen)
-{
-	int i;
-	int v;
-	int len = 0;
-	const char b64chars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-	for (i = 0, len = 0; i < slen; i += 3, len += 4) {
-		if ((len + 4) > blen) {
-			break;
-		}
-
-		v = src[i];
-
-		if (i + 1 < slen) {
-			v = v << 8 | src[i + 1];
-		} else {
-			v = v << 8;
-		}
-
-		if (i + 2 < slen) {
-			v = v << 8 | src[i + 2];
-		} else {
-			v = v << 8;
-		}
-
-		buf[len] = b64chars[(v >> 18) & 0x3F];
-		buf[len + 1] = b64chars[(v >> 12) & 0x3F];
-
-		if (i + 1 < slen) {
-			buf[len + 2] = b64chars[(v >> 6) & 0x3F];
-		} else {
-			buf[len + 2] = '=';
-		}
-
-		if (i + 2 < slen) {
-			buf[len + 3] = b64chars[v & 0x3F];
-		} else {
-			buf[len + 3] = '=';
-		}
-	}
-
-	if (i == slen) {
-		return len + 4;
-	}
-
-	return -1;
-}
 
 void cli_usage(const char *progname)
 {
@@ -511,7 +413,11 @@ int cli_main(const char *progname, int argc, char **argv)
 			return 1;
 		}
 
-		b64decode(str_b64, sizeof(str_b64), argv[i + 1], strlen(argv[i + 1]));
+		if (codec_b64decode(argv[i + 1], (unsigned char *)str_b64, sizeof(str_b64), NULL) != 0) {
+			fprintf(stderr, "%s: string is too long to decode\n", progname);
+			return 1;
+		}
+
 		printf("%s", str_b64);
 		return 0;
 	}
@@ -521,7 +427,11 @@ int cli_main(const char *progname, int argc, char **argv)
 			return 1;
 		}
 
-		b64encode(str_b64, sizeof(str_b64), argv[i + 1], strlen(argv[i + 1]));
+		if (codec_b64encode((const unsigned char *)argv[i + 1], strlen(argv[i + 1]), str_b64, sizeof(str_b64)) != 0) {
+			fprintf(stderr, "%s: string is too long to encode\n", progname);
+			return 1;
+		}
+
 		printf("%s", str_b64);
 		return 0;
 	}

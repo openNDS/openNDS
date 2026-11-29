@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <errno.h>
 #include <syslog.h>
 #include <sys/stat.h>
 
@@ -40,6 +41,8 @@
 #include "lib/crypto.h"
 #include "lib/codec.h"
 #include "lib/log.h"
+#include "lib/cfg.h"
+#include "lib/faskey.h"
 
 static void usage(void);
 
@@ -155,6 +158,123 @@ static int command_syslog(int argc, char **argv)
 	return 0;
 }
 
+/* opennds faskey show|export <file>|rotate|derive <gatewayhash>
+ * The key is only ever written to stdout (show, once) or to a new mode 0600 file (export).
+ */
+static int command_faskey(int argc, char **argv)
+{
+	char key[FASKEY_MAX_LEN + 1];
+	char newkey[FASKEY_HEX_SIZE];
+	char derived[FASKEY_HEX_SIZE];
+	const char *sub = "";
+	int rc;
+
+	if (argc > 2) {
+		sub = argv[2];
+	}
+
+	if (strcmp(sub, "rotate") == 0) {
+		if (faskey_generate(newkey) != 0) {
+			fprintf(stderr, "Unable to generate a faskey\n");
+			return 1;
+		}
+
+		rc = faskey_store(FASKEY_CONFIG_FILE, newkey);
+		crypto_wipe(newkey, sizeof(newkey));
+
+		if (rc != 0) {
+			fprintf(stderr, "Unable to store the faskey in %s: %s\n", FASKEY_CONFIG_FILE, strerror(errno));
+			return 1;
+		}
+
+		if (faskey_clear_shown(FASKEY_SHOWN_MARKER) != 0) {
+			fprintf(stderr, "Warning: unable to remove %s: %s\n", FASKEY_SHOWN_MARKER, strerror(errno));
+		}
+
+		printf("A new faskey is stored in %s.\n", FASKEY_CONFIG_FILE);
+		printf("Restart opennds to use it, then give the new key to your FAS (opennds faskey show or export).\n");
+		return 0;
+	}
+
+	if (strcmp(sub, "show") != 0 && strcmp(sub, "export") != 0 && strcmp(sub, "derive") != 0) {
+		fprintf(stderr, "Usage: opennds faskey show|export <file>|rotate|derive <gatewayhash>\n");
+		return 1;
+	}
+
+	rc = cfg_get_option(NULL, "opennds", "opennds", "faskey", key, sizeof(key));
+
+	if (rc != 0) {
+		fprintf(stderr, "No faskey is set. Start opennds to generate one, or run: opennds faskey rotate\n");
+		return 1;
+	}
+
+	if (strcmp(sub, "show") == 0) {
+		rc = faskey_mark_shown(FASKEY_SHOWN_MARKER);
+
+		if (rc == 1) {
+			fprintf(stderr, "The faskey has already been shown once.\n");
+			fprintf(stderr, "Use: opennds faskey export <file>, or opennds faskey rotate for a new key.\n");
+		} else if (rc < 0) {
+			fprintf(stderr, "Unable to create %s: %s\n", FASKEY_SHOWN_MARKER, strerror(errno));
+		} else {
+			printf("%s\n", key);
+		}
+
+		crypto_wipe(key, sizeof(key));
+
+		if (rc != 0) {
+			return 1;
+		}
+
+		return 0;
+	}
+
+	if (strcmp(sub, "export") == 0) {
+		if (argc < 4) {
+			fprintf(stderr, "Usage: opennds faskey export <file>\n");
+			crypto_wipe(key, sizeof(key));
+			return 1;
+		}
+
+		rc = faskey_export(argv[3], key);
+		crypto_wipe(key, sizeof(key));
+
+		if (rc != 0) {
+			fprintf(stderr, "Unable to export the faskey to %s: %s\n", argv[3], strerror(errno));
+			return 1;
+		}
+
+		printf("faskey exported to %s (mode 0600)\n", argv[3]);
+		return 0;
+	}
+
+	// derive
+	if (argc < 4 || !faskey_valid_gatewayhash(argv[3])) {
+		fprintf(stderr, "Usage: opennds faskey derive <gatewayhash>\n");
+		fprintf(stderr, "gatewayhash is the 64 character sha256 of the url encoded gatewayname, as sent to FAS.\n");
+		crypto_wipe(key, sizeof(key));
+		return 1;
+	}
+
+	if (crypto_init() != 0) {
+		fprintf(stderr, "Unable to initialise the crypto library\n");
+		crypto_wipe(key, sizeof(key));
+		return 1;
+	}
+
+	rc = faskey_derive(key, argv[3], derived);
+	crypto_wipe(key, sizeof(key));
+
+	if (rc != 0) {
+		fprintf(stderr, "Unable to derive the key\n");
+		return 1;
+	}
+
+	printf("%s\n", derived);
+	crypto_wipe(derived, sizeof(derived));
+	return 0;
+}
+
 /** Run a command such as "opennds status" (v12 item 12).
  *  Called when the first argument is not an option. The daemon is not started.
  */
@@ -164,6 +284,10 @@ int run_command(int argc, char **argv)
 		printf("This is openNDS version " VERSION "\n");
 		printf("Crypto library: %s\n", crypto_backend());
 		return 0;
+	}
+
+	if (strcmp(argv[1], "faskey") == 0) {
+		return command_faskey(argc, argv);
 	}
 
 	if (strcmp(argv[1], "tmpfs") == 0) {

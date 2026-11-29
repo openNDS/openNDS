@@ -33,7 +33,8 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 	src/ndsctl_thread.o src/safe.o src/util.o
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
-NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/crypto.o $(CRYPTO_OBJ)
+NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o \
+	src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -58,8 +59,14 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 # make test CRYPTO_BACKEND=openssl runs them on a build host with OpenSSL headers.
 # tests/run-sdk-tests.sh runs them for both backends with an OpenWrt x86_64 SDK.
 # TEST_RUN is put in front of each test, eg the musl loader for SDK binaries.
+# TEST_UCI=1 adds the libuci test (tests/run-sdk-tests.sh sets it).
 TEST_RUN?=
-TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto
+TEST_UCI?=0
+TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto tests/test_faskey
+
+ifeq ($(TEST_UCI),1)
+TESTS+=tests/test_cfg
+endif
 
 tests/test_spawn: tests/test_spawn.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
@@ -73,13 +80,19 @@ tests/test_log: tests/test_log.c src/lib/log.c src/lib/spawn.c
 tests/test_crypto: tests/test_crypto.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)
 
+tests/test_faskey: tests/test_faskey.c src/lib/faskey.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)
+
+tests/test_cfg: tests/test_cfg.c src/lib/cfg.c src/lib/faskey.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luci -lubox $(CRYPTO_LIBS)
+
 test: $(TESTS)
 	for t in $(TESTS); do \
 		$(TEST_RUN) ./$$t || exit 1; \
 	done
 
 clean:
-	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS)
+	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg
 	rm -rf dist
 
 install:

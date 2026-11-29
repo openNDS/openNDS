@@ -35,6 +35,7 @@
 #include <pthread.h>
 
 #include <string.h>
+#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 #include <ctype.h>
@@ -53,6 +54,8 @@
 #include "commandline.h"
 #include "main.h"
 #include "lib/log.h"
+#include "lib/crypto.h"
+#include "lib/faskey.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -124,7 +127,14 @@ char *set_option_str(char *option, const char *default_option, char *debug_level
 
 		if (strcmp(debug_level, "3") == 0 || (strcmp(debug_level, "2") == 0)) {
 			openlog ("opennds", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_DAEMON);
-			syslog (LOG_INFO, "option %s is [ %s ]", option, msg);
+
+			// The faskey is never logged
+			if (strcmp(option, "faskey") == 0) {
+				syslog (LOG_INFO, "option %s is [ set ]", option);
+			} else {
+				syslog (LOG_INFO, "option %s is [ %s ]", option, msg);
+			}
+
 			closelog ();
 		}
 
@@ -284,6 +294,7 @@ config_init(int argc, char **argv)
 	FILE *fd;
 	char *lockfile;
 	char tmpfs[128];
+	char newkey[FASKEY_HEX_SIZE];
 	int setlevel;
 
 	// Check if nodogsplash is installed. If it is, issue a warning and exit
@@ -507,29 +518,22 @@ config_init(int argc, char **argv)
 
 	debug(LOG_NOTICE, "Interface %s is at %s (%s)", config.gw_interface, config.gw_ip, config.gw_mac);
 
-	// Generate a unique faskey if not set in config
+	// Generate a unique faskey if not set in config. The key itself is never logged.
 	if (strcmp(config.fas_key, DEFAULT_FASKEY) == 0) {
-		setupcmd = safe_calloc(STATUS_BUF);
-		safe_snprintf(setupcmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh \"generate_key\"");
-		msg = safe_calloc(STATUS_BUF);
+		if (faskey_generate(newkey) == 0) {
+			free(config.fas_key);
+			config.fas_key = safe_strdup(newkey);
 
-		if (execute_ret_url_encoded(msg, STATUS_BUF - 1, setupcmd) == 0) {
-			config.fas_key = safe_strdup(msg);
+			if (faskey_store(FASKEY_CONFIG_FILE, newkey) == 0) {
+				debug(LOG_NOTICE, "faskey generated");
+			} else {
+				debug(LOG_ERR, "faskey generated but could not be saved to %s: %s", FASKEY_CONFIG_FILE, strerror(errno));
+			}
+
+			crypto_wipe(newkey, sizeof(newkey));
+		} else {
+			debug(LOG_ERR, "Unable to generate a faskey");
 		}
-
-		free(setupcmd);
-		free(msg);
-
-		setupcmd = safe_calloc(SMALL_BUF);
-		safe_snprintf(setupcmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh \"set_key\" \"%s\"", config.fas_key);
-		msg = safe_calloc(STATUS_BUF);
-
-		if (execute_ret_url_encoded(msg, STATUS_BUF - 1, setupcmd) == 0) {
-			debug(LOG_NOTICE, "faskey generated");
-		}
-
-		free(setupcmd);
-		free(msg);
 	}
 
 	// Clean up any old database files and set some needed parameters

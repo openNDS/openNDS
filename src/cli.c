@@ -116,6 +116,20 @@ void cli_usage(const char *progname)
 		printf(
 			"  version\n"
 			"	Print the version and the crypto library in use\n\n"
+			"  faskey show\n"
+			"	Print the FAS key. This works once for each key\n\n"
+			"  faskey export <file>\n"
+			"	Write the FAS key to a new file, readable only by its owner\n\n"
+			"  faskey rotate\n"
+			"	Generate and store a new FAS key. Restart opennds and update the FAS afterwards\n\n"
+			"  faskey derive <gatewayhash>\n"
+			"	Print the FAS key derived for one gateway, for a FAS that serves only that gateway\n\n"
+			"  tmpfs\n"
+			"	Print the tmpfs mountpoint\n\n"
+			"  syslog <message> [emerg|err|warn|notice|info|debug]\n"
+			"	Write a message to the system log if the debuglevel allows it (for scripts)\n\n"
+			"  urlencode|urldecode|htmlentityencode|htmlentitydecode <string>\n"
+			"	Encode or decode a string as the libopennds.sh functions of the same name do\n\n"
 		);
 	}
 

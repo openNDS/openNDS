@@ -13,7 +13,7 @@ PKG_RELEASE:=1
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.gz
 PKG_SOURCE_URL:=https://codeload.github.com/openNDS/openNDS/tar.gz/v$(PKG_VERSION)?
 PKG_HASH:=#shasum -a 256 of tar.gz of source files goes here
-PKG_BUILD_DIR:=$(BUILD_DIR)/openNDS-$(PKG_VERSION)
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(BUILD_VARIANT)/openNDS-$(PKG_VERSION)
 
 PKG_MAINTAINER:=Rob White <rob@blue-wave.net>
 PKG_LICENSE:=GPL-2.0-or-later
@@ -25,19 +25,40 @@ PKG_BUILD_PARALLEL:=1
 
 include $(INCLUDE_DIR)/package.mk
 
-define Package/opennds
+define Package/opennds/default
   SUBMENU:=Captive Portals
   SECTION:=net
   CATEGORY:=Network
-  DEPENDS:=+libmicrohttpd-no-ssl
+  DEPENDS:=+libmicrohttpd-no-ssl +libubox +libubus +libuci +libblobmsg-json +libuclient
   TITLE:=open Network Demarcation Service
   URL:=https://github.com/openNDS/openNDS
-  CONFLICTS:=nodogsplash
   # apk (25.12 onwards, including snapshot) ignores CONFLICTS. The version constraint is required.
   EXTRA_DEPENDS:=$(if $(CONFIG_USE_APK),!nodogsplash (>=0))
 endef
 
-define Package/opennds/description
+# Two variants of one package, differing only in the crypto library.
+# opennds (mbedTLS) is the default: "apk add opennds" gets it unless
+# opennds-openssl is already installed. opennds-openssl provides opennds,
+# so apk never installs both.
+define Package/opennds
+  $(Package/opennds/default)
+  TITLE+= (mbedTLS)
+  DEPENDS+= +libmbedtls
+  VARIANT:=mbedtls
+  DEFAULT_VARIANT:=1
+  CONFLICTS:=nodogsplash opennds-openssl
+endef
+
+define Package/opennds-openssl
+  $(Package/opennds/default)
+  TITLE+= (OpenSSL)
+  DEPENDS+= +libopenssl
+  VARIANT:=openssl
+  PROVIDES:=opennds
+  CONFLICTS:=nodogsplash
+endef
+
+define Package/opennds/default/description
   OpenNDS (open Network Demarcation Service).
   A high performance border control gateway.
   Operates between a public local area network and the Internet.
@@ -48,6 +69,19 @@ define Package/opennds/description
   and gateway driven Captive Portal Identification (CPI)
   (RFC 8910 and RFC 8908) are supported.
 endef
+
+define Package/opennds/description
+  $(Package/opennds/default/description)
+  This variant uses mbedTLS.
+endef
+
+define Package/opennds-openssl/description
+  $(Package/opennds/default/description)
+  This variant uses OpenSSL (libcrypto), for images that already
+  carry OpenSSL.
+endef
+
+MAKE_FLAGS += CRYPTO_BACKEND=$(BUILD_VARIANT)
 
 define Package/opennds/install
 	$(INSTALL_DIR) $(1)/usr/bin
@@ -101,4 +135,9 @@ define Package/opennds/conffiles
 /etc/opennds/htdocs/images/splash.jpg
 endef
 
+Package/opennds-openssl/install = $(Package/opennds/install)
+Package/opennds-openssl/prerm = $(Package/opennds/prerm)
+Package/opennds-openssl/conffiles = $(Package/opennds/conffiles)
+
 $(eval $(call BuildPackage,opennds))
+$(eval $(call BuildPackage,opennds-openssl))

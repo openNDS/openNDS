@@ -26,16 +26,16 @@
 #define FASKEY_BYTES 32
 #define FASKEY_HEX_SIZE 65
 
-/* Where the key is kept, and the marker that it has been shown once */
-#ifndef FASKEY_CONFIG_FILE
-#define FASKEY_CONFIG_FILE "/etc/config/opennds"
-#endif
+/* The key is option faskey of the first opennds section of /etc/config/opennds.
+ * It is written with cfg_commit_option (libuci), as v11 wrote it with uci.
+ */
 
+/* The marker that the key has been shown once */
 #ifndef FASKEY_SHOWN_MARKER
 #define FASKEY_SHOWN_MARKER "/etc/opennds/faskey.shown"
 #endif
 
-/* The longest key faskey_store accepts */
+/* The longest key accepted */
 #define FASKEY_MAX_LEN 128
 
 /* Key derivation constants. Changing any of them changes every derived key. */
@@ -47,18 +47,8 @@
 /** @brief Generate a new key: 32 bytes from getrandom() as lowercase hex. Returns 0 or -1. */
 int faskey_generate(char out[FASKEY_HEX_SIZE]);
 
-/** @brief Is key acceptable for storing: 1 to FASKEY_MAX_LEN letters and digits? */
+/** @brief Is key acceptable for storing and for the CLI: 1 to FASKEY_MAX_LEN letters and digits? */
 int faskey_valid(const char *key);
-
-/** @brief Store key as option faskey of the opennds section in the UCI file at path
- *
- * The file is edited in place so that its comments are kept (uci commit
- * would drop them): the first faskey option of the first opennds section is
- * replaced and any later ones removed, or the option is added after the
- * section line. The new file is written next to the old one and renamed
- * over it. Returns 0, or -1 (errno set) on failure.
- */
-int faskey_store(const char *path, const char *key);
 
 /** @brief Write key and a newline to a new file, mode 0600. An existing file is not overwritten.
  *

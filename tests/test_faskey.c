@@ -20,10 +20,6 @@
 #include "test_common.h"
 #include "vectors/faskey_vectors.h"
 
-#ifndef DEFAULT_CONFIG
-#define DEFAULT_CONFIG "linux_openwrt/opennds/files/etc/config/opennds"
-#endif
-
 static char *read_all(const char *path)
 {
 	FILE *fp;
@@ -53,41 +49,6 @@ static char *read_all(const char *path)
 	return buf;
 }
 
-static void write_text(const char *path, const char *text)
-{
-	FILE *fp = fopen(path, "w");
-
-	if (fp == NULL) {
-		perror(path);
-		exit(2);
-	}
-
-	fputs(text, fp);
-	fclose(fp);
-}
-
-/* Count lines starting with prefix */
-static int count_prefix(const char *text, const char *prefix)
-{
-	const char *p = text;
-	size_t len = strlen(prefix);
-	int count = 0;
-
-	while (p != NULL && *p != '\0') {
-		if (strncmp(p, prefix, len) == 0) {
-			count++;
-		}
-
-		p = strchr(p, '\n');
-
-		if (p != NULL) {
-			p++;
-		}
-	}
-
-	return count;
-}
-
 static int is_lower_hex(const char *s, size_t len)
 {
 	size_t i;
@@ -105,40 +66,16 @@ static int is_lower_hex(const char *s, size_t len)
 	return 1;
 }
 
-static int store_gives(const char *path, const char *before, const char *key, const char *after)
-{
-	char *text;
-	int ok;
-
-	write_text(path, before);
-
-	if (faskey_store(path, key) != 0) {
-		return 0;
-	}
-
-	text = read_all(path);
-	ok = (text != NULL && strcmp(text, after) == 0);
-
-	if (!ok) {
-		printf("got:\n%s\nexpected:\n%s\n", text ? text : "(null)", after);
-	}
-
-	free(text);
-	return ok;
-}
-
 int main(void)
 {
 	char dir_template[] = "/tmp/opennds-test-faskey-XXXXXX";
 	char *dir;
-	char path[512];
 	char marker[512];
 	char out[FASKEY_HEX_SIZE];
 	char key1[FASKEY_HEX_SIZE];
 	char key2[FASKEY_HEX_SIZE];
 	char raw[256];
 	char what[160];
-	char *before;
 	char *after;
 	struct stat st;
 	int i;
@@ -195,71 +132,6 @@ int main(void)
 	raw[FASKEY_MAX_LEN + 1] = '\0';
 	check(!faskey_valid(raw), "an over-long key is not valid");
 
-	// Storing in the shipped default config keeps every comment
-	snprintf(path, sizeof(path), "%s/opennds", dir);
-	before = read_all(DEFAULT_CONFIG);
-
-	if (before == NULL) {
-		printf("cannot read %s\n", DEFAULT_CONFIG);
-		return 2;
-	}
-
-	write_text(path, before);
-	chmod(path, 0640);
-	check(faskey_store(path, key1) == 0, "store into the default config");
-	after = read_all(path);
-	snprintf(raw, sizeof(raw), "\toption faskey '%s'", key1);
-	check(after != NULL && strstr(after, raw) != NULL, "the default config has the new faskey line");
-	check(count_prefix(after, "\toption faskey") == 1, "the default config has one faskey option");
-	check(count_prefix(after, "#") == count_prefix(before, "#") && count_prefix(after, "\t#") == count_prefix(before, "\t#"),
-		"every comment line is kept");
-	check(strlen(after) == strlen(before) + strlen(raw) + 1, "only the faskey line is added");
-	check(stat(path, &st) == 0 && (st.st_mode & 07777) == 0640, "the file mode is kept");
-	free(after);
-
-	check(faskey_store(path, key2) == 0, "store a second key (rotate)");
-	after = read_all(path);
-	snprintf(raw, sizeof(raw), "\toption faskey '%s'", key2);
-	check(after != NULL && strstr(after, raw) != NULL && strstr(after, key1) == NULL, "rotate replaces the old key");
-	check(count_prefix(after, "\toption faskey") == 1, "still one faskey option after rotate");
-	check(strlen(after) == strlen(before) + strlen(raw) + 1, "rotate changes only the faskey line");
-	free(after);
-	free(before);
-
-	// Small configs
-	check(store_gives(path,
-		"config opennds 'setup'\n\toption enabled '1'\n",
-		"abc123",
-		"config opennds 'setup'\n\toption faskey 'abc123'\n\toption enabled '1'\n"),
-		"the key goes straight after the section line");
-	check(store_gives(path,
-		"# comment\nconfig opennds 'setup'\n\t#option faskey 'old'\n\toption faskey 'old1' # note\n\toption x 'y'\n\toption faskey \"old2\"\n",
-		"new1",
-		"# comment\nconfig opennds 'setup'\n\t#option faskey 'old'\n\toption faskey 'new1'\n\toption x 'y'\n"),
-		"the first faskey is replaced, later ones removed, comments kept");
-	check(store_gives(path,
-		"config other 'a'\n\toption faskey 'notours'\nconfig opennds\n\toption gatewayname 'x'",
-		"k2",
-		"config other 'a'\n\toption faskey 'notours'\nconfig opennds\n\toption faskey 'k2'\n\toption gatewayname 'x'"),
-		"only the opennds section is changed, and a last line without a newline is kept");
-	check(store_gives(path,
-		"config opennds",
-		"k3",
-		"config opennds\n\toption faskey 'k3'\n"),
-		"a section line with no newline gets one");
-	check(store_gives(path,
-		"config opennds 'a'\nconfig opennds 'b'\n\toption faskey 'b'\n",
-		"k4",
-		"config opennds 'a'\n\toption faskey 'k4'\nconfig opennds 'b'\n\toption faskey 'b'\n"),
-		"the first opennds section is used, as the daemon reads it");
-
-	write_text(path, "config other\n\toption x 'y'\n");
-	errno = 0;
-	check(faskey_store(path, "k5") == -1 && errno == ENOENT, "store fails without an opennds section");
-	errno = 0;
-	check(faskey_store(path, "bad'key") == -1 && errno == EINVAL, "store refuses an invalid key");
-	check(faskey_store("/nonexistent/opennds", "k6") == -1, "store fails for a missing file");
-
 	// Export
 	snprintf(raw, sizeof(raw), "%s/exported", dir);
 	check(faskey_export(raw, key1) == 0, "export to a new file");
@@ -280,7 +152,6 @@ int main(void)
 	check(faskey_mark_shown(marker) == 0, "a new key can be shown once");
 	unlink(marker);
 
-	unlink(path);
 	rmdir(dir);
 	return finish("faskey");
 }

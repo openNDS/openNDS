@@ -179,11 +179,11 @@ static int command_faskey(int argc, char **argv)
 			return 1;
 		}
 
-		rc = faskey_store(FASKEY_CONFIG_FILE, newkey);
+		rc = cfg_commit_option("opennds", "opennds", "faskey", newkey);
 		crypto_wipe(newkey, sizeof(newkey));
 
 		if (rc != 0) {
-			fprintf(stderr, "Unable to store the faskey in %s: %s\n", FASKEY_CONFIG_FILE, strerror(errno));
+			fprintf(stderr, "Unable to store the faskey in the opennds config\n");
 			return 1;
 		}
 
@@ -191,7 +191,7 @@ static int command_faskey(int argc, char **argv)
 			fprintf(stderr, "Warning: unable to remove %s: %s\n", FASKEY_SHOWN_MARKER, strerror(errno));
 		}
 
-		printf("A new faskey is stored in %s.\n", FASKEY_CONFIG_FILE);
+		printf("A new faskey is stored in the opennds config.\n");
 		printf("Restart opennds to use it, then give the new key to your FAS (opennds faskey show or export).\n");
 		return 0;
 	}
@@ -201,7 +201,7 @@ static int command_faskey(int argc, char **argv)
 		return 1;
 	}
 
-	rc = cfg_get_option(NULL, "opennds", "opennds", "faskey", key, sizeof(key));
+	rc = cfg_get_option("opennds", "opennds", "faskey", key, sizeof(key));
 
 	if (rc != 0) {
 		fprintf(stderr, "No faskey is set. Start opennds to generate one, or run: opennds faskey rotate\n");

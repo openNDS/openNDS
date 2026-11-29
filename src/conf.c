@@ -35,7 +35,6 @@
 #include <pthread.h>
 
 #include <string.h>
-#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 #include <ctype.h>
@@ -56,6 +55,7 @@
 #include "lib/log.h"
 #include "lib/crypto.h"
 #include "lib/faskey.h"
+#include "lib/cfg.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -524,10 +524,10 @@ config_init(int argc, char **argv)
 			free(config.fas_key);
 			config.fas_key = safe_strdup(newkey);
 
-			if (faskey_store(FASKEY_CONFIG_FILE, newkey) == 0) {
+			if (cfg_commit_option("opennds", "opennds", "faskey", newkey) == 0) {
 				debug(LOG_NOTICE, "faskey generated");
 			} else {
-				debug(LOG_ERR, "faskey generated but could not be saved to %s: %s", FASKEY_CONFIG_FILE, strerror(errno));
+				debug(LOG_ERR, "faskey generated but could not be saved to the opennds config");
 			}
 
 			crypto_wipe(newkey, sizeof(newkey));

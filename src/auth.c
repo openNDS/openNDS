@@ -173,13 +173,9 @@ client_auth(char *arg)
 		// Client is neither preauthenticated nor authenticated
 		// If Preemptive authentication is enabled we should try to auth by mac
 		debug(LOG_DEBUG, "Client is not in client list.");
-		// Build command to get client mac and ip
-		libcmd = safe_calloc(SMALL_BUF);
-		safe_snprintf(libcmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh clientaddress \"%s\"", arg2 );
-
+		// Get the client ip and mac from the neighbour table
 		msg = safe_calloc(64);
-		rc = execute_ret_url_encoded(msg, 64 - 1, libcmd);
-		free(libcmd);
+		rc = get_client_address(arg2, msg, 64);
 
 		if (rc == 0) {
 			debug(LOG_DEBUG, "Client ip/mac: %s", msg);
@@ -192,10 +188,8 @@ client_auth(char *arg)
 				debug(LOG_DEBUG, "Client ip [%s], mac [%s]", ipclient, macclient);
 
 				// check if client ip is on our subnet
-				safe_asprintf(&libcmd, "/usr/lib/opennds/libopennds.sh get_interface_by_ip \"%s\"", ipclient);
 				msg2 = safe_calloc(64);
-				rc = execute_ret_url_encoded(msg2, 64 - 1, libcmd);
-				free(libcmd);
+				rc = get_interface_by_ip(ipclient, msg2, 64);
 
 				if (rc == 0) {
 

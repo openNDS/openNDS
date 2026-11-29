@@ -77,6 +77,12 @@
 #include "http_microhttpd_utils.h"
 #include "lib/crypto.h"
 #include "lib/cfg.h"
+#include "lib/net.h"
+#include "lib/clientif.h"
+
+/* wait_for_interface: 30 tries, 2 seconds apart */
+#define IFACE_WAIT_TRIES 30
+#define IFACE_WAIT_SECONDS 2
 
 // Defined in main.c
 extern time_t started_time;
@@ -638,26 +644,89 @@ int get_list_from_config(char* msg, int msg_len, const char *list)
 	return 0;
 }
 
+/* The client's zone as the clientif string: from apmond if it runs here, otherwise
+ * the gatewayinterface (lib/clientif.c). get_client_interface.sh is no longer used.
+ */
 int get_client_interface(char* clientif, int clientif_len, const char *climac)
 {
-	char *clifcmd;
-	clifcmd = safe_calloc(SMALL_BUF);
-	safe_snprintf(clifcmd, SMALL_BUF, "/usr/lib/opennds/get_client_interface.sh %s", climac);
+	s_config *config = config_get_config();
 
-	if (execute_ret_url_encoded(clientif, clientif_len - 1, clifcmd) == 0) {
-		debug(LOG_DEBUG, "Client Mac Address: %s", climac);
-		debug(LOG_DEBUG, "Client Connection(s) [localif] [remotemeshnodemac] [localmeshif]: %s", clientif);
-	} else {
-		debug(LOG_INFO, "Failed to get client connections for [%s] - retrying", climac);
-		sleep(1);
-
-		if (execute_ret_url_encoded(clientif, clientif_len - 1, clifcmd) == 0) {
-			debug(LOG_DEBUG, "Client Connection(s) [localif] [remotemeshnodemac] [localmeshif]: %s", clientif);
-		} else {
-			debug(LOG_INFO, "Failed to get client connections for [%s] - giving up", climac);
-		}
+	if (clientif_len <= 0) {
+		return -1;
 	}
-	free (clifcmd);
+
+	clientif_get(config->gw_interface, climac, clientif, (size_t)clientif_len);
+	debug(LOG_DEBUG, "Client Mac Address: %s", climac);
+	debug(LOG_DEBUG, "Client Connection(s) [localif] [nodemac] [nodeif]: %s", clientif);
+	return 0;
+}
+
+/* As libopennds.sh clientaddress: "<ip> <mac>" of a client in the IPv4
+ * neighbour table, found by its ip or mac, or "-" if it is not there or
+ * does not answer (INCOMPLETE, PROBE or FAILED). Returns 0, or -1 if out is too small.
+ */
+int get_client_address(const char *key, char *out, size_t out_size)
+{
+	char ip[NET_ADDR_SIZE];
+	char mac[NET_MAC_SIZE];
+	int state;
+	int len;
+
+	state = net_neigh_find(key, ip, sizeof(ip), mac, sizeof(mac));
+
+	if (state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) {
+		len = snprintf(out, out_size, "-");
+	} else if (mac[0] == '\0') {
+		len = snprintf(out, out_size, "-");
+	} else {
+		len = snprintf(out, out_size, "%s %s", ip, mac);
+	}
+
+	if (len < 0 || (size_t)len >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+/* As libopennds.sh get_interface_by_ip: the interface a packet to ip goes out of.
+ * ifname is empty if there is no route. Returns 0.
+ */
+int get_interface_by_ip(const char *ip, char *ifname, size_t ifname_size)
+{
+	if (net_route_dev(ip, ifname, ifname_size) != 0) {
+		debug(LOG_DEBUG, "No route to [%s]", ip);
+	}
+
+	return 0;
+}
+
+/* As libopennds.sh dhcpcheck: was ip (or a mac) given a DHCP lease?
+ * Uses option dhcp_leases_file if set, otherwise the usual dnsmasq lease files.
+ * Returns 0 if it was, 1 if not.
+ */
+int dhcp_lease_check(const char *key)
+{
+	char files[256];
+	char mac[NET_ADDR_SIZE];
+	int rc;
+
+	if (cfg_get_option("opennds", "opennds", "dhcp_leases_file", files, sizeof(files)) != 0 || files[0] == '\0') {
+		snprintf(files, sizeof(files), "%s", NET_LEASE_FILES);
+	}
+
+	rc = net_lease_lookup(files, key, mac, sizeof(mac));
+
+	if (rc == 2) {
+		debug(LOG_WARNING, "Cannot find dhcp database.");
+		return 1;
+	}
+
+	if (rc != 0) {
+		return 1;
+	}
+
+	debug(LOG_DEBUG, "DHCP lease for [%s] is [%s]", key, mac);
 	return 0;
 }
 
@@ -775,41 +844,56 @@ int execute_ret_url_encoded(char* msg, int msg_len, const char *cmd)
 }
 
 
+/* As libopennds.sh gatewayip: wait for the interface to come up, then return
+ * its address, or "error". A wireless interface, and IPv4 address aliasing,
+ * are refused. With ip6, the first global IPv6 address is returned.
+ */
 char *
 get_iface_ip(const char ifname[], int ip6)
 {
-	char addrbuf[STATUS_BUF] = {0};
-	char *cmd;
-	char *iptype;
-
-	iptype = safe_calloc(STATUS_BUF);
-
-	if (ip6) {
-		snprintf(iptype, STATUS_BUF, "inet6");
-	} else {
-		snprintf(iptype, STATUS_BUF, "inet");
- 	}
-
-	cmd = safe_calloc(STATUS_BUF);
-
-	snprintf(cmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh gatewayip \"%s\" \"%s\"",
-		ifname,
-		iptype
-	);
-
-	free(iptype);
+	char addr[NET_ADDR_SIZE];
+	int up = 0;
+	int count;
+	int i;
 
 	debug(LOG_NOTICE, "Attempting to Bind to interface: %s", ifname);
 
-	memset(addrbuf, 0, STATUS_BUF);
+	for (i = 1; i <= IFACE_WAIT_TRIES; i++) {
+		if (net_iface_is_up(ifname) == 1) {
+			up = 1;
+			break;
+		}
 
-	if (execute_ret(addrbuf, STATUS_BUF, cmd) == 0) {
-		free(cmd);
-		return safe_strdup(addrbuf);
-	} else {
-		free(cmd);
+		debug(LOG_WARNING, "Iteration [ %d ], Interface [ %s ] is not up yet - waiting.....", i, ifname);
+		sleep(IFACE_WAIT_SECONDS);
+	}
+
+	if (!up) {
+		debug(LOG_WARNING, "Iteration [ %d ], Interface [ %s ] is not up - giving up for now.", IFACE_WAIT_TRIES, ifname);
 		return "error";
 	}
+
+	if (net_iface_is_wireless(ifname)) {
+		debug(LOG_ERR, "Interface [ %s ] - Use of a wireless interface as gatewayinterface is forbidden. Configure a BRIDGE instead.", ifname);
+		return "error";
+	}
+
+	if (ip6) {
+		count = net_iface_addrs(ifname, AF_INET6, addr, sizeof(addr));
+	} else {
+		count = net_iface_addrs(ifname, AF_INET, addr, sizeof(addr));
+	}
+
+	if (count > 1 && !ip6) {
+		debug(LOG_ERR, "Interface [ %s ] - IP address aliasing is forbidden. Configure a VLAN instead.", ifname);
+		return "error";
+	}
+
+	if (count < 1) {
+		return "error";
+	}
+
+	return safe_strdup(addr);
 }
 
 /* Returns 1 if /sys/class/net/<ifname><suffix> exists, otherwise 0 */
@@ -956,34 +1040,57 @@ void get_gateway_candidates(char *buf, size_t buf_len)
 	freeifaddrs(ifaddr);
 }
 
+/* The MAC of the interface without colons, as libopennds.sh gatewaymac gave
+ * it (check_gw_mac removed them). Logs a warning if it changed. Returns "" if
+ * the interface has no MAC.
+ */
 char *
 get_iface_mac(const char ifname[])
 {
-	char addrbuf[STATUS_BUF] = {0};
-	char *cmd;
-	const char *current_mac;
+	char mac[NET_MAC_SIZE];
+	char plain[NET_MAC_SIZE];
 	s_config *config;
 
 	config = config_get_config();
 
 	debug(LOG_DEBUG, "Attempting to get mac of interface: %s", ifname);
 
-	/* Keep the placeholder local. Publishing it into config is leaked by the caller. */
-	current_mac = config->gw_mac ? config->gw_mac : "00:00:00:00:00:00";
+	if (net_iface_mac(ifname, mac, sizeof(mac)) != 0) {
+		debug(LOG_WARNING, "Unable to get the mac address of [%s]", ifname);
+		return safe_strdup("");
+	}
 
-	cmd = safe_calloc(STATUS_BUF);
+	mac_without_colons(mac, plain, sizeof(plain));
 
-	snprintf(cmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh \"gatewaymac\" \"%s\" \"%s\"",
-		ifname,
-		current_mac
-	);
+	if (config->gw_mac != NULL
+			&& config->gw_mac[0] != '\0'
+			&& strcmp(config->gw_mac, "00:00:00:00:00:00") != 0
+			&& strcmp(config->gw_mac, plain) != 0) {
+		debug(LOG_WARNING, "Warning, gateway mac changed from [%s] to [%s]", config->gw_mac, plain);
+	}
 
+	return safe_strdup(plain);
+}
 
-	memset(addrbuf, 0, STATUS_BUF);
+/* aa:bb:cc:dd:ee:ff becomes aabbccddeeff */
+void mac_without_colons(const char *mac, char *out, size_t out_size)
+{
+	size_t used = 0;
 
-	execute_ret(addrbuf, STATUS_BUF, cmd);
-	free(cmd);
-	return safe_strdup(addrbuf);
+	if (out_size == 0) {
+		return;
+	}
+
+	while (*mac != '\0' && used + 1 < out_size) {
+		if (*mac != ':') {
+			out[used] = *mac;
+			used++;
+		}
+
+		mac++;
+	}
+
+	out[used] = '\0';
 }
 
 char *

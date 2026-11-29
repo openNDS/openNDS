@@ -512,7 +512,7 @@ config_init(int argc, char **argv)
 
 	config.gw_mac = get_iface_mac(config.gw_interface);
 
-	if (strcmp(config.gw_mac, "00:00:00:00:00:00") == 0 || config.gw_mac == NULL) {
+	if (config.gw_mac == NULL || config.gw_mac[0] == '\0' || strcmp(config.gw_mac, "00:00:00:00:00:00") == 0) {
 		debug(LOG_ERR, "Could not get MAC address information of %s, exiting...", config.gw_interface);
 		exit(1);
 	}

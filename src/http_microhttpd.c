@@ -423,7 +423,6 @@ enum MHD_Result libmicrohttpd_cb(
 	const char *mhdstatus = "/mhdstatus";
 	int rc = 0;
 	char *msg;
-	char *testcmd;
 	s_config *config;
 
 	config = config_get_config();
@@ -463,11 +462,8 @@ enum MHD_Result libmicrohttpd_cb(
 
 
 	// check if client ip is on our subnet
-	testcmd = safe_calloc(SMALL_BUF);
-	safe_snprintf(testcmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_interface_by_ip \"%s\"", ip);
 	msg = safe_calloc(SMALL_BUF);
-	rc = execute_ret_url_encoded(msg, SMALL_BUF, testcmd);
-	free(testcmd);
+	rc = get_interface_by_ip(ip, msg, SMALL_BUF);
 
 	if (rc == 0) {
 		debug(LOG_DEBUG, "Interface used to route ip [%s] is [%s]", ip, msg);

@@ -58,6 +58,7 @@
 #include "http_microhttpd_utils.h"
 #include "safe.h"
 #include "debug.h"
+#include "lib/net.h"
 #include "lib/crypto.h"
 #include "lib/codec.h"
 #include "conf.h"
@@ -596,16 +597,13 @@ setup_from_config(void)
 
 	// Encode gatewayname
 	char idbuf[STATUS_BUF] = {0};
-	char cmd[STATUS_BUF] = {0};
 	char gatewayid[SMALL_BUF] = {0};
 
 	if (config->enable_serial_number_suffix == 1) {
 
-		snprintf(cmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh gatewayid \"%s\"",
-			config->gw_interface
-		);
-
-		if (execute_ret(idbuf, STATUS_BUF, cmd) == 0) {
+		// The gatewayid is the gateway interface mac without colons
+		if (net_iface_mac(config->gw_interface, gatewayid, sizeof(gatewayid)) == 0) {
+			mac_without_colons(gatewayid, idbuf, sizeof(idbuf));
 			snprintf(gatewayid, SMALL_BUF, "%s Node:%s ",
 				config->gw_name,
 				idbuf

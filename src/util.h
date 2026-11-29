@@ -113,6 +113,10 @@ int write_client_info(char* msg, int msg_len, const char *mode, const char *cid,
  * local mesh interface (null if mesh not present)
  */
 int get_client_interface(char* clientif, int clientif_len, const char *climac);
+int get_client_address(const char *key, char *out, size_t out_size);
+int get_interface_by_ip(const char *ip, char *ifname, size_t ifname_size);
+int dhcp_lease_check(const char *key);
+void mac_without_colons(const char *mac, char *out, size_t out_size);
 
 /*
  * @brief Mallocs and returns opennds uptime string

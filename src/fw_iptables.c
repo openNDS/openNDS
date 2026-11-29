@@ -53,6 +53,7 @@
 #include "fw_iptables.h"
 #include "debug.h"
 #include "util.h"
+#include "lib/net.h"
 
 static int _iptables_init_marks(void);
 static int spawn_argv(char *const argv[]);
@@ -295,7 +296,6 @@ iptables_fw_init(void)
 	int rc = 0;
 	char *dnscmd;
 	char *fqdnip;
-	char *fqdncmd;
 
 	debug(LOG_NOTICE, "Initializing firewall rules");
 
@@ -401,12 +401,15 @@ iptables_fw_init(void)
 		if (config->fas_port != 0) {
 			if (strcmp(config->fas_remotefqdn, "disabled") != 0) {
 
-				fqdncmd = safe_calloc(SMALL_BUF);
-				safe_snprintf(fqdncmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh resolve_fqdn \"%s\"", fas_remotefqdn);
+				// As libopennds.sh resolve_fqdn: IPv4, since this rule is "ip daddr"; the gateway address if it does not resolve
 				fqdnip = safe_calloc(SMALL_BUF);
-				rc = execute_ret_url_encoded(fqdnip, SMALL_BUF, fqdncmd);
+
+				if (net_resolve(fas_remotefqdn, AF_INET, fqdnip, SMALL_BUF) != 0) {
+					debug(LOG_WARNING, "Unable to resolve fasremotefqdn [%s], using the gateway address", fas_remotefqdn);
+					snprintf(fqdnip, SMALL_BUF, "%s", config->gw_ip);
+				}
+
 				rc |= nftables_do_command("add rule inet nds_nat %s ip daddr %s tcp dport %d counter accept", CHAIN_OUTGOING, fqdnip, fas_port);
-				free(fqdncmd);
 				// do not free(fqdnip) just yet, we will need it again shortly
 			} else {
 

@@ -210,16 +210,9 @@ _client_list_append(const char mac[], const char ip[])
 static int
 client_dhcp_allocated(const char *ip)
 {
-	int rc = -1;
-	char *libcmd;
-	char *msg;
+	int rc;
 
-	libcmd = safe_calloc(SMALL_BUF);
-	safe_snprintf(libcmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh dhcpcheck \"%s\"", ip);
-	msg = safe_calloc(SMALL_BUF);
-	rc = execute_ret_url_encoded(msg, SMALL_BUF, libcmd);
-	free(libcmd);
-	free(msg);
+	rc = dhcp_lease_check(ip);
 
 	if (rc > 0) {
 		debug(LOG_NOTICE, "IP not allocated by dhcp [%s]", ip);

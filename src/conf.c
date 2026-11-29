@@ -52,6 +52,7 @@
 #include "fw_iptables.h"
 #include "commandline.h"
 #include "main.h"
+#include "lib/log.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -282,6 +283,8 @@ config_init(int argc, char **argv)
 	char *msg;
 	FILE *fd;
 	char *lockfile;
+	char tmpfs[128];
+	int setlevel;
 
 	// Check if nodogsplash is installed. If it is, issue a warning and exit
 	libcmd = safe_calloc(STATUS_BUF);
@@ -375,19 +378,15 @@ config_init(int argc, char **argv)
 		config.debuglevel = DEBUGLEVEL_MAX;
 	}
 
-	libcmd = safe_calloc(STATUS_BUF);
-	msg = safe_calloc(STATUS_BUF);
+	// The tmpfs mountpoint is not known yet (it is set below), so look it up here
+	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
+	setlevel = log_set_debuglevel(tmpfs, (int)config.debuglevel);
 
-	safe_snprintf(libcmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh \"debuglevel\" \"%u\"", config.debuglevel);
-
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, libcmd) == 0) {
-		debug(LOG_DEBUG, "debuglevel [%u] signaled to externals - [%s] acknowledged", config.debuglevel, msg);
+	if (setlevel >= 0) {
+		debug(LOG_DEBUG, "debuglevel [%u] signaled to externals - [%d] acknowledged", config.debuglevel, setlevel);
 	} else {
 		debug(LOG_ERR, "debuglevel [%u] signaled to externals - unable to set", config.debuglevel);
 	}
-
-	free(libcmd);
-	free(msg);
 	//
 
 	sscanf(set_option_str("sessiontimeout", DEFAULT_SESSIONTIMEOUT, debug_level), "%u", &config.sessiontimeout);
@@ -534,21 +533,13 @@ config_init(int argc, char **argv)
 	}
 
 	// Clean up any old database files and set some needed parameters
-	libcmd = safe_calloc(STATUS_BUF);
-	msg = safe_calloc(STATUS_BUF);
+	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
 
-	safe_snprintf(libcmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh clean");
-
-	execute_ret_url_encoded(msg, STATUS_BUF, libcmd);
-	free(libcmd);
-
-	if (strlen(msg) == 0) {
-		config.tmpfsmountpoint = safe_strdup("/tmp");
-	} else {
-		config.tmpfsmountpoint = safe_strdup(msg);
+	if (log_clean(tmpfs) != 0) {
+		debug(LOG_ERR, "Unable to remove old data from %s", tmpfs);
 	}
 
-	free(msg);
+	config.tmpfsmountpoint = safe_strdup(tmpfs);
 	lockfile = safe_calloc(STATUS_BUF);
 	safe_snprintf(lockfile, STATUS_BUF, "%s/ndsctl.lock", config.tmpfsmountpoint);
 
@@ -1056,8 +1047,7 @@ void parse_fas_custom_files_list(const char ptr[])
  */
 int set_debuglevel(const char opt[])
 {
-	char *libcmd;
-	char *msg;
+	int setlevel;
 
 	if (opt == NULL || strlen(opt) == 0) {
 		return 1;
@@ -1068,21 +1058,16 @@ int set_debuglevel(const char opt[])
 
 
 	if (level >= (int) DEBUGLEVEL_MIN && level <= (int) DEBUGLEVEL_MAX) {
-		msg = safe_calloc(STATUS_BUF);
-
 		sscanf(opt, "%u", &config.debuglevel);
 
-		libcmd = safe_calloc(STATUS_BUF);
-		safe_snprintf(libcmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh \"debuglevel\" \"%s\"", opt);
+		setlevel = log_set_debuglevel(config.tmpfsmountpoint, level);
 
-		if (execute_ret_url_encoded(msg, STATUS_BUF - 1, libcmd) == 0) {
-			debug(LOG_DEBUG, "debuglevel [%d] signaled to externals - [%s] acknowledged", level, msg);
+		if (setlevel >= 0) {
+			debug(LOG_DEBUG, "debuglevel [%d] signaled to externals - [%d] acknowledged", level, setlevel);
 		} else {
 			debug(LOG_ERR, "debuglevel [%d] signaled to externals - unable to set", level);
 		}
 
-		free(libcmd);
-		free(msg);
 		return 0;
 	} else {
 		return 1;

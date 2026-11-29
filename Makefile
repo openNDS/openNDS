@@ -33,7 +33,7 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 	src/ndsctl_thread.o src/safe.o src/util.o
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
-NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/crypto.o $(CRYPTO_OBJ)
+NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -59,12 +59,15 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 # tests/run-sdk-tests.sh runs them for both backends with an OpenWrt x86_64 SDK.
 # TEST_RUN is put in front of each test, eg the musl loader for SDK binaries.
 TEST_RUN?=
-TESTS=tests/test_spawn tests/test_codec tests/test_crypto
+TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto
 
 tests/test_spawn: tests/test_spawn.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
 tests/test_codec: tests/test_codec.c src/lib/codec.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
+
+tests/test_log: tests/test_log.c src/lib/log.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
 tests/test_crypto: tests/test_crypto.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)

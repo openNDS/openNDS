@@ -1,0 +1,401 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file log.c
+    @brief tmpfs and log locations, the debug level for externals, and syslog for scripts
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+*/
+
+#define _GNU_SOURCE
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <ftw.h>
+#include <unistd.h>
+#include <syslog.h>
+#include <sys/stat.h>
+
+#include "lib/log.h"
+
+/* The directories libopennds.sh configure_log_location checks, in order */
+static const char *const tmpfs_candidates[] = {
+	"/tmp",
+	"/run",
+	"/var",
+	NULL
+};
+
+/* The directories libopennds.sh clean removes */
+static const char *const clean_dirs[] = {
+	"ndsremote",
+	"ndsdata",
+	"ndscids",
+	NULL
+};
+
+#define DAEMON_PATH "/usr/bin/opennds"
+
+static int copy_string(const char *src, char *out, size_t out_size)
+{
+	size_t len = strlen(src);
+
+	if (len + 1 > out_size) {
+		if (out_size > 0) {
+			out[0] = '\0';
+		}
+
+		return -1;
+	}
+
+	memcpy(out, src, len + 1);
+	return 0;
+}
+
+/* Is dir mounted from a source called "tmpfs"? The shell used
+ * df | awk '$1=="tmpfs" && $6==dir', which is the same test.
+ */
+static int is_tmpfs_mount(const char *mounts, const char *dir)
+{
+	FILE *fp;
+	char line[1024];
+	char source[256];
+	char target[512];
+	int found = 0;
+
+	fp = fopen(mounts, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		if (sscanf(line, "%255s %511s", source, target) != 2) {
+			continue;
+		}
+
+		if (strcmp(source, "tmpfs") == 0 && strcmp(target, dir) == 0) {
+			found = 1;
+			break;
+		}
+	}
+
+	fclose(fp);
+	return found;
+}
+
+int log_tmpfs_mountpoint(const char *mounts, char *out, size_t out_size)
+{
+	int i;
+
+	for (i = 0; tmpfs_candidates[i] != NULL; i++) {
+		if (is_tmpfs_mount(mounts, tmpfs_candidates[i])) {
+			return copy_string(tmpfs_candidates[i], out, out_size);
+		}
+	}
+
+	return copy_string("/tmp", out, out_size);
+}
+
+int log_logdir(const char *tmpfs, const char *log_mountpoint, char *out, size_t out_size)
+{
+	const char *base = tmpfs;
+	int n;
+
+	if (log_mountpoint != NULL && log_mountpoint[0] != '\0') {
+		base = log_mountpoint;
+	}
+
+	n = snprintf(out, out_size, "%s/ndslog/", base);
+
+	if (n < 0 || (size_t)n >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+static int remove_entry(const char *path, const struct stat *sb, int typeflag, struct FTW *ftwbuf)
+{
+	(void)sb;
+	(void)ftwbuf;
+
+	if (typeflag == FTW_DP) {
+		return rmdir(path);
+	}
+
+	return unlink(path);
+}
+
+int log_clean(const char *tmpfs)
+{
+	char path[512];
+	struct stat st;
+	int i;
+	int n;
+	int rc = 0;
+
+	for (i = 0; clean_dirs[i] != NULL; i++) {
+		n = snprintf(path, sizeof(path), "%s/%s", tmpfs, clean_dirs[i]);
+
+		if (n < 0 || (size_t)n >= sizeof(path)) {
+			rc = -1;
+			continue;
+		}
+
+		// Like [ -d ], this follows a symlink, but nftw then removes only the link
+		if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) {
+			continue;
+		}
+
+		if (nftw(path, remove_entry, 16, FTW_DEPTH | FTW_PHYS) != 0) {
+			rc = -1;
+		}
+	}
+
+	return rc;
+}
+
+static int debuglevel_path(const char *tmpfs, char *out, size_t out_size)
+{
+	int n = snprintf(out, out_size, "%s/%s", tmpfs, LOG_DEBUGLEVEL_FILE);
+
+	if (n < 0 || (size_t)n >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int log_get_debuglevel(const char *tmpfs)
+{
+	char path[512];
+	char buf[32];
+	FILE *fp;
+	char *end;
+	long level;
+
+	if (debuglevel_path(tmpfs, path, sizeof(path)) != 0) {
+		return 0;
+	}
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	if (fgets(buf, sizeof(buf), fp) == NULL) {
+		fclose(fp);
+		return 0;
+	}
+
+	fclose(fp);
+
+	errno = 0;
+	level = strtol(buf, &end, 10);
+
+	if (errno != 0 || end == buf || level < 0 || level > 1000) {
+		return 0;
+	}
+
+	return (int)level;
+}
+
+int log_set_debuglevel(const char *tmpfs, int level)
+{
+	char path[512];
+	FILE *fp;
+
+	if (level < 0) {
+		return -1;
+	}
+
+	if (debuglevel_path(tmpfs, path, sizeof(path)) != 0) {
+		return -1;
+	}
+
+	fp = fopen(path, "w");
+
+	if (fp == NULL) {
+		return -1;
+	}
+
+	fprintf(fp, "%d", level);
+
+	if (fclose(fp) != 0) {
+		return -1;
+	}
+
+	return log_get_debuglevel(tmpfs);
+}
+
+int log_type_level(const char *type)
+{
+	if (type == NULL) {
+		return -1;
+	}
+
+	if (strcmp(type, "emerg") == 0 || strcmp(type, "err") == 0) {
+		return 0;
+	}
+
+	if (strcmp(type, "notice") == 0 || strcmp(type, "warn") == 0) {
+		return 1;
+	}
+
+	if (strcmp(type, "info") == 0) {
+		return 2;
+	}
+
+	if (strcmp(type, "debug") == 0) {
+		return 3;
+	}
+
+	return -1;
+}
+
+static int type_priority(const char *type)
+{
+	if (strcmp(type, "emerg") == 0) {
+		return LOG_EMERG;
+	}
+
+	if (strcmp(type, "err") == 0) {
+		return LOG_ERR;
+	}
+
+	if (strcmp(type, "warn") == 0) {
+		return LOG_WARNING;
+	}
+
+	if (strcmp(type, "info") == 0) {
+		return LOG_INFO;
+	}
+
+	if (strcmp(type, "debug") == 0) {
+		return LOG_DEBUG;
+	}
+
+	return LOG_NOTICE;
+}
+
+/* Is /proc/<pid>/cmdline the daemon: argv[0] is DAEMON_PATH and argv[1], if any, is an option? */
+static int is_daemon(const char *proc, const char *pid)
+{
+	char path[512];
+	char cmdline[512];
+	FILE *fp;
+	size_t len;
+	size_t arg0_len;
+	int n;
+
+	n = snprintf(path, sizeof(path), "%s/%s/cmdline", proc, pid);
+
+	if (n < 0 || (size_t)n >= sizeof(path)) {
+		return 0;
+	}
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	len = fread(cmdline, 1, sizeof(cmdline) - 1, fp);
+	fclose(fp);
+	cmdline[len] = '\0';
+
+	if (strcmp(cmdline, DAEMON_PATH) != 0) {
+		return 0;
+	}
+
+	arg0_len = strlen(cmdline);
+
+	// No arguments: the daemon with its defaults
+	if (arg0_len + 1 >= len) {
+		return 1;
+	}
+
+	if (cmdline[arg0_len + 1] == '-') {
+		return 1;
+	}
+
+	return 0;
+}
+
+int log_daemon_pid(const char *proc)
+{
+	DIR *dir;
+	struct dirent *entry;
+	long pid;
+	long found = 0;
+	char *end;
+
+	dir = opendir(proc);
+
+	if (dir == NULL) {
+		return 0;
+	}
+
+	while ((entry = readdir(dir)) != NULL) {
+		if (!isdigit((unsigned char)entry->d_name[0])) {
+			continue;
+		}
+
+		pid = strtol(entry->d_name, &end, 10);
+
+		if (*end != '\0' || pid <= 0 || pid == (long)getpid()) {
+			continue;
+		}
+
+		if (!is_daemon(proc, entry->d_name)) {
+			continue;
+		}
+
+		// Take the lowest pid if there is more than one
+		if (found == 0 || pid < found) {
+			found = pid;
+		}
+	}
+
+	closedir(dir);
+	return (int)found;
+}
+
+int log_syslog(const char *tmpfs, const char *msg, const char *type)
+{
+	char tag[32];
+	int level;
+	int pid;
+
+	if (msg == NULL || msg[0] == '\0') {
+		return -1;
+	}
+
+	level = log_type_level(type);
+
+	if (level < 0) {
+		level = 1;
+		type = "notice";
+	}
+
+	if (log_get_debuglevel(tmpfs) < level) {
+		return 0;
+	}
+
+	pid = log_daemon_pid("/proc");
+
+	if (pid > 0) {
+		snprintf(tag, sizeof(tag), "opennds[%d]", pid);
+	} else {
+		snprintf(tag, sizeof(tag), "opennds[]");
+	}
+
+	openlog(tag, 0, LOG_DAEMON);
+	syslog(type_priority(type), "libopennds - [%s]", msg);
+	closelog();
+	return 1;
+}

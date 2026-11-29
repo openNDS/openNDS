@@ -37,7 +37,7 @@ static int hex_value(char c)
 }
 
 /* Decode lowercase hex into out. Returns the number of bytes, or -1. */
-static int unhex(const char *hex, unsigned char *out, size_t out_size)
+__attribute__((unused)) static int unhex(const char *hex, unsigned char *out, size_t out_size)
 {
 	size_t len = strlen(hex);
 	size_t i;

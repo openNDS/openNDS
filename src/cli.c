@@ -49,8 +49,9 @@
 #include "common.h"
 #include "lib/spawn.h"
 #include "lib/codec.h"
+#include "lib/log.h"
 
-/* The legacy library, until phase 2 reads these through libuci.
+/* The legacy library, until phase 2 reads the socket name through libuci.
  * Can be overridden at build time for host tests.
  */
 #ifndef CLI_LIBRARY
@@ -450,7 +451,7 @@ int cli_main(const char *progname, int argc, char **argv)
 	}
 
 	// Get the tempfs mountpoint
-	if (library_query("tmpfs", NULL, mountpoint, sizeof(mountpoint)) != 0) {
+	if (log_tmpfs_mountpoint("/proc/mounts", mountpoint, sizeof(mountpoint)) != 0) {
 		printf("Unable to get mountpoint - Terminating");
 		return 1;
 	}

@@ -212,7 +212,7 @@ linked into the single `opennds` binary.
 | src/lib/cfg.c | libuci: options and lists, and edits to the dhcp and firewall packages. These edits are saved to the /tmp delta and not committed, keeping the current revert-on-reboot behaviour |
 | src/lib/log.c | syslog, debug level, tmpfs and log locations, ndslog, binauthlog and authlog writing |
 | src/lib/codec.c | URL and HTML-entity encode/decode (legacy-exact and RFC 3986), base64 |
-| src/lib/crypto.c | SHA-256, HMAC-SHA256, random keys, PBKDF2 and HKDF. Two builds: mbedtls (default) and openssl, as apmond does |
+| src/lib/crypto.h, crypto_mbedtls.c, crypto_openssl.c | SHA-256, HMAC-SHA256, random keys, PBKDF2 and HKDF. One backend file is compiled in (CRYPTO_BACKEND): mbedtls (default) or openssl, as apmond does |
 | src/lib/faskey.c | The FAS key: generate, store in UCI, show once, export to a file, rotate, and derive the per-gateway FAS key (decision 2) |
 | src/lib/net.c | rtnetlink queries for IPv4 and IPv6: neighbours, route get, default routes, interface address, MAC and up state. Lease lookup and getaddrinfo |
 | src/lib/clientif.c | A client's zone: from apmond when installed, otherwise the gatewayinterface |
@@ -300,6 +300,33 @@ IPv6 together.
     legacy helper in its place. Add the ndscfg shim and the ndsctl
     wrapper, make the documentation changes below, and test migration
     from v11.
+
+## Status
+
+- **Phase 0 (groundwork): done** (Nov 29 2026, not yet router-tested).
+  - src/lib is built as libnds.a and linked into opennds and ndsctl.
+    Library headers are included as `lib/name.h` with only `-Isrc`, so
+    src/lib/spawn.h cannot hide the system `<spawn.h>`.
+  - src/lib/spawn.c: spawn_run, spawn_capture and spawn_pipe (stdin, for
+    `nft -f -`), argv only through posix_spawnp, with timeouts and exit
+    status. Host tests: `make test`.
+  - src/lib/crypto.h with crypto_mbedtls.c and crypto_openssl.c, following
+    apmond's one-file-per-backend layout rather than a single crypto.c.
+    Phase 0 only has crypto_backend() and crypto_init(). SHA-256, HMAC
+    and random keys are phase 1.
+  - opennds links libuci, libubox, libubus, libblobmsg-json, libuclient
+    and libmbedcrypto or libcrypto. The OpenWrt package has the opennds
+    (mbedTLS, default) and opennds-openssl variants; opennds-openssl
+    provides opennds, so apk installs only one.
+  - src/cli.c holds the client side of the ndsctl socket protocol, moved
+    from ndsctl.c. `opennds <command>` (status, json, stop, auth, deauth,
+    trust, untrust, debuglevel, b64encode, b64decode, help, version) and
+    `ndsctl <command>` run the same code with the same replies and exit
+    codes. A first argument that is not an option is a command and never
+    starts the daemon. ndsctl is `cli_main("ndsctl", ...)` until the
+    phase 10 wrapper. The CLI asks libopennds.sh for the tmpfs and socket
+    name through spawn_capture instead of popen.
+  - The daemon itself is unchanged.
 
 ## Interface kept for legacy themespecs and FAS
 

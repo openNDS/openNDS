@@ -402,6 +402,37 @@ IPv6 together.
   - libopennds.sh keeps its get_option_from_config and
     get_list_from_config subcommands for scripts until phase 10.
 
+- **Phase 3 (read-only network queries): done** (Nov 29 2026, not yet
+  router-tested).
+  - src/lib/net.c, through rtnetlink, sysfs, ioctl, getifaddrs and
+    getaddrinfo, for IPv4 and IPv6: interface mac, up, NOARP, wireless
+    and addresses; neighbours; route get; default routes (multipath and
+    IPv6 source-specific too); DHCP leases; name lookup; and the
+    upstream status that gatewayroute printed.
+  - The daemon no longer runs libopennds.sh for gatewayip, gatewaymac,
+    gatewayid, clientaddress, get_interface_by_ip, dhcpcheck,
+    resolve_fqdn or the status half of gatewayroute. The replies are
+    the same strings (the gateway mac still has no colons). iw is no
+    longer used: a wireless gatewayinterface is seen in sysfs.
+  - The upstream status covers IPv6 default routes, after the IPv4
+    ones, and reads PPPoE (no gateway, NOARP) and multipath default
+    routes correctly. ping is still run (argv only) when the neighbour
+    table does not tell.
+  - The flowtables stay in libopennds.sh until phase 9, as the
+    update_flowtables function behind the new gatewayroute_flowtables
+    subcommand, which gets the status from the daemon.
+  - src/lib/clientif.c: the client zone (clientif) comes from apmond's
+    ubus `clients` call when apmond runs on this node, otherwise it is
+    the gatewayinterface. get_client_interface.sh is removed; `opennds
+    clientif <mac>` replaces it for libopennds.sh, binauth_log.sh and
+    `ndscfg get_client_interface`. Option fast_client_scan has no
+    effect any more (documentation in phase 10).
+  - Still IPv4 only on purpose, until the firewall handles IPv6 clients
+    (phase 9): a client looked up by mac (pre-emptive auth) comes from
+    the IPv4 neighbour table, and fasremotefqdn resolves to IPv4.
+  - Tests: tests/test_net runs in new network and mount namespaces with
+    a test network (`TEST_NET=1`, on in tests/run-sdk-tests.sh).
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name

@@ -375,6 +375,33 @@ IPv6 together.
     clean, debuglevel, syslog, generate_key, set_key) still work for
     scripts until phase 10.
 
+- **Phase 2 (config): done** (Nov 29 2026, not yet router-tested).
+  - src/lib/cfg.c: cfg_legacy_option and cfg_legacy_list give what the
+    libopennds.sh get_option_from_config and get_list_from_config
+    subcommands give (urlencoded, lists space or newline separated),
+    through libuci with pending changes read as `uci export` reads them.
+    The test vectors come from the v11 shell functions run under busybox
+    ash with the OpenWrt uci CLI.
+  - The daemon reads every option and list through them, including the
+    walled garden and block list reads, so it no longer starts a shell
+    per option. An unset option or an unreadable config gives the
+    default, as before; the read error is logged.
+  - ndsctl reads ndsctlsocket through libuci and links libuci and
+    libubox. The CLI no longer starts libopennds.sh at all.
+  - `opennds get_option_from_config <option>` and `opennds
+    get_list_from_config <list> [newline]` print what the v11 subcommands
+    print (49 reads compared, all equal), for scripts and the phase 10
+    ndscfg shim.
+  - The faskey is stored with cfg_commit_option (done in phase 1, Rob's
+    decision 1 on phase 1).
+  - Not copied from v11, on purpose: options are read from the first
+    `opennds` section only (v11 joined every section); a value with a
+    single quote is not cut at the quote; an option name is no longer
+    matched as a word inside another line (`grep -w`); a plain option
+    read as a list still gives nothing, as in v11.
+  - libopennds.sh keeps its get_option_from_config and
+    get_list_from_config subcommands for scripts until phase 10.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name

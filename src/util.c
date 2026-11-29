@@ -76,6 +76,7 @@
 #include "fw_iptables.h"
 #include "http_microhttpd_utils.h"
 #include "lib/crypto.h"
+#include "lib/cfg.h"
 
 // Defined in main.c
 extern time_t started_time;
@@ -598,48 +599,42 @@ int check_heartbeat()
 	return ret;
 }
 
+/* Read an option of the opennds config through libuci (cfg_legacy_option),
+ * urlencoded as libopennds.sh get_option_from_config gave it. An unset
+ * option, or a config that cannot be read, gives "" so the default is
+ * used, as in v11.
+ */
 int get_option_from_config(char* msg, int msg_len, const char *option)
 {
-	char *cmd;
-
-	cmd = safe_calloc(SMALL_BUF);
-	safe_snprintf(cmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_option_from_config '%s'", option);
-
-	if (execute_ret_url_encoded(msg, msg_len - 1, cmd) != 0) {
-		openlog ("opennds", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_DAEMON);
-		syslog (LOG_ERR, "Failed to get option [%s] - retrying\n", option);
-		closelog ();
-		sleep(1);
-
-		if (execute_ret_url_encoded(msg, msg_len - 1, cmd) != 0) {
-			openlog ("opennds", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_DAEMON);
-			syslog (LOG_CRIT, "Failed to get option [%s] Bad library or invalid config format - exiting\n", option);
-			closelog ();
-			exit(1);
-		}
+	if (msg_len <= 0) {
+		return -1;
 	}
 
-	free (cmd);
+	if (cfg_legacy_option(option, msg, (size_t)msg_len) != 0) {
+		openlog ("opennds", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_DAEMON);
+		syslog (LOG_ERR, "Failed to get option [%s] - unreadable config or value too long, using the default\n", option);
+		closelog ();
+		msg[0] = '\0';
+	}
+
 	return 0;
 }
 
 
+/* Read a list of the opennds config through libuci (cfg_legacy_list):
+ * urlencoded values separated by spaces, as libopennds.sh get_list_from_config gave it.
+ */
 int get_list_from_config(char* msg, int msg_len, const char *list)
 {
-	char *cmd;
-
-	cmd = safe_calloc(MID_BUF);
-	safe_snprintf(cmd, MID_BUF, "/usr/lib/opennds/libopennds.sh get_list_from_config '%s'", list);
-
-	if (execute_ret_url_encoded(msg, msg_len - 1, cmd) != 0) {
-		debug(LOG_INFO, "Failed to get list [%s] - retrying", list);
-		sleep(1);
-
-		if (execute_ret_url_encoded(msg, msg_len - 1, cmd) != 0) {
-			debug(LOG_INFO, "Failed to get list [%s] - giving up", list);
-		}
+	if (msg_len <= 0) {
+		return -1;
 	}
-	free (cmd);
+
+	if (cfg_legacy_list(list, 0, msg, (size_t)msg_len) != 0) {
+		debug(LOG_INFO, "Failed to get list [%s] - unreadable config or list too long", list);
+		msg[0] = '\0';
+	}
+
 	return 0;
 }
 
@@ -1359,7 +1354,7 @@ ndsctl_status(FILE *fp)
 
 	msg = safe_calloc(SMALL_BUF);
 
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_list_from_config walledgarden_fqdn_list newlines") == 0) {
+	if (cfg_legacy_list("walledgarden_fqdn_list", 1, msg, SMALL_BUF) == 0) {
 
 		if (strcmp(msg, "") == 0) {
 			fprintf(fp, "none");
@@ -1377,7 +1372,7 @@ ndsctl_status(FILE *fp)
 
 	msg = safe_calloc(SMALL_BUF);
 
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_list_from_config walledgarden_port_list newlines") == 0) {
+	if (cfg_legacy_list("walledgarden_port_list", 1, msg, SMALL_BUF) == 0) {
 
 		if (strcmp(msg, "") == 0) {
 			fprintf(fp, "all");
@@ -1395,7 +1390,7 @@ ndsctl_status(FILE *fp)
 
 	msg = safe_calloc(SMALL_BUF);
 
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_list_from_config blocklist_fqdn_list newlines") == 0) {
+	if (cfg_legacy_list("blocklist_fqdn_list", 1, msg, SMALL_BUF) == 0) {
 
 		if (strcmp(msg, "") == 0) {
 			fprintf(fp, "none");
@@ -1413,7 +1408,7 @@ ndsctl_status(FILE *fp)
 
 	msg = safe_calloc(SMALL_BUF);
 
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_list_from_config blocklist_port_list newlines") == 0) {
+	if (cfg_legacy_list("blocklist_port_list", 1, msg, SMALL_BUF) == 0) {
 
 		if (strcmp(msg, "") == 0) {
 			fprintf(fp, "all\n");

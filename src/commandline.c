@@ -28,12 +28,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <net/if.h>
 #include <string.h>
 #include <strings.h>
 #include <errno.h>
 #include <syslog.h>
 #include <sys/stat.h>
 
+#include "common.h"
 #include "debug.h"
 #include "safe.h"
 #include "conf.h"
@@ -43,6 +45,7 @@
 #include "lib/codec.h"
 #include "lib/log.h"
 #include "lib/cfg.h"
+#include "lib/clientif.h"
 #include "lib/faskey.h"
 
 static void usage(void);
@@ -191,6 +194,34 @@ static int command_get_list(int argc, char **argv)
 
 	printf("%s", value);
 	free(value);
+	return 0;
+}
+
+/* opennds clientif <mac>
+ * Prints the client's zone as the daemon sends it to FAS (clientif), with no
+ * newline: "<gatewayinterface> [<node mac> <node interface>]". Replaces
+ * get_client_interface.sh for scripts.
+ */
+static int command_clientif(int argc, char **argv)
+{
+	char gw_interface[IF_NAMESIZE];
+	char clientif[STATUS_BUF];
+
+	if (argc < 3 || argv[2][0] == '\0') {
+		fprintf(stderr, "Usage: opennds clientif <mac>\n");
+		return 1;
+	}
+
+	if (cfg_get_option("opennds", "opennds", "gatewayinterface", gw_interface, sizeof(gw_interface)) != 0
+			|| gw_interface[0] == '\0') {
+		snprintf(gw_interface, sizeof(gw_interface), "%s", DEFAULT_GATEWAYINTERFACE);
+	}
+
+	if (clientif_get(gw_interface, argv[2], clientif, sizeof(clientif)) != 0) {
+		return 1;
+	}
+
+	printf("%s", clientif);
 	return 0;
 }
 
@@ -403,6 +434,10 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "syslog") == 0) {
 		return command_syslog(argc, argv);
+	}
+
+	if (strcmp(argv[1], "clientif") == 0) {
+		return command_clientif(argc, argv);
 	}
 
 	if (strcmp(argv[1], "get_option_from_config") == 0) {

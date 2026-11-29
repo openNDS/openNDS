@@ -706,7 +706,7 @@ get_client_zone () {
 
 	if [ -z "$client_zone" ]; then
 		client_mac=$clientmac
-		client_if_string=$(/usr/lib/opennds/get_client_interface.sh $client_mac)
+		client_if_string=$(/usr/bin/opennds clientif "$client_mac")
 		failcheck=$(echo "$client_if_string" | grep -w  "get_client_interface")
 
 		if [ -z "$failcheck" ]; then

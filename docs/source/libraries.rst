@@ -26,25 +26,26 @@ By default, library utilities will be installed in the folder
 List of Library Utilities
 *************************
 
-get_client_interface.sh
-#######################
-This utility allows the interface a client is using to be determined from the client mac address.
+opennds clientif
+################
+This command gives the zone of a client (the connection it is using) from the client mac address.
+It replaces get_client_interface.sh, which has been removed.
 
-It can be used in ThemeSpec and local FAS scripts.
+It can be used in ThemeSpec and local FAS scripts. ``ndscfg get_client_interface`` runs it too.
 
 Its output is also sent to FAS in the encrypted query string as the variable "clientif"
 
-  Usage: get_client_interface.sh [clientmac]
+  Usage: opennds clientif [clientmac]
 
-  Returns: [local_interface] [meshnode_mac] [local_mesh_interface]
+  Returns: [local_interface] [node_mac] [node_interface]
 
   Where:
 
-    [local_interface] is the local interface the client is using.
+    [local_interface] is the openNDS gateway interface.
 
-    [meshnode_mac] is the mac address of the 802.11s meshnode the client is using (null if mesh not present).
+    [node_mac] is the mac address of the access point the client is using, if apmond is installed and knows the client (null otherwise).
 
-    [local_mesh_interface] is the local 802.11s interface the client is using (null if mesh not present).
+    [node_interface] is the access point interface (wireless) or bridge port (wired) the client is using on that access point (null if not known).
 
 libopennds.sh
 #############

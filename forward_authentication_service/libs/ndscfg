@@ -95,7 +95,12 @@ if [ -z "$1" ]; then
 fi
 
 case $1 in
-	"get_client_interface") library="/usr/lib/opennds/get_client_interface.sh"; shift;;
+	"get_client_interface")
+		# get_client_interface.sh is gone: opennds clientif gives the same layout
+		shift
+		set -- clientif "$@"
+		library="/usr/bin/opennds"
+		;;
 	*) library="/usr/lib/opennds/libopennds.sh";;
 esac
 

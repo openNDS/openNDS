@@ -638,12 +638,10 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Created web server on %s", config->gw_address);
 	debug(LOG_NOTICE, "Maximum Html Page size is [ %llu ] Bytes", HTMLMAXSIZE);
 
-	// Get the ndsctl socket path/filename
-	if (strcmp(config->ndsctl_sock, DEFAULT_NDSCTL_SOCK) == 0) {
-		safe_asprintf(&socket, "%s/%s", config->tmpfsmountpoint, DEFAULT_NDSCTL_SOCK);
-		config->ndsctl_sock = safe_strdup(socket);
-		free(socket);
-	}
+	// The ndsctl socket name (option ndsctlsocket) is relative to the tmpfs mountpoint, as ndsctl reads it
+	safe_asprintf(&socket, "%s/%s", config->tmpfsmountpoint, config->ndsctl_sock);
+	free(config->ndsctl_sock);
+	config->ndsctl_sock = socket;
 
 	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
 

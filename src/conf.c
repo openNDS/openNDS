@@ -367,7 +367,8 @@ config_init(int argc, char **argv)
 	config.authdir = set_option_str("authdir", DEFAULT_AUTHDIR, debug_level);
 	config.denydir = set_option_str("denydir", DEFAULT_DENYDIR, debug_level);
 	config.preauthdir = set_option_str("preauthdir", DEFAULT_PREAUTHDIR, debug_level);
-	config.ndsctl_sock = set_option_str("ndsctl_sock", DEFAULT_NDSCTL_SOCK, debug_level);
+	// The socket name, relative to the tmpfs mountpoint, as ndsctl and the opennds CLI read it
+	config.ndsctl_sock = set_option_str("ndsctlsocket", DEFAULT_NDSCTL_SOCK, debug_level);
 	config.authentication_mark = set_option_str("authentication_mark", DEFAULT_AUTHENTICATION_MARK, debug_level);
 	// Setting binauth in config is deprecated. Use DEFAULT_BINAUTH only.
 	config.binauth = set_option_str("binauth_deprecated", DEFAULT_BINAUTH, "0");

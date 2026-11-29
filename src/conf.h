@@ -196,7 +196,7 @@ typedef struct _FASFILE_t {
 // Configuration structure
 typedef struct {
 	char configfile[255];					//@brief name of the config file
-	char *ndsctl_sock;					//@brief ndsctl path to socket
+	char *ndsctl_sock;					//@brief ndsctl socket: option ndsctlsocket, then the full path under the tmpfs
 	char *internal_sock;					//@brief internal path to socket
 	int enabled;						//@brief if openNDS is enabled
 	int daemon;						//@brief if daemon != 0, use daemon mode

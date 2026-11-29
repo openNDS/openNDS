@@ -1075,6 +1075,12 @@ int main(int argc, char **argv)
 {
 	s_config *config = config_get_config();
 
+	// A first argument that is not an option is a command, eg "opennds status".
+	// Commands talk to the running daemon. They never start it.
+	if (argc > 1 && argv[1][0] != '-') {
+		return run_command(argc, argv);
+	}
+
 	// The signal handler writes this pipe. Open it before the handler is installed.
 	open_shutdown_pipe();
 

@@ -28,7 +28,7 @@ LDLIBS=-lmicrohttpd $(OPENWRT_LIBS) $(CRYPTO_LIBS)
 
 STRIP=yes
 
-NDS_OBJS=src/auth.o src/client_list.o src/commandline.o src/conf.o \
+NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 	src/debug.o src/fw_iptables.o src/main.o src/http_microhttpd.o src/http_microhttpd_utils.o \
 	src/ndsctl_thread.o src/safe.o src/util.o
 
@@ -51,7 +51,7 @@ opennds: $(NDS_OBJS) $(LIBHTTPD_OBJS) $(NDS_LIB)
 	$(CC) $(LDFLAGS) -o opennds $+ $(LDLIBS)
 
 # ndsctl needs none of the libraries the daemon links
-ndsctl: src/ndsctl.o $(NDS_LIB)
+ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 	$(CC) $(LDFLAGS) -o ndsctl $+
 
 # Host tests for the library. Not part of the package build.

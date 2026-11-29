@@ -36,6 +36,8 @@
 #include "safe.h"
 #include "conf.h"
 #include "util.h"
+#include "cli.h"
+#include "lib/crypto.h"
 
 static void usage(void);
 
@@ -47,15 +49,21 @@ static void usage(void);
 static void
 usage(void)
 {
-	printf("Usage: opennds [options]\n"
-		"\n"
-		"  -f          Run in foreground\n"
-		"  -b          Run in background\n"
-		"  -s          Log to syslog (always on)\n"
-		"  -h          Print this help\n"
-		"  -v          Print version\n"
-		"\n"
-	);
+	cli_usage("opennds");
+}
+
+/** Run a command such as "opennds status" (v12 item 12).
+ *  Called when the first argument is not an option. The daemon is not started.
+ */
+int run_command(int argc, char **argv)
+{
+	if (strcmp(argv[1], "version") == 0) {
+		printf("This is openNDS version " VERSION "\n");
+		printf("Crypto library: %s\n", crypto_backend());
+		return 0;
+	}
+
+	return cli_main("opennds", argc, argv);
 }
 
 /** Parse the command line and set configuration values

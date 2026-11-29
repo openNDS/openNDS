@@ -10,11 +10,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <uci.h>
 
 #include "lib/cfg.h"
+#include "lib/codec.h"
 
 /* NULL means the libuci defaults, /etc/config and /tmp/.uci */
 static const char *cfg_confdir = NULL;
@@ -194,9 +196,6 @@ int cfg_get_list(const char *package, const char *type, const char *list, const 
 
 			count++;
 		}
-	} else if (o != NULL && o->type == UCI_TYPE_STRING) {
-		rc = append_value(out, out_size, &used, sep, o->v.string, 1);
-		count = 1;
 	}
 
 	uci_unload(ctx, pkg);
@@ -344,4 +343,130 @@ int cfg_commit_option(const char *package, const char *type, const char *option,
 	}
 
 	return revert_pending(package, type, option);
+}
+
+/* Remove trailing white space, or only trailing newlines */
+static void trim_right(char *str, int newlines_only)
+{
+	size_t len = strlen(str);
+
+	while (len > 0) {
+		if (newlines_only && str[len - 1] != '\n') {
+			break;
+		}
+
+		if (!newlines_only && !isspace((unsigned char)str[len - 1])) {
+			break;
+		}
+
+		len--;
+		str[len] = '\0';
+	}
+}
+
+static void replace_char(char *str, char from, char to)
+{
+	while (*str != '\0') {
+		if (*str == from) {
+			*str = to;
+		}
+
+		str++;
+	}
+}
+
+int cfg_legacy_option(const char *option, char *out, size_t out_size)
+{
+	char *raw;
+	int rc;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+	raw = calloc(1, out_size);
+
+	if (raw == NULL) {
+		return -1;
+	}
+
+	rc = cfg_get_option("opennds", "opennds", option, raw, out_size);
+
+	if (rc < 0) {
+		free(raw);
+		return -1;
+	}
+
+	// The shell removed trailing white space, then urlencoded the value
+	trim_right(raw, 0);
+	rc = codec_legacy_urlencode(raw, out, out_size);
+	free(raw);
+	return rc;
+}
+
+int cfg_legacy_list(const char *list, int newlines, char *out, size_t out_size)
+{
+	char *joined;
+	char *encoded;
+	size_t encoded_size;
+	size_t len;
+	int rc;
+
+	if (out_size < 2) {
+		return -1;
+	}
+
+	out[0] = '\0';
+	encoded_size = out_size * 4;
+	joined = calloc(1, out_size);
+	encoded = calloc(1, encoded_size);
+
+	if (joined == NULL || encoded == NULL) {
+		free(joined);
+		free(encoded);
+		return -1;
+	}
+
+	// The shell joined the values as "a*b*", then urlencoded the whole string
+	rc = cfg_get_list("opennds", "opennds", list, "*", joined, out_size - 1);
+
+	if (rc < 0) {
+		free(joined);
+		free(encoded);
+		return -1;
+	}
+
+	if (rc == 0) {
+		len = strlen(joined);
+		joined[len] = '*';
+		joined[len + 1] = '\0';
+	}
+
+	rc = codec_legacy_urlencode(joined, encoded, encoded_size);
+
+	if (rc == 0 && !newlines) {
+		// Spaces between the values, trailing white space removed
+		replace_char(encoded, '*', ' ');
+		trim_right(encoded, 0);
+		rc = copy_value(encoded, out, out_size);
+	} else if (rc == 0) {
+		// Decoded again, newlines between the values, trailing newlines removed
+		rc = codec_legacy_urldecode(encoded, out, out_size);
+
+		if (rc == 0) {
+			replace_char(out, '*', '\n');
+			trim_right(out, 1);
+		}
+	}
+
+	free(joined);
+	free(encoded);
+
+	if (rc != 0) {
+		out[0] = '\0';
+		return -1;
+	}
+
+	return 0;
 }

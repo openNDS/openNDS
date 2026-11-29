@@ -18,6 +18,7 @@
 #include "lib/cfg.h"
 #include "lib/spawn.h"
 #include "test_common.h"
+#include "vectors/cfg_vectors.h"
 
 static char confdir[256];
 static char savedir[256];
@@ -96,7 +97,11 @@ int main(void)
 	char tiny[4];
 	char *text;
 	char *rm_argv[] = {"rm", "-r", NULL, NULL};
+	char what[160];
+	char delta[512];
 	int left_before = private_dirs_left();
+	int i;
+	int rc;
 
 	base = mkdtemp(base_template);
 
@@ -139,8 +144,8 @@ int main(void)
 		&& strcmp(out, "00:11:22:33:44:55 66:77:88:99:aa:bb") == 0, "read a list joined with spaces");
 	check(cfg_get_list("opennds", "opennds", "trustedmac", "\n", out, sizeof(out)) == 0
 		&& strcmp(out, "00:11:22:33:44:55\n66:77:88:99:aa:bb") == 0, "read a list joined with newlines");
-	check(cfg_get_list("opennds", "opennds", "fas_custom_files_list", " ", out, sizeof(out)) == 0 && strcmp(out, "one.txt") == 0,
-		"an option counts as a list of one");
+	check(cfg_get_list("opennds", "opennds", "fas_custom_files_list", " ", out, sizeof(out)) == 1 && out[0] == '\0',
+		"a plain option is not a list, as in v11");
 	check(cfg_get_list("opennds", "opennds", "walledgarden_fqdn_list", "\n", out, sizeof(out)) == 0
 		&& strcmp(out, "a.example.com b.example.com") == 0, "a list value with spaces is one value");
 	check(cfg_get_list("opennds", "opennds", "blocklist_fqdn_list", " ", out, sizeof(out)) == 1 && out[0] == '\0', "an unset list is 1");
@@ -188,6 +193,38 @@ int main(void)
 	check(cfg_commit_option("opennds", "opennds", "faskey", "") == -1, "an empty value is refused");
 	check(cfg_commit_option("missing", "opennds", "faskey", "k3") == -1, "commit fails for a missing package");
 	check(private_dirs_left() == left_before, "no private delta directory is left behind");
+
+	// v11 get_option_from_config and get_list_from_config output, from the v11 shell functions
+	write_text(path, cfg_vector_config);
+	// Drop the pending changes made above
+	snprintf(delta, sizeof(delta), "%s/opennds", savedir);
+	unlink(delta);
+
+	for (i = 0; option_vectors[i].name != NULL; i++) {
+		rc = cfg_legacy_option(option_vectors[i].name, out, sizeof(out));
+		snprintf(what, sizeof(what), "get_option_from_config %s matches v11", option_vectors[i].name);
+		check(rc == 0 && strcmp(out, option_vectors[i].out) == 0, what);
+
+		if (rc != 0 || strcmp(out, option_vectors[i].out) != 0) {
+			printf("     got [%s] expected [%s]\n", out, option_vectors[i].out);
+		}
+	}
+
+	for (i = 0; list_vectors[i].name != NULL; i++) {
+		rc = cfg_legacy_list(list_vectors[i].name, list_vectors[i].newlines, out, sizeof(out));
+		snprintf(what, sizeof(what), "get_list_from_config %s%s matches v11", list_vectors[i].name,
+			list_vectors[i].newlines ? " newlines" : "");
+		check(rc == 0 && strcmp(out, list_vectors[i].out) == 0, what);
+
+		if (rc != 0 || strcmp(out, list_vectors[i].out) != 0) {
+			printf("     got [%s] expected [%s]\n", out, list_vectors[i].out);
+		}
+	}
+
+	check(cfg_legacy_option("gatewayname", tiny, sizeof(tiny)) == -1, "legacy option reports a short buffer");
+	check(cfg_legacy_list("trustedmac", 0, tiny, sizeof(tiny)) == -1, "legacy list reports a short buffer");
+	unlink(path);
+	check(cfg_legacy_option("gatewayname", out, sizeof(out)) == -1, "legacy option reports a missing config");
 
 	cfg_set_dirs(NULL, NULL);
 	rm_argv[2] = base;

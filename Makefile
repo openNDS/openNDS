@@ -83,7 +83,7 @@ tests/test_crypto: tests/test_crypto.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
 tests/test_faskey: tests/test_faskey.c src/lib/faskey.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)
 
-tests/test_cfg: tests/test_cfg.c src/lib/cfg.c src/lib/spawn.c
+tests/test_cfg: tests/test_cfg.c src/lib/cfg.c src/lib/codec.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luci -lubox
 
 test: $(TESTS)

@@ -79,10 +79,14 @@
 #include "lib/cfg.h"
 #include "lib/net.h"
 #include "lib/clientif.h"
+#include "lib/spawn.h"
 
 /* wait_for_interface: 30 tries, 2 seconds apart */
 #define IFACE_WAIT_TRIES 30
 #define IFACE_WAIT_SECONDS 2
+
+/* The longest the flowtable update in libopennds.sh may take */
+#define FLOWTABLES_TIMEOUT_MS 30000
 
 // Defined in main.c
 extern time_t started_time;
@@ -295,11 +299,50 @@ void write_ndsinfo(void)
 	free(cmd);
 }
 
+/* The name gatewayroute pinged as a last resort: fasremotefqdn if set, otherwise one.one.one.one */
+static const char *upstream_ping_name(void)
+{
+	s_config *config = config_get_config();
+
+	if (config->fas_remotefqdn == NULL || strcmp(config->fas_remotefqdn, "disabled") == 0) {
+		return "";
+	}
+
+	return config->fas_remotefqdn;
+}
+
+/* The flowtables stay in libopennds.sh until the firewall moves to C (phase 9).
+ * It gets the upstream status worked out here, so it does not test the routes again.
+ */
+static void update_flowtables(const char *status)
+{
+	char *argv[5];
+	int rc;
+	s_config *config = config_get_config();
+
+	if (strcmp(status, "-") == 0) {
+		return;
+	}
+
+	argv[0] = "/usr/lib/opennds/libopennds.sh";
+	argv[1] = "gatewayroute_flowtables";
+	argv[2] = config->gw_interface;
+	argv[3] = (char *)status;
+	argv[4] = NULL;
+
+	rc = spawn_run(argv, FLOWTABLES_TIMEOUT_MS);
+
+	if (rc > 0) {
+		debug(LOG_WARNING, "Flowtable update failed: exit status %d", rc);
+	} else if (rc < 0) {
+		debug(LOG_WARNING, "Flowtable update failed: libopennds.sh %s", spawn_strerror(rc));
+	}
+}
+
 int check_routing(int watchdog)
 {
 	// Check routing configuration
 	char *rtest;
-	char *rcmd;
 	char rtr_fail[] = "-";
 	char rtr_offline[] = "offline";
 	char rtr_online[] = "online";
@@ -307,14 +350,10 @@ int check_routing(int watchdog)
 	int offline_count;
 	s_config *config = config_get_config();
 
-	safe_asprintf(&rcmd,
-		"/usr/lib/opennds/libopennds.sh gatewayroute \"%s\"",
-		config->gw_interface
-	);
-
 	rtest = safe_calloc(SMALL_BUF);
 
-	if (execute_ret_url_encoded(rtest, SMALL_BUF - 1, rcmd) == 0) {
+	if (net_gateway_status(config->gw_interface, upstream_ping_name(), rtest, SMALL_BUF) == 0) {
+		update_flowtables(rtest);
 		online_count = count_substrings(rtest, rtr_online);
 		offline_count = count_substrings(rtest, rtr_offline);
 
@@ -360,14 +399,12 @@ int check_routing(int watchdog)
 		}
 
 		config->ext_gateway = safe_strdup(rtest);
-		free (rcmd);
 		free (rtest);
 		debug(LOG_DEBUG, "Online Status [ %d ]", config->online_status);
 		return config->online_status;
 	} else {
 		debug(LOG_ERR, "Unable to get routing configuration, retrying later ...");
 		config->online_status = 0;
-		free (rcmd);
 		free (rtest);
 
 		return config->online_status;

@@ -1286,6 +1286,137 @@ normalise_devices() {
 		sed 's/,$//'
 }
 
+update_flowtables() {
+	# Create, update or delete the flowtables
+	# $ifname is the LAN gateway interface
+	# $gatewayinterfaces is the upstream status, as gatewayroute prints it
+	option="flow_offloading_enable"
+	get_option_from_config
+
+	if [ "$flow_offloading_enable" != "1" ]; then
+		# Flow offloading is disabled, so there must be no flowtables.
+		# Delete any that exist. A flowtable cannot be deleted while
+		# a rule references it, so flush the chain first.
+		handle=$(nft -a list flowtables | grep -w "ndsftINC" | awk -F "handle " '{printf "%s", $2}')
+
+		if [ ! -z "$handle" ]; then
+			nft flush chain inet nds_mangle nds_ft_INC
+			nft delete flowtable inet nds_mangle handle "$handle"
+		fi
+
+		handle=$(nft -a list flowtables | grep -w "ndsftOUT" | awk -F "handle " '{printf "%s", $2}')
+
+		if [ ! -z "$handle" ]; then
+			nft flush chain inet nds_filter nds_ft_OUT
+			nft delete flowtable inet nds_filter handle "$handle"
+		fi
+
+		# the flowtable chains only return
+		ftruletest=$(nft list chain inet nds_mangle nds_ft_INC 2> /dev/null | grep -q -w "return"; echo $?)
+
+		if [ $ftruletest -gt 0 ]; then
+			nft add rule inet nds_mangle nds_ft_INC counter return
+		fi
+
+		ftruletest=$(nft list chain inet nds_filter nds_ft_OUT 2> /dev/null | grep -q -w "return"; echo $?)
+
+		if [ $ftruletest -gt 0 ]; then
+			nft add rule inet nds_filter nds_ft_OUT counter return
+		fi
+
+		return 0
+	fi
+
+	if [ ! -z "$gatewayinterfaces" ]; then
+		# check if flowtables exist and create or update them as required
+
+		# configure download flowtable
+
+		wandevices=""
+
+		for gatewayroute in $gatewayinterfaces; do
+			wandevice=$(echo "$gatewayroute" | awk -F "," '{printf "%s", $2}')
+			if [ -z "$wandevices" ]; then
+				wandevices="$wandevice"
+			else
+				wandevices="$wandevices, $wandevice"
+			fi
+		done
+
+		# the flowtable must also own the gateway device: the
+		# nds_ft_INC flow-add rule matches egress on it
+		wandevices="$wandevices, $ifname"
+
+		# nft lists flowtable devices in sorted order, so build the
+		# create string and the comparisons from one sorted list
+		wandevices=$(normalise_devices "$wandevices")
+
+		handle=$(nft -a list flowtables | grep -w "ndsftINC" | awk -F "handle " '{printf "%s", $2}')
+
+		if [ ! -z "$handle" ]; then
+			ftdevices=$(nft -a list flowtables | grep -w -A 4 "ndsftINC" | awk -F "devices = " 'NF>1 {printf "%s", $2}')
+
+			ftdevices=$(normalise_devices "$ftdevices")
+
+			if [ "$ftdevices" != "$wandevices" ]; then
+
+				# flush the chain first: the flowtable cannot be
+				# deleted while the offload rule references it
+				nft flush chain inet nds_mangle nds_ft_INC
+				nft delete flowtable inet nds_mangle handle "$handle"
+				nft add flowtable inet nds_mangle ndsftINC "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
+				# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
+				nft add rule inet nds_mangle nds_ft_INC ip daddr @ndsftSKIP counter return
+				nft add rule inet nds_mangle nds_ft_INC meta l4proto { tcp, udp } flow offload @ndsftINC counter
+				nft add rule inet nds_mangle nds_ft_INC counter return
+			fi
+		else
+			nft add flowtable inet nds_mangle ndsftINC "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
+			# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
+			nft add rule inet nds_mangle nds_ft_INC ip daddr @ndsftSKIP counter return
+			nft add rule inet nds_mangle nds_ft_INC meta l4proto { tcp, udp } flow offload @ndsftINC counter
+			nft add rule inet nds_mangle nds_ft_INC counter return
+		fi
+	fi
+
+	# add or update the upload flowtable the same way, so upload
+	# flows own the full path too and a table created before the
+	# WAN route existed does not stay gateway-only forever
+
+	handle=$(nft -a list flowtables | grep -w "ndsftOUT" | awk -F "handle " '{printf "%s", $2}')
+
+	if [ ! -z "$handle" ]; then
+		ftdevices=$(nft -a list flowtables | grep -w -A 4 "ndsftOUT" | awk -F "devices = " 'NF>1 {printf "%s", $2}')
+
+		ftdevices=$(normalise_devices "$ftdevices")
+
+		if [ "$ftdevices" != "$wandevices" ]; then
+
+			# flush the chain first: the flowtable cannot be
+			# deleted while the offload rule references it; the
+			# rule block below re-lands the two rules
+			nft flush chain inet nds_filter nds_ft_OUT
+			nft delete flowtable inet nds_filter handle "$handle"
+			nft add flowtable inet nds_filter ndsftOUT "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
+		fi
+	else
+		if [ -z "$wandevices" ]; then
+			wandevices="$ifname"
+		fi
+
+		nft add flowtable inet nds_filter ndsftOUT "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
+	fi
+
+	ftruletest=$(nft list chain inet nds_filter nds_ft_OUT 2> /dev/null | grep -q -w "meta l4proto"; echo $?)
+
+	if [ $ftruletest -gt 0 ]; then
+		# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
+		nft add rule inet nds_filter nds_ft_OUT ip saddr @ndsftSKIP counter return
+		nft add rule inet nds_filter nds_ft_OUT meta l4proto { tcp, udp } flow offload @ndsftOUT counter
+		nft add rule inet nds_filter nds_ft_OUT counter return
+	fi
+}
+
 wait_for_interface () {
 	local ifname="$1"
 	local timeout=30
@@ -2864,132 +2995,16 @@ elif [ "$1" = "gatewayroute" ]; then
 
 	printf "$gatewayinterfaces"
 
-	option="flow_offloading_enable"
-	get_option_from_config
+	update_flowtables
+	exit 0
 
-	if [ "$flow_offloading_enable" != "1" ]; then
-		# Flow offloading is disabled, so there must be no flowtables.
-		# Delete any that exist. A flowtable cannot be deleted while
-		# a rule references it, so flush the chain first.
-		handle=$(nft -a list flowtables | grep -w "ndsftINC" | awk -F "handle " '{printf "%s", $2}')
-
-		if [ ! -z "$handle" ]; then
-			nft flush chain inet nds_mangle nds_ft_INC
-			nft delete flowtable inet nds_mangle handle "$handle"
-		fi
-
-		handle=$(nft -a list flowtables | grep -w "ndsftOUT" | awk -F "handle " '{printf "%s", $2}')
-
-		if [ ! -z "$handle" ]; then
-			nft flush chain inet nds_filter nds_ft_OUT
-			nft delete flowtable inet nds_filter handle "$handle"
-		fi
-
-		# the flowtable chains only return
-		ftruletest=$(nft list chain inet nds_mangle nds_ft_INC 2> /dev/null | grep -q -w "return"; echo $?)
-
-		if [ $ftruletest -gt 0 ]; then
-			nft add rule inet nds_mangle nds_ft_INC counter return
-		fi
-
-		ftruletest=$(nft list chain inet nds_filter nds_ft_OUT 2> /dev/null | grep -q -w "return"; echo $?)
-
-		if [ $ftruletest -gt 0 ]; then
-			nft add rule inet nds_filter nds_ft_OUT counter return
-		fi
-
-		exit 0
-	fi
-
-	if [ ! -z "$gatewayinterfaces" ]; then
-		# check if flowtables exist and create or update them as required
-
-		# configure download flowtable
-
-		wandevices=""
-
-		for gatewayroute in $gatewayinterfaces; do
-			wandevice=$(echo "$gatewayroute" | awk -F "," '{printf "%s", $2}')
-			if [ -z "$wandevices" ]; then
-				wandevices="$wandevice"
-			else
-				wandevices="$wandevices, $wandevice"
-			fi
-		done
-
-		# the flowtable must also own the gateway device: the
-		# nds_ft_INC flow-add rule matches egress on it
-		wandevices="$wandevices, $ifname"
-
-		# nft lists flowtable devices in sorted order, so build the
-		# create string and the comparisons from one sorted list
-		wandevices=$(normalise_devices "$wandevices")
-
-		handle=$(nft -a list flowtables | grep -w "ndsftINC" | awk -F "handle " '{printf "%s", $2}')
-
-		if [ ! -z "$handle" ]; then
-			ftdevices=$(nft -a list flowtables | grep -w -A 4 "ndsftINC" | awk -F "devices = " 'NF>1 {printf "%s", $2}')
-
-			ftdevices=$(normalise_devices "$ftdevices")
-
-			if [ "$ftdevices" != "$wandevices" ]; then
-
-				# flush the chain first: the flowtable cannot be
-				# deleted while the offload rule references it
-				nft flush chain inet nds_mangle nds_ft_INC
-				nft delete flowtable inet nds_mangle handle "$handle"
-				nft add flowtable inet nds_mangle ndsftINC "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-				# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
-				nft add rule inet nds_mangle nds_ft_INC ip daddr @ndsftSKIP counter return
-				nft add rule inet nds_mangle nds_ft_INC meta l4proto { tcp, udp } flow offload @ndsftINC counter
-				nft add rule inet nds_mangle nds_ft_INC counter return
-			fi
-		else
-			nft add flowtable inet nds_mangle ndsftINC "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-			# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
-			nft add rule inet nds_mangle nds_ft_INC ip daddr @ndsftSKIP counter return
-			nft add rule inet nds_mangle nds_ft_INC meta l4proto { tcp, udp } flow offload @ndsftINC counter
-			nft add rule inet nds_mangle nds_ft_INC counter return
-		fi
-	fi
-
-	# add or update the upload flowtable the same way, so upload
-	# flows own the full path too and a table created before the
-	# WAN route existed does not stay gateway-only forever
-
-	handle=$(nft -a list flowtables | grep -w "ndsftOUT" | awk -F "handle " '{printf "%s", $2}')
-
-	if [ ! -z "$handle" ]; then
-		ftdevices=$(nft -a list flowtables | grep -w -A 4 "ndsftOUT" | awk -F "devices = " 'NF>1 {printf "%s", $2}')
-
-		ftdevices=$(normalise_devices "$ftdevices")
-
-		if [ "$ftdevices" != "$wandevices" ]; then
-
-			# flush the chain first: the flowtable cannot be
-			# deleted while the offload rule references it; the
-			# rule block below re-lands the two rules
-			nft flush chain inet nds_filter nds_ft_OUT
-			nft delete flowtable inet nds_filter handle "$handle"
-			nft add flowtable inet nds_filter ndsftOUT "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-		fi
-	else
-		if [ -z "$wandevices" ]; then
-			wandevices="$ifname"
-		fi
-
-		nft add flowtable inet nds_filter ndsftOUT "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-	fi
-
-	ftruletest=$(nft list chain inet nds_filter nds_ft_OUT 2> /dev/null | grep -q -w "meta l4proto"; echo $?)
-
-	if [ $ftruletest -gt 0 ]; then
-		# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
-		nft add rule inet nds_filter nds_ft_OUT ip saddr @ndsftSKIP counter return
-		nft add rule inet nds_filter nds_ft_OUT meta l4proto { tcp, udp } flow offload @ndsftOUT counter
-		nft add rule inet nds_filter nds_ft_OUT counter return
-	fi
-
+elif [ "$1" = "gatewayroute_flowtables" ]; then
+	# Create, update or delete the flowtables for an upstream status the daemon has worked out
+	# $2 is the LAN gateway interface
+	# $3 is the upstream status, as gatewayroute prints it
+	ifname=$2
+	gatewayinterfaces=$3
+	update_flowtables
 	exit 0
 
 elif [ "$1" = "clientaddress" ]; then

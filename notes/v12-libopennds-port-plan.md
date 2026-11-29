@@ -157,7 +157,8 @@ These go in the same phases as the scripts they sit next to:
 - `nft` through execute and popen in fw_iptables.c:159, 883, 884, 933,
   952, 990, 1036 and 1092.
 - `ip neigh show` at http_microhttpd.c:331.
-- `printf | sha256sum` in hash_str at util.c:669 and main.c:675.
+- `printf | sha256sum` in hash_str at util.c:669 and main.c:675
+  (done in phase 1).
 - `php -v` and the php-cli encryption at main.c:741-772 and
   http_microhttpd.c:1695-1724 (item 7).
 - `dnsmasq --version` at conf.c:167.
@@ -327,6 +328,52 @@ IPv6 together.
     phase 10 wrapper. The CLI asks libopennds.sh for the tmpfs and socket
     name through spawn_capture instead of popen.
   - The daemon itself is unchanged.
+- **Phase 1 (pure functions and crypto): done** (Nov 29 2026, not yet
+  router-tested).
+  - Crypto in both backends: SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256,
+    HKDF-SHA256 (RFC 5869) and getrandom() keys. crypto_init() runs at
+    daemon start, and the sha256sum check is now a SHA-256 self test
+    that exits on failure.
+  - src/lib/codec.c: the legacy urlencode, urldecode, htmlentityencode
+    and htmlentitydecode, byte for byte as libopennds.sh gives them under
+    OpenWrt busybox (gawk and mawk differ for `$`), plus RFC 3986, base64
+    and pad_string. ndsctl b64encode/b64decode use it.
+  - src/lib/log.c: tmpfs mountpoint, log location, clean, the debug
+    level for externals (`<tmpfs>/ndsdebuglevel`) and syslog. The daemon
+    no longer runs libopennds.sh for debuglevel or clean, and the CLI no
+    longer asks it for the tmpfs.
+  - hash_str is C (crypto_sha256_hex). The shell command it built from
+    its input is gone, and it no longer logs its input (rhid input holds
+    the faskey). The authmon gatewayname digest uses it too.
+  - The authentication mark is padded in C.
+  - src/lib/faskey.c and `opennds faskey show|export|rotate|derive`
+    (decision 2). The key is 32 getrandom() bytes as 64 lowercase hex,
+    the v11 format. The daemon generates a missing key in C. It is never
+    logged: the faskey option is masked at debuglevel 2 and 3, the SSL
+    provider messages no longer print it, and the FAS level 2 php call
+    gets it on stdin as base64 through spawn_pipe instead of a logged
+    popen shell line.
+  - FAS signing stays v11-compatible. The test vectors are generated
+    from PHP hash_hmac (the FAS examples' check), the v11 hmac_sha256
+    under bash and busybox ash, and Python; they all agree except for an
+    empty payload, where the v11 shell drops the trailing newline and
+    never matched PHP. The C code follows PHP.
+  - The derived per-gateway key is PBKDF2 (salt "opennds/12 faskey
+    pbkdf2", 50000 iterations) then HKDF (salt "opennds/12 faskey salt",
+    info "opennds/12 fas " + gatewayhash). The FAS side starts using it
+    in phase 8.
+  - The key is stored by editing /etc/config/opennds in place (first
+    faskey option of the first opennds section replaced, later ones
+    removed), because uci commit would strip the config's comments.
+    src/lib/cfg.c reads options through libuci. `show` works once per
+    key, using /etc/opennds/faskey.shown; rotate removes it.
+  - New CLI commands for scripts: tmpfs, syslog, urlencode, urldecode,
+    htmlentityencode and htmlentitydecode.
+  - `make test` covers spawn, codec, log, crypto and faskey; with
+    `TEST_UCI=1` (tests/run-sdk-tests.sh) also cfg through libuci.
+  - libopennds.sh is unchanged. Its own subcommands (hash_str, tmpfs,
+    clean, debuglevel, syslog, generate_key, set_key) still work for
+    scripts until phase 10.
 
 ## Interface kept for legacy themespecs and FAS
 

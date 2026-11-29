@@ -139,6 +139,61 @@ static int command_tmpfs(void)
 	return 0;
 }
 
+/* The largest config value the get_*_from_config commands print */
+#define CONFIG_VALUE_MAX 65536
+
+/* opennds get_option_from_config <option>
+ * Prints the option urlencoded with no newline, as libopennds.sh get_option_from_config.
+ * An unset option prints nothing. A missing option name is an error.
+ */
+static int command_get_option(int argc, char **argv)
+{
+	char *value;
+
+	if (argc < 3 || argv[2][0] == '\0') {
+		return 1;
+	}
+
+	value = safe_calloc(CONFIG_VALUE_MAX);
+
+	if (cfg_legacy_option(argv[2], value, CONFIG_VALUE_MAX) != 0) {
+		value[0] = '\0';
+	}
+
+	printf("%s", value);
+	free(value);
+	return 0;
+}
+
+/* opennds get_list_from_config <list> [newline]
+ * Prints the list as libopennds.sh get_list_from_config: urlencoded values
+ * separated by spaces, or with any third argument the values as they are,
+ * one per line. No newline at the end.
+ */
+static int command_get_list(int argc, char **argv)
+{
+	char *value;
+	int newlines = 0;
+
+	if (argc < 3) {
+		return 1;
+	}
+
+	if (argc > 3 && argv[3][0] != '\0') {
+		newlines = 1;
+	}
+
+	value = safe_calloc(CONFIG_VALUE_MAX);
+
+	if (cfg_legacy_list(argv[2], newlines, value, CONFIG_VALUE_MAX) != 0) {
+		value[0] = '\0';
+	}
+
+	printf("%s", value);
+	free(value);
+	return 0;
+}
+
 /* opennds syslog <message> [type]: as libopennds.sh syslog, for scripts */
 static int command_syslog(int argc, char **argv)
 {
@@ -348,6 +403,14 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "syslog") == 0) {
 		return command_syslog(argc, argv);
+	}
+
+	if (strcmp(argv[1], "get_option_from_config") == 0) {
+		return command_get_option(argc, argv);
+	}
+
+	if (strcmp(argv[1], "get_list_from_config") == 0) {
+		return command_get_list(argc, argv);
 	}
 
 	if (find_encoder(argv[1]) != NULL) {

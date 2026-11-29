@@ -121,6 +121,11 @@ void cli_usage(const char *progname)
 			"	Write a message to the system log if the debuglevel allows it (for scripts)\n\n"
 			"  urlencode|urldecode|htmlentityencode|htmlentitydecode <string>\n"
 			"	Encode or decode a string as the libopennds.sh functions of the same name do\n\n"
+			"  get_option_from_config <option>\n"
+			"	Print an opennds config option, urlencoded, as libopennds.sh does\n\n"
+			"  get_list_from_config <list> [newline]\n"
+			"	Print an opennds config list as libopennds.sh does: urlencoded values separated by\n"
+			"	spaces, or with newline the values as they are, one per line\n\n"
 		);
 	}
 

@@ -23,18 +23,20 @@ Destinations of the 58 `libopennds.sh` subcommands:
 
 Destinations of the other helper scripts:
 
-- (a) C library: 7. These are dnsconfig, get_client_interface,
-  client_params, download_resources, authmon, binauth_log and
-  check_reauth_interval.
+- (a) C library: 6. These are dnsconfig, client_params,
+  download_resources, authmon, binauth_log and check_reauth_interval.
 - (c) legacy helper: 2. These are custombinauth and ndscfg.
-- (d) drop: 3. These are post-request.php, fw_include.sh and restart.sh.
+- (d) drop: 4. These are get_client_interface.sh, post-request.php,
+  fw_include.sh and restart.sh.
 - The procd init script stays as shell and calls the new CLI.
 - The 8 themespec scripts are out of scope. They run under the legacy
   helper.
 
 Generic Linux support is dropped in v12, so the C code uses libuci,
-libubox and ubus directly. That removes every `uci export | grep | awk`,
-every `systemctl` branch and every `/etc/dnsmasq.conf` branch.
+libubox, libubus, libblobmsg-json and libuclient directly. That removes
+every `uci export | grep | awk`, every `systemctl` branch and every
+`/etc/dnsmasq.conf` branch. Everything is IPv4/IPv6 from the start.
+Rob's decisions on the open questions are recorded at the end.
 
 ## Inventory: libopennds.sh subcommands
 
@@ -53,13 +55,13 @@ user utility through `ndscfg`.
 | mhdcheck (2712) | Watchdog: fetches /mhdstatus and checks the nft table. Restarts openNDS on failure | auth.c:1108 | uclient-fetch/wget, nft, init.d | a |
 | gatewaymac (2724) | Gateway interface MAC from sysfs | util.c:978; Doc | sysfs | a |
 | gatewayid (2733) | Gateway MAC without colons | main.c:598 | sysfs, awk | a |
-| gatewayip (2741) | Waits for the interface, rejects wireless or aliased interfaces, gets the IPv4 address | util.c:797 | ip, iw | a |
-| gatewayroute (2762) | Checks upstream online/offline and maintains the flowtables | util.c:303; Doc | ip route/neigh/link, ping, nft | a |
-| clientaddress (2995) | Finds a client's IP and MAC from the neighbour table | auth.c:178, ndsctl_thread.c:550; Doc | ip neigh | a |
+| gatewayip (2741) | Waits for the interface, rejects wireless or aliased interfaces, gets the IPv4 address | util.c:797 | ip, iw | a (IPv4 and IPv6; bridge-only check via sysfs, no iw) |
+| gatewayroute (2762) | Checks upstream online/offline and maintains the flowtables | util.c:303; Doc | ip route/neigh/link, ping, nft | a (IPv4 and IPv6) |
+| clientaddress (2995) | Finds a client's IP and MAC from the neighbour table | auth.c:178, ndsctl_thread.c:550; Doc | ip neigh | a (IPv4 and IPv6 neighbours) |
 | rmcid (3023) | Deletes a client cid file | util.c:563 via client_list.c:479, http_microhttpd.c:1580,1588; Doc | rm | a |
 | write (3038) | Appends a line to a cid/ndsinfo file | util.c:211-275, 563 via http_microhttpd.c:1591-1628; Doc | sh | a |
 | parse (3059) | Turns a parameter list into shell assignments in a cid file | util.c:563 via http_microhttpd.c:1633-1648; Doc | sh | a |
-| download (3083) | Downloads custom images and files. Sources the themespec for its download_* functions | util.c:525 (posix_spawn); client_params.sh:354; Doc | uclient-fetch/wget, cp | a (themespec download_* via c) |
+| download (3083) | Downloads custom images and files. Sources the themespec for its download_* functions | util.c:525 (posix_spawn); client_params.sh:354; Doc | uclient-fetch/wget, cp | a (libuclient; themespec download_* via c) |
 | debuglevel (3120) | Sets or prints the debug level file | conf.c:381, 1076; Doc | | a |
 | get_debuglevel (3137) | Prints the debug level | Doc only | | a |
 | syslog (3143) | Writes to syslog for scripts | binauth_log.sh; Doc | logger | c |
@@ -78,29 +80,29 @@ user utility through `ndscfg`.
 | htmlentitydecode (3413) | HTML entity decode | themespecs | sed, awk | a (+c shim) |
 | send_to_fas_deauthed (3426) | Tells the FAS about a deauth (level 3) | binauth_log.sh:209; Doc | authmon request | a |
 | send_to_fas_custom (3447) | Sends a custom payload to the FAS (level 3) | Doc only | authmon request | a |
-| users_to_router (3465) | Inserts or removes the opennds accept in fw4's input chain | conf.c:222, main.c:1043; init.d stop_service; restart.sh; Doc | nft, fw4 | a (design with item 9) |
+| users_to_router (3465) | Inserts or removes the opennds accept in fw4's input chain | conf.c:222, main.c:1043; init.d stop_service; restart.sh; Doc | nft, fw4 | a (vital: re-added by the marker check, see decision 6) |
 | pre_setup (3483) | Creates the nds tables, chains and sets, and disables fw4 offload | conf.c:475; Doc | nft, uci, fw_include.sh | a |
 | delete_chains (3491) | Deletes the nds tables and pre-10.x jump rules | fw_iptables.c:561; init.d service_stopped; Doc | nft | a |
 | delete_client_rule (3498) | Deletes a client's rules by handle | fw_iptables.c:258 (untrust), 808-811; Doc | nft | a |
 | replace_client_rule (3523) | Replaces a client's rate or counter rule by handle | fw_iptables.c:636, 658, 730, 750 | nft | a |
 | ipt_to_nft (3549) | Old iptables-to-nft translation logger | none | iptables-translate | d |
-| nftset (3572) | Walled garden or blocklist nft set plus dnsmasq nftset/ipset config | main.c:239, 244, 955-975 | nft, uci, dnsmasq, ipset | a |
+| nftset (3572) | Walled garden or blocklist nft set plus dnsmasq nftset/ipset config | main.c:239, 244, 955-975 | nft, uci, dnsmasq, ipset | a (paired IPv4/IPv6 sets; ipset fallback dropped, see decision 5) |
 | pad_string (3615) | Pads a string left or right | main.c:359 | printf | a (snprintf) |
 | write_to_syslog (3633) | Syslog for scripts | get_client_interface.sh, binauth_log.sh, check_reauth_interval.sh | logger | c |
 | check_heartbeat (3648) | Checks that mhdcheck's heartbeat is fresh | util.c:591 | date | a |
 | auth_restore (3656) | After a restart, queues pre-emptive auths from authlog | main.c:1047 | ndsctl b64, grep, awk | a |
 | configure_log_location (3663) | Works out the tmpfs and log directories | themespecs, binauth_log.sh | df, pgrep | a (+c shim) |
 | is_nodog (3671) | Detects nodogsplash | conf.c:290 | | d (the package CONFLICTS and apk `!nodogsplash` already cover this) |
-| generate_key (3685) | Generates a faskey from date and urandom digits | conf.c:514 | sha256sum, tr | a |
+| generate_key (3685) | Generates a faskey from date and urandom digits | conf.c:514 | sha256sum, tr | a (getrandom; `opennds faskey`, decision 2) |
 | set_key (3693) | Appends the faskey to /etc/config/opennds through a shell | conf.c:525 | sh | a (libuci) |
 | hash_str (3707) | SHA-256 of a string | main.c:819 | sha256sum | a |
-| wget_request (3718) | Signed FAS request (HMAC-SHA256) for authmon | authmon.sh (remoterequest) | uclient-fetch/wget, sha256sum | a |
+| wget_request (3718) | Signed FAS request (HMAC-SHA256) for authmon | authmon.sh (remoterequest) | uclient-fetch/wget, sha256sum | a (libuclient, crypto variant) |
 | preemptivemac (3735) | Queues pre-emptive auths for configured MACs that have a DHCP lease | auth.c:1063 | grep, awk | a |
-| resolve_fqdn (3750) | Resolves the FAS FQDN, falling back to the gateway IP | fw_iptables.c:405 | nslookup | a (getaddrinfo) |
+| resolve_fqdn (3750) | Resolves the FAS FQDN, falling back to the gateway IP | fw_iptables.c:405 | nslookup | a (getaddrinfo, A and AAAA) |
 | config_input_fields (3756) | Builds the themespec custom input and hidden fields | themespec entry only | awk | a (items 3/4) |
 | get_meshnode_list (3763) | Lists mesh peers | none | mesh11sd | d |
 | get_next_preemptive_auth (3769) | Pops one queued pre-emptive auth file | auth.c:1073, 1077 | cat, rm | a (in-memory queue) |
-| ipv6_routing (3784) | Saves or restores wan6.proto | init.d stop_service (allow only). "block" was removed in v11 | uci, service | d (keep the init.d restore for one release as migration) |
+| ipv6_routing (3784) | Saves or restores wan6.proto | init.d stop_service (allow only). "block" was removed in v11 | uci, service | d (init.d call removed too; no migration step) |
 | get_quotas_by_mac (3817) | A client's quotas from its cid file or the last shutdown_deauth log line | auth.c:449 | grep, sed | a |
 
 Internal functions with no subcommand of their own go with their callers:
@@ -116,7 +118,8 @@ Internal functions with no subcommand of their own go with their callers:
 - HTML: default_header, default_footer, busy_page and
   serve_error_message. (a), as page templates (item 11).
 - Network: get_client_zone, check_gw_mac, check_gw_ip, dhcp_check,
-  normalise_devices and wait_for_interface. (a)
+  normalise_devices and wait_for_interface. (a). The client zone comes
+  from apmond when installed, otherwise the gatewayinterface.
 - Firewall: fw4_flow_offloading_disable, delete_rule and
   get_dnsmasq_section. (a). The pre-10.x part of delete_rule is dropped.
 - Session: check_mhd, nft_get_status, mhd_get_status,
@@ -128,9 +131,9 @@ Internal functions with no subcommand of their own go with their callers:
 
 | Script | What it does | Callers | Tools used | Dest |
 |---|---|---|---|---|
-| libs/dnsconfig.sh | dnsmasq: hostconf (gateway FQDN), cpidconf (DHCP option 114), revert, reload/restart, get_dnsmasq_section, ipset_to_nftset | main.c:227, 249, 372, 509, 550, 568, 582, 983; auth.c:672, 678; fw_iptables.c:527; libopennds.sh:1560 | uci batch (no commit), service dnsmasq, ipset, nft | a. Generic-Linux branches and ipset_to_nftset: d |
-| libs/get_client_interface.sh | Client's local interface, and its mesh peer if there is one | util.c:649 (from http_microhttpd.c:861, 1521, 1671; util.c:1440); libopennds, binauth_log, ndscfg | ip neigh, iw, mesh11sd (optional) | a |
-| libs/client_params.sh | Default statuspath: the CPI status page and the 511 page | http_microhttpd.c:979, 2087 (config->status_path) | ndsctl json/b64decode | a (built-in page, item 11). A custom statuspath runs via c |
+| libs/dnsconfig.sh | dnsmasq: hostconf (gateway FQDN), cpidconf (DHCP option 114), revert, reload/restart, get_dnsmasq_section, ipset_to_nftset | main.c:227, 249, 372, 509, 550, 568, 582, 983; auth.c:672, 678; fw_iptables.c:527; libopennds.sh:1560 | uci batch (no commit), service dnsmasq, ipset, nft | a. Generic-Linux branches, ipset and ipset_to_nftset: d |
+| libs/get_client_interface.sh | Client's local interface, and its mesh peer if there is one | util.c:649 (from http_microhttpd.c:861, 1521, 1671; util.c:1440); libopennds, binauth_log, ndscfg | ip neigh, iw, mesh11sd (optional) | d (slow: runs on every authdir hit, status request and get_client_zone, with a 1 s retry sleep. Replaced by apmond or gatewayinterface, decision 4) |
+| libs/client_params.sh | Default statuspath: the CPI status page and the 511 page | http_microhttpd.c:979, 2087 (config->status_path) | ndsctl json/b64decode | a (built-in page, item 11). A custom statuspath runs via c, v12 only |
 | libs/download_resources.sh | Download list for the status page | client_params.sh:354 | libopennds download | a |
 | libs/authmon.sh | Level 3 FAS poll loop: clear, view, auth list, ack | main.c:835 (start), 217, 808 (kill) | ndsctl, libopennds wget_request or php | a (thread in the daemon, items 7/10) |
 | libs/post-request.php | php-cli alternative to wget_request | authmon.sh | php-cli | d (php-cli removed, item 7) |
@@ -140,7 +143,7 @@ Internal functions with no subcommand of their own go with their callers:
 | binauth/custombinauth.sh | User hook template (sourced) | binauth_log.sh:303 | | c (kept as an external hook with documented args and output) |
 | openwrt/.../fw_include.sh | Adds or removes the fw4 include. offload_off | init.d start, package prerm, libopennds pre_setup | uci (private copy) | d (item 9). The offload_off logic moves to a |
 | openwrt/.../restart.sh | fw4 include target: re-adds users_to_router | fw4 on reload | nft, uci | d (replaced by the marker-chain check, item 9) |
-| openwrt/.../init.d/opennds | procd service | procd | libopennds users_to_router, ipv6_routing, delete_chains | Stays shell and calls `opennds` CLI commands |
+| openwrt/.../init.d/opennds | procd service | procd | libopennds users_to_router, ipv6_routing, delete_chains | Stays shell and calls `opennds` CLI commands. The ipv6_routing call is removed |
 | PreAuth/theme_*.sh (6), community/themespec (2) | Themespec splash sequences | libopennds `?fas=` | libopennds functions | Out of scope. Run by c |
 
 Out of scope: community/testing, community/local_fas,
@@ -206,58 +209,68 @@ linked into the single `opennds` binary.
 | File | Contents |
 |---|---|
 | src/lib/spawn.c | argv-only posix_spawn with optional captured output. Replaces execute and popen, and never uses a shell |
-| src/lib/cfg.c | libuci: options and lists, faskey generate and set, and edits to the dhcp and firewall packages. These edits are saved to the /tmp delta and not committed, keeping the current revert-on-reboot behaviour |
+| src/lib/cfg.c | libuci: options and lists, and edits to the dhcp and firewall packages. These edits are saved to the /tmp delta and not committed, keeping the current revert-on-reboot behaviour |
 | src/lib/log.c | syslog, debug level, tmpfs and log locations, ndslog, binauthlog and authlog writing |
 | src/lib/codec.c | URL and HTML-entity encode/decode (legacy-exact and RFC 3986), base64 |
-| src/lib/crypto.c | SHA-256, HMAC-SHA256 and random keys. Built against mbedtls or openssl, matching the TLS variants (items 5/7) |
-| src/lib/net.c | rtnetlink queries: neighbours, route get, default routes, interface address, MAC and up state. Lease lookup and getaddrinfo |
-| src/lib/clientif.c | A client's interface or wireless zone (ubus hostapd or iw, see open questions) |
-| src/lib/fw.c | nft: own table, chains, sets, flowtables, client rules, rulesets and counters (item 9 design) |
-| src/lib/dns.c | dnsmasq: gateway FQDN, option 114, walled garden and blocklist nftsets, reload |
+| src/lib/crypto.c | SHA-256, HMAC-SHA256, random keys, PBKDF2 and HKDF. Two builds: mbedtls (default) and openssl, as apmond does |
+| src/lib/faskey.c | The FAS key: generate, store in UCI, show once, export to a file, rotate, and derive the per-gateway FAS key (decision 2) |
+| src/lib/net.c | rtnetlink queries for IPv4 and IPv6: neighbours, route get, default routes, interface address, MAC and up state. Lease lookup and getaddrinfo |
+| src/lib/clientif.c | A client's zone: from apmond when installed, otherwise the gatewayinterface |
+| src/lib/fw.c | nft: own table, chains, paired IPv4/IPv6 sets, flowtables, client rules, rulesets and counters. Marker check that re-adds users_to_router, the full openNDS ruleset and client rules (item 9, decision 6) |
+| src/lib/dns.c | dnsmasq: gateway FQDN, option 114, walled garden and blocklist nftsets (A and AAAA). Logs a warning every 3 checkintervals without dnsmasq-full |
 | src/lib/session.c | Client data store, pre-emptive auth queue, auth_restore, per-client quotas, heartbeat and watchdog |
 | src/lib/binauth.c | Built-in BinAuth logging, reauth interval and the custom hook |
 | src/lib/fasapi.c | authmon thread and signed FAS requests (items 7/10) |
-| src/lib/fetch.c | HTTP(S) client for downloads and FAS requests |
-| src/lib/pages.c | Page templates, the CPI and 511 pages, and the built-in themespecs (items 3/4/11) |
-| src/cli.c | `opennds <command>` dispatch (item 12). It talks to the running daemon over the existing socket |
+| src/lib/fetch.c | HTTP(S) client on libuclient for downloads and FAS requests |
+| src/lib/pages.c | Page templates, the CPI and 511 pages, the built-in themespecs, and language strings (items 3/4/11/15) |
+| src/cli.c | `opennds <command>` dispatch (item 12), including `opennds faskey`. It talks to the running daemon over the existing socket |
 
 ## Using OpenWrt libraries directly
 
+Dependencies are kept to the minimum: libubox, libubus, libuci,
+libblobmsg-json and libuclient, plus libmbedtls or libopenssl for the
+variant. apmond 2.x and mesh11sd v8 use the same libraries. apmond and
+dnsmasq-full are optional extras, not dependencies.
+
 - **libuci** replaces `uci export | grep | awk`, `uci batch` and
-  `set_key`. It reads and writes typed options and lists. For the dhcp
-  package it saves the change to the /tmp delta and does not commit,
-  which is the current behaviour.
-- **libubox** provides uloop, a safe runqueue for spawned helpers,
-  blobmsg and json, avl lists and ustream. ustream is also the base for
+  `set_key`. For the dhcp package it saves the change to the /tmp delta
+  and does not commit, which is the current behaviour.
+- **libubox** provides uloop, a runqueue for spawned helpers, blobmsg
+  and json, avl lists and ustream. ustream is also the base for
   ustream-ssl (item 5).
 - **libubus** handles service reloads (dnsmasq, firewall) through
-  procd. It can also read hostapd client data in place of iw.
+  procd, and the optional apmond queries.
+- **libuclient** is the HTTP(S) client. uclient-fetch and wget are no
+  longer spawned.
 - **rtnetlink** comes from the kernel, so it needs no library. It
-  replaces `ip neigh`, `ip route` and `ip addr`.
+  replaces `ip neigh`, `ip route` and `ip addr`, for IPv4 and IPv6.
 - **nft** stays a CLI, as in mesh11sd. Rules are applied with
   `nft -f -` batches through spawn.c, and counters are read with
-  `nft -j` and parsed with libubox's blobmsg_json. No text scraping is
-  needed.
-- The `systemctl`, `/etc/dnsmasq.conf`, `/etc/hosts` and
+  `nft -j` and parsed with libblobmsg-json.
+- `iw`, `ipset`, `systemctl`, `/etc/dnsmasq.conf`, `/etc/hosts` and the
   bash-versus-ash branches all go.
 
 ## Phased porting order
 
 Each phase leaves the daemon fully working, so it can be router-tested.
 The C side replaces a script call one subcommand at a time, while
-libopennds.sh still provides the rest.
+libopennds.sh still provides the rest. Each phase handles IPv4 and
+IPv6 together.
 
-0. **Groundwork.** Add src/lib, spawn.c, the libuci/libubox link, and
-   a CLI skeleton (item 12) with `ndsctl` kept. No behaviour change.
-1. **Pure functions.** codec, crypto (hash_str, hmac, generate_key),
-   pad_string, log location, tmpfs, clean, debuglevel and syslog. This
-   fixes the hash_str shell injection.
-2. **Config.** get_option_from_config, get_list_from_config, set_key
-   and the faskey, all through libuci. ndsctl.c stops calling the
+0. **Groundwork.** Add src/lib, spawn.c, the library links and the two
+   package variants (mbedtls and openssl), and a CLI skeleton (item 12)
+   with `ndsctl` kept. No behaviour change.
+1. **Pure functions and crypto.** codec, crypto in both variants
+   (SHA-256, HMAC, random keys), pad_string, log location, tmpfs,
+   clean, debuglevel and syslog. Add the FAS key method and
+   `opennds faskey`. This fixes the hash_str shell injection.
+2. **Config.** get_option_from_config, get_list_from_config and the
+   faskey storage, all through libuci. ndsctl.c stops calling the
    script.
 3. **Read-only network queries.** gatewaymac, gatewayid, gatewayip,
-   clientaddress, get_interface_by_ip, dhcpcheck, resolve_fqdn,
-   get_client_interface and the status half of gatewayroute.
+   clientaddress, get_interface_by_ip, dhcpcheck, resolve_fqdn and the
+   status half of gatewayroute. The client zone comes from apmond or
+   the gatewayinterface, and get_client_interface.sh is dropped.
 4. **Session and logs.** cid write, parse and rmcid, ndsinfo,
    write_log, get_quotas_by_mac, preemptivemac, the pre-emptive queue,
    auth_restore, and the heartbeat and mhdcheck as an in-process
@@ -265,40 +278,47 @@ libopennds.sh still provides the rest.
    here. Cid files are still written for the legacy helper.
 5. **BinAuth built in.** binauth_log and check_reauth_interval, the
    custom hook, and send_to_fas_deauthed.
-6. **DNS.** dnsconfig.sh and nftset move to dns.c. The ipset and
-   generic-Linux paths are dropped.
-7. **Pages.** The built-in themespecs (modes 1 and 2), the CPI and 511
-   pages, and the templates, using Webby's design kit (items 3, 4 and
-   11). The legacy helper takes over custom themespecs and custom
-   statuspath scripts.
+6. **DNS.** dnsconfig.sh and nftset move to dns.c, with paired IPv4
+   and IPv6 sets. The ipset fallback and generic-Linux paths are
+   dropped. Without dnsmasq-full, a warning is logged.
+7. **Pages and languages.** The built-in themespecs (modes 1 and 2),
+   the CPI and 511 pages, and the templates, using Webby's approved
+   design kit, with the language strings files (items 3, 4, 11 and 15).
+   The legacy helper takes over custom themespecs and custom statuspath
+   scripts.
 8. **FAS.** authmon becomes a daemon thread, with wget_request,
-   send_to_fas_custom and fetch.c. post-request.php and php-cli are
-   removed (items 7 and 10).
+   send_to_fas_custom and fetch.c on libuclient. The FAS side uses the
+   derived per-gateway key. post-request.php and php-cli are removed
+   (items 7 and 10).
 9. **Firewall.** pre_setup, rulesets, client rules, flowtables,
-   users_to_router and delete_chains move to fw.c with item 9's own
-   table and marker-chain check. fw_include.sh and restart.sh are
-   removed. This is the highest lockout risk, so it comes last and gets
-   the most router testing.
-10. **Cleanup.** Remove the libopennds.sh dispatcher. Install the legacy
-    helper, the ndscfg shim and the ndsctl wrapper. Update
-    libraries.rst and themespec.rst, and test migration from v11.
+   users_to_router and delete_chains move to fw.c, using item 9's own
+   table. The periodic marker check re-adds users_to_router and the
+   full ruleset, then client rules from the client list. fw_include.sh
+   and restart.sh are removed. This is the highest lockout risk, so it
+   comes last and gets the most router testing.
+10. **Cleanup.** Remove the libopennds.sh dispatcher and install the
+    legacy helper in its place. Add the ndscfg shim and the ndsctl
+    wrapper, make the documentation changes below, and test migration
+    from v11.
 
 ## Interface kept for legacy themespecs and FAS
 
-- **Legacy themespec helper.** This is a small shell library and the one
-  remaining shell piece. The daemon runs it with the same arguments as
-  now (`'?fas=<b64>' <ua> <mode> <themespecpath>`). It sets the same
-  variables (ndsparamlist, fasvarlist and the custom input fields) and
-  provides the functions themespecs use: encode_custom, auth_log,
-  write_log, configure_log_location, get_option_from_config,
+- **Legacy themespec helper.** It keeps the name
+  /usr/lib/opennds/libopennds.sh. It is documented as deprecated, kept
+  for legacy compatibility, and due to be removed in a later version.
+  It is the one remaining shell piece. The daemon runs it with the same
+  arguments as now (`'?fas=<b64>' <ua> <mode> <themespecpath>`). It
+  sets the same variables (ndsparamlist, fasvarlist and the custom input
+  fields) and provides the functions themespecs use: encode_custom,
+  auth_log, write_log, configure_log_location, get_option_from_config,
   get_image_file, get_data_file, the url and html encode/decode
   functions, and default header and footer. Each one is a thin call to
   an `opennds` CLI command. It reads the ndsinfo and cid files the
   daemon still writes in legacy mode. It is used only for login_option
-  3 with a user themespec, or a custom statuspath.
+  3 with a user themespec, or a custom statuspath (v12 only).
 - **ndscfg.** Kept as a shim. It maps the documented subcommands in
-  libraries.rst onto `opennds` CLI commands. The dropped ones return
-  an error that says so.
+  libraries.rst onto `opennds` CLI commands. The dropped ones return an
+  error that says so.
 - **ndsctl.** A thin wrapper onto `opennds` (item 12), so existing
   scripts keep working.
 - **BinAuth.** The argv contract stays the same: method, mac,
@@ -310,31 +330,66 @@ libopennds.sh still provides the rest.
   same auth-list format and the same ack. The PHP examples then work
   unchanged.
 
-## Open questions for Rob
+## Documentation changes for v12
 
-1. **Dependencies.** May DEPENDS gain +libuci, +libubox, +libubus and
-   +libblobmsg-json? They are in every default image (uci, ubus and
-   procd use them), so they add no install size, but they are new
-   DEPENDS lines.
-2. **Crypto before TLS.** Should the mbedtls and openssl variants
-   (items 5/7) start in phase 1, for SHA-256, HMAC and random keys? Or
-   should sha256sum stay until TLS lands?
-3. **HTTP client.** Link libuclient, which uclient-fetch uses and which
-   is in default images? Or spawn uclient-fetch with argv only?
-4. **Wireless client zone.** ubus hostapd (no iw needed) or keep the iw
-   CLI? libnl-tiny would be an extra dependency.
-5. **dnsmasq without nftset.** Drop the ipset fallback and require
-   dnsmasq-full for FQDN walled garden and blocklist, with a warning?
-6. **users_to_router.** It inserts an accept into fw4's input chain.
-   Item 9 rules out fw4 hooks. Should it be re-added by the marker
-   check, or become a UCI firewall rule as mesh11sd does?
-7. **Legacy helper name and life.** Keep it at
-   /usr/lib/opennds/libopennds.sh so old docs and themespecs still
-   match, or give it a new name? Keep it for v12 only?
-8. **Dropped subcommands.** Is it OK to drop startdaemon, stopdaemon,
-   daemon_auth, daemon_deauth, ipt_to_nft, is_nodog, get_meshnode_list
-   and ipv6_routing? Some are listed in libraries.rst.
-9. **Custom statuspath.** Keep supporting user status-page scripts via
-   the legacy helper, or offer only the built-in CPI page?
-10. **ipv6_routing allow** in init.d. Keep it for one release as a
-    migration step, or remove it now?
+These go into the v12 documentation rewrite:
+
+- **Dropped subcommands.** startdaemon, stopdaemon, daemon_auth,
+  daemon_deauth, ipt_to_nft, is_nodog, get_meshnode_list and
+  ipv6_routing are removed. The libraries.rst entries for startdaemon,
+  stopdaemon and daemon_deauth go with them.
+- **Dropped files.** get_client_interface.sh, post-request.php,
+  fw_include.sh and restart.sh are removed. So is the ndscfg
+  `get_client_interface` command.
+- **libopennds.sh** is described as a deprecated legacy helper for
+  custom themespecs and custom statuspath scripts.
+- **statuspath.** Custom status-page scripts are supported for v12 only.
+- **dnsmasq-full** is optional. It is needed only for automated
+  walledgarden and blocklist FQDN lists.
+- **ndsctl** becomes a wrapper for `opennds` commands, and
+  `opennds faskey` is documented.
+
+## Decisions (Rob, Nov 29 2026)
+
+1. **Dependencies.** Keep them to a minimum. libubox, libubus, libuci
+   and libblobmsg-json are fine; apmond 2.x and mesh11sd v8 use the
+   same.
+2. **Crypto and FAS key.** The mbedtls and openssl variants start in
+   phase 1, for SHA-256, HMAC and random keys. openNDS generates a
+   strong random FAS key and keeps it in UCI. The `opennds faskey`
+   command shows it once, exports it to a file, and rotates it. The FAS
+   side uses a per-gateway key derived from it (PBKDF2 then HKDF, as
+   apmond does). The key is never sent unencrypted over the network and
+   never logged.
+3. **HTTP client.** Link libuclient. uclient-fetch is no longer
+   spawned.
+4. **Client zone.** It comes from apmond if installed (optional, not a
+   dependency), otherwise the gatewayinterface. get_client_interface.sh
+   and iw discovery are dropped. v11 calls the script on every authdir
+   hit, status request and get_client_zone, with a 1 s retry sleep,
+   which is slow.
+5. **dnsmasq-full** is an optional extra, and the ipset fallback is
+   dropped. Without dnsmasq-full, the walledgarden and blocklist FQDN
+   lists are not automated, and a clear warning is logged every 3
+   checkintervals. Walled garden and blocklist support IPv4 and IPv6
+   (paired nft sets, A and AAAA records).
+6. **users_to_router** is vital, because default fw4 otherwise breaks
+   the portal redirect. The periodic marker check re-adds it, plus the
+   full openNDS ruleset, if missing. Client rules are then re-added from
+   the client list, because fw4 can clear the whole nft ruleset. There
+   is still no fw4 include or hook.
+7. **Legacy helper.** It keeps the name libopennds.sh. It is documented
+   as deprecated, kept for legacy compatibility, and to be removed in a
+   later version.
+8. **Dropped subcommands.** The 8 redundant subcommands are dropped and
+   listed under the documentation changes above, including those in
+   libraries.rst.
+9. **Custom statuspath** stays, via the legacy helper, for v12 only.
+   Language support moves into the shared page design for all
+   user-facing pages (requirement 15). There is one strings file per
+   language (key=value), and the language is chosen by a UCI option
+   (Accept-Language later). The C page generator fills the strings in,
+   with UTF-8 and RTL support. Webby is designing it with the design
+   kit Rob has approved.
+10. **IPv6.** Full IPv4/IPv6 compatibility from the start.
+    `ipv6_routing allow` is dropped now, with no migration step.

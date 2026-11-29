@@ -74,7 +74,13 @@ Linux support is dropped in v12; see below.
     for extra information such as client location on the network and
     additional statistics. This is not a dependency; openNDS works
     fully without it.
-15. **More to be added** as work proceeds.
+15. **Language support for all user-facing pages.** Part of the shared
+    page design (items 3, 4 and 11), covering the CPI, splash, login,
+    error and themespec pages. One strings file per language
+    (key=value), the language chosen by a UCI option (Accept-Language
+    later), filled in by the C page generator, with UTF-8 and RTL
+    support. Webby is designing it with the approved design kit.
+16. **More to be added** as work proceeds.
 
 ## Parked from v11
 

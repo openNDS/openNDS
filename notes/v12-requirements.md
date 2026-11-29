@@ -11,8 +11,8 @@ add built-in TLS and certificate provisioning for local splash pages
 and the CPD redirect, replace php-cli for external FAS encryption, and
 manage the firewall directly with nft in openNDS's own table.
 
-v12 should comply with RFC 8910 and RFC 8908. Whether to drop generic
-(non-OpenWrt) Linux support is an open decision; see below.
+v12 should comply with RFC 8910 and RFC 8908. Generic (non-OpenWrt)
+Linux support is dropped in v12; see below.
 
 ## Requirements
 
@@ -62,7 +62,13 @@ v12 should comply with RFC 8910 and RFC 8908. Whether to drop generic
     splash.css and splash.jpg. Webby is doing the design as a static kit
     (splash.css plus HTML mockups), which is then built into the generator
     and examples.
-12. **More to be added** as work proceeds.
+12. **CLI in the main opennds binary.** Commands such as `opennds status`
+    and `opennds auth <mac>` are handled by the main binary, as apmond
+    and mesh11sd do, instead of by a separate ndsctl utility. For v12,
+    ndsctl stays as a thin compatibility wrapper so existing scripts
+    keep working. See notes/v12-libopennds-port-plan.md for the
+    libopennds.sh porting plan (item 1).
+13. **More to be added** as work proceeds.
 
 ## Parked from v11
 
@@ -134,15 +140,11 @@ together so these items share one design.
 
 ## Open decisions
 
-- **Drop generic (non-OpenWrt) Linux support in v12?** Recommendation:
-  drop it. Most of the v12 plan is tied to OpenWrt (libustream-ssl,
-  nft, UCI, procd). Keeping generic Linux would mean writing to mbedtls
-  or openssl directly, plus maintaining separate firewall, config and
-  init code that is not tested here. v11 would be the last version with
-  generic Linux support. NoDogSplash is moving towards generic Linux,
-  so the two projects would split that ground. Alternative: write the
-  TLS layer against mbedtls or openssl directly instead of ustream, to
-  stay portable at the cost of more code.
+- **Generic (non-OpenWrt) Linux support: DECIDED, dropped in v12**
+  (Rob, Nov 29 2026). v11 is the last version with generic Linux
+  support. The C code is free to use OpenWrt's libuci and libubox
+  directly, along with the rest of the OpenWrt stack (libustream-ssl,
+  nft, procd).
 
 - **Certificate method.** ACME DNS-01 versus other approaches. This
   needs an early decision.

@@ -362,11 +362,11 @@ IPv6 together.
     pbkdf2", 50000 iterations) then HKDF (salt "opennds/12 faskey salt",
     info "opennds/12 fas " + gatewayhash). The FAS side starts using it
     in phase 8.
-  - The key is stored by editing /etc/config/opennds in place (first
-    faskey option of the first opennds section replaced, later ones
-    removed), because uci commit would strip the config's comments.
-    src/lib/cfg.c reads options through libuci. `show` works once per
-    key, using /etc/opennds/faskey.shown; rotate removes it.
+  - The key is stored through libuci (cfg_commit_option, decision 1
+    on phase 1), committing only the faskey option. src/lib/cfg.c reads
+    options through libuci. `show` works once per key, using
+    /etc/opennds/faskey.shown; rotate removes it. rotate asks for
+    confirmation (`--yes` for scripts).
   - New CLI commands for scripts: tmpfs, syslog, urlencode, urldecode,
     htmlentityencode and htmlentitydecode.
   - `make test` covers spawn, codec, log, crypto and faskey; with
@@ -467,3 +467,17 @@ These go into the v12 documentation rewrite:
    kit Rob has approved.
 10. **IPv6.** Full IPv4/IPv6 compatibility from the start.
     `ipv6_routing allow` is dropped now, with no migration step.
+
+## Decisions on phase 1 (Rob, Nov 29 2026)
+
+1. **FAS key storage.** The key is stored through libuci (set and
+   commit), as v11 stored it with uci. Losing the config comments is
+   accepted, because any uci change by the user removes them anyway.
+   Other pending changes to the package are not committed with it.
+2. **Key derivation.** 50000 PBKDF2 rounds and the fixed salts stay.
+   About a second on a slow router goes unnoticed.
+3. **`opennds faskey rotate`** asks y/N on a terminal and explains that
+   any FAS using the old key stops working until it is updated. `--yes`
+   is for scripts. Without a terminal and without `--yes` it refuses.
+4. **ndsctl base64.** The two v11 bug fixes stay.
+5. **Version.** The bump to 12.0.0 is left for the release step.

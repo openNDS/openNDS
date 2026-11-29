@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <strings.h>
 #include <errno.h>
 #include <syslog.h>
 #include <sys/stat.h>
@@ -158,6 +159,53 @@ static int command_syslog(int argc, char **argv)
 	return 0;
 }
 
+/* Ask before rotating the faskey: --yes, or y on a terminal.
+ * Returns 0 to go ahead.
+ */
+static int confirm_rotate(int argc, char **argv)
+{
+	char answer[16];
+	size_t len;
+
+	if (argc > 3 && strcmp(argv[3], "--yes") == 0) {
+		return 0;
+	}
+
+	if (argc > 3) {
+		fprintf(stderr, "Usage: opennds faskey rotate [--yes]\n");
+		return 1;
+	}
+
+	if (!isatty(STDIN_FILENO)) {
+		fprintf(stderr, "Not rotated: confirmation is needed. Run this on a terminal, or add --yes.\n");
+		return 1;
+	}
+
+	printf("This replaces the FAS key with a new one.\n");
+	printf("Any FAS using the old key stops working until it is given the new key.\n");
+	printf("Rotate the faskey? [y/N] ");
+	fflush(stdout);
+
+	if (fgets(answer, sizeof(answer), stdin) == NULL) {
+		printf("\nNot rotated.\n");
+		return 1;
+	}
+
+	len = strlen(answer);
+
+	while (len > 0 && (answer[len - 1] == '\n' || answer[len - 1] == '\r')) {
+		answer[len - 1] = '\0';
+		len--;
+	}
+
+	if (strcasecmp(answer, "y") == 0 || strcasecmp(answer, "yes") == 0) {
+		return 0;
+	}
+
+	printf("Not rotated.\n");
+	return 1;
+}
+
 /* opennds faskey show|export <file>|rotate|derive <gatewayhash>
  * The key is only ever written to stdout (show, once) or to a new mode 0600 file (export).
  */
@@ -174,6 +222,10 @@ static int command_faskey(int argc, char **argv)
 	}
 
 	if (strcmp(sub, "rotate") == 0) {
+		if (confirm_rotate(argc, argv) != 0) {
+			return 1;
+		}
+
 		if (faskey_generate(newkey) != 0) {
 			fprintf(stderr, "Unable to generate a faskey\n");
 			return 1;
@@ -197,7 +249,7 @@ static int command_faskey(int argc, char **argv)
 	}
 
 	if (strcmp(sub, "show") != 0 && strcmp(sub, "export") != 0 && strcmp(sub, "derive") != 0) {
-		fprintf(stderr, "Usage: opennds faskey show|export <file>|rotate|derive <gatewayhash>\n");
+		fprintf(stderr, "Usage: opennds faskey show|export <file>|rotate [--yes]|derive <gatewayhash>\n");
 		return 1;
 	}
 

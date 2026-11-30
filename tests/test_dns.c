@@ -167,8 +167,8 @@ int main(void)
 	// nft commands
 	check(dns_set_nft_batch("walledgarden", "", "accept", batch, sizeof(batch)) == 0
 		&& strcmp(batch,
-			"add set inet opennds walledgarden { type ipv4_addr; size 128; }\n"
-			"add set inet opennds walledgarden6 { type ipv6_addr; size 128; }\n"
+			"add set inet opennds walledgarden { type ipv4_addr; size 1024; }\n"
+			"add set inet opennds walledgarden6 { type ipv6_addr; size 1024; }\n"
 			"insert rule inet opennds ndsNET counter ip daddr @walledgarden accept\n"
 			"insert rule inet opennds ndsNET counter ip6 daddr @walledgarden6 accept\n") == 0,
 		"walled garden sets and rules, all ports");

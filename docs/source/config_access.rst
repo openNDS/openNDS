@@ -234,6 +234,10 @@ Essential access for DNS and DHCP is granted by default.
 
 IPv6 neighbour discovery, router solicitation and DHCPv6 (udp port 547) are always allowed, so clients can set up IPv6 on the client network. Ping (IPv4) is allowed at up to 4 per second.
 
+The portal port (gatewayport, default 2050) is always allowed. If a FAS runs on this router on a port of its own (fasremoteip is the gateway address and fasremotefqdn is the gateway FQDN), that port is allowed too, so you do not need a users_to_router rule for it.
+
+In a users_to_router rule, ``port`` means the destination port on the router. A rule with a protocol and no port, such as ``allow tcp``, allows that protocol only, on any port.
+
 If additional optional access is required, it is essential that you specifically allow ports for DNS and DHCP (unless you have a very specific reason for not doing so and know what you are doing. **Disabling these will soft brick your router!**):
 
 ``list users_to_router 'allow tcp port 53'``
@@ -321,7 +325,7 @@ In addition you can limit access to the Walled Garden to a list of IP ports:
 
 Restart openNDS to activate the Walled Garden.
 
-openNDS makes two sets in its own table, inet opennds,, walledgarden for IPv4 addresses and walledgarden6 for IPv6 addresses. dnsmasq adds the addresses it looks up for the listed sites to them (the block list uses blocklist and blocklist6 in the same way). You can see them with ``nft list set inet opennds walledgarden`` and ``nft list set inet opennds walledgarden6``.
+openNDS makes two sets in its own table, inet opennds: walledgarden for IPv4 addresses and walledgarden6 for IPv6 addresses. Each holds up to 1024 addresses. dnsmasq adds the addresses it looks up for the listed sites to them (the block list uses blocklist and blocklist6 in the same way). You can see them with ``nft list set inet opennds walledgarden`` and ``nft list set inet opennds walledgarden6``.
 
 To make these changes permanent (eg survive a reboot), run the command:
 

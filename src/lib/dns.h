@@ -24,8 +24,8 @@
 /** @brief How long to wait for a dnsmasq reload or restart */
 #define DNS_DNSMASQ_TIMEOUT_MS 30000
 
-/** @brief Maximum addresses in each set (as v11) */
-#define DNS_SET_SIZE 128
+/** @brief Maximum addresses in each set (v11 had 128) */
+#define DNS_SET_SIZE 1024
 
 /** @brief Without dnsmasq-full, warn once every this many checkintervals */
 #define DNS_WARN_EVERY_CHECKS 3

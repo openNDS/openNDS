@@ -28,6 +28,8 @@ Installing on OpenWrt
 
 * openNDS v10.0.0 or higher, will not work on versions of OpenWrt less than 22.03.x
 
+* openNDS uses nftables only, and the package installs nftables if it is not there. Do not use iptables rules (iptables, iptables-legacy or iptables-nft, or packages that add them) on the same router: mixing iptables and nftables rules for the same traffic breaks openNDS in ways that are hard to find. The standard OpenWrt firewall (fw4) uses nftables and works with openNDS.
+
 * Make sure your router is working correctly before you try to install  openNDS. In particular, make sure your DHCP daemon is serving addresses on the interface that openNDS will manage.
 
   The default interface is br-lan but can be changed to any LAN interface by editing the /etc/config/opennds file.

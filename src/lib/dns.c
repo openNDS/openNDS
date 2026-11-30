@@ -370,10 +370,10 @@ int dns_set_nft_batch(const char *name, const char *ports, const char *verdict, 
 	}
 
 	n = snprintf(out, out_size,
-		"add set inet nds_filter %s { type ipv4_addr; size %d; }\n"
-		"add set inet nds_filter %s6 { type ipv6_addr; size %d; }\n"
-		"insert rule inet nds_filter ndsNET counter ip daddr @%s%s %s\n"
-		"insert rule inet nds_filter ndsNET counter ip6 daddr @%s6%s %s\n",
+		"add set inet opennds %s { type ipv4_addr; size %d; }\n"
+		"add set inet opennds %s6 { type ipv6_addr; size %d; }\n"
+		"insert rule inet opennds ndsNET counter ip daddr @%s%s %s\n"
+		"insert rule inet opennds ndsNET counter ip6 daddr @%s6%s %s\n",
 		name, DNS_SET_SIZE,
 		name, DNS_SET_SIZE,
 		name, dport, verdict,
@@ -575,7 +575,7 @@ int dns_set_setup(const char *name, const char *verdict, struct dns_set_result *
 		return -1;
 	}
 
-	// The dnsmasq start script turns this into --nftset=/<fqdns>/4#inet#nds_filter#<name>,6#inet#nds_filter#<name>6
+	// The dnsmasq start script turns this into --nftset=/<fqdns>/4#inet#opennds#<name>,6#inet#opennds#<name>6
 	cfg_pending_delete("dhcp", section, NULL);
 
 	if (cfg_pending_section("dhcp", section, "ipset") != 0) {
@@ -590,7 +590,7 @@ int dns_set_setup(const char *name, const char *verdict, struct dns_set_result *
 		rc = -1;
 	}
 
-	if (rc == 0 && cfg_pending_option("dhcp", section, "table", "nds_filter") != 0) {
+	if (rc == 0 && cfg_pending_option("dhcp", section, "table", "opennds") != 0) {
 		rc = -1;
 	}
 

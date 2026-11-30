@@ -88,7 +88,6 @@
 #define IFACE_WAIT_SECONDS 2
 
 /* The longest the flowtable update in libopennds.sh may take */
-#define FLOWTABLES_TIMEOUT_MS 30000
 
 // Defined in main.c
 extern time_t started_time;
@@ -323,34 +322,6 @@ static const char *upstream_ping_name(void)
 	return config->fas_remotefqdn;
 }
 
-/* The flowtables stay in libopennds.sh until the firewall moves to C (phase 9).
- * It gets the upstream status worked out here, so it does not test the routes again.
- */
-static void update_flowtables(const char *status)
-{
-	char *argv[5];
-	int rc;
-	s_config *config = config_get_config();
-
-	if (strcmp(status, "-") == 0) {
-		return;
-	}
-
-	argv[0] = "/usr/lib/opennds/libopennds.sh";
-	argv[1] = "gatewayroute_flowtables";
-	argv[2] = config->gw_interface;
-	argv[3] = (char *)status;
-	argv[4] = NULL;
-
-	rc = spawn_run(argv, FLOWTABLES_TIMEOUT_MS);
-
-	if (rc > 0) {
-		debug(LOG_WARNING, "Flowtable update failed: exit status %d", rc);
-	} else if (rc < 0) {
-		debug(LOG_WARNING, "Flowtable update failed: libopennds.sh %s", spawn_strerror(rc));
-	}
-}
-
 int check_routing(int watchdog)
 {
 	// Check routing configuration
@@ -365,7 +336,7 @@ int check_routing(int watchdog)
 	rtest = safe_calloc(SMALL_BUF);
 
 	if (net_gateway_status(config->gw_interface, upstream_ping_name(), rtest, SMALL_BUF) == 0) {
-		update_flowtables(rtest);
+		iptables_fw_flowtable_update(rtest);
 		online_count = count_substrings(rtest, rtr_online);
 		offline_count = count_substrings(rtest, rtr_offline);
 

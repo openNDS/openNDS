@@ -1697,7 +1697,7 @@ done:
 
 int session_nft_alive(void)
 {
-	char *argv[] = {"nft", "-a", "list", "chain", "inet", "nds_filter", "ndsNET", NULL};
+	char *argv[] = {"nft", "list", "chain", "inet", "opennds", "ndsMARK", NULL};
 	char out[256];
 	size_t len = 0;
 

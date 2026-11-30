@@ -32,27 +32,6 @@
 #include "auth.h"
 #include "client_list.h"
 
-/*@{*/
-/**Iptable chain names used by opennds */
-#define CHAIN_PREROUTING "ndsPRE"
-#define CHAIN_POSTROUTING "ndsPOST"
-#define CHAIN_FORWARD "ndsFWD"
-#define CHAIN_FORWARD_ALLOW "nds_allow_FWD"
-#define CHAIN_INPUT "ndsINP"
-#define CHAIN_INPUT_ALLOW "nds_allow_INP"
-#define CHAIN_TO_INTERNET "ndsNET"
-#define CHAIN_TO_ROUTER "ndsRTR"
-#define CHAIN_OUTGOING  "ndsOUT"
-#define CHAIN_FT_OUT  "nds_ft_OUT"
-#define CHAIN_INCOMING  "ndsINC"
-#define CHAIN_FT_INC  "nds_ft_INC"
-#define CHAIN_UPLOAD_RATE  "ndsULR"
-#define CHAIN_DOWNLOAD_RATE  "ndsDLR"
-#define CHAIN_AUTHENTICATED     "ndsAUT"
-#define CHAIN_TRUSTED    "ndsTRU"
-#define SET_FT_SKIP    "ndsftSKIP"
-#define SET_AUTH6    "ndsAUTH6"
-/*@}*/
 
 
 /** Used to mark packets, and characterize client state.  Unmarked packets are considered 'preauthenticated' */
@@ -69,8 +48,11 @@ int iptables_fw_init(void);
 /** @brief Destroy the firewall */
 int iptables_fw_destroy(void);
 
-/** @brief Create the client access control ruleset */
-int create_client_ruleset(char rulesetname[], char ruleset[]);
+/** @brief Add (allow 1) or remove (allow 0) the users_to_router rule in fw4 */
+int fw_users_to_router(int allow);
+
+/** @brief Update the flowtable devices from the upstream status */
+void iptables_fw_flowtable_update(const char *status);
 
 /** @brief Define the access of a specific client */
 int iptables_fw_authenticate(t_client *client);
@@ -99,9 +81,6 @@ int iptables_fw_counters_update(void);
 
 /** @brief Return a string representing a connection state */
 const char *fw_connection_state_as_string(int mark);
-
-/** @brief Fork an nftables command */
-int nftables_do_command(const char format[], ...);
 
 int iptables_trust_mac(const char mac[]);
 int iptables_untrust_mac(const char mac[]);

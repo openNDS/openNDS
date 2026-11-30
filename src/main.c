@@ -858,22 +858,7 @@ setup_from_config(void)
 		exit(1);
 	}
 
-	// Add rulesets
-	{
-		char *ruleset;
-
-		ruleset = set_list_str("users_to_router", DEFAULT_USERS_TO_ROUTER, "2");
-		create_client_ruleset("users_to_router", ruleset);
-		free(ruleset);
-
-		ruleset = set_list_str("preauthenticated_users", DEFAULT_PREAUTHENTICATED_USERS, "2");
-		create_client_ruleset("preauthenticated_users", ruleset);
-		free(ruleset);
-
-		ruleset = set_list_str("authenticated_users", DEFAULT_AUTHENTICATED_USERS, "2");
-		create_client_ruleset("authenticated_users", ruleset);
-		free(ruleset);
-	}
+	// The users_to_router, preauthenticated_users and authenticated_users rulesets are part of the firewall rules
 
 	// The walled garden and block list sets, filled by dnsmasq-full
 	setup_fqdn_sets();
@@ -946,7 +931,7 @@ main_loop(int argc, char **argv)
 	debug(LOG_NOTICE, "openNDS is now running.\n");
 
 	// Let users reach the router through the system firewall. openNDS rules now control this access.
-	if (execute("/usr/lib/opennds/libopennds.sh users_to_router allow > /dev/null 2>&1") != 0) {
+	if (fw_users_to_router(1) != 0) {
 		debug(LOG_WARNING, "users_to_router allow failed");
 	}
 

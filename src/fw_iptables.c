@@ -27,22 +27,20 @@
   @author Copyright (C) 2015-2026 Modifications and additions by BlueWave Projects and Services <opennds@blue-wave.net>
  */
 
+/* The nft batches themselves are written by lib/fw.c. This file gives
+ * them the daemon's settings and its clients.
+ */
+
 #define _GNU_SOURCE
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdarg.h>
-#include <syslog.h>
-#include <errno.h>
 #include <string.h>
+#include <syslog.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <signal.h>
-#include <spawn.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include "common.h"
 
@@ -55,51 +53,63 @@
 #include "util.h"
 #include "lib/net.h"
 #include "lib/dns.h"
+#include "lib/fw.h"
 
-static int _iptables_init_marks(void);
-static int spawn_argv(char *const argv[]);
-static int iptables_offload_skip_delete(t_client *client);
+#define FW_DEVICES_MAX 1024
+
 static int client_has_limits(t_client *client);
-static int iptables_ipv6_delete(t_client *client);
+static int offload_skip_delete(t_client *client);
+static int ipv6_delete(t_client *client);
 
 // Used to mark packets, and characterize client state.  Unmarked packets are considered 'preauthenticated'
 unsigned int FW_MARK_PREAUTHENTICATED;	// @brief 0: Actually not used as a packet mark
 unsigned int FW_MARK_AUTHENTICATED;	// @brief The client is authenticated
-unsigned int FW_MARK_AUTH_BLOCKED;	// @brief The client is authenticated
+unsigned int FW_MARK_AUTH_BLOCKED;	// @brief The client is authenticated but blocked
 unsigned int FW_MARK_TRUSTED;		// @brief The client is trusted
 unsigned int FW_MARK_MASK;		// @brief nftables mask: bitwise or of the others
 
 extern pthread_mutex_t client_list_mutex;
 extern pthread_mutex_t config_mutex;
 
-// Make nonzero to supress the error output of the firewall during destruction.
-static int fw_quiet = 0;
-
-// Used to configure use of --or-mark vs. --set-mark
-static const char* markop = "--set-mark";
-
-// Used to configure use of mark mask, or not
-static const char* markmask = "";
+/* The flowtable devices now in the ruleset, or "" for no flowtable.
+ * Guarded by fw_mutex, as the ruleset can be rebuilt from another thread.
+ */
+static pthread_mutex_t fw_mutex = PTHREAD_MUTEX_INITIALIZER;
+static char flow_devices[FW_DEVICES_MAX];
 
 // Return a string representing a connection state
 const char *
 fw_connection_state_as_string(int mark)
 {
-	if (mark == FW_MARK_PREAUTHENTICATED)
+	if ((unsigned int)mark == FW_MARK_PREAUTHENTICATED) {
 		return "Preauthenticated";
-	if (mark == FW_MARK_AUTHENTICATED)
+	}
+
+	if ((unsigned int)mark == FW_MARK_AUTHENTICATED) {
 		return "Authenticated";
-	if (mark == FW_MARK_AUTH_BLOCKED)
+	}
+
+	if ((unsigned int)mark == FW_MARK_AUTH_BLOCKED) {
 		return "AuthBlocked";
-	if (mark == FW_MARK_TRUSTED)
+	}
+
+	if ((unsigned int)mark == FW_MARK_TRUSTED) {
 		return "Trusted";
+	}
+
 	return "ERROR: unrecognized mark";
 }
 
-// @internal
-int
-_iptables_init_marks()
+static int
+init_marks(void)
 {
+	s_config *config = config_get_config();
+
+	FW_MARK_TRUSTED = config->fw_mark_trusted;
+	FW_MARK_AUTHENTICATED = config->fw_mark_authenticated;
+	FW_MARK_AUTH_BLOCKED = config->fw_mark_auth_blocked;
+	FW_MARK_PREAUTHENTICATED = 0;
+
 	// Check FW_MARK values are distinct.
 	if (FW_MARK_TRUSTED == FW_MARK_AUTHENTICATED) {
 		debug(LOG_ERR, "FW_MARK_TRUSTED, FW_MARK_AUTHENTICATED not distinct values.");
@@ -112,418 +122,217 @@ _iptables_init_marks()
 		return -1;
 	}
 
-	FW_MARK_PREAUTHENTICATED = 0;  // always 0
 	// FW_MARK_MASK is bitwise OR of other marks
 	FW_MARK_MASK = FW_MARK_TRUSTED | FW_MARK_AUTHENTICATED;
 
-	debug(LOG_DEBUG,"nftables mark %s: 0x%x",
-		fw_connection_state_as_string(FW_MARK_PREAUTHENTICATED),
-		FW_MARK_PREAUTHENTICATED);
-	debug(LOG_DEBUG,"nftables mark %s: 0x%x",
-		fw_connection_state_as_string(FW_MARK_AUTHENTICATED),
-		FW_MARK_AUTHENTICATED);
-	debug(LOG_DEBUG,"Inftables mark %s: 0x%x",
-		fw_connection_state_as_string(FW_MARK_TRUSTED),
-		FW_MARK_TRUSTED);
+	debug(LOG_DEBUG, "nftables mark %s: 0x%x", fw_connection_state_as_string(FW_MARK_AUTHENTICATED), FW_MARK_AUTHENTICATED);
+	debug(LOG_DEBUG, "nftables mark %s: 0x%x", fw_connection_state_as_string(FW_MARK_TRUSTED), FW_MARK_TRUSTED);
 	return 0;
 }
 
-// @internal
-int
-_iptables_check_mark_masking()
+/* Log a failed batch, with the batch itself at debug level */
+static void
+batch_failed(const char *what, int rc, const struct fw_buf *buf)
 {
-	// nft migration - default to mark or-ing
-	fw_quiet = 1; // do it quietly
-	markop = "--or-mark";
-	char *tmp = NULL;
-	safe_asprintf(&tmp,"/0x%x",FW_MARK_MASK);
-	markmask = tmp;
-	fw_quiet = 0; // restore verbosity
+	debug(LOG_ERR, "nft could not %s: exit status %d", what, rc);
 
-	return 0;
-}
-
-// @internal
-int
-nftables_do_command(const char *format, ...)
-{
-	va_list vlist;
-	char *fmt_cmd = NULL;
-	int rc;
-	int i;
-
-	va_start(vlist, format);
-	safe_vasprintf(&fmt_cmd, format, vlist);
-	va_end(vlist);
-
-	for (i = 0; i < 5; i++) {
-
-		rc = execute("nft %s", fmt_cmd);
-		debug(LOG_DEBUG,"nftables command [ %s ], iteration [ %d ]return code [ %d ]", fmt_cmd, i, rc);
-
-		if (rc != 0) {
-			/* nftables error code != 0 indicates a resource problem that might
-			 * be temporary. So we retry to insert the rule a few times. (Mitar) */
-			sleep(1);
-		} else {
-			break;
-		}
+	if (buf->data != NULL) {
+		debug(LOG_DEBUG, "The nft batch was:\n%s", buf->data);
 	}
-
-	free(fmt_cmd);
-
-	return rc;
-}
-
-// Run argv without a shell. The MAC is one argument, never part of a command string.
-static int
-spawn_argv(char *const argv[])
-{
-	pid_t pid;
-	pid_t waited;
-	int status = 0;
-	int rc;
-
-	rc = posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ);
-
-	if (rc != 0) {
-		debug(LOG_ERR, "posix_spawnp(%s) failed: %s", argv[0], strerror(rc));
-		rc = -1;
-	} else {
-		do {
-			waited = waitpid(pid, &status, 0);
-		} while (waited < 0 && errno == EINTR);
-
-		if (waited < 0) {
-			debug(LOG_ERR, "waitpid(%s) failed: %s", argv[0], strerror(errno));
-			rc = -1;
-		} else if (WIFEXITED(status)) {
-			rc = WEXITSTATUS(status);
-		} else {
-			rc = -1;
-		}
-	}
-
-	return rc;
 }
 
 int
 iptables_trust_mac(const char mac[])
 {
-	char mark[16];
-	char *argv[17];
-	int rc = -1;
-	int i;
+	struct fw_buf buf;
+	int rc;
 
-	if (!check_mac_format(mac)) {
+	if (!fw_mac_valid(mac)) {
 		debug(LOG_ERR, "Refusing to trust invalid MAC");
 		return -1;
 	}
 
-	snprintf(mark, sizeof(mark), "0x%x", FW_MARK_TRUSTED);
-	argv[0] = "nft";
-	argv[1] = "add";
-	argv[2] = "rule";
-	argv[3] = "inet";
-	argv[4] = "nds_mangle";
-	argv[5] = CHAIN_TRUSTED;
-	argv[6] = "ether";
-	argv[7] = "saddr";
-	argv[8] = (char *)mac;
-	argv[9] = "counter";
-	argv[10] = "meta";
-	argv[11] = "mark";
-	argv[12] = "set";
-	argv[13] = "mark";
-	argv[14] = "or";
-	argv[15] = mark;
-	argv[16] = NULL;
+	fw_buf_init(&buf);
+	fw_trust_batch(&buf, mac, FW_MARK_TRUSTED);
+	rc = fw_buf_run(&buf);
 
-	for (i = 0; i < 5; i++) {
-		rc = spawn_argv(argv);
-		debug(LOG_DEBUG, "nft trust mac [%s], iteration [%d] return code [%d]", mac, i, rc);
-
-		if (rc == 0) {
-			break;
-		}
-
-		sleep(1);
+	if (rc != 0) {
+		batch_failed("trust a MAC", rc, &buf);
 	}
 
+	fw_buf_free(&buf);
 	return rc;
 }
 
 int
 iptables_untrust_mac(const char mac[])
 {
-	char *argv[] = {
-		"/usr/lib/opennds/libopennds.sh",
-		"delete_client_rule",
-		"nds_mangle",
-		CHAIN_TRUSTED,
-		"all",
-		(char *)mac,
-		NULL
-	};
-
-	if (!check_mac_format(mac)) {
+	if (!fw_mac_valid(mac)) {
 		debug(LOG_ERR, "Refusing to untrust invalid MAC");
 		return -1;
 	}
 
-	return spawn_argv(argv);
+	if (fw_delete_matching(FW_CHAIN_TRUSTED, mac) < 0) {
+		return -1;
+	}
+
+	return 0;
 }
 
-int create_client_ruleset(char rulesetname[], char ruleset[])
+/* The FAS addresses that preauthenticated users may reach on the FAS port.
+ * fasremotefqdn is looked up for both IPv4 and IPv6. If it gives neither,
+ * or there is no remote FAS, the gateway address is used, as in v11.
+ */
+static void
+fas_addresses(s_config *config, char *ip4, size_t ip4_size, char *ip6, size_t ip6_size)
 {
-	return execute("/usr/lib/opennds/libopennds.sh create_client_ruleset \"%s\" \"%s\"", rulesetname, ruleset);
+	const char *addr = config->gw_ip;
+	int family;
+
+	ip4[0] = '\0';
+	ip6[0] = '\0';
+
+	if (config->fas_remotefqdn != NULL && strcmp(config->fas_remotefqdn, "disabled") != 0) {
+		net_resolve(config->fas_remotefqdn, AF_INET, ip4, ip4_size);
+		net_resolve(config->fas_remotefqdn, AF_INET6, ip6, ip6_size);
+
+		if (ip4[0] != '\0' || ip6[0] != '\0') {
+			debug(LOG_INFO, "fasremotefqdn [%s] is [%s] [%s]", config->fas_remotefqdn, ip4, ip6);
+			return;
+		}
+
+		debug(LOG_WARNING, "Unable to resolve fasremotefqdn [%s], using the gateway address", config->fas_remotefqdn);
+	} else if (config->fas_remoteip != NULL && strcmp(config->fas_remoteip, "disabled") != 0) {
+		addr = config->fas_remoteip;
+	}
+
+	family = fw_addr_family(addr);
+
+	if (family == 4) {
+		snprintf(ip4, ip4_size, "%s", addr);
+	} else if (family == 6) {
+		snprintf(ip6, ip6_size, "%s", addr);
+	}
+}
+
+/* Build the whole ruleset in the openNDS table, replacing any that is there.
+ * Trusted MACs are added too. Client rules are not.
+ */
+static int
+fw_build(void)
+{
+	s_config *config = config_get_config();
+	struct fw_setup setup;
+	struct fw_buf buf;
+	char fas_ip4[INET6_ADDRSTRLEN];
+	char fas_ip6[INET6_ADDRSTRLEN];
+	char *users_to_router;
+	char *preauthenticated;
+	char *authenticated;
+	t_MAC *pt;
+	int bad;
+	int rc;
+
+	memset(&setup, 0, sizeof(setup));
+	setup.gw_interface = config->gw_interface;
+	setup.gw_ip = config->gw_ip;
+	setup.gw_port = config->gw_port;
+	setup.mark_trusted = FW_MARK_TRUSTED;
+	setup.mark_authenticated = FW_MARK_AUTHENTICATED;
+	setup.mark_mask = FW_MARK_MASK;
+
+	if (config->gw_fqdn != NULL && strcmp(config->gw_fqdn, "disable") != 0) {
+		setup.redirect_gw_fqdn = 1;
+	}
+
+	if (config->fas_port != 0) {
+		fas_addresses(config, fas_ip4, sizeof(fas_ip4), fas_ip6, sizeof(fas_ip6));
+		setup.fas_ip4 = fas_ip4;
+		setup.fas_ip6 = fas_ip6;
+		setup.fas_port = config->fas_port;
+
+		// A FAS on this router, on a port of its own
+		if (config->fas_remoteip != NULL
+			&& config->fas_remotefqdn != NULL
+			&& config->gw_fqdn != NULL
+			&& strcmp(config->fas_remoteip, config->gw_ip) == 0
+			&& strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0) {
+			setup.fas_local_port = config->fas_port;
+		}
+	}
+
+	users_to_router = set_list_str("users_to_router", DEFAULT_USERS_TO_ROUTER, "2");
+	preauthenticated = set_list_str("preauthenticated_users", DEFAULT_PREAUTHENTICATED_USERS, "2");
+	authenticated = set_list_str("authenticated_users", DEFAULT_AUTHENTICATED_USERS, "2");
+	setup.users_to_router = users_to_router;
+	setup.preauthenticated_users = preauthenticated;
+	setup.authenticated_users = authenticated;
+
+	pthread_mutex_lock(&fw_mutex);
+
+	if (config->flow_offloading_enable == 1 && flow_devices[0] != '\0') {
+		setup.flow_devices = flow_devices;
+	} else {
+		flow_devices[0] = '\0';
+	}
+
+	fw_buf_init(&buf);
+	bad = fw_setup_batch(&buf, &setup);
+
+	if (bad > 0) {
+		debug(LOG_ERR, "%d rule(s) in the users_to_router, preauthenticated_users or authenticated_users lists are not valid and are left out", bad);
+	}
+
+	for (pt = config->trustedmaclist; pt != NULL; pt = pt->next) {
+		if (fw_trust_batch(&buf, pt->mac, FW_MARK_TRUSTED) != 0) {
+			debug(LOG_ERR, "Trusted MAC [%s] is not valid and is left out", pt->mac);
+		}
+	}
+
+	rc = fw_buf_run(&buf);
+
+	if (rc != 0) {
+		batch_failed("set up the openNDS ruleset", rc, &buf);
+		flow_devices[0] = '\0';
+	}
+
+	pthread_mutex_unlock(&fw_mutex);
+
+	fw_buf_free(&buf);
+	free(users_to_router);
+	free(preauthenticated);
+	free(authenticated);
+	return rc;
 }
 
 // Initialize the firewall rules.
 int
 iptables_fw_init(void)
 {
-	s_config *config;
-	char *gw_interface = NULL;
-	char *gw_ip = NULL;
-	char *gw_address = NULL;
-	char *gw_iprange = NULL;
-	int gw_port = 0;
-	char *fas_remoteip = NULL;
-	char *fas_remotefqdn = NULL;
-	char *gw_fqdn = NULL;
-	int fas_port = 0;
-	t_MAC *pt;
-	int rc = 0;
-	char *fqdnip;
+	int rc;
 
 	debug(LOG_NOTICE, "Initializing firewall rules");
 
+	if (init_marks() != 0) {
+		return -1;
+	}
+
+	// fw4 flow offloading would let client packets bypass the openNDS counters, rate limits and quotas
+	rc = fw_fw4_offload_off();
+
+	if (rc == 1) {
+		debug(LOG_ERR, "WARNING: fw4 flow offloading was enabled. It bypasses openNDS client accounting, rate limits and quotas and is a security risk. It has been disabled.");
+	} else if (rc < 0) {
+		debug(LOG_ERR, "WARNING: fw4 flow offloading is enabled and could not be disabled. It bypasses openNDS client accounting, rate limits and quotas. Disable it in the system firewall settings.");
+	}
+
 	LOCK_CONFIG();
-	config = config_get_config();
-
-	gw_interface = safe_strdup(config->gw_interface); // must free
-	
-	// ip4 vs ip6 differences
-	gw_ip = safe_calloc(STATUS_BUF);
-
-	if (config->ip6) {
-		// ip6 addresses must be in square brackets like [ffcc:e08::1]
-		safe_snprintf(gw_ip, STATUS_BUF, "[%s]", config->gw_ip); // must free
-	} else {
-		gw_ip = safe_strdup(config->gw_ip);    // must free
-	}
-	
-	if (config->fas_port) {
-		fas_remoteip = safe_strdup(config->fas_remoteip);    // must free
-		fas_port = config->fas_port;
-	}
-
-	fas_remotefqdn = safe_strdup(config->fas_remotefqdn);    // must free
-	gw_fqdn = safe_strdup(config->gw_fqdn);    // must free
-
-	debug(LOG_INFO, "fas_remotefqdn [ %s ]", fas_remotefqdn);
-
-	gw_address = safe_strdup(config->gw_address);    // must free
-
-	gw_iprange = safe_strdup(config->gw_iprange);    // must free
-
-	gw_port = config->gw_port;
-	pt = config->trustedmaclist;
-	FW_MARK_TRUSTED = config->fw_mark_trusted;
-	FW_MARK_AUTHENTICATED = config->fw_mark_authenticated;
-	FW_MARK_AUTH_BLOCKED = config->fw_mark_auth_blocked;
+	rc = fw_build();
 	UNLOCK_CONFIG();
 
-	// Set up packet marking methods
-	rc |= _iptables_init_marks();
-	rc |= _iptables_check_mark_masking();
-
-	/*
-	 *
-	 **************************************
-	 * Set up mangle table chains and rules
-	 *
-	 */
-
-
-	// Create new chains in the mangle table
-	rc |= nftables_do_command("add chain inet nds_mangle " CHAIN_TRUSTED); // for marking trusted packets
-	rc |= nftables_do_command("add chain inet nds_mangle " CHAIN_INCOMING); // for counting incoming packets
-	rc |= nftables_do_command("add chain inet nds_mangle " CHAIN_DOWNLOAD_RATE); // for controlling download rate per client
-	rc |= nftables_do_command("add chain inet nds_mangle " CHAIN_OUTGOING); // for marking authenticated packets, and for counting outgoing packets
-
-	// Assign jumps to these new chains
-	rc |= nftables_do_command("insert rule inet nds_mangle %s iifname \"%s\" counter jump %s", CHAIN_PREROUTING, gw_interface, CHAIN_OUTGOING);
-	rc |= nftables_do_command("insert rule inet nds_mangle %s iifname \"%s\" counter jump %s", CHAIN_PREROUTING, gw_interface, CHAIN_TRUSTED);
-	rc |= nftables_do_command("insert rule inet nds_mangle %s oifname \"%s\" counter jump %s", CHAIN_POSTROUTING, gw_interface, CHAIN_INCOMING);
-	rc |= nftables_do_command("insert rule inet nds_mangle %s oifname \"%s\" counter jump %s", CHAIN_INCOMING, gw_interface, CHAIN_FT_INC);
-	rc |= nftables_do_command("insert rule inet nds_mangle %s oifname \"%s\" counter jump %s", CHAIN_INCOMING, gw_interface, CHAIN_DOWNLOAD_RATE);
-
-	// IPv6 packets from the MAC addresses in SET_AUTH6 are marked as authenticated.
-	// The IPv4 mark rules are per client, in CHAIN_OUTGOING.
-	rc |= nftables_do_command("add rule inet nds_mangle %s iifname \"%s\" meta nfproto ipv6 ether saddr @%s counter meta mark set mark or 0x%x", CHAIN_PREROUTING, gw_interface, SET_AUTH6, FW_MARK_AUTHENTICATED);
-
-	// Rules to mark as trusted MAC address packets in mangle PREROUTING
-	for (; pt != NULL; pt = pt->next) {
-		rc |= iptables_trust_mac(pt->mac);
+	if (rc != 0) {
+		return -1;
 	}
-
-	/*
-	 *
-	 * End of mangle table chains and rules
-	 **************************************
-	 */
-
-	/*
-	 *
-	 **************************************
-	 * Set up nat table chains and rules (ip4 only)
-	 *
-	 */
-	 
-	if (!config->ip6) {
-		// Create new chains in nat table
-		rc |= nftables_do_command("add chain inet nds_nat " CHAIN_OUTGOING);
-
-		// nat PREROUTING chain
-
-		// packets coming in on gw_interface jump to CHAIN_OUTGOING
-		rc |= nftables_do_command("insert rule inet nds_nat %s iifname \"%s\" counter jump %s", CHAIN_PREROUTING, gw_interface, CHAIN_OUTGOING);
-
-		// CHAIN_OUTGOING, packets marked TRUSTED  ACCEPT
-		rc |= nftables_do_command("add rule inet nds_nat %s mark and 0x%x == 0x%x counter return", CHAIN_OUTGOING, FW_MARK_MASK, FW_MARK_TRUSTED);
-
-		// CHAIN_OUTGOING, packets marked AUTHENTICATED  ACCEPT
-		rc |= nftables_do_command("add rule inet nds_nat %s mark and 0x%x == 0x%x counter return", CHAIN_OUTGOING, FW_MARK_MASK, FW_MARK_AUTHENTICATED);
-
-		// Allow access to remote FAS - CHAIN_OUTGOING and CHAIN_TO_INTERNET packets for remote FAS, ACCEPT
-		if (config->fas_port != 0) {
-			if (strcmp(config->fas_remotefqdn, "disabled") != 0) {
-
-				// As libopennds.sh resolve_fqdn: IPv4, since this rule is "ip daddr"; the gateway address if it does not resolve
-				fqdnip = safe_calloc(SMALL_BUF);
-
-				if (net_resolve(fas_remotefqdn, AF_INET, fqdnip, SMALL_BUF) != 0) {
-					debug(LOG_WARNING, "Unable to resolve fasremotefqdn [%s], using the gateway address", fas_remotefqdn);
-					snprintf(fqdnip, SMALL_BUF, "%s", config->gw_ip);
-				}
-
-				rc |= nftables_do_command("add rule inet nds_nat %s ip daddr %s tcp dport %d counter accept", CHAIN_OUTGOING, fqdnip, fas_port);
-				// do not free(fqdnip) just yet, we will need it again shortly
-			} else {
-
-				if (strcmp(config->fas_remoteip, "disabled") != 0) {
-					rc |= nftables_do_command("add rule inet nds_nat %s ip daddr %s tcp dport %d counter accept", CHAIN_OUTGOING, fas_remoteip, fas_port);
-				} else {
-					rc |= nftables_do_command("add rule inet nds_nat %s ip daddr %s tcp dport %d counter accept", CHAIN_OUTGOING, gw_ip, fas_port);
-				}
-			}
-		}
-
-		// CHAIN_OUTGOING, packets for tcp port 80, redirect to gw_port on primary address for the iface
-		rc |= nftables_do_command("add rule inet nds_nat %s tcp dport 80 counter dnat ip to %s", CHAIN_OUTGOING, gw_address);
-
-		// CHAIN_OUTGOING, other packets ACCEPT
-		rc |= nftables_do_command("add rule inet nds_nat %s counter accept", CHAIN_OUTGOING);
-
-		if (strcmp(config->gw_fqdn, "disable") != 0) {
-			rc |= nftables_do_command("insert rule inet nds_nat ndsOUT ip daddr %s tcp dport 80 counter redirect to :%d", config->gw_ip, config->gw_port);
-		}
-	}
-	/*
-	 * End of nat table chains and rules (ip4 only)
-	 **************************************
-	 */
-
-	/*
-	 *
-	 **************************************
-	 * Set up filter table chains and rules
-	 *
-	 */
-
-	// Create new chains in the filter table
-	rc |= nftables_do_command("add chain inet nds_filter " CHAIN_TO_INTERNET);
-	rc |= nftables_do_command("add chain inet nds_filter " CHAIN_TO_ROUTER);
-	rc |= nftables_do_command("add chain inet nds_filter " CHAIN_AUTHENTICATED);
-	rc |= nftables_do_command("add chain inet nds_filter " CHAIN_UPLOAD_RATE);
-	rc |= nftables_do_command("add chain inet nds_filter " CHAIN_FT_OUT); // flowoffload for outgoing packets
-
-	// filter CHAIN_INPUT chain
-
-	// packets coming in on gw_interface jump to CHAIN_TO_ROUTER
-	rc |= nftables_do_command("insert rule inet nds_filter %s iifname \"%s\" counter jump %s", CHAIN_INPUT, gw_interface, CHAIN_TO_ROUTER);
-
-	// CHAIN_TO_ROUTER, invalid packets DROP
-	rc |= nftables_do_command("add rule inet nds_filter %s ct state invalid counter drop", CHAIN_TO_ROUTER);
-
-	// CHAIN_TO_ROUTER, packets to HTTP listening on gw_port on router ACCEPT
-	rc |= nftables_do_command("add rule inet nds_filter %s tcp dport %d counter accept", CHAIN_TO_ROUTER, gw_port);
-
-	// CHAIN_TO_ROUTER, packets to HTTP listening on fas_port on router ACCEPT.
-	// fas_remoteip is copied only when fas_port is non-zero. fasport 0 is local
-	// click-to-continue and has no fas port to accept.
-	if (fas_port != 0 && fas_port != gw_port && strcmp(fas_remoteip, gw_ip) == 0 && strcmp(fas_remotefqdn, gw_fqdn) == 0) {
-		rc |= nftables_do_command("add rule inet nds_filter %s tcp dport %d counter accept", CHAIN_TO_ROUTER, fas_port);
-	}
-
-	/*
-	 * filter CHAIN_FORWARD chain
-	 */
-
-	// packets coming in on gw_interface jump to CHAIN_TO_INTERNET
-	rc |= nftables_do_command("insert rule inet nds_filter %s iifname \"%s\" counter jump %s", CHAIN_FORWARD, gw_interface, CHAIN_TO_INTERNET);
-
-	// CHAIN_TO_INTERNET, invalid packets DROP
-	rc |= nftables_do_command("add rule inet nds_filter %s ct state invalid counter drop", CHAIN_TO_INTERNET);
-
-	// Allow access to remote FAS - CHAIN_TO_INTERNET packets for remote FAS, ACCEPT
-
-	if (config->fas_port != 0) {
-		if (strcmp(config->fas_remotefqdn, "disabled") != 0) {
-			rc |= nftables_do_command("add rule inet nds_filter %s ip daddr %s tcp dport %d counter accept", CHAIN_TO_INTERNET, fqdnip, fas_port);
-			// Now we can free(fqdnip) as we are now finished with it
-			free(fqdnip);
-		} else {
-
-			if (strcmp(config->fas_remoteip, "disabled") != 0) {
-				rc |= nftables_do_command("add rule inet nds_filter %s ip daddr %s tcp dport %d counter accept", CHAIN_TO_INTERNET, fas_remoteip, fas_port);
-			} else {
-				rc |= nftables_do_command("add rule inet nds_filter %s ip daddr %s tcp dport %d counter accept", CHAIN_TO_INTERNET, gw_ip, fas_port);
-			}
-		}
-	}
-
-	// CHAIN_TO_INTERNET, packets marked TRUSTED:
-	rc |= nftables_do_command("add rule inet nds_filter %s mark and 0x%x == 0x%x counter accept", CHAIN_TO_INTERNET, FW_MARK_MASK, FW_MARK_TRUSTED);
-
-	// CHAIN_TO_INTERNET, packets marked AUTHENTICATED:
-
-	/* if authenticated-users ruleset is empty:
-	 *    use empty ruleset policy
-	 * else:
-	 *    jump to CHAIN_AUTHENTICATED, and load and use authenticated-users ruleset
-	 */
-
-	rc |= nftables_do_command("add rule inet nds_filter %s mark and 0x%x == 0x%x counter goto %s", CHAIN_TO_INTERNET, FW_MARK_MASK, FW_MARK_AUTHENTICATED, CHAIN_AUTHENTICATED);
-
-	// CHAIN_AUTHENTICATED, jump to CHAIN_UPLOAD_RATE to handle upload rate limiting
-	rc |= nftables_do_command("add rule inet nds_filter %s counter jump %s", CHAIN_AUTHENTICATED, CHAIN_UPLOAD_RATE);
-
-	// CHAIN_AUTHENTICATED, jump to CHAIN_FT_OUT to handle upload flowtable
-	rc |= nftables_do_command("add rule inet nds_filter %s counter jump %s", CHAIN_AUTHENTICATED, CHAIN_FT_OUT);
-
-	// CHAIN_AUTHENTICATED, any packets not matching that ruleset ACCEPT
-	rc |= nftables_do_command("add rule inet nds_filter %s counter accept", CHAIN_AUTHENTICATED);
-
-	// CHAIN_TO_INTERNET, all other packets REJECT
-	rc |= nftables_do_command("add rule inet nds_filter %s counter reject", CHAIN_TO_INTERNET);
-
-	/*
-	 * End of filter table chains and rules
-	 **************************************
-	 */
 
 	// Reload dnsmasq
 	if (dns_dnsmasq("reload") == 0) {
@@ -532,15 +341,47 @@ iptables_fw_init(void)
 		debug(LOG_ERR, "Dnsmasq reload failed!");
 	}
 
-	free(gw_interface);
-	free(gw_iprange);
-	free(gw_ip);
-	free(gw_address);
-	free(fas_remoteip);
-	free(fas_remotefqdn);
-	free(gw_fqdn);
+	return 0;
+}
 
-	return rc;
+/* Add or remove the users_to_router rule in the fw4 input chain of the gateway interface.
+ * Without it, fw4's own input rules (by default) block the portal.
+ * With users_to_router_passthrough 1 it is not added.
+ */
+int
+fw_users_to_router(int allow)
+{
+	s_config *config = config_get_config();
+	char chain[64];
+	int rc;
+
+	fw_u2r_remove();
+
+	if (allow == 0 || config->users_to_router_passthrough == 1) {
+		return 0;
+	}
+
+	rc = fw_u2r_chain(config->gw_interface, chain, sizeof(chain));
+
+	if (rc < 0) {
+		debug(LOG_INFO, "fw4 is not running, so there is no users_to_router rule to add");
+		return 0;
+	}
+
+	if (rc > 0) {
+		debug(LOG_WARNING, "fw4 has no input chain for [%s], so the users_to_router rule is not added", config->gw_interface);
+		return 0;
+	}
+
+	rc = fw_u2r_add(chain);
+
+	if (rc != 0) {
+		debug(LOG_ERR, "Unable to add the users_to_router rule to fw4 chain [%s]: exit status %d", chain, rc);
+		return -1;
+	}
+
+	debug(LOG_INFO, "users_to_router rule added to fw4 chain [%s]", chain);
+	return 0;
 }
 
 /** Remove the firewall rules
@@ -550,25 +391,182 @@ iptables_fw_init(void)
 int
 iptables_fw_destroy(void)
 {
-	char *delchainscmd;
-	char *msg;
-	fw_quiet = 1;
-
 	debug(LOG_DEBUG, "Destroying our nftables entries");
 
-	// Call library function to delete chains
-	safe_asprintf(&delchainscmd, "/usr/lib/opennds/libopennds.sh \"delete_chains\"");
-	msg = safe_calloc(STATUS_BUF);
+	fw_u2r_remove();
 
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, delchainscmd) == 0) {
-		debug(LOG_INFO, "Chain delete request sent");
+	if (fw_table_destroy() != 0) {
+		debug(LOG_ERR, "Unable to delete the openNDS nftables table");
+		return -1;
 	}
-	free(delchainscmd);
-	free(msg);
 
-	fw_quiet = 0;
+	pthread_mutex_lock(&fw_mutex);
+	flow_devices[0] = '\0';
+	pthread_mutex_unlock(&fw_mutex);
 
 	return 0;
+}
+
+/* Add a device to a sorted list of unique devices separated by spaces */
+static void
+add_device(char *list, size_t list_size, const char *device)
+{
+	char copy[FW_DEVICES_MAX];
+	char *word;
+	char *save = NULL;
+	size_t used = 0;
+	int added = 0;
+	int n;
+
+	if (device[0] == '\0') {
+		return;
+	}
+
+	snprintf(copy, sizeof(copy), "%s", list);
+	list[0] = '\0';
+	word = strtok_r(copy, " ", &save);
+
+	while (word != NULL || added == 0) {
+		const char *next;
+
+		if (added == 0 && (word == NULL || strcmp(device, word) <= 0)) {
+			next = device;
+			added = 1;
+
+			if (word != NULL && strcmp(device, word) == 0) {
+				word = strtok_r(NULL, " ", &save);
+			}
+		} else {
+			next = word;
+			word = strtok_r(NULL, " ", &save);
+		}
+
+		n = snprintf(list + used, list_size - used, "%s%s", used > 0 ? " " : "", next);
+
+		if (n < 0 || (size_t)n >= list_size - used) {
+			return;
+		}
+
+		used += (size_t)n;
+	}
+}
+
+/* Update the flowtable from the upstream status (as net_gateway_status gives it:
+ * entries such as "online,eth0,192.168.1.1" separated by spaces).
+ * Its devices are the upstream devices and the gateway interface.
+ */
+void
+iptables_fw_flowtable_update(const char *status)
+{
+	s_config *config = config_get_config();
+	char devices[FW_DEVICES_MAX] = "";
+	char copy[FW_DEVICES_MAX];
+	char *entry;
+	char *save = NULL;
+	struct fw_buf buf;
+	int rc;
+
+	if (strcmp(status, "-") == 0) {
+		return;
+	}
+
+	if (config->flow_offloading_enable == 1) {
+		snprintf(copy, sizeof(copy), "%s", status);
+		entry = strtok_r(copy, " ", &save);
+
+		while (entry != NULL) {
+			char *device = strchr(entry, ',');
+
+			if (device != NULL) {
+				device++;
+				device[strcspn(device, ",")] = '\0';
+				add_device(devices, sizeof(devices), device);
+			}
+
+			entry = strtok_r(NULL, " ", &save);
+		}
+
+		add_device(devices, sizeof(devices), config->gw_interface);
+	}
+
+	pthread_mutex_lock(&fw_mutex);
+
+	if (strcmp(devices, flow_devices) == 0) {
+		pthread_mutex_unlock(&fw_mutex);
+		return;
+	}
+
+	fw_buf_init(&buf);
+
+	if (devices[0] == '\0') {
+		fw_flowtable_batch(&buf, NULL, flow_devices[0] != '\0');
+	} else {
+		fw_flowtable_batch(&buf, devices, flow_devices[0] != '\0');
+	}
+
+	rc = fw_buf_run(&buf);
+
+	if (rc == 0) {
+		debug(LOG_INFO, "Flowtable devices are now [%s]", devices);
+		snprintf(flow_devices, sizeof(flow_devices), "%s", devices);
+	} else {
+		batch_failed("update the flowtable", rc, &buf);
+	}
+
+	pthread_mutex_unlock(&fw_mutex);
+	fw_buf_free(&buf);
+}
+
+/* The packet limit and bucket size for a rate limit, as v11 worked them out */
+static void
+rate_limit(unsigned long long rate, unsigned long long current, unsigned long long bytes, unsigned long long bytes_previous,
+	unsigned long long packets, unsigned long long packets_previous, unsigned long long bucket_ratio, unsigned long long max_bucket,
+	unsigned long long *packet_limit, unsigned long long *bucket)
+{
+	unsigned long long average_packet_size;
+	unsigned long long current_packets;
+
+	if (bytes == 0 || packets == 0 || (bytes - bytes_previous) == 0 || (packets - packets_previous) == 0) {
+		average_packet_size = 1500;
+		*packet_limit = rate * 1024 * 60 / average_packet_size / 8; // packets per minute
+		*bucket = 5;
+	} else {
+		average_packet_size = (bytes - bytes_previous) / (packets - packets_previous) + 1;
+		*packet_limit = rate * 1024 * 60 / average_packet_size / 8; // packets per minute
+		current_packets = current * 1024 * 60 / average_packet_size / 8; // packets per minute
+
+		/* v11 worked this out with unsigned numbers, so a client below its limit
+		 * got a very large bucket, which was then cut to the largest size.
+		 */
+		if (*packet_limit > 0 && current_packets > *packet_limit) {
+			*bucket = (current_packets - *packet_limit) / *packet_limit;
+		} else {
+			*bucket = max_bucket;
+		}
+	}
+
+	if (bucket_ratio > 0 && *bucket > max_bucket / bucket_ratio) {
+		*bucket = max_bucket;
+	} else {
+		*bucket = *bucket * bucket_ratio;
+	}
+
+	if (*bucket < 5) {
+		*bucket = 5;
+	}
+
+	// max allowed packet limit =300,000 per minute
+	if (*packet_limit > 300000) {
+		*packet_limit = 300000;
+	}
+
+	if (*bucket > max_bucket) {
+		*bucket = max_bucket;
+	}
+
+	if (*packet_limit == 0) {
+		*packet_limit = 1;
+	}
 }
 
 /* Enable/Disable Download Rate Limiting for client
@@ -579,94 +577,32 @@ iptables_fw_destroy(void)
 int
 iptables_download_ratelimit_enable(t_client *client, int enable)
 {
-	int rc = 0;
-	unsigned long long int packet_limit;
-	unsigned long long int packets;
-	unsigned long long int average_packet_size;
-	unsigned long long int bucket;
-	char *libcommand = NULL;
-	s_config *config;
-	config = config_get_config();
+	s_config *config = config_get_config();
+	unsigned long long packet_limit;
+	unsigned long long bucket;
+	int rc;
 
 	if (client->download_rate == 0) {
 		return 0;
 	}
 
-	if (client->counters.incoming == 0
-		|| client->counters.inpackets == 0
-		|| (client->counters.incoming - client->counters.incoming_previous) == 0
-		|| (client->counters.inpackets - client->counters.inpackets_previous) == 0
-	) {
-		average_packet_size = 1500;
-		packet_limit = client->download_rate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		bucket = 5;
-	} else {
-		average_packet_size = (client->counters.incoming - client->counters.incoming_previous) /
-			(client->counters.inpackets - client->counters.inpackets_previous) + 1;
-		packet_limit = client->download_rate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		packets = client->downrate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		bucket = (packets - packet_limit) / packet_limit;
-	}
-
-	bucket = bucket * config->download_bucket_ratio;
-
-	if ( bucket < 5) {
-		bucket = 5;
-	}
-
-	// max allowed packet limit =300,000 per minute
-	if ( packet_limit > 300000) {
-		packet_limit = 300000;
-	}
-
-	if ( bucket > config->max_download_bucket_size) {
-		bucket = config->max_download_bucket_size;
-	}
-
-	// Disable
 	if (enable == 0) {
 		debug(LOG_DEBUG, "client->inc_packet_limit %llu client->download_bucket_size %llu", client->inc_packet_limit, client->download_bucket_size);
-
 		client->inc_packet_limit = 0;
 		client->download_bucket_size = 0;
-
-		libcommand = safe_calloc(SMALL_BUF);
-
-		safe_snprintf(libcommand, SMALL_BUF, "/usr/lib/opennds/libopennds.sh replace_client_rule nds_mangle %s return %s \"ip daddr %s counter packets %llu bytes %llu return\"",
-			CHAIN_DOWNLOAD_RATE,
-			client->ip,
-			client->ip,
-			client->counters.inpackets,
-			client->counters.incoming
-		);
-
-		rc = execute(libcommand);
-		free(libcommand);
-
+		return fw_rate_replace(FW_CHAIN_DOWNLOAD_RATE, client->ip, 0, 0, client->counters.inpackets, client->counters.incoming);
 	}
 
-	// Enable
-	if (enable == 1) {
+	rate_limit(client->download_rate, client->downrate,
+		client->counters.incoming, client->counters.incoming_previous,
+		client->counters.inpackets, client->counters.inpackets_previous,
+		config->download_bucket_ratio, config->max_download_bucket_size,
+		&packet_limit, &bucket);
 
-		debug(LOG_INFO, "Average Download Packet Size for [%s] is [%llu] bytes", client->ip, average_packet_size);
-		debug(LOG_INFO, "Download Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
-		// Update limiting rule set for this client
+	debug(LOG_INFO, "Download Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
+	rc = fw_rate_replace(FW_CHAIN_DOWNLOAD_RATE, client->ip, packet_limit, bucket, client->counters.inpackets, client->counters.incoming);
 
-		libcommand = safe_calloc(SMALL_BUF);
-
-		safe_snprintf(libcommand, SMALL_BUF, "/usr/lib/opennds/libopennds.sh replace_client_rule nds_mangle %s return %s \"ip daddr %s limit rate %llu/minute burst %llu packets counter packets %llu bytes %llu return\"",
-			CHAIN_DOWNLOAD_RATE,
-			client->ip,
-			client->ip,
-			packet_limit,
-			bucket,
-			client->counters.inpackets,
-			client->counters.incoming
-		);
-
-		rc = execute(libcommand);
-		free(libcommand);
-
+	if (rc == 0) {
 		client->inc_packet_limit = packet_limit;
 		client->download_bucket_size = bucket;
 	}
@@ -678,87 +614,31 @@ iptables_download_ratelimit_enable(t_client *client, int enable)
 int
 iptables_upload_ratelimit_enable(t_client *client, int enable)
 {
-	int rc = 0;
-	unsigned long long int packet_limit;
-	unsigned long long int packets;
-	unsigned long long int average_packet_size;
-	unsigned long long int bucket;
-	char *libcommand = NULL;
-	s_config *config;
-	config = config_get_config();
+	s_config *config = config_get_config();
+	unsigned long long packet_limit;
+	unsigned long long bucket;
+	int rc;
 
 	if (client->upload_rate == 0) {
 		return 0;
 	}
 
-	if (client->counters.outgoing == 0 || client->counters.outpackets == 0 || (client->counters.outgoing - client->counters.outgoing_previous) == 0) {
-		average_packet_size = 1500;
-		packet_limit = client->upload_rate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		bucket = 5;
-	} else {
-		average_packet_size = (client->counters.outgoing - client->counters.outgoing_previous) /
-			(client->counters.outpackets - client->counters.outpackets_previous) + 1;
-		packet_limit = client->upload_rate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		packets = client->uprate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		bucket = (packets - packet_limit) / packet_limit;
-	}
-
-	bucket = bucket * config->upload_bucket_ratio;
-
-	if ( bucket < 5) {
-		bucket = 5;
-	}
-
-	// max allowed packet limit =300,000 per minute
-	if ( packet_limit > 300000) {
-		packet_limit = 300000;
-	}
-
-	if ( bucket > config->max_upload_bucket_size) {
-		bucket = config->max_upload_bucket_size;
-	}
-
-	// Disable
 	if (enable == 0) {
-
 		client->out_packet_limit = 0;
 		client->upload_bucket_size = 0;
-
-		libcommand = safe_calloc(SMALL_BUF);
-
-		safe_snprintf(libcommand, SMALL_BUF, "/usr/lib/opennds/libopennds.sh replace_client_rule nds_filter %s return %s \"ip saddr %s counter packets %llu bytes %llu return\"",
-			CHAIN_UPLOAD_RATE,
-			client->ip,
-			client->ip,
-			client->counters.outpackets,
-			client->counters.outgoing
-		);
-
-		rc = execute(libcommand);
-		free(libcommand);
+		return fw_rate_replace(FW_CHAIN_UPLOAD_RATE, client->ip, 0, 0, client->counters.outpackets, client->counters.outgoing);
 	}
 
-	// Enable
-	if (enable == 1) {
-		debug(LOG_INFO, "Average Upload Packet Size for [%s] is [%llu] bytes", client->ip, average_packet_size);
-		debug(LOG_INFO, "Upload Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
+	rate_limit(client->upload_rate, client->uprate,
+		client->counters.outgoing, client->counters.outgoing_previous,
+		client->counters.outpackets, client->counters.outpackets_previous,
+		config->upload_bucket_ratio, config->max_upload_bucket_size,
+		&packet_limit, &bucket);
 
-		// Update limiting rule set for this client
-		libcommand = safe_calloc(SMALL_BUF);
+	debug(LOG_INFO, "Upload Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
+	rc = fw_rate_replace(FW_CHAIN_UPLOAD_RATE, client->ip, packet_limit, bucket, client->counters.outpackets, client->counters.outgoing);
 
-		safe_snprintf(libcommand, SMALL_BUF, "/usr/lib/opennds/libopennds.sh replace_client_rule nds_filter %s return %s \"ip saddr %s limit rate %llu/minute burst %llu packets counter packets %llu bytes %llu return\"",
-			CHAIN_UPLOAD_RATE,
-			client->ip,
-			client->ip,
-			packet_limit,
-			bucket,
-			client->counters.outpackets,
-			client->counters.outgoing
-		);
-
-		rc = execute(libcommand);
-		free(libcommand);
-
+	if (rc == 0) {
 		client->out_packet_limit = packet_limit;
 		client->upload_bucket_size = bucket;
 	}
@@ -766,23 +646,50 @@ iptables_upload_ratelimit_enable(t_client *client, int enable)
 	return rc;
 }
 
-// Insert or delete firewall mangle rules marking a client's packets.
+/* The rules of one client, with its counters and limits as they are now */
+static int
+client_rules(t_client *client)
+{
+	struct fw_client rules;
+	struct fw_buf buf;
+	int rc;
+
+	memset(&rules, 0, sizeof(rules));
+	rules.ip = client->ip;
+	rules.mac = client->mac;
+	rules.mark = FW_MARK_AUTHENTICATED;
+	rules.out_packets = client->counters.outpackets;
+	rules.out_bytes = client->counters.outgoing;
+	rules.in_packets = client->counters.inpackets;
+	rules.in_bytes = client->counters.incoming;
+	rules.up_limit = client->out_packet_limit;
+	rules.up_burst = client->upload_bucket_size;
+	rules.down_limit = client->inc_packet_limit;
+	rules.down_burst = client->download_bucket_size;
+
+	fw_buf_init(&buf);
+
+	if (fw_client_batch(&buf, &rules) != 0) {
+		debug(LOG_ERR, "Client [%s %s] has an address or MAC that is not valid", client->ip, client->mac);
+		fw_buf_free(&buf);
+		return -1;
+	}
+
+	rc = fw_buf_run(&buf);
+
+	if (rc != 0) {
+		batch_failed("add the client rules", rc, &buf);
+	}
+
+	fw_buf_free(&buf);
+	return rc;
+}
+
+// Add the rules that mark, count and limit a client's packets.
 int
 iptables_fw_authenticate(t_client *client)
 {
-	int rc = 0;
-
 	debug(LOG_NOTICE, "Authenticating %s %s", client->ip, client->mac);
-
-	// This rule is for marking upload (outgoing) packets, and for upload byte accounting. Drop all bucket overflow packets
-	rc |= nftables_do_command("insert rule inet nds_mangle %s ip saddr %s ether saddr %s counter meta mark set mark or 0x%x", CHAIN_OUTGOING, client->ip, client->mac, FW_MARK_AUTHENTICATED);
-	rc |= nftables_do_command("add rule inet nds_filter %s ip saddr %s counter return", CHAIN_UPLOAD_RATE, client->ip);
-	rc |= nftables_do_command("add rule inet nds_filter %s ip saddr %s counter drop", CHAIN_UPLOAD_RATE, client->ip);
-
-	// This rule is just for download (incoming) byte accounting. Drop all bucket overflow packets
-	rc |= nftables_do_command("insert rule inet nds_mangle %s ip daddr %s counter meta mark set mark or 0x%x", CHAIN_INCOMING, client->ip, FW_MARK_AUTHENTICATED);
-	rc |= nftables_do_command("add rule inet nds_mangle %s ip daddr %s counter return", CHAIN_DOWNLOAD_RATE, client->ip);
-	rc |= nftables_do_command("add rule inet nds_mangle %s ip daddr %s counter drop", CHAIN_DOWNLOAD_RATE, client->ip);
 
 	client->counters.incoming = 0;
 	client->counters.incoming_previous = 0;
@@ -792,8 +699,12 @@ iptables_fw_authenticate(t_client *client)
 	client->counters.inpackets_previous = 0;
 	client->counters.outpackets = 0;
 	client->counters.outpackets_previous = 0;
+	client->out_packet_limit = 0;
+	client->upload_bucket_size = 0;
+	client->inc_packet_limit = 0;
+	client->download_bucket_size = 0;
 
-	return rc;
+	return client_rules(client);
 }
 
 int
@@ -804,17 +715,28 @@ iptables_fw_deauthenticate(t_client *client)
 	// Remove the authentication rules.
 	debug(LOG_NOTICE, "Deauthenticating %s %s", client->ip, client->mac);
 
-	rc = execute("/usr/lib/opennds/libopennds.sh delete_client_rule nds_mangle \"%s\" all \"%s\"", CHAIN_OUTGOING, client->ip);
-	rc = execute("/usr/lib/opennds/libopennds.sh delete_client_rule nds_filter \"%s\" all \"%s\"", CHAIN_UPLOAD_RATE, client->ip);
-	rc = execute("/usr/lib/opennds/libopennds.sh delete_client_rule nds_mangle \"%s\" all \"%s\"", CHAIN_INCOMING, client->ip);
-	rc = execute("/usr/lib/opennds/libopennds.sh delete_client_rule nds_mangle \"%s\" all \"%s\"", CHAIN_DOWNLOAD_RATE, client->ip);
+	if (fw_delete_matching(FW_CHAIN_OUTGOING, client->ip) < 0) {
+		rc = -1;
+	}
+
+	if (fw_delete_matching(FW_CHAIN_UPLOAD_RATE, client->ip) < 0) {
+		rc = -1;
+	}
+
+	if (fw_delete_matching(FW_CHAIN_INCOMING, client->ip) < 0) {
+		rc = -1;
+	}
+
+	if (fw_delete_matching(FW_CHAIN_DOWNLOAD_RATE, client->ip) < 0) {
+		rc = -1;
+	}
 
 	if (client->offload_skip == 1) {
-		rc = iptables_offload_skip_delete(client);
+		offload_skip_delete(client);
 	}
 
 	if (client->ipv6_allowed == 1) {
-		rc = iptables_ipv6_delete(client);
+		ipv6_delete(client);
 	}
 
 	return rc;
@@ -835,20 +757,30 @@ client_has_limits(t_client *client)
 	return 0;
 }
 
+static const char *
+skip_set(t_client *client)
+{
+	if (fw_addr_family(client->ip) == 6) {
+		return FW_SET_FT_SKIP6;
+	}
+
+	return FW_SET_FT_SKIP;
+}
+
 /* Flowtable offload and client limits.
  * An offloaded flow bypasses all our chains, so its packets are not counted
  * and the rate limit rules never see them. The rules ahead of the flow offload
- * rules in CHAIN_FT_INC and CHAIN_FT_OUT return early for any address in the
- * SET_FT_SKIP sets, so a client with a rate limit or a quota goes in the sets.
+ * rules in FW_CHAIN_FT_INC and FW_CHAIN_FT_OUT return early for any address in
+ * the skip sets, so a client with a rate limit or a quota goes in a set.
  * Clients with no limits stay out of the sets and keep the offload.
- * If flow_offloading_enable is not 1 there are no flowtables, so nothing is offloaded.
+ * If flow_offloading_enable is not 1 there is no flowtable, so nothing is offloaded.
  */
 int
 iptables_fw_offload_update(t_client *client)
 {
 	s_config *config = config_get_config();
 	int rc = 0;
-	int skip = 0;
+	int skip;
 
 	if (config->flow_offloading_enable != 1) {
 		return 0;
@@ -861,37 +793,32 @@ iptables_fw_offload_update(t_client *client)
 
 		// Set the flag first, so a partial failure is still cleaned up on deauth
 		client->offload_skip = 1;
-		rc |= nftables_do_command("add element inet nds_mangle %s \"{ %s }\"", SET_FT_SKIP, client->ip);
-		rc |= nftables_do_command("add element inet nds_filter %s \"{ %s }\"", SET_FT_SKIP, client->ip);
+		rc = fw_set_element(1, skip_set(client), client->ip);
 	}
 
 	if (skip == 0 && client->offload_skip == 1) {
 		debug(LOG_INFO, "Client [%s %s] has no rate limit or quota, so its flows can be offloaded", client->ip, client->mac);
-		rc |= iptables_offload_skip_delete(client);
+		rc = offload_skip_delete(client);
 	}
 
 	return rc;
 }
 
-// Remove a client from the SET_FT_SKIP sets. Try once only, the element may already be gone.
+// Remove a client from its skip set. Try once only, the element may already be gone.
 static int
-iptables_offload_skip_delete(t_client *client)
+offload_skip_delete(t_client *client)
 {
-	int rc = 0;
-
-	rc |= execute("nft delete element inet nds_mangle %s \"{ %s }\" 2> /dev/null", SET_FT_SKIP, client->ip);
-	rc |= execute("nft delete element inet nds_filter %s \"{ %s }\" 2> /dev/null", SET_FT_SKIP, client->ip);
 	client->offload_skip = 0;
-
-	return rc;
+	return fw_set_element(0, skip_set(client), client->ip);
 }
 
 /* IPv6 and client limits.
- * The counters and the rate limit rules match IPv4 addresses only, so IPv6
- * packets are not counted and are not rate limited. The authenticated mark is
- * given to IPv6 packets from the MAC addresses in the SET_AUTH6 set, so only a
- * client with no rate limit and no quota goes in the set. Clients with limits
- * stay IPv4 only, and their IPv6 packets are rejected in CHAIN_TO_INTERNET.
+ * The counters and the rate limit rules match the one address the client
+ * is known by. Other IPv6 addresses of the client are not counted and are
+ * not rate limited. The authenticated mark is given to IPv6 packets from
+ * the MAC addresses in FW_SET_AUTH6, so only a client with no rate limit and
+ * no quota goes in the set. Packets from the other IPv6 addresses of a
+ * client with limits are rejected in FW_CHAIN_TO_INTERNET.
  */
 int
 iptables_fw_ipv6_update(t_client *client)
@@ -903,7 +830,7 @@ iptables_fw_ipv6_update(t_client *client)
 
 	if (limited == 0 && client->ipv6_allowed == 0) {
 
-		if (!check_mac_format(client->mac)) {
+		if (!fw_mac_valid(client->mac)) {
 			debug(LOG_ERR, "Client [%s] has an invalid MAC, so IPv6 is not allowed", client->ip);
 			return -1;
 		}
@@ -912,233 +839,142 @@ iptables_fw_ipv6_update(t_client *client)
 
 		// Set the flag first, so a partial failure is still cleaned up on deauth
 		client->ipv6_allowed = 1;
-		rc |= nftables_do_command("add element inet nds_mangle %s \"{ %s }\"", SET_AUTH6, client->mac);
+		rc = fw_set_element(1, FW_SET_AUTH6, client->mac);
 	}
 
 	if (limited == 1 && client->ipv6_allowed == 1) {
 		debug(LOG_INFO, "Client [%s %s] has a rate limit or quota, so IPv6 is not allowed", client->ip, client->mac);
-		rc |= iptables_ipv6_delete(client);
+		rc = ipv6_delete(client);
 	}
 
 	return rc;
 }
 
-// Remove a client from the SET_AUTH6 set. Try once only, the element may already be gone.
+// Remove a client from the FW_SET_AUTH6 set. Try once only, the element may already be gone.
 static int
-iptables_ipv6_delete(t_client *client)
+ipv6_delete(t_client *client)
 {
-	int rc = 0;
-
-	rc |= execute("nft delete element inet nds_mangle %s \"{ %s }\" 2> /dev/null", SET_AUTH6, client->mac);
 	client->ipv6_allowed = 0;
-
-	return rc;
+	return fw_set_element(0, FW_SET_AUTH6, client->mac);
 }
 
 // Return the total upload usage in bytes
 unsigned long long int
 iptables_fw_total_upload()
 {
-	FILE *output;
-	char *script;
-	char target[MAX_BUF];
-	int rc;
-	unsigned long long int packets;
-	unsigned long long int counter;
+	unsigned long long packets = 0;
+	unsigned long long bytes = 0;
 
-	// Look for outgoing traffic
-	safe_asprintf(&script, "nft list chain inet nds_mangle %s 2>/dev/null | grep -w %s ", CHAIN_PREROUTING, CHAIN_OUTGOING);
-	output = popen(script, "r");
-	free (script);
-	
-	if (!output) {
-		debug(LOG_ERR, "popen(): %s", strerror(errno));
+	if (fw_jump_counter(FW_CHAIN_MANGLE_PRE, FW_CHAIN_OUTGOING, &packets, &bytes) != 0) {
+		debug(LOG_INFO, "Can't find the jump to %s in %s", FW_CHAIN_OUTGOING, FW_CHAIN_MANGLE_PRE);
 		return 0;
 	}
 
-	while (!feof(output)) {
-		rc = fscanf(output, "%*s %*s %*s %*s %llu %*s %llu %*s %s ", &packets, &counter, target);
-		
-		if (3 == rc && !strcmp(target,CHAIN_OUTGOING)) {
-			debug(LOG_DEBUG, "Total outgoing traffic [%llu] packets, [%llu] bytes", packets, counter);
-			pclose(output);
-			return counter;
-		}
-		// eat rest of line
-		while (('\n' != fgetc(output)) && !feof(output)) {}
-	}
-
-	pclose(output);
-	debug(LOG_INFO, "Can't find target %s in mangle table", CHAIN_OUTGOING);
-	return 0;
+	debug(LOG_DEBUG, "Total outgoing traffic [%llu] packets, [%llu] bytes", packets, bytes);
+	return bytes;
 }
 
 // Return the total download usage in bytes
 unsigned long long int
 iptables_fw_total_download()
 {
-	FILE *output;
-	char *script;
-	char target[MAX_BUF];
-	int rc;
-	unsigned long long int packets;
-	unsigned long long int counter;
+	unsigned long long packets = 0;
+	unsigned long long bytes = 0;
 
-	// Look for incoming traffic
-	safe_asprintf(&script, "nft list chain inet nds_mangle %s  2>/dev/null | grep -w %s ", CHAIN_POSTROUTING, CHAIN_INCOMING);
-	output = popen(script, "r");
-	free (script);
-
-	if (!output) {
-		debug(LOG_ERR, "popen(): %s", strerror(errno));
+	if (fw_jump_counter(FW_CHAIN_MANGLE_FWD, FW_CHAIN_INCOMING, &packets, &bytes) != 0) {
+		debug(LOG_INFO, "Can't find the jump to %s in %s", FW_CHAIN_INCOMING, FW_CHAIN_MANGLE_FWD);
 		return 0;
 	}
 
-	while (!feof(output)) {
-		rc = fscanf(output, "%*s %*s %*s %*s %llu %*s %llu %*s %s ", &packets, &counter, target);
-		
-		if (3 == rc && !strcmp(target, CHAIN_INCOMING)) {
-			debug(LOG_DEBUG, "Total incoming traffic [%llu] packets, [%llu] bytes", packets, counter);
-			pclose(output);
-			return counter;
-		}
-		// eat rest of line
-		while (('\n' != fgetc(output)) && !feof(output)) {}
+	debug(LOG_DEBUG, "Total incoming traffic [%llu] packets, [%llu] bytes", packets, bytes);
+	return bytes;
+}
+
+/* The client with this address. nft writes IPv6 addresses in their
+ * shortest form, which may not be how the client list has them.
+ */
+static t_client *
+client_by_address(const char *ip)
+{
+	t_client *client;
+
+	client = client_list_find_by_ip(ip);
+
+	if (client != NULL) {
+		return client;
 	}
 
-	pclose(output);
-	debug(LOG_INFO, "Can't find target %s in nds_mangle table", CHAIN_INCOMING);
-	return 0;
+	for (client = client_get_first_client(); client != NULL; client = client->next) {
+		if (fw_addr_same(client->ip, ip)) {
+			return client;
+		}
+	}
+
+	return NULL;
+}
+
+static void
+outgoing_counter(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx)
+{
+	t_client *client;
+
+	(void)ctx;
+	debug(LOG_DEBUG, "Read outgoing traffic for %s: Bytes=%llu, Packets=%llu", ip, bytes, packets);
+	client = client_by_address(ip);
+
+	if (client == NULL) {
+		debug(LOG_WARNING, "Could not find %s in client list", ip);
+		return;
+	}
+
+	if (client->counters.outgoing < bytes) {
+		client->counters.outgoing_previous = client->counters.outgoing;
+		client->counters.outgoing = bytes;
+		client->counters.outpackets_previous = client->counters.outpackets;
+		client->counters.outpackets = packets;
+		client->counters.last_updated = time(NULL);
+		debug(LOG_DEBUG, "%s - Updated counter.outgoing to %llu bytes, packets=%llu", ip, bytes, packets);
+	}
+}
+
+static void
+incoming_counter(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx)
+{
+	t_client *client;
+
+	(void)ctx;
+	debug(LOG_DEBUG, "Read incoming traffic for %s: Bytes=%llu, Packets=%llu", ip, bytes, packets);
+	client = client_by_address(ip);
+
+	if (client == NULL) {
+		debug(LOG_WARNING, "Could not find %s in client list", ip);
+		return;
+	}
+
+	if (client->counters.incoming < bytes) {
+		client->counters.incoming_previous = client->counters.incoming;
+		client->counters.incoming = bytes;
+		client->counters.inpackets_previous = client->counters.inpackets;
+		client->counters.inpackets = packets;
+		debug(LOG_DEBUG, "%s - Updated counter.incoming to %llu bytes, packets=%llu", ip, bytes, packets);
+	}
 }
 
 // Update the counters of all the clients in the client list
 int
 iptables_fw_counters_update(void)
 {
-	FILE *output;
-	char *script;
-	char ip[INET6_ADDRSTRLEN];
-	char target[MAX_BUF];
-	int rc;
-	int af;
-	s_config *config;
-	unsigned long long int counter;
-	unsigned long long int packets;
-	t_client *p1;
-	struct sockaddr_storage tempaddr;
-
-	config = config_get_config();
-	af = config->ip6 ? AF_INET6 : AF_INET;
-
 	// Look for outgoing (upload) traffic of authenticated clients.
-	safe_asprintf(&script, "nft list chain inet nds_mangle %s 2>/dev/null", CHAIN_OUTGOING);
-	output = popen(script, "r");
-	free(script);
-
-	if (!output) {
-		debug(LOG_ERR, "popen(): %s", strerror(errno));
+	if (fw_counters_read(FW_CHAIN_OUTGOING, outgoing_counter, NULL) < 0) {
+		debug(LOG_ERR, "Unable to read chain %s", FW_CHAIN_OUTGOING);
 		return -1;
 	}
-
-	// skip the first two lines
-	while (('\n' != fgetc(output)) && !feof(output)) {}
-	while (('\n' != fgetc(output)) && !feof(output)) {}
-
-	while (!feof(output)) {
-		rc = fscanf(output, " %*s %*s %15[0-9.] %*s %*s %*s %*s %*s %llu %*s %llu  %*s %*s %*s %*s %*s %*s %s", ip, &packets, &counter, target);
-
-		// eat rest of line
-		while (('\n' != fgetc(output)) && !feof(output)) {}
-
-		if (4 == rc && !strcmp(target, config->authentication_mark)) {
-			// Sanity
-			if (!inet_pton(af, ip, &tempaddr)) {
-				debug(LOG_WARNING, "I was supposed to read an IP address but instead got [%s] - ignoring it", ip);
-				continue;
-			}
-
-			if (strcmp(ip, "0.0.0.0") == 0) {
-				continue;
-			}
-
-
-			debug(LOG_DEBUG, "Read outgoing traffic for %s: Bytes=%llu, Packets=%llu", ip, counter, packets);
-
-			if ((p1 = client_list_find_by_ip(ip))) {
-				if (p1->counters.outgoing < counter) {
-					p1->counters.outgoing_previous = p1->counters.outgoing;
-					p1->counters.outgoing = counter;
-					p1->counters.outpackets_previous = p1->counters.outpackets;
-					p1->counters.outpackets = packets;
-					p1->counters.last_updated = time(NULL);
-
-					debug(LOG_DEBUG, "%s - Updated counter.outgoing to %llu bytes, packets=%llu.  Updated last_updated to %d",
-						ip,
-						counter,
-						packets,
-						p1->counters.last_updated
-					);
-				}
-			} else {
-				debug(LOG_WARNING, "Could not find %s in client list", ip);
-			}
-		}
-	}
-	pclose(output);
 
 	// Look for incoming (download) traffic
-	safe_asprintf(&script, "nft list chain inet nds_mangle %s 2>/dev/null", CHAIN_INCOMING);
-	output = popen(script, "r");
-	free(script);
-
-	if (!output) {
-		debug(LOG_ERR, "popen(): %s", strerror(errno));
+	if (fw_counters_read(FW_CHAIN_INCOMING, incoming_counter, NULL) < 0) {
+		debug(LOG_ERR, "Unable to read chain %s", FW_CHAIN_INCOMING);
 		return -1;
 	}
-
-	// skip the first two lines
-	while (('\n' != fgetc(output)) && !feof(output)) {}
-	while (('\n' != fgetc(output)) && !feof(output)) {}
-
-	while (!feof(output)) {
-		rc = fscanf(output, " %*s %*s %15[0-9.] %*s %*s %llu %*s %llu  %*s %*s %*s %*s %*s %*s %s", ip, &packets, &counter, target);
-
-		// eat rest of line
-		while (('\n' != fgetc(output)) && !feof(output)) {}
-
-		// Sanity check
-		if (4 == rc && !strcmp(target, config->authentication_mark)) {
-
-			if (!inet_pton(af, ip, &tempaddr)) {
-				debug(LOG_WARNING, "I was supposed to read an IP address but instead got [%s] - ignoring it", ip);
-				continue;
-			}
-
-			if (strcmp(ip, "0.0.0.0") == 0) {
-				continue;
-			}
-
-			debug(LOG_DEBUG, "Read incoming traffic for %s: Bytes=%llu, Packets=%llu", ip, counter, packets);
-
-			if ((p1 = client_list_find_by_ip(ip))) {
-				if (p1->counters.incoming < counter) {
-					p1->counters.incoming_previous = p1->counters.incoming;
-					p1->counters.incoming = counter;
-					p1->counters.inpackets_previous = p1->counters.inpackets;
-					p1->counters.inpackets = packets;
-					debug(LOG_DEBUG, "%s - Updated counter.incoming to %llu bytes, packets=%llu.  Updated last_updated to %d",
-						ip,
-						counter,
-						packets,
-						p1->counters.last_updated
-					);
-				}
-			} else {
-				debug(LOG_WARNING, "Could not find %s in client list", ip);
-			}
-		}
-	}
-	pclose(output);
 
 	return 0;
 }

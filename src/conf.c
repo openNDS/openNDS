@@ -231,7 +231,6 @@ static void wait_while_dormant(void)
 		if (dormant == 0) {
 			// Remove anything left by an earlier run that did not exit cleanly
 			iptables_fw_destroy();
-			execute("/usr/lib/opennds/libopennds.sh users_to_router cleanup > /dev/null 2>&1");
 			dormant = 1;
 		}
 
@@ -289,7 +288,6 @@ config_init(int argc, char **argv)
 	const char *gatewayname;
 	char *gatewayname_raw;
 	char *libcmd;
-	char *setupcmd;
 	char debug_level[STATUS_BUF];
 	char *msg;
 	FILE *fd;
@@ -420,6 +418,7 @@ config_init(int argc, char **argv)
 	sscanf(set_option_str("max_log_entries", DEFAULT_MAX_LOG_ENTRIES, debug_level), "%llu", &config.max_log_entries);
 	sscanf(set_option_str("allow_preemptive_authentication", DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION, debug_level), "%u", &config.allow_preemptive_authentication);
 	sscanf(set_option_str("flow_offloading_enable", DEFAULT_FLOW_OFFLOADING_ENABLE, debug_level), "%u", &config.flow_offloading_enable);
+	sscanf(set_option_str("users_to_router_passthrough", DEFAULT_USERS_TO_ROUTER_PASSTHROUGH, debug_level), "%d", &config.users_to_router_passthrough);
 	sscanf(set_option_str("fas_secure_enabled", DEFAULT_FAS_SECURE_ENABLED, debug_level), "%u", &config.fas_secure_enabled);
 	sscanf(set_option_str("faskey_derived", DEFAULT_FASKEY_DERIVED, debug_level), "%u", &config.fas_key_derived);
 	sscanf(set_option_str("remotes_refresh_interval", DEFAULT_REMOTES_REFRESH_INTERVAL, debug_level), "%u", &config.remotes_refresh_interval);
@@ -491,18 +490,6 @@ config_init(int argc, char **argv)
 
 	// Before we do anything else, reset the firewall (cleans it, in case we are restarting or after an opennds crash)
 	iptables_fw_destroy();
-
-	// Call the pre setup library function to create the base nttables ruleset
-	setupcmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(setupcmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh \"pre_setup\"");
-	msg = safe_calloc(STATUS_BUF);
-
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, setupcmd) == 0) {
-		debug(LOG_INFO, "Pre-Setup request sent");
-	}
-
-	free(setupcmd);
-	free(msg);
 
 	// If we don't have the Gateway IP address, get it. Exit on failure.
 	if (!config.gw_ip) {

@@ -167,10 +167,10 @@ int main(void)
 	// nft commands
 	check(dns_set_nft_batch("walledgarden", "", "accept", batch, sizeof(batch)) == 0
 		&& strcmp(batch,
-			"add set inet nds_filter walledgarden { type ipv4_addr; size 128; }\n"
-			"add set inet nds_filter walledgarden6 { type ipv6_addr; size 128; }\n"
-			"insert rule inet nds_filter ndsNET counter ip daddr @walledgarden accept\n"
-			"insert rule inet nds_filter ndsNET counter ip6 daddr @walledgarden6 accept\n") == 0,
+			"add set inet opennds walledgarden { type ipv4_addr; size 128; }\n"
+			"add set inet opennds walledgarden6 { type ipv6_addr; size 128; }\n"
+			"insert rule inet opennds ndsNET counter ip daddr @walledgarden accept\n"
+			"insert rule inet opennds ndsNET counter ip6 daddr @walledgarden6 accept\n") == 0,
 		"walled garden sets and rules, all ports");
 	check(dns_set_nft_batch("blocklist", "80, 443", "reject", batch, sizeof(batch)) == 0
 		&& strstr(batch, "ip daddr @blocklist tcp dport { 80, 443 } reject\n") != NULL

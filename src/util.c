@@ -71,6 +71,7 @@
 #include "client_list.h"
 #include "safe.h"
 #include "util.h"
+#include "portal.h"
 #include "conf.h"
 #include "debug.h"
 #include "fw_iptables.h"
@@ -558,41 +559,32 @@ int spawn_background(char *const argv[])
 int download_remotes(int refresh)
 {
 	s_config *config = config_get_config();
-	const char *images;
-	const char *files;
-	const char *webroot;
 	char refresh_arg[16];
-	char *argv[8];
+	char *argv[4];
 
-	// If themespec is not set then we do not need to download remotes
-	// client_params.sh does its own downloads for the 511 status pages
-
-	if (config->themespec_path == NULL || strcmp(config->themespec_path, "") == 0) {
+	// Only a themespec or a custom status page script uses the remote images and files
+	if ((config->themespec_path == NULL || config->themespec_path[0] == '\0') && portal_builtin_status()) {
 		return 0;
 	}
 
-	if(refresh == 0) {
-		debug(LOG_DEBUG, "Background Checking of remotes for: %s\n", config->themespec_path);
-	} else {
-		debug(LOG_DEBUG, "Background Refreshing of remotes for: %s\n", config->themespec_path);
+	if ((config->custom_images == NULL || config->custom_images[0] == '\0')
+			&& (config->custom_files == NULL || config->custom_files[0] == '\0')) {
+		return 0;
 	}
 
-	images = config->custom_images ? config->custom_images : "";
-	files = config->custom_files ? config->custom_files : "";
-	webroot = config->webroot ? config->webroot : "";
+	if (refresh == 0) {
+		debug(LOG_DEBUG, "Background check of the remote images and files");
+	} else {
+		debug(LOG_DEBUG, "Background refresh of the remote images and files");
+	}
 
 	if (config->online_status > 0) {
 		snprintf(refresh_arg, sizeof(refresh_arg), "%d", refresh);
-		argv[0] = "/usr/lib/opennds/libopennds.sh";
+		argv[0] = "/usr/bin/opennds";
 		argv[1] = "download";
-		argv[2] = config->themespec_path;
-		argv[3] = (char *)images;
-		argv[4] = (char *)files;
-		argv[5] = refresh_arg;
-		argv[6] = (char *)webroot;
-		argv[7] = NULL;
+		argv[2] = refresh_arg;
+		argv[3] = NULL;
 
-		/* Arguments stay out of the shell, so quotes and $() in the lists are data. */
 		if (spawn_background(argv) != 0) {
 			debug(LOG_DEBUG, "Cannot download remotes - failed to start");
 		}

@@ -8,6 +8,7 @@
 #include <glob.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <time.h>
 
 #include <libubox/blobmsg.h>
@@ -22,6 +23,8 @@
 struct fetch_state {
 	char *reply;
 	size_t reply_size;
+	FILE *out;
+	size_t max_bytes;
 	size_t used;
 	int done;
 	int failed;
@@ -61,6 +64,34 @@ static void header_done_cb(struct uclient *cl)
 	}
 }
 
+/* The reply goes to a file: write it as it comes, up to max_bytes */
+static void data_to_file(struct uclient *cl)
+{
+	struct fetch_state *st = cl->priv;
+	char chunk[4096];
+	int len;
+
+	while (!st->done) {
+		len = uclient_read(cl, chunk, sizeof(chunk));
+
+		if (len <= 0) {
+			return;
+		}
+
+		if (st->used + (size_t)len > st->max_bytes) {
+			finish(cl, "the file is too big");
+			return;
+		}
+
+		if (fwrite(chunk, 1, (size_t)len, st->out) != (size_t)len) {
+			finish(cl, "cannot write the file");
+			return;
+		}
+
+		st->used += (size_t)len;
+	}
+}
+
 static void data_read_cb(struct uclient *cl)
 {
 	struct fetch_state *st = cl->priv;
@@ -68,6 +99,11 @@ static void data_read_cb(struct uclient *cl)
 	char *dest;
 	int room;
 	int len;
+
+	if (st->out != NULL) {
+		data_to_file(cl);
+		return;
+	}
 
 	while (1) {
 		room = (int)(st->reply_size - 1 - st->used);
@@ -207,9 +243,9 @@ int fetch_init(void)
 	return 0;
 }
 
-/* One request. body is NULL for a GET. */
+/* One request. body is NULL for a GET. The reply goes to reply, or to out if out is not NULL. */
 static int fetch_request(const char *url, const char *user_agent, const char *content_type, const char *body,
-	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
+	char *reply, size_t reply_size, FILE *out, size_t max_bytes, int timeout_ms, char *err, size_t err_size)
 {
 	struct fetch_state st;
 	struct uclient *cl;
@@ -220,12 +256,17 @@ static int fetch_request(const char *url, const char *user_agent, const char *co
 	memset(&st, 0, sizeof(st));
 	st.reply = reply;
 	st.reply_size = reply_size;
-	reply[0] = '\0';
+	st.out = out;
+	st.max_bytes = max_bytes;
 	err[0] = '\0';
 
-	if (reply_size < 1) {
+	if (out == NULL && reply_size < 1) {
 		snprintf(err, err_size, "no room for the reply");
 		return -1;
+	}
+
+	if (out == NULL) {
+		reply[0] = '\0';
 	}
 
 	if (fetch_init() != 0) {
@@ -313,11 +354,50 @@ static int fetch_request(const char *url, const char *user_agent, const char *co
 int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
 {
-	return fetch_request(url, user_agent, content_type, body, reply, reply_size, timeout_ms, err, err_size);
+	return fetch_request(url, user_agent, content_type, body, reply, reply_size, NULL, 0, timeout_ms, err, err_size);
 }
 
 int fetch_get(const char *url, const char *user_agent,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
 {
-	return fetch_request(url, user_agent, NULL, NULL, reply, reply_size, timeout_ms, err, err_size);
+	return fetch_request(url, user_agent, NULL, NULL, reply, reply_size, NULL, 0, timeout_ms, err, err_size);
+}
+
+int fetch_to_file(const char *url, const char *user_agent, const char *path, size_t max_bytes,
+	int timeout_ms, char *err, size_t err_size)
+{
+	char part[512];
+	FILE *out;
+	int rc;
+
+	if (snprintf(part, sizeof(part), "%s.part", path) >= (int)sizeof(part)) {
+		snprintf(err, err_size, "the file name is too long");
+		return -1;
+	}
+
+	out = fopen(part, "w");
+
+	if (out == NULL) {
+		snprintf(err, err_size, "cannot write %s", part);
+		return -1;
+	}
+
+	rc = fetch_request(url, user_agent, NULL, NULL, NULL, 0, out, max_bytes, timeout_ms, err, err_size);
+
+	if (fclose(out) != 0 && rc == 0) {
+		snprintf(err, err_size, "cannot write %s", part);
+		rc = -1;
+	}
+
+	// The old file stays until the new one is complete
+	if (rc == 0 && rename(part, path) != 0) {
+		snprintf(err, err_size, "cannot rename %s", part);
+		rc = -1;
+	}
+
+	if (rc != 0) {
+		unlink(part);
+	}
+
+	return rc;
 }

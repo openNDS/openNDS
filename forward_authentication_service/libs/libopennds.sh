@@ -73,17 +73,6 @@ encode_custom() {
 	fi
 }
 
-# Download external file
-webget() {
-	fetch=$(type -t uclient-fetch)
-
-	if [ -z "$fetch" ]; then
-		wret="wget -q $spider $checkcert -t 1 -T 4"
-	else
-		wret="uclient-fetch -q $spider $checkcert -T 4"
-	fi
-}
-
 # Get custom image files
 get_image_file() {
 	imagename=$1
@@ -126,73 +115,7 @@ get_image_file() {
 	evalimg=$(echo "$customimageroot/""$filename")
 	eval $forename=$evalimg
 
-	if [ "$refresh" -ne 3 ]; then
-		if [ ! -f "$mountpoint/ndsremote/$filename" ] || [ "$refresh" -eq 1 ]; then
-			# get protocol
-			protocol=$(echo "$imageurl" | awk -F'://' '{printf("%s", $1)}')
-
-			syslogmessage="protocol [$protocol]"
-			debugtype="debug"
-			write_to_syslog
-
-			if [ "$protocol" = "http" ]; then
-				#Try to download using http
-				spider="--spider"
-				checkcert=""
-				webget
-
-				retrieve=$($wret -v -O "$mountpoint/ndsremote/$filename" "$imageurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-				else
-					echo "http transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-
-			elif [ "$protocol" = "https" ]; then
-				#Try to download using https
-				spider="--spider"
-				checkcert=""
-				webget
-				retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					checkcert=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-
-				else
-					spider="--spider"
-					checkcert="--no-check-certificate "
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-					retcode="$?"
-
-					if [ "$retcode" = 0 ];then
-						spider=""
-						checkcert="--no-check-certificate "
-						webget
-						retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-					else
-						echo "https transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-					fi
-				fi
-
-			elif [ "$protocol" = "file" ]; then
-				sourcefile=$(echo "$imageurl" | awk -F'://' '{printf("%s", $2)}')
-				destinationfile="$mountpoint/ndsremote/$filename"
-				cp "$sourcefile" "$destinationfile"
-			else
-				unsupported="Unsupported protocol [$protocol] or invalid URL for [$filename]in url [$imageurl] - skipping download"
-				echo "$unsupported" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-			fi
-		fi
-	fi
+	# The daemon downloads the images with "opennds download"
 
 	if [ ! -e "$mountpoint$evalimg" ]; then
 		eval $forename="/images/splash.jpg"
@@ -230,73 +153,7 @@ get_data_file() {
 	evaldata=$(echo "$mountpoint/ndsdata/""$filename")
 	eval $forename=$evaldata
 
-	if [ "$refresh" -ne 3 ]; then
-		if [ ! -f "$mountpoint/ndsdata/$filename" ] || [ "$refresh" -eq 1 ]; then
-			# get protocol
-			protocol=$(echo "$dataurl" | awk -F'://' '{printf("%s", $1)}')
-
-			syslogmessage="protocol [$protocol]"
-			debugtype="debug"
-			write_to_syslog
-
-			if [ "$protocol" = "http" ]; then
-				#Try to download using http
-				spider="--spider"
-				checkcert=""
-				webget
-
-				retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				else
-					echo "http transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-
-			elif [ "$protocol" = "https" ]; then
-				#Try to download using https
-				spider="--spider"
-				checkcert=""
-				webget
-				retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					checkcert=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				else
-					spider="--spider"
-					checkcert="--no-check-certificate "
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-					retcode="$?"
-
-					if [ "$retcode" = 0 ];then
-						spider=""
-						checkcert="--no-check-certificate "
-						webget
-						retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-					else
-						echo "https transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-					fi
-				fi
-
-			elif [ "$protocol" = "file" ]; then
-				sourcefile=$(echo "$dataurl" | awk -F'://' '{printf("%s", $2)}')
-				destinationfile="$mountpoint/ndsdata/$filename"
-				cp "$sourcefile" "$destinationfile"
-			else
-				unsupported="Unsupported protocol [$protocol] or invalid URL for [$filename]in url [$dataurl] - skipping download"
-				echo "$unsupported" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-			fi
-		fi
-	fi
-
+	# The daemon downloads the files with "opennds download"
 }
 
 # Function to send commands to openNDS:
@@ -1874,41 +1731,11 @@ elif [ "$1" = "parse" ]; then
 	exit 0
 
 elif [ "$1" = "download" ]; then
-	# Download files required for themespec
-	# $2 contains the themespec path
-	# $3 contains the image list
-	# $4 contains the file list
+	# Download the remote images and files (fas_custom_images_list and fas_custom_files_list).
+	# This is now done by "opennds download <refresh>"; $2, $3, $4 and $6 are no longer used.
 	# $5 contains the refresh flag, set to 0 to download if missing, 1 to refresh downloads, 3 to skip downloads
-	# $6 contains the webroot
-
-	if [ -z "$2" ]; then
-		printf "%s" "Bad ThemeSpec"
-		exit 1
-	fi
-
-	if [ -z "$6" ]; then
-		webroot="/etc/opennds/htdocs"
-	else
-		webroot="$6"
-	fi
-
-	refresh="$5"
-	configure_log_location
-
-	# name=value pairs separated by ", ". The name is an identifier; the value is not evaluated.
-	assign_config_list "$3"
-	assign_config_list "$4"
-
-	# Include the Theme:
-	themespecpath="$2"
-	. "$themespecpath"
-
-	type download_image_files &>/dev/null && download_image_files
-	type download_data_files &>/dev/null && download_data_files
-
-	printf "%s" "done"
-
-	exit 0
+	opennds download "${5:-0}"
+	exit $?
 
 elif [ "$1" = "debuglevel" ]; then
 	# Sets the debuglevel for externals

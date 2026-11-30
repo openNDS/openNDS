@@ -50,4 +50,14 @@ int fetch_post(const char *url, const char *user_agent, const char *content_type
 int fetch_get(const char *url, const char *user_agent,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size);
 
+/**
+ * @brief GET a URL into a file
+ *
+ * The reply is written to <path>.part, then renamed to path when it is
+ * complete, so a failed download leaves the old file. A reply longer
+ * than max_bytes fails. Returns 0 on success, -1 with err set.
+ */
+int fetch_to_file(const char *url, const char *user_agent, const char *path, size_t max_bytes,
+	int timeout_ms, char *err, size_t err_size);
+
 #endif /* _NDS_FETCH_H_ */

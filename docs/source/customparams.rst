@@ -86,7 +86,7 @@ Custom images are defined in the config file and are sent as fixed name/URL pair
 
   theme_user-email-login-custom-placeholders
 
-**Note:** These example ThemeSpec script files will automatically download remote images to volatile storage on the router.
+**Note:** openNDS downloads these remote images to volatile storage on the router when a ThemeSpec script is in use (see remotes_refresh_interval in :doc:`config`).
 
 ``list fas_custom_images_list 'logo_png=https://openwrt.org/_media/logo.png'``
 
@@ -109,7 +109,7 @@ Custom files are defined in the config file and are sent as fixed name/URL pairs
 
   theme_user-email-login-custom-placeholders
 
-**Note:** These example ThemeSpec script files will automatically download remote files to volatile storage on the router.
+**Note:** openNDS downloads these remote files to volatile storage on the router when a ThemeSpec script is in use (see remotes_refresh_interval in :doc:`config`).
 
 ``list fas_custom_files_list 'advert1_htm=https://raw.githubusercontent.com/openNDS/openNDS/v9.5.0/resources/bannerpickle.htm'``
 

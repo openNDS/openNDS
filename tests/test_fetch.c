@@ -4,10 +4,11 @@
     @brief Host test for src/lib/fetch.c against a small HTTP server on 127.0.0.1
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 
-    A child process answers seven connections in turn: a normal reply that
+    A child process answers ten connections in turn: a normal reply that
     echoes the POST body, a 404, a reply larger than the buffer, a reply
     with no length that ends when the server closes (as php -S does), a
-    reply cut short, a GET, and one that never answers (for the timeout). HTTPS is tested by the daemon run
+    reply cut short, a GET, two downloads to a file (one over the limit),
+    a 404 download, and one that never answers (for the timeout). HTTPS is tested by the daemon run
     in the test network (see notes/v12-libopennds-port-plan.md, phase 8).
 */
 
@@ -18,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -139,7 +141,7 @@ static void serve(int listener)
 	int fd;
 	int i;
 
-	for (i = 0; i < 7; i++) {
+	for (i = 0; i < 10; i++) {
 		fd = accept(listener, NULL, NULL);
 
 		if (fd < 0) {
@@ -173,6 +175,13 @@ static void serve(int listener)
 				strstr(headers, "GET /fas/fas.php?auth_get=view&payload=bm9uZQ%3D%3D HTTP/1.1") ? "get" : "no-get",
 				strstr(headers, "Content-Type") ? "content-type" : "no-content-type");
 			reply(fd, "200 OK", text);
+		} else if (i == 6 || i == 7) {
+			/* A file to download, and the same one for a download with a smaller limit */
+			memset(text, 'y', 3000);
+			text[3000] = '\0';
+			reply(fd, "200 OK", text);
+		} else if (i == 8) {
+			reply(fd, "404 Not Found", "gone");
 		} else {
 			/* Never answer, so the client times out */
 			sleep(5);
@@ -184,6 +193,17 @@ static void serve(int listener)
 	_exit(0);
 }
 
+static long file_size(const char *path)
+{
+	struct stat st;
+
+	if (stat(path, &st) != 0) {
+		return -1;
+	}
+
+	return (long)st.st_size;
+}
+
 int main(void)
 {
 	struct sockaddr_in addr;
@@ -193,6 +213,8 @@ int main(void)
 	char out[256];
 	char small[16];
 	char err[128];
+	char path[128];
+	char part[160];
 	int listener;
 	pid_t child;
 	int rc;
@@ -203,7 +225,7 @@ int main(void)
 	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 	addr.sin_port = 0;
 	check(bind(listener, (struct sockaddr *)&addr, sizeof(addr)) == 0, "the test server binds");
-	check(listen(listener, 7) == 0, "the test server listens");
+	check(listen(listener, 10) == 0, "the test server listens");
 	getsockname(listener, (struct sockaddr *)&addr, &addr_len);
 	snprintf(url, sizeof(url), "http://127.0.0.1:%d/fas/fas.php", ntohs(addr.sin_port));
 
@@ -245,6 +267,18 @@ int main(void)
 	rc = fetch_get(get_url, "test-agent", out, sizeof(out), 5000, err, sizeof(err));
 	check(rc == 0, "a GET gets a reply");
 	check(strcmp(out, "get|no-content-type") == 0, "the server got a GET with the query and no body");
+
+	snprintf(path, sizeof(path), "/tmp/test_fetch_%d.bin", (int)getpid());
+	rc = fetch_to_file(url, "test-agent", path, 4096, 5000, err, sizeof(err));
+	check(rc == 0 && file_size(path) == 3000, "a download is written to the file");
+	rc = fetch_to_file(url, "test-agent", path, 1000, 5000, err, sizeof(err));
+	check(rc != 0 && strcmp(err, "the file is too big") == 0, "a download over the limit fails");
+	check(file_size(path) == 3000, "a failed download keeps the old file");
+	rc = fetch_to_file(url, "test-agent", path, 4096, 5000, err, sizeof(err));
+	check(rc != 0 && strcmp(err, "HTTP 404") == 0 && file_size(path) == 3000, "a 404 download keeps the old file");
+	snprintf(part, sizeof(part), "%s.part", path);
+	check(access(part, F_OK) != 0, "no part file is left");
+	unlink(path);
 
 	rc = fetch_post(url, "test-agent", "text/plain", "x", out, sizeof(out), 1000, err, sizeof(err));
 	check(rc != 0, "a server that does not answer times out");

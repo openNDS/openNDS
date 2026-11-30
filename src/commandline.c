@@ -50,6 +50,8 @@
 #include "lib/faskey.h"
 #include "lib/session.h"
 #include "lib/fw.h"
+#include "lib/fetch.h"
+#include "lib/remotes.h"
 
 static void usage(void);
 
@@ -251,6 +253,33 @@ static void log_settings(char *tmpfs, size_t tmpfs_size, char *mountpoint, size_
 	}
 }
 
+/* One line to openNDS's own log, and for emerg, crit, err, warn and notice to syslog as well */
+static void write_log_line(const char *tmpfs, const char *mountpoint, long long max_entries, const char *type, const char *text)
+{
+	char tag[32];
+	int pid;
+
+	pid = log_daemon_pid("/proc");
+
+	if (log_type_to_syslog(type)) {
+		if (pid > 0) {
+			snprintf(tag, sizeof(tag), "opennds[%d]", pid);
+		} else {
+			snprintf(tag, sizeof(tag), "opennds[]");
+		}
+
+		openlog(tag, 0, LOG_DAEMON);
+		syslog(log_type_priority(type), "%s", text);
+		closelog();
+	}
+
+	if (pid <= 0) {
+		pid = (int)getpid();
+	}
+
+	log_main_write(mountpoint, tmpfs, max_entries, 1, type, pid, text, time(NULL));
+}
+
 /* opennds write_to_syslog <message> [emerg|err|warn|notice|info|debug] (and the old name, syslog)
  * If the debuglevel allows it, err and notice go to the system log and openNDS's own log,
  * info and debug to openNDS's own log only. Prints "done".
@@ -259,11 +288,9 @@ static int command_write_to_syslog(int argc, char **argv)
 {
 	char tmpfs[128];
 	char mountpoint[256];
-	char tag[32];
 	long long max_entries;
 	const char *type = "notice";
 	int level;
-	int pid;
 
 	if (argc < 3 || argv[2][0] == '\0') {
 		return 1;
@@ -281,25 +308,7 @@ static int command_write_to_syslog(int argc, char **argv)
 		return 0;
 	}
 
-	pid = log_daemon_pid("/proc");
-
-	if (log_type_to_syslog(type)) {
-		if (pid > 0) {
-			snprintf(tag, sizeof(tag), "opennds[%d]", pid);
-		} else {
-			snprintf(tag, sizeof(tag), "opennds[]");
-		}
-
-		openlog(tag, 0, LOG_DAEMON);
-		syslog(log_type_priority(type), "%s", argv[2]);
-		closelog();
-	}
-
-	if (pid <= 0) {
-		pid = (int)getpid();
-	}
-
-	log_main_write(mountpoint, tmpfs, max_entries, 1, type, pid, argv[2], time(NULL));
+	write_log_line(tmpfs, mountpoint, max_entries, type, argv[2]);
 	printf("%s", "done");
 	return 0;
 }
@@ -694,6 +703,195 @@ static int command_faskey(int argc, char **argv)
 	return 1;
 }
 
+/* Copy a local file for opennds download (file:///path), through <path>.part */
+static int copy_local(const char *source, const char *path, char *err, size_t err_size)
+{
+	char part[530];
+	char buf[4096];
+	FILE *in;
+	FILE *out;
+	size_t n;
+	size_t total = 0;
+	int rc = 0;
+
+	snprintf(part, sizeof(part), "%s.part", path);
+	in = fopen(source, "r");
+
+	if (in == NULL) {
+		snprintf(err, err_size, "cannot read %.500s", source);
+		return -1;
+	}
+
+	out = fopen(part, "w");
+
+	if (out == NULL) {
+		fclose(in);
+		snprintf(err, err_size, "cannot write %s", part);
+		return -1;
+	}
+
+	while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+		total += n;
+
+		if (total > REMOTES_MAX_BYTES) {
+			snprintf(err, err_size, "the file is too big");
+			rc = -1;
+			break;
+		}
+
+		if (fwrite(buf, 1, n, out) != n) {
+			snprintf(err, err_size, "cannot write %s", part);
+			rc = -1;
+			break;
+		}
+	}
+
+	fclose(in);
+
+	if (fclose(out) != 0 && rc == 0) {
+		snprintf(err, err_size, "cannot write %s", part);
+		rc = -1;
+	}
+
+	if (rc == 0 && rename(part, path) != 0) {
+		snprintf(err, err_size, "cannot rename %s", part);
+		rc = -1;
+	}
+
+	if (rc != 0) {
+		unlink(part);
+	}
+
+	return rc;
+}
+
+/* Download the entries of one list into dir. Returns the number that failed. */
+static int download_list(const char *list, const char *dir, int refresh,
+	const char *tmpfs, const char *mountpoint, long long max_entries)
+{
+	char entries[8192];
+	char *entry;
+	char *next;
+	char file[128];
+	char url[1024];
+	char path[512];
+	char err[600];
+	char msg[2400];
+	struct stat st;
+	int failed = 0;
+	int rc;
+
+	if (cfg_get_list("opennds", "opennds", list, "\n", entries, sizeof(entries)) != 0) {
+		return 0;
+	}
+
+	for (entry = entries; entry != NULL && *entry != '\0'; entry = next) {
+		next = strchr(entry, '\n');
+
+		if (next != NULL) {
+			*next = '\0';
+			next++;
+		}
+
+		if (remotes_parse(entry, file, sizeof(file), url, sizeof(url)) != 0) {
+			snprintf(msg, sizeof(msg), "%s entry [%.300s] is not name_ext=address, so it is skipped", list, entry);
+			write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
+			failed++;
+			continue;
+		}
+
+		snprintf(path, sizeof(path), "%s/%s", dir, file);
+
+		// Only what is missing, unless this is a refresh
+		if (refresh == 0 && stat(path, &st) == 0) {
+			continue;
+		}
+
+		if (remotes_scheme(url) == REMOTES_HTTP) {
+			rc = fetch_to_file(url, "openNDS(download;NDS:" VERSION ";)", path, REMOTES_MAX_BYTES, REMOTES_TIMEOUT_MS, err, sizeof(err));
+		} else if (remotes_scheme(url) == REMOTES_LOCAL) {
+			rc = copy_local(url + 7, path, err, sizeof(err));
+		} else {
+			snprintf(err, sizeof(err), "unsupported address (use http, https or file)");
+			rc = -1;
+		}
+
+		if (rc == 0) {
+			snprintf(msg, sizeof(msg), "Downloaded [%s] to [%s]", url, path);
+			write_log_line(tmpfs, mountpoint, max_entries, "info", msg);
+		} else {
+			snprintf(msg, sizeof(msg), "Cannot download [%s] for [%s]: %s", url, file, err);
+			write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
+			failed++;
+		}
+	}
+
+	return failed;
+}
+
+/* opennds download [refresh]
+ * Download fas_custom_images_list into <tmpfs>/ndsremote (linked from <webroot>/ndsremote)
+ * and fas_custom_files_list into <tmpfs>/ndsdata. refresh 0 (the default) gets only what is
+ * missing, 1 gets everything again, 3 does nothing (as libopennds.sh did).
+ */
+static int command_download(int argc, char **argv)
+{
+	char tmpfs[128];
+	char mountpoint[256];
+	char webroot[256];
+	char remote_dir[256];
+	char data_dir[256];
+	char link_path[512];
+	long long max_entries;
+	int refresh = 0;
+	int failed;
+
+	if (argc > 2) {
+		refresh = atoi(argv[2]);
+	}
+
+	if (refresh == 3) {
+		printf("%s", "done");
+		return 0;
+	}
+
+	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+
+	if (cfg_get_option("opennds", "opennds", "webroot", webroot, sizeof(webroot)) != 0 || webroot[0] == '\0') {
+		snprintf(webroot, sizeof(webroot), "%s", DEFAULT_WEBROOT);
+	}
+
+	snprintf(remote_dir, sizeof(remote_dir), "%s/ndsremote", tmpfs);
+	snprintf(data_dir, sizeof(data_dir), "%s/ndsdata", tmpfs);
+	mkdir(remote_dir, 0755);
+	mkdir(data_dir, 0755);
+
+	// The pages reach the images at http://<gateway>/ndsremote/<file>
+	snprintf(link_path, sizeof(link_path), "%s/ndsremote", webroot);
+
+	if (access(link_path, F_OK) != 0) {
+		if (symlink(remote_dir, link_path) != 0) {
+			fprintf(stderr, "Cannot link %s to %s\n", link_path, remote_dir);
+		}
+	}
+
+	if (fetch_init() != 0) {
+		fprintf(stderr, "Cannot set up the downloads\n");
+		return 1;
+	}
+
+	failed = download_list("fas_custom_images_list", remote_dir, refresh, tmpfs, mountpoint, max_entries);
+	failed += download_list("fas_custom_files_list", data_dir, refresh, tmpfs, mountpoint, max_entries);
+
+	printf("%s", "done");
+
+	if (failed > 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 /** Run a command such as "opennds status" (v12 item 12).
  *  Called when the first argument is not an option. The daemon is not started.
  */
@@ -719,6 +917,10 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "read_log") == 0) {
 		return command_read_log(argc, argv);
+	}
+
+	if (strcmp(argv[1], "download") == 0) {
+		return command_download(argc, argv);
 	}
 
 	if (strcmp(argv[1], "clientif") == 0) {

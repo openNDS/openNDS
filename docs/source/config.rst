@@ -343,6 +343,10 @@ A setting of 0 (zero) means refresh is disabled.
 
 This is useful for providing automated refreshing of informational or advertising content. Should the remote resources become unavailable, current versions will continue to be used.
 
+The images in fas_custom_images_list and the files in fas_custom_files_list are downloaded by openNDS itself (``opennds download``), when a themespec or a custom status page script is in use. Images are saved in [tmpfs_dir]/ndsremote (reached by the pages as /ndsremote/<name>) and files in [tmpfs_dir]/ndsdata. An entry such as ``logo_png=https://example.com/logo.png`` is saved as logo.png. Addresses can be http, https (the server's certificate is always checked; install ca-bundle) or file:///<path on the router>. A file larger than 2 MB is not downloaded. Errors are written to the openNDS log.
+
+``opennds download`` gets the missing files, ``opennds download 1`` gets them all again.
+
 Example, set to twelve hours (720 minutes):
 
 ``option remotes_refresh_interval '720'``

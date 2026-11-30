@@ -34,7 +34,7 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o \
-	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/fetch.o src/lib/fw.o src/lib/crypto.o $(CRYPTO_OBJ)
+	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/fetch.o src/lib/remotes.o src/lib/fw.o src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -63,7 +63,7 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 TEST_RUN?=
 TEST_UCI?=0
 TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto tests/test_faskey \
-	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi
+	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_remotes
 
 ifeq ($(TEST_UCI),1)
 TESTS+=tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw
@@ -95,6 +95,9 @@ tests/test_binauth: tests/test_binauth.c src/lib/binauth.c src/lib/session.c src
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -lpthread
 
 tests/test_pages: tests/test_pages.c src/lib/pages.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
+
+tests/test_remotes: tests/test_remotes.c src/lib/remotes.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
 tests/test_crypto: tests/test_crypto.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
@@ -174,8 +177,6 @@ install:
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/theme_allow_all.sh
 	cp forward_authentication_service/libs/ndscfg $(DESTDIR)/usr/lib/opennds/
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/ndscfg
-	cp forward_authentication_service/libs/download_resources.sh $(DESTDIR)/usr/lib/opennds/
-	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/download_resources.sh
 	cp forward_authentication_service/fas-aes/fas-aes.php $(DESTDIR)/etc/opennds/
 	cp forward_authentication_service/fas-hid/fas-hid.php $(DESTDIR)/etc/opennds/
 	cp forward_authentication_service/fas-hid/fas-hid-https.php $(DESTDIR)/etc/opennds/

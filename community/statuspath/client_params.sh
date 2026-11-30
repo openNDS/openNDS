@@ -351,7 +351,7 @@ fi
 # Do the download(s):
 
 # This default status.client page can by example show a custom logo:
-/usr/lib/opennds/libopennds.sh download "/usr/lib/opennds/download_resources.sh" "" "" "0" "" &>/dev/null
+opennds download 0 &>/dev/null
 
 if [ -e "/etc/opennds/htdocs/ndsremote/logo.png" ]; then
 	imagepath="ndsremote/logo.png"

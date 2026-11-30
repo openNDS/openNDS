@@ -638,12 +638,17 @@ void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace)
 
 	if (have_devices) {
 		fw_buf_add(buf, "add flowtable %s %s { hook ingress priority -100; devices = { %s }; }\n", FW_TABLE, FW_FLOWTABLE, list);
-		// Clients with a rate limit or a quota are in the skip sets: their packets must not bypass the counters
+		/* Clients with a rate limit or a quota have their MAC in the skip set: their packets must
+		 * not bypass the counters. Their upload adds its source address to the address skip sets,
+		 * so the download of the same flow is not offloaded either.
+		 */
 		fw_buf_add(buf, "add rule %s %s ip daddr @%s counter return\n", FW_TABLE, FW_CHAIN_FT_INC, FW_SET_FT_SKIP);
 		fw_buf_add(buf, "add rule %s %s ip6 daddr @%s counter return\n", FW_TABLE, FW_CHAIN_FT_INC, FW_SET_FT_SKIP6);
 		fw_buf_add(buf, "add rule %s %s meta l4proto { tcp, udp } flow add @%s counter\n", FW_TABLE, FW_CHAIN_FT_INC, FW_FLOWTABLE);
-		fw_buf_add(buf, "add rule %s %s ip saddr @%s counter return\n", FW_TABLE, FW_CHAIN_FT_OUT, FW_SET_FT_SKIP);
-		fw_buf_add(buf, "add rule %s %s ip6 saddr @%s counter return\n", FW_TABLE, FW_CHAIN_FT_OUT, FW_SET_FT_SKIP6);
+		fw_buf_add(buf, "add rule %s %s ether saddr @%s meta nfproto ipv4 update @%s { ip saddr } counter return\n",
+			FW_TABLE, FW_CHAIN_FT_OUT, FW_SET_FT_SKIPMAC, FW_SET_FT_SKIP);
+		fw_buf_add(buf, "add rule %s %s ether saddr @%s meta nfproto ipv6 update @%s { ip6 saddr } counter return\n",
+			FW_TABLE, FW_CHAIN_FT_OUT, FW_SET_FT_SKIPMAC, FW_SET_FT_SKIP6);
 		fw_buf_add(buf, "add rule %s %s meta l4proto { tcp, udp } flow add @%s counter\n", FW_TABLE, FW_CHAIN_FT_OUT, FW_FLOWTABLE);
 	}
 
@@ -674,9 +679,9 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add table %s\n", T);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_MARKER);
 
-	fw_buf_add(buf, "add set %s %s { type ipv4_addr; }\n", T, FW_SET_FT_SKIP);
-	fw_buf_add(buf, "add set %s %s { type ipv6_addr; }\n", T, FW_SET_FT_SKIP6);
-	fw_buf_add(buf, "add set %s %s { type ether_addr; }\n", T, FW_SET_AUTH6);
+	fw_buf_add(buf, "add set %s %s { type ether_addr; }\n", T, FW_SET_FT_SKIPMAC);
+	fw_buf_add(buf, "add set %s %s { type ipv4_addr; flags dynamic,timeout; timeout 1d; }\n", T, FW_SET_FT_SKIP);
+	fw_buf_add(buf, "add set %s %s { type ipv6_addr; flags dynamic,timeout; timeout 1d; }\n", T, FW_SET_FT_SKIP6);
 
 	fw_buf_add(buf, "add chain %s %s { type filter hook prerouting priority -150; }\n", T, FW_CHAIN_MANGLE_PRE);
 	fw_buf_add(buf, "add chain %s %s { type filter hook forward priority -150; }\n", T, FW_CHAIN_MANGLE_FWD);
@@ -699,11 +704,9 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_FT_INC);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_FT_OUT);
 
-	// Marking: trusted MACs, then authenticated clients, then the IPv6 of clients allowed it by MAC
+	// Marking: trusted MACs, then authenticated clients (both families)
 	fw_buf_add(buf, "add rule %s %s iifname \"%s\" counter jump %s\n", T, FW_CHAIN_MANGLE_PRE, gw, FW_CHAIN_TRUSTED);
 	fw_buf_add(buf, "add rule %s %s iifname \"%s\" counter jump %s\n", T, FW_CHAIN_MANGLE_PRE, gw, FW_CHAIN_OUTGOING);
-	fw_buf_add(buf, "add rule %s %s iifname \"%s\" meta nfproto ipv6 ether saddr @%s counter meta mark set meta mark or 0x%x\n",
-		T, FW_CHAIN_MANGLE_PRE, gw, FW_SET_AUTH6, setup->mark_authenticated);
 
 	// Download: counted and marked per client in ndsINC, then rate limits and offload
 	fw_buf_add(buf, "add rule %s %s oifname \"%s\" counter jump %s\n", T, FW_CHAIN_MANGLE_FWD, gw, FW_CHAIN_INCOMING);
@@ -820,50 +823,174 @@ int fw_table_present(void)
 	return 0;
 }
 
-/* The " limit rate N/minute burst B packets" part, or "" */
-static void limit_part(char *out, size_t out_size, unsigned long long limit, unsigned long long burst)
+/* The client's IPv6 addresses for its set: the known ones, and ip if it is IPv6 */
+static int client_ip6_elements(const struct fw_client *client, char *out, size_t out_size)
 {
-	if (limit == 0) {
-		out[0] = '\0';
+	size_t used = 0;
+	int count = 0;
+	int i;
+	int n;
+
+	out[0] = '\0';
+
+	if (client->ip != NULL && fw_addr_family(client->ip) == 6 && strchr(client->ip, '/') == NULL) {
+		n = snprintf(out, out_size, "%s", client->ip);
+
+		if (n < 0 || (size_t)n >= out_size) {
+			return -1;
+		}
+
+		used = n;
+		count++;
+	}
+
+	for (i = 0; i < client->ip6_count && i < FW_CLIENT_IP6_MAX; i++) {
+		if (client->ip6[i] == NULL || fw_addr_family(client->ip6[i]) != 6 || strchr(client->ip6[i], '/') != NULL) {
+			continue;
+		}
+
+		if (client->ip != NULL && fw_addr_same(client->ip, client->ip6[i])) {
+			continue;
+		}
+
+		if (count > 0) {
+			n = snprintf(out + used, out_size - used, ", %s", client->ip6[i]);
+		} else {
+			n = snprintf(out + used, out_size - used, "%s", client->ip6[i]);
+		}
+
+		if (n < 0 || (size_t)n >= out_size - used) {
+			return -1;
+		}
+
+		used += n;
+		count++;
+	}
+
+	return count;
+}
+
+/* The IPv4 address of the client, or NULL if it has none */
+static const char *client_ip4(const struct fw_client *client)
+{
+	if (client->ip == NULL || client->ip[0] == '\0') {
+		return NULL;
+	}
+
+	if (fw_addr_family(client->ip) != 4 || strchr(client->ip, '/') != NULL) {
+		return NULL;
+	}
+
+	return client->ip;
+}
+
+/* The upload (ndsULR) or download (ndsDLR) rate rules of a client, and its limit object */
+static void client_rate_rules(struct fw_buf *buf, const struct fw_client *client, int upload)
+{
+	const char *T = FW_TABLE;
+	const char *ip4 = client_ip4(client);
+	unsigned long long limit;
+	unsigned long long burst;
+	char use[64] = "";
+	unsigned int id = client->id;
+
+	if (upload) {
+		limit = client->up_limit;
+		burst = client->up_burst;
+	} else {
+		limit = client->down_limit;
+		burst = client->down_burst;
+	}
+
+	if (limit > 0) {
+		if (burst == 0) {
+			burst = 5;
+		}
+
+		if (upload) {
+			fw_buf_add(buf, "add limit %s ndsUL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
+			snprintf(use, sizeof(use), " limit name \"ndsUL_%u\"", id);
+		} else {
+			fw_buf_add(buf, "add limit %s ndsDL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
+			snprintf(use, sizeof(use), " limit name \"ndsDL_%u\"", id);
+		}
+	}
+
+	if (upload) {
+		// One pair for both families: the client's packets are known by its MAC
+		fw_buf_add(buf, "add rule %s %s ether saddr %s%s return comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, use, id);
+		fw_buf_add(buf, "add rule %s %s ether saddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, id);
 		return;
 	}
 
-	if (burst == 0) {
-		burst = 5;
+	if (ip4 != NULL) {
+		fw_buf_add(buf, "add rule %s %s ip daddr %s%s return comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, ip4, use, id);
 	}
 
-	snprintf(out, out_size, " limit rate %llu/minute burst %llu packets", limit, burst);
+	fw_buf_add(buf, "add rule %s %s ip6 daddr @ndsC6_%u%s return comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, id, use, id);
+
+	if (ip4 != NULL) {
+		fw_buf_add(buf, "add rule %s %s ip daddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, ip4, id);
+	}
+
+	fw_buf_add(buf, "add rule %s %s ip6 daddr @ndsC6_%u counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, id, id);
 }
 
 int fw_client_batch(struct fw_buf *buf, const struct fw_client *client)
 {
 	const char *T = FW_TABLE;
-	const char *f;
-	char up[96];
-	char down[96];
-	int family;
+	const char *ip4;
+	char elements[FW_CLIENT_IP6_MAX * 48 + 64];
+	unsigned int id = client->id;
+	int count;
 
-	family = fw_addr_family(client->ip);
-
-	if (family == 0 || strchr(client->ip, '/') != NULL || !fw_mac_valid(client->mac)) {
+	if (id == 0 || client->mac == NULL || !fw_mac_valid(client->mac)) {
 		return -1;
 	}
 
-	f = fw_family_word(family);
-	limit_part(up, sizeof(up), client->up_limit, client->up_burst);
-	limit_part(down, sizeof(down), client->down_limit, client->down_burst);
+	if (client->ip != NULL && client->ip[0] != '\0') {
+		if (fw_addr_family(client->ip) == 0 || strchr(client->ip, '/') != NULL) {
+			return -1;
+		}
+	}
 
-	// Upload: marked and counted, then the rate limit (a drop when over the limit)
-	fw_buf_add(buf, "insert rule %s %s %s saddr %s ether saddr %s counter packets %llu bytes %llu meta mark set meta mark or 0x%x\n",
-		T, FW_CHAIN_OUTGOING, f, client->ip, client->mac, client->out_packets, client->out_bytes, client->mark);
-	fw_buf_add(buf, "add rule %s %s %s saddr %s%s counter return\n", T, FW_CHAIN_UPLOAD_RATE, f, client->ip, up);
-	fw_buf_add(buf, "add rule %s %s %s saddr %s counter drop\n", T, FW_CHAIN_UPLOAD_RATE, f, client->ip);
+	ip4 = client_ip4(client);
+	count = client_ip6_elements(client, elements, sizeof(elements));
 
-	// Download: the same
-	fw_buf_add(buf, "insert rule %s %s %s daddr %s counter packets %llu bytes %llu meta mark set meta mark or 0x%x\n",
-		T, FW_CHAIN_INCOMING, f, client->ip, client->in_packets, client->in_bytes, client->mark);
-	fw_buf_add(buf, "add rule %s %s %s daddr %s%s counter return\n", T, FW_CHAIN_DOWNLOAD_RATE, f, client->ip, down);
-	fw_buf_add(buf, "add rule %s %s %s daddr %s counter drop\n", T, FW_CHAIN_DOWNLOAD_RATE, f, client->ip);
+	if (count < 0) {
+		return -1;
+	}
+
+	// The counters, shared by both families, and the IPv6 address set
+	fw_buf_add(buf, "add counter %s ndsUP_%u { packets %llu bytes %llu }\n", T, id, client->out_packets, client->out_bytes);
+	fw_buf_add(buf, "add counter %s ndsDN_%u { packets %llu bytes %llu }\n", T, id, client->in_packets, client->in_bytes);
+	fw_buf_add(buf, "add set %s ndsC6_%u { type ipv6_addr; flags dynamic,timeout; timeout 1d; }\n", T, id);
+
+	if (count > 0) {
+		fw_buf_add(buf, "add element %s ndsC6_%u { %s }\n", T, id, elements);
+	}
+
+	// Upload: marked and counted. A new IPv6 source address joins the set (not link-local).
+	if (ip4 != NULL) {
+		fw_buf_add(buf, "insert rule %s %s ether saddr %s ip saddr %s counter name \"ndsUP_%u\" meta mark set meta mark or 0x%x comment \"ndsc%u\"\n",
+			T, FW_CHAIN_OUTGOING, client->mac, ip4, id, client->mark, id);
+	}
+
+	fw_buf_add(buf, "insert rule %s %s ether saddr %s ip6 saddr != fe80::/10 update @ndsC6_%u { ip6 saddr } counter name \"ndsUP_%u\" meta mark set meta mark or 0x%x comment \"ndsc%u\"\n",
+		T, FW_CHAIN_OUTGOING, client->mac, id, id, client->mark, id);
+
+	// Download: the same, by address
+	if (ip4 != NULL) {
+		fw_buf_add(buf, "insert rule %s %s ip daddr %s counter name \"ndsDN_%u\" meta mark set meta mark or 0x%x comment \"ndsc%u\"\n",
+			T, FW_CHAIN_INCOMING, ip4, id, client->mark, id);
+	}
+
+	fw_buf_add(buf, "insert rule %s %s ip6 daddr @ndsC6_%u counter name \"ndsDN_%u\" meta mark set meta mark or 0x%x comment \"ndsc%u\"\n",
+		T, FW_CHAIN_INCOMING, id, id, client->mark, id);
+
+	// Rate limits (a drop when over the limit)
+	client_rate_rules(buf, client, 1);
+	client_rate_rules(buf, client, 0);
 
 	return 0;
 }
@@ -965,20 +1092,6 @@ static int rule_counter(const struct rule_line *rule, unsigned long long *packet
 	return -1;
 }
 
-/* Is word one of the words of the rule? */
-static int rule_has(const struct rule_line *rule, const char *word)
-{
-	int i;
-
-	for (i = 0; i < rule->count; i++) {
-		if (strcmp(rule->words[i], word) == 0) {
-			return 1;
-		}
-	}
-
-	return 0;
-}
-
 /* Does the rule match this address, or this MAC? */
 static int rule_matches(const struct rule_line *rule, const char *addr)
 {
@@ -1044,76 +1157,31 @@ int fw_delete_matching(const char *chain, const char *addr)
 	return deleted;
 }
 
-int fw_rate_replace(const char *chain, const char *ip, unsigned long long limit, unsigned long long burst,
-	unsigned long long packets, unsigned long long bytes)
+/* Is this rule one of client id's (comment "ndscN")? */
+static int rule_is_client(const struct rule_line *rule, unsigned int id)
 {
-	struct fw_buf batch;
-	struct rule_line rule;
-	const char *direction = "daddr";
-	char *listing;
-	char *line;
-	char *save = NULL;
-	char limit_text[96];
-	long handle = -1;
-	int family;
-	int rc;
+	char want[32];
+	int i;
 
-	family = fw_addr_family(ip);
+	snprintf(want, sizeof(want), "\"ndsc%u\"", id);
 
-	if (family == 0 || strchr(ip, '/') != NULL || !name_valid(chain)) {
-		return -1;
-	}
-
-	if (strcmp(chain, FW_CHAIN_UPLOAD_RATE) == 0) {
-		direction = "saddr";
-	}
-
-	listing = fw_list_chain(FW_TABLE, chain);
-
-	if (listing == NULL) {
-		return -1;
-	}
-
-	line = strtok_r(listing, "\n", &save);
-
-	while (line != NULL && handle < 0) {
-		if (parse_line(line, &rule) && rule_matches(&rule, ip) && strcmp(rule.words[rule.count - 1], "return") == 0) {
-			handle = rule.handle;
+	for (i = 0; i + 1 < rule->count; i++) {
+		if (strcmp(rule->words[i], "comment") == 0 && strcmp(rule->words[i + 1], want) == 0) {
+			return 1;
 		}
-
-		line = strtok_r(NULL, "\n", &save);
-	}
-
-	free(listing);
-
-	if (handle < 0) {
-		return -1;
-	}
-
-	limit_part(limit_text, sizeof(limit_text), limit, burst);
-	fw_buf_init(&batch);
-	fw_buf_add(&batch, "replace rule %s %s handle %ld %s %s %s%s counter packets %llu bytes %llu return\n",
-		FW_TABLE, chain, handle, fw_family_word(family), direction, ip, limit_text, packets, bytes);
-	rc = fw_buf_run(&batch);
-	fw_buf_free(&batch);
-
-	if (rc != 0) {
-		return -1;
 	}
 
 	return 0;
 }
 
-int fw_counters_read(const char *chain, fw_counter_cb cb, void *ctx)
+/* Add "delete rule" lines for client id's rules in chain. Returns the number, or -1 if the chain could not be read. */
+static int client_rules_delete(struct fw_buf *buf, const char *chain, unsigned int id)
 {
 	struct rule_line rule;
 	char *listing;
 	char *line;
 	char *save = NULL;
-	const char *addr;
-	unsigned long long packets;
-	unsigned long long bytes;
-	int count = 0;
+	int deleted = 0;
 
 	listing = fw_list_chain(FW_TABLE, chain);
 
@@ -1124,18 +1192,169 @@ int fw_counters_read(const char *chain, fw_counter_cb cb, void *ctx)
 	line = strtok_r(listing, "\n", &save);
 
 	while (line != NULL) {
-		if (parse_line(line, &rule) && rule_has(&rule, "mark") && rule_has(&rule, "set")) {
-			addr = rule_addr(&rule);
-
-			if (addr != NULL && strchr(addr, '/') == NULL && rule_counter(&rule, &packets, &bytes) == 0) {
-				cb(addr, packets, bytes, ctx);
-				count++;
-			}
+		if (parse_line(line, &rule) && rule_is_client(&rule, id)) {
+			fw_buf_add(buf, "delete rule %s %s handle %ld\n", FW_TABLE, chain, rule.handle);
+			deleted++;
 		}
 
 		line = strtok_r(NULL, "\n", &save);
 	}
 
+	free(listing);
+	return deleted;
+}
+
+int fw_client_delete(unsigned int id)
+{
+	const char *chains[] = {FW_CHAIN_OUTGOING, FW_CHAIN_INCOMING, FW_CHAIN_UPLOAD_RATE, FW_CHAIN_DOWNLOAD_RATE};
+	struct fw_buf batch;
+	int deleted = 0;
+	int n;
+	int rc;
+	size_t i;
+
+	if (id == 0) {
+		return -1;
+	}
+
+	fw_buf_init(&batch);
+
+	for (i = 0; i < sizeof(chains) / sizeof(chains[0]); i++) {
+		n = client_rules_delete(&batch, chains[i], id);
+
+		if (n < 0) {
+			fw_buf_free(&batch);
+			return -1;
+		}
+
+		deleted += n;
+	}
+
+	// The objects go once nothing uses them; destroy does not fail if one is not there
+	fw_buf_add(&batch, "destroy counter %s ndsUP_%u\n", FW_TABLE, id);
+	fw_buf_add(&batch, "destroy counter %s ndsDN_%u\n", FW_TABLE, id);
+	fw_buf_add(&batch, "destroy limit %s ndsUL_%u\n", FW_TABLE, id);
+	fw_buf_add(&batch, "destroy limit %s ndsDL_%u\n", FW_TABLE, id);
+	fw_buf_add(&batch, "destroy set %s ndsC6_%u\n", FW_TABLE, id);
+	rc = fw_buf_run(&batch);
+	fw_buf_free(&batch);
+
+	if (rc != 0) {
+		return -1;
+	}
+
+	return deleted;
+}
+
+int fw_client_rate_replace(const struct fw_client *client, int upload)
+{
+	struct fw_buf batch;
+	const char *chain = FW_CHAIN_DOWNLOAD_RATE;
+	int n;
+	int rc;
+
+	if (client->id == 0 || client->mac == NULL || !fw_mac_valid(client->mac)) {
+		return -1;
+	}
+
+	if (upload) {
+		chain = FW_CHAIN_UPLOAD_RATE;
+	}
+
+	fw_buf_init(&batch);
+	n = client_rules_delete(&batch, chain, client->id);
+
+	if (n <= 0) {
+		// No rules: the client is not logged in, or the chain has gone
+		fw_buf_free(&batch);
+		return -1;
+	}
+
+	if (upload) {
+		fw_buf_add(&batch, "destroy limit %s ndsUL_%u\n", FW_TABLE, client->id);
+	} else {
+		fw_buf_add(&batch, "destroy limit %s ndsDL_%u\n", FW_TABLE, client->id);
+	}
+
+	client_rate_rules(&batch, client, upload);
+	rc = fw_buf_run(&batch);
+	fw_buf_free(&batch);
+
+	if (rc != 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int fw_client_add_ip6(unsigned int id, const char *ip6)
+{
+	char batch[192];
+
+	if (id == 0 || ip6 == NULL || fw_addr_family(ip6) != 6 || strchr(ip6, '/') != NULL) {
+		return -1;
+	}
+
+	snprintf(batch, sizeof(batch), "add element %s ndsC6_%u { %s }\n", FW_TABLE, id, ip6);
+	return fw_nft_batch(batch);
+}
+
+int fw_counters_parse(char *listing, fw_counter_cb cb, void *ctx)
+{
+	char *line;
+	char *save = NULL;
+	unsigned int id = 0;
+	int upload = 0;
+	int have = 0;
+	int count = 0;
+	unsigned long long packets;
+	unsigned long long bytes;
+	char kind[3];
+
+	line = strtok_r(listing, "\n", &save);
+
+	while (line != NULL) {
+		while (*line == ' ' || *line == '\t') {
+			line++;
+		}
+
+		if (sscanf(line, "counter nds%2[A-Z]_%u {", kind, &id) == 2) {
+			have = 0;
+
+			if (strcmp(kind, "UP") == 0) {
+				upload = 1;
+				have = 1;
+			}
+
+			if (strcmp(kind, "DN") == 0) {
+				upload = 0;
+				have = 1;
+			}
+		} else if (have && sscanf(line, "packets %llu bytes %llu", &packets, &bytes) == 2) {
+			cb(id, upload, packets, bytes, ctx);
+			count++;
+			have = 0;
+		}
+
+		line = strtok_r(NULL, "\n", &save);
+	}
+
+	return count;
+}
+
+int fw_counters_read(fw_counter_cb cb, void *ctx)
+{
+	char *argv[] = {"nft", "list", "counters", "table", "inet", "opennds", NULL};
+	char *listing;
+	int count;
+
+	listing = nft_output(argv);
+
+	if (listing == NULL) {
+		return -1;
+	}
+
+	count = fw_counters_parse(listing, cb, ctx);
 	free(listing);
 	return count;
 }

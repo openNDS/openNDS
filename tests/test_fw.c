@@ -208,7 +208,10 @@ static void test_setup_text(void)
 	fw_buf_init(&buf);
 	fw_setup_batch(&buf, &setup);
 	check(strstr(buf.data, "add flowtable inet opennds ndsft { hook ingress priority -100; devices = { \"eth0\", \"br-test\" }; }") != NULL, "flowtable");
-	check(strstr(buf.data, "nds_ft_OUT ip6 saddr @ndsftSKIP6 counter return") != NULL, "IPv6 offload skip");
+	check(strstr(buf.data, "nds_ft_OUT ether saddr @ndsftSKIPMAC meta nfproto ipv6 update @ndsftSKIP6 { ip6 saddr } counter return") != NULL,
+		"offload skip by MAC fills the IPv6 skip set");
+	check(strstr(buf.data, "nds_ft_INC ip6 daddr @ndsftSKIP6 counter return") != NULL, "IPv6 download offload skip");
+	check(strstr(buf.data, "ndsAUTH6") == NULL, "no ndsAUTH6 set any more");
 	check(before(buf.data, "nds_ft_INC meta l4proto { tcp, udp } flow add @ndsft counter", "nds_ft_INC counter return"), "offload then return");
 	fw_buf_free(&buf);
 
@@ -224,8 +227,12 @@ static void test_client_text(void)
 	struct fw_client client;
 
 	memset(&client, 0, sizeof(client));
-	client.ip = "2001:db8:50::10";
+	client.id = 7;
+	client.ip = "192.168.50.10";
 	client.mac = "02:00:00:00:00:10";
+	client.ip6[0] = "2001:db8:50::10";
+	client.ip6[1] = "fd00:50::10";
+	client.ip6_count = 2;
 	client.mark = 0x10000;
 	client.out_packets = 3;
 	client.out_bytes = 300;
@@ -233,18 +240,58 @@ static void test_client_text(void)
 	client.down_burst = 20;
 
 	fw_buf_init(&buf);
-	check(fw_client_batch(&buf, &client) == 0, "IPv6 client batch");
-	check(strstr(buf.data, "insert rule inet opennds ndsOUT ip6 saddr 2001:db8:50::10 ether saddr 02:00:00:00:00:10 counter packets 3 bytes 300 meta mark set meta mark or 0x10000") != NULL,
-		"IPv6 upload mark rule with its counters");
-	check(strstr(buf.data, "ndsDLR ip6 daddr 2001:db8:50::10 limit rate 1000/minute burst 20 packets counter return") != NULL, "download limit");
-	check(strstr(buf.data, "ndsULR ip6 saddr 2001:db8:50::10 counter return") != NULL, "no upload limit");
+	check(fw_client_batch(&buf, &client) == 0, "dual stack client batch");
+	check(strstr(buf.data, "add counter inet opennds ndsUP_7 { packets 3 bytes 300 }\n") != NULL, "upload counter object with its start values");
+	check(strstr(buf.data, "add counter inet opennds ndsDN_7 { packets 0 bytes 0 }\n") != NULL, "download counter object");
+	check(strstr(buf.data, "add set inet opennds ndsC6_7 { type ipv6_addr; flags dynamic,timeout; timeout 1d; }\n") != NULL, "IPv6 address set");
+	check(strstr(buf.data, "add element inet opennds ndsC6_7 { 2001:db8:50::10, fd00:50::10 }\n") != NULL, "known IPv6 addresses");
+	check(strstr(buf.data, "insert rule inet opennds ndsOUT ether saddr 02:00:00:00:00:10 ip saddr 192.168.50.10 counter name \"ndsUP_7\" meta mark set meta mark or 0x10000 comment \"ndsc7\"") != NULL,
+		"IPv4 upload rule uses the shared counter");
+	check(strstr(buf.data, "insert rule inet opennds ndsOUT ether saddr 02:00:00:00:00:10 ip6 saddr != fe80::/10 update @ndsC6_7 { ip6 saddr } counter name \"ndsUP_7\"") != NULL,
+		"IPv6 upload rule learns the source address");
+	check(strstr(buf.data, "ndsINC ip daddr 192.168.50.10 counter name \"ndsDN_7\"") != NULL
+		&& strstr(buf.data, "ndsINC ip6 daddr @ndsC6_7 counter name \"ndsDN_7\"") != NULL, "download rules for both families");
+	check(strstr(buf.data, "add limit inet opennds ndsDL_7 { rate 1000/minute burst 20 packets }\n") != NULL, "download limit object");
+	check(strstr(buf.data, "ndsDLR ip daddr 192.168.50.10 limit name \"ndsDL_7\" return comment \"ndsc7\"") != NULL
+		&& strstr(buf.data, "ndsDLR ip6 daddr @ndsC6_7 limit name \"ndsDL_7\" return comment \"ndsc7\"") != NULL,
+		"one download limit shared by both families");
+	check(strstr(buf.data, "ndsULR ether saddr 02:00:00:00:00:10 return comment \"ndsc7\"") != NULL
+		&& strstr(buf.data, "ndsULR ether saddr 02:00:00:00:00:10 counter drop comment \"ndsc7\"") != NULL, "no upload limit: one pair by MAC");
+	check(strstr(buf.data, "ndsUL_7") == NULL, "no upload limit object");
+	check(strstr(buf.data, "limit rate") == NULL, "no per rule limits");
+	fw_buf_free(&buf);
+
+	// A client known only by an IPv6 address
+	memset(&client, 0, sizeof(client));
+	client.id = 8;
+	client.ip = "2001:db8:50::11";
+	client.mac = "02:00:00:00:00:11";
+	client.mark = 0x10000;
+	fw_buf_init(&buf);
+	check(fw_client_batch(&buf, &client) == 0, "IPv6 only client batch");
+	check(strstr(buf.data, "add element inet opennds ndsC6_8 { 2001:db8:50::11 }\n") != NULL, "its address goes in the set");
+	check(strstr(buf.data, " ip saddr ") == NULL && strstr(buf.data, " ip daddr ") == NULL, "no IPv4 rules");
 	fw_buf_free(&buf);
 
 	client.ip = "10.0.0.1/8";
 	fw_buf_init(&buf);
 	check(fw_client_batch(&buf, &client) == -1, "a prefix is not a client address");
 	fw_buf_free(&buf);
+
+	client.ip = "10.0.0.1";
+	client.id = 0;
+	fw_buf_init(&buf);
+	check(fw_client_batch(&buf, &client) == -1, "id 0 is refused");
+	fw_buf_free(&buf);
+
+	client.id = 9;
+	client.mac = "02:00:00:00:00:1\n";
+	fw_buf_init(&buf);
+	check(fw_client_batch(&buf, &client) == -1, "a bad MAC is refused");
+	fw_buf_free(&buf);
 }
+
+static void test_counters_parse(void);
 
 /* With the real nft, in a new network namespace */
 
@@ -272,21 +319,68 @@ static int chain_has(const char *chain, const char *needle)
 	return found;
 }
 
+/* Is needle in the chain? Prints nothing */
+static int chain_text_has(const char *chain, const char *needle)
+{
+	char *text = chain_text(chain);
+	int found = (strstr(text, needle) != NULL);
+
+	free(text);
+	return found;
+}
+
 struct seen {
-	char ip[64];
-	unsigned long long packets;
-	unsigned long long bytes;
+	unsigned int id[8];
+	int upload[8];
+	unsigned long long packets[8];
+	unsigned long long bytes[8];
 	int count;
 };
 
-static void counter_cb(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx)
+static void counter_cb(unsigned int id, int upload, unsigned long long packets, unsigned long long bytes, void *ctx)
 {
 	struct seen *seen = ctx;
 
-	snprintf(seen->ip, sizeof(seen->ip), "%s", ip);
-	seen->packets = packets;
-	seen->bytes = bytes;
+	if (seen->count < 8) {
+		seen->id[seen->count] = id;
+		seen->upload[seen->count] = upload;
+		seen->packets[seen->count] = packets;
+		seen->bytes[seen->count] = bytes;
+	}
+
 	seen->count++;
+}
+
+/* The counter of client id in one direction, or -1 */
+static long long seen_bytes(const struct seen *seen, unsigned int id, int upload)
+{
+	int i;
+
+	for (i = 0; i < seen->count && i < 8; i++) {
+		if (seen->id[i] == id && seen->upload[i] == upload) {
+			return (long long)seen->bytes[i];
+		}
+	}
+
+	return -1;
+}
+
+static void test_counters_parse(void)
+{
+	char listing[] = "table inet opennds {\n"
+		"\tcounter ndsUP_3 {\n\t\tpackets 7 bytes 700\n\t}\n"
+		"\tcounter ndsDN_3 {\n\t\tpackets 5 bytes 500\n\t}\n"
+		"\tcounter other {\n\t\tpackets 1 bytes 1\n\t}\n"
+		"\tcounter ndsXX_4 {\n\t\tpackets 1 bytes 1\n\t}\n"
+		"\tcounter ndsUP_12 {\n\t\tpackets 0 bytes 0\n\t}\n"
+		"}\n";
+	struct seen seen;
+
+	memset(&seen, 0, sizeof(seen));
+	check(fw_counters_parse(listing, counter_cb, &seen) == 3, "three client counters parsed");
+	check(seen_bytes(&seen, 3, 1) == 700 && seen_bytes(&seen, 3, 0) == 500 && seen_bytes(&seen, 12, 1) == 0,
+		"counters by client id and direction");
+	check(seen_bytes(&seen, 4, 1) == -1, "other counters are left out");
 }
 
 static void test_offload_off(void)
@@ -361,55 +455,76 @@ static void test_real_nft(void)
 	check(fw_buf_run(&buf) == 0, "the ruleset loads again over itself");
 	fw_buf_free(&buf);
 
-	// Two clients, IPv4 and IPv6
+	// Two clients: dual stack, and IPv6 only
 	memset(&client, 0, sizeof(client));
+	client.id = 1;
 	client.ip = "192.168.50.10";
 	client.mac = "02:00:00:00:00:10";
+	client.ip6[0] = "2001:db8:50::10";
+	client.ip6_count = 1;
 	client.mark = 0x10000;
 	client.out_packets = 7;
 	client.out_bytes = 700;
 	fw_buf_init(&buf);
 	fw_client_batch(&buf, &client);
+	memset(&client, 0, sizeof(client));
+	client.id = 2;
 	client.ip = "2001:db8:50::11";
 	client.mac = "02:00:00:00:00:11";
-	client.out_packets = 0;
-	client.out_bytes = 0;
+	client.mark = 0x10000;
 	client.in_packets = 5;
 	client.in_bytes = 500;
 	fw_client_batch(&buf, &client);
-	check(fw_buf_run(&buf) == 0, "client rules load");
+	rc = fw_buf_run(&buf);
+	check(rc == 0, "client rules load");
+
+	if (rc != 0) {
+		printf("%s", buf.data);
+	}
+
 	fw_buf_free(&buf);
 
 	memset(&seen, 0, sizeof(seen));
-	check(fw_counters_read(FW_CHAIN_OUTGOING, counter_cb, &seen) == 2, "two upload counters read");
-	memset(&seen, 0, sizeof(seen));
-	fw_counters_read(FW_CHAIN_INCOMING, counter_cb, &seen);
-	check(seen.count == 2, "two download counters read");
+	check(fw_counters_read(counter_cb, &seen) == 4, "four client counters read");
+	check(seen_bytes(&seen, 1, 1) == 700 && seen_bytes(&seen, 2, 0) == 500, "counters start from the values given");
+	check(chain_has(FW_CHAIN_OUTGOING, "ether saddr 02:00:00:00:00:10 ip saddr 192.168.50.10 counter name \"ndsUP_1\""), "IPv4 upload rule loaded");
+	check(chain_has(FW_CHAIN_OUTGOING, "update @ndsC6_1 { ip6 saddr }"), "IPv6 upload rule loaded");
+	check(chain_has(FW_CHAIN_INCOMING, "ip6 daddr @ndsC6_2 counter name \"ndsDN_2\""), "IPv6 download rule loaded");
+	check(fw_client_add_ip6(1, "2001:db8:50::99") == 0, "an address added to a client set");
+	check(fw_client_add_ip6(1, "192.168.50.99") == -1, "an IPv4 address is not added to the set");
 
-	// The IPv6 client is first: rules are inserted at the top
-	check(fw_addr_same(seen.ip, "192.168.50.10") || fw_addr_same(seen.ip, "2001:db8:50::11"), "a client address read back");
-	check(chain_has(FW_CHAIN_OUTGOING, "ip saddr 192.168.50.10 ether saddr 02:00:00:00:00:10 counter packets 7 bytes 700"), "counters start from the values given");
-	check(chain_has(FW_CHAIN_INCOMING, "ip6 daddr 2001:db8:50::11 counter packets 5 bytes 500"), "IPv6 download counters");
-
-	check(fw_rate_replace(FW_CHAIN_UPLOAD_RATE, "2001:db8:50::11", 600, 10, 4, 40) == 0, "upload limit set");
-	check(chain_has(FW_CHAIN_UPLOAD_RATE, "ip6 saddr 2001:db8:50::11 limit rate 600/minute burst 10 packets counter packets 4 bytes 40 return"), "upload limit rule");
-	check(fw_rate_replace(FW_CHAIN_UPLOAD_RATE, "2001:db8:50::11", 0, 0, 4, 40) == 0, "upload limit removed");
-	check(chain_has(FW_CHAIN_UPLOAD_RATE, "ip6 saddr 2001:db8:50::11 counter packets 4 bytes 40 return"), "rule with no limit");
-	check(fw_rate_replace(FW_CHAIN_DOWNLOAD_RATE, "192.168.50.99", 600, 10, 0, 0) == -1, "no rule for an unknown client");
+	memset(&client, 0, sizeof(client));
+	client.id = 2;
+	client.ip = "2001:db8:50::11";
+	client.mac = "02:00:00:00:00:11";
+	client.up_limit = 600;
+	client.up_burst = 10;
+	check(fw_client_rate_replace(&client, 1) == 0, "upload limit set");
+	check(chain_has(FW_CHAIN_UPLOAD_RATE, "ether saddr 02:00:00:00:00:11 limit name \"ndsUL_2\" return comment \"ndsc2\""), "upload limit rule");
+	listing = chain_text(FW_CHAIN_UPLOAD_RATE);
+	check(before(listing, "limit name \"ndsUL_2\" return", "ether saddr 02:00:00:00:00:11 counter packets 0 bytes 0 drop"),
+		"the return comes before the drop");
+	free(listing);
+	client.up_limit = 0;
+	check(fw_client_rate_replace(&client, 1) == 0, "upload limit removed");
+	check(chain_has(FW_CHAIN_UPLOAD_RATE, "ether saddr 02:00:00:00:00:11 return comment \"ndsc2\""), "rule with no limit");
+	client.id = 99;
+	check(fw_client_rate_replace(&client, 0) == -1, "no rules for an unknown client");
 
 	check(fw_jump_counter(FW_CHAIN_MANGLE_PRE, FW_CHAIN_OUTGOING, &packets, &bytes) == 0 && packets == 0 && bytes == 0, "total upload counter");
 
 	// Deleting one client leaves the other
-	check(fw_delete_matching(FW_CHAIN_OUTGOING, "192.168.50.10") == 1, "upload rule deleted");
-	check(fw_delete_matching(FW_CHAIN_UPLOAD_RATE, "192.168.50.10") == 2, "upload rate rules deleted");
-	check(fw_delete_matching(FW_CHAIN_INCOMING, "2001:db8:50:0::11") == 1, "IPv6 rule deleted, written another way");
-	check(fw_delete_matching(FW_CHAIN_INCOMING, "192.168.50.1") == 0, "192.168.50.1 does not match 192.168.50.10");
-	check(chain_has(FW_CHAIN_OUTGOING, "2001:db8:50::11"), "the other client stays");
+	check(fw_client_delete(1) == 10, "client 1: its ten rules deleted");
+	check(!chain_text_has(FW_CHAIN_OUTGOING, "ndsc1\"") && !chain_text_has(FW_CHAIN_DOWNLOAD_RATE, "ndsc1\""), "client 1 rules gone");
+	memset(&seen, 0, sizeof(seen));
+	check(fw_counters_read(counter_cb, &seen) == 2 && seen_bytes(&seen, 1, 1) == -1, "client 1 counters gone");
+	check(chain_has(FW_CHAIN_OUTGOING, "ndsc2"), "the other client stays");
+	check(fw_client_delete(1) == 0, "deleting it again is fine");
 
 	// Sets
+	check(fw_set_element(1, FW_SET_FT_SKIPMAC, "02:00:00:00:00:11") == 0, "MAC skip element added");
+	check(fw_set_element(0, FW_SET_FT_SKIPMAC, "02:00:00:00:00:11") == 0, "MAC skip element deleted");
 	check(fw_set_element(1, FW_SET_FT_SKIP6, "2001:db8:50::11") == 0, "IPv6 skip element added");
-	check(fw_set_element(1, FW_SET_AUTH6, "02:00:00:00:00:11") == 0, "MAC element added");
-	check(fw_set_element(0, FW_SET_AUTH6, "02:00:00:00:00:11") == 0, "MAC element deleted");
 	check(fw_set_element(1, FW_SET_FT_SKIP, "not-an-address") == -1, "a bad element is refused");
 
 	// Trusted MACs
@@ -444,7 +559,7 @@ static void test_real_nft(void)
 	check(fw_table_destroy() == 0, "table deleted");
 	check(fw_table_present() == 0, "the marker chain has gone");
 	check(fw_table_destroy() == 0, "deleting it again is fine");
-	check(fw_delete_matching(FW_CHAIN_OUTGOING, "192.168.50.10") == -1, "no chain to read");
+	check(fw_client_delete(2) == -1, "no chain to read");
 
 	// Tables left by openNDS v11 go; another table stays
 	rc = fw_nft_batch(
@@ -474,6 +589,7 @@ int main(void)
 	test_helpers();
 	test_setup_text();
 	test_client_text();
+	test_counters_parse();
 
 	if (getenv("TEST_NFT") != NULL && strcmp(getenv("TEST_NFT"), "1") == 0) {
 		test_offload_off();

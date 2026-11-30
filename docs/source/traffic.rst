@@ -133,13 +133,11 @@ If either option is set to 1 when openNDS starts, openNDS sets it to 0 in ``/etc
 IPv6
 ****
 
-openNDS forwards IPv6 for authenticated clients that have no rate limit and no quota.
+openNDS forwards IPv6 for every authenticated client, with the same rate limits and quotas as IPv4.
 
-The data volume counters and the rate limit rules work on IPv4 only. IPv6 traffic is not counted and cannot be rate limited, so clients with a rate limit or a quota stay IPv4 only. If a limit is applied to a client after it has authenticated, its IPv6 access is removed.
+A client is one device (one MAC address). Its IPv4 address and all its IPv6 addresses, including the privacy addresses a device makes and changes by itself, share one upload counter, one download counter and one rate limit for each direction. Its data volume, rates and quotas count both families together, and using both at once does not give it twice its rate. A new IPv6 address is counted and limited from its first packet.
 
-IPv6 from preauthenticated clients is rejected, as is IPv6 from authenticated clients that have a limit. Devices fall back to IPv4 for these connections.
-
-The splash page redirect, the walled garden and FAS are IPv4 only. A client still needs IPv4 to log in.
+IPv6 from preauthenticated clients is rejected, except what the rulesets allow.
 
 Clients get IPv6 addresses only if the router advertises an IPv6 prefix on the gateway interface. openNDS always allows IPv6 neighbour discovery, router solicitation and DHCPv6 from clients to the router.
 

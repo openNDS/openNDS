@@ -68,7 +68,6 @@
 
 static int client_has_limits(t_client *client);
 static int offload_skip_delete(t_client *client);
-static int ipv6_delete(t_client *client);
 
 // Used to mark packets, and characterize client state.  Unmarked packets are considered 'preauthenticated'
 unsigned int FW_MARK_PREAUTHENTICATED;	// @brief 0: Actually not used as a packet mark
@@ -685,6 +684,35 @@ iptables_fw_flowtable_update(const char *status)
 	fw_buf_free(&buf);
 }
 
+/* What the firewall library needs to know about a client, with its counters and limits as they are now */
+static void
+client_fw_values(t_client *client, struct fw_client *rules)
+{
+	memset(rules, 0, sizeof(*rules));
+	rules->id = client->id;
+	rules->ip = client->ip;
+	rules->mac = client->mac;
+	rules->mark = FW_MARK_AUTHENTICATED;
+	rules->out_packets = client->counters.outpackets;
+	rules->out_bytes = client->counters.outgoing;
+	rules->in_packets = client->counters.inpackets;
+	rules->in_bytes = client->counters.incoming;
+	rules->up_limit = client->out_packet_limit;
+	rules->up_burst = client->upload_bucket_size;
+	rules->down_limit = client->inc_packet_limit;
+	rules->down_burst = client->download_bucket_size;
+}
+
+/* Replace a client's upload (1) or download (0) rate rules with its limit as it is now */
+static int
+client_rate_replace(t_client *client, int upload)
+{
+	struct fw_client rules;
+
+	client_fw_values(client, &rules);
+	return fw_client_rate_replace(&rules, upload);
+}
+
 /* The packet limit and bucket size for a rate limit, as v11 worked them out */
 static void
 rate_limit(unsigned long long rate, unsigned long long current, unsigned long long bytes, unsigned long long bytes_previous,
@@ -758,7 +786,7 @@ iptables_download_ratelimit_enable(t_client *client, int enable)
 		debug(LOG_DEBUG, "client->inc_packet_limit %llu client->download_bucket_size %llu", client->inc_packet_limit, client->download_bucket_size);
 		client->inc_packet_limit = 0;
 		client->download_bucket_size = 0;
-		return fw_rate_replace(FW_CHAIN_DOWNLOAD_RATE, client->ip, 0, 0, client->counters.inpackets, client->counters.incoming);
+		return client_rate_replace(client, 0);
 	}
 
 	rate_limit(client->download_rate, client->downrate,
@@ -768,11 +796,13 @@ iptables_download_ratelimit_enable(t_client *client, int enable)
 		&packet_limit, &bucket);
 
 	debug(LOG_INFO, "Download Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
-	rc = fw_rate_replace(FW_CHAIN_DOWNLOAD_RATE, client->ip, packet_limit, bucket, client->counters.inpackets, client->counters.incoming);
+	client->inc_packet_limit = packet_limit;
+	client->download_bucket_size = bucket;
+	rc = client_rate_replace(client, 0);
 
-	if (rc == 0) {
-		client->inc_packet_limit = packet_limit;
-		client->download_bucket_size = bucket;
+	if (rc != 0) {
+		client->inc_packet_limit = 0;
+		client->download_bucket_size = 0;
 	}
 
 	return rc;
@@ -794,7 +824,7 @@ iptables_upload_ratelimit_enable(t_client *client, int enable)
 	if (enable == 0) {
 		client->out_packet_limit = 0;
 		client->upload_bucket_size = 0;
-		return fw_rate_replace(FW_CHAIN_UPLOAD_RATE, client->ip, 0, 0, client->counters.outpackets, client->counters.outgoing);
+		return client_rate_replace(client, 1);
 	}
 
 	rate_limit(client->upload_rate, client->uprate,
@@ -804,11 +834,13 @@ iptables_upload_ratelimit_enable(t_client *client, int enable)
 		&packet_limit, &bucket);
 
 	debug(LOG_INFO, "Upload Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
-	rc = fw_rate_replace(FW_CHAIN_UPLOAD_RATE, client->ip, packet_limit, bucket, client->counters.outpackets, client->counters.outgoing);
+	client->out_packet_limit = packet_limit;
+	client->upload_bucket_size = bucket;
+	rc = client_rate_replace(client, 1);
 
-	if (rc == 0) {
-		client->out_packet_limit = packet_limit;
-		client->upload_bucket_size = bucket;
+	if (rc != 0) {
+		client->out_packet_limit = 0;
+		client->upload_bucket_size = 0;
 	}
 
 	return rc;
@@ -822,19 +854,7 @@ client_rules(t_client *client)
 	struct fw_buf buf;
 	int rc;
 
-	memset(&rules, 0, sizeof(rules));
-	rules.ip = client->ip;
-	rules.mac = client->mac;
-	rules.mark = FW_MARK_AUTHENTICATED;
-	rules.out_packets = client->counters.outpackets;
-	rules.out_bytes = client->counters.outgoing;
-	rules.in_packets = client->counters.inpackets;
-	rules.in_bytes = client->counters.incoming;
-	rules.up_limit = client->out_packet_limit;
-	rules.up_burst = client->upload_bucket_size;
-	rules.down_limit = client->inc_packet_limit;
-	rules.down_burst = client->download_bucket_size;
-
+	client_fw_values(client, &rules);
 	fw_buf_init(&buf);
 
 	if (fw_client_batch(&buf, &rules) != 0) {
@@ -883,28 +903,12 @@ iptables_fw_deauthenticate(t_client *client)
 	// Remove the authentication rules.
 	debug(LOG_NOTICE, "Deauthenticating %s %s", client->ip, client->mac);
 
-	if (fw_delete_matching(FW_CHAIN_OUTGOING, client->ip) < 0) {
-		rc = -1;
-	}
-
-	if (fw_delete_matching(FW_CHAIN_UPLOAD_RATE, client->ip) < 0) {
-		rc = -1;
-	}
-
-	if (fw_delete_matching(FW_CHAIN_INCOMING, client->ip) < 0) {
-		rc = -1;
-	}
-
-	if (fw_delete_matching(FW_CHAIN_DOWNLOAD_RATE, client->ip) < 0) {
+	if (fw_client_delete(client->id) < 0) {
 		rc = -1;
 	}
 
 	if (client->offload_skip == 1) {
 		offload_skip_delete(client);
-	}
-
-	if (client->ipv6_allowed == 1) {
-		ipv6_delete(client);
 	}
 
 	return rc;
@@ -925,21 +929,13 @@ client_has_limits(t_client *client)
 	return 0;
 }
 
-static const char *
-skip_set(t_client *client)
-{
-	if (fw_addr_family(client->ip) == 6) {
-		return FW_SET_FT_SKIP6;
-	}
-
-	return FW_SET_FT_SKIP;
-}
-
 /* Flowtable offload and client limits.
  * An offloaded flow bypasses all our chains, so its packets are not counted
  * and the rate limit rules never see them. The rules ahead of the flow offload
- * rules in FW_CHAIN_FT_INC and FW_CHAIN_FT_OUT return early for any address in
- * the skip sets, so a client with a rate limit or a quota goes in a set.
+ * rules in FW_CHAIN_FT_OUT return early for a MAC in FW_SET_FT_SKIPMAC, and add
+ * the packet's source address to FW_SET_FT_SKIP or FW_SET_FT_SKIP6, where the
+ * rules in FW_CHAIN_FT_INC find it, so a client with a rate limit or a quota
+ * has its MAC in the set.
  * Clients with no limits stay out of the sets and keep the offload.
  * If flow_offloading_enable is not 1 there is no flowtable, so nothing is offloaded.
  */
@@ -961,7 +957,7 @@ iptables_fw_offload_update(t_client *client)
 
 		// Set the flag first, so a partial failure is still cleaned up on deauth
 		client->offload_skip = 1;
-		rc = fw_set_element(1, skip_set(client), client->ip);
+		rc = fw_set_element(1, FW_SET_FT_SKIPMAC, client->mac);
 	}
 
 	if (skip == 0 && client->offload_skip == 1) {
@@ -972,58 +968,20 @@ iptables_fw_offload_update(t_client *client)
 	return rc;
 }
 
-// Remove a client from its skip set. Try once only, the element may already be gone.
+/* Take a client's MAC out of the skip set. Try once only, the element may already be gone.
+ * Its addresses in the address skip sets time out by themselves; its IPv4 address is
+ * taken out now if it is there, so its new flows can be offloaded at once.
+ */
 static int
 offload_skip_delete(t_client *client)
 {
 	client->offload_skip = 0;
-	return fw_set_element(0, skip_set(client), client->ip);
-}
 
-/* IPv6 and client limits.
- * The counters and the rate limit rules match the one address the client
- * is known by. Other IPv6 addresses of the client are not counted and are
- * not rate limited. The authenticated mark is given to IPv6 packets from
- * the MAC addresses in FW_SET_AUTH6, so only a client with no rate limit and
- * no quota goes in the set. Packets from the other IPv6 addresses of a
- * client with limits are rejected in FW_CHAIN_TO_INTERNET.
- */
-int
-iptables_fw_ipv6_update(t_client *client)
-{
-	int rc = 0;
-	int limited;
-
-	limited = client_has_limits(client);
-
-	if (limited == 0 && client->ipv6_allowed == 0) {
-
-		if (!fw_mac_valid(client->mac)) {
-			debug(LOG_ERR, "Client [%s] has an invalid MAC, so IPv6 is not allowed", client->ip);
-			return -1;
-		}
-
-		debug(LOG_INFO, "Client [%s %s] has no rate limit or quota, so IPv6 is allowed", client->ip, client->mac);
-
-		// Set the flag first, so a partial failure is still cleaned up on deauth
-		client->ipv6_allowed = 1;
-		rc = fw_set_element(1, FW_SET_AUTH6, client->mac);
+	if (fw_addr_family(client->ip) == 4) {
+		fw_set_element(0, FW_SET_FT_SKIP, client->ip);
 	}
 
-	if (limited == 1 && client->ipv6_allowed == 1) {
-		debug(LOG_INFO, "Client [%s %s] has a rate limit or quota, so IPv6 is not allowed", client->ip, client->mac);
-		rc = ipv6_delete(client);
-	}
-
-	return rc;
-}
-
-// Remove a client from the FW_SET_AUTH6 set. Try once only, the element may already be gone.
-static int
-ipv6_delete(t_client *client)
-{
-	client->ipv6_allowed = 0;
-	return fw_set_element(0, FW_SET_AUTH6, client->mac);
+	return fw_set_element(0, FW_SET_FT_SKIPMAC, client->mac);
 }
 
 // Return the total upload usage in bytes
@@ -1058,64 +1016,30 @@ iptables_fw_total_download()
 	return bytes;
 }
 
-/* The client with this address. nft writes IPv6 addresses in their
- * shortest form, which may not be how the client list has them.
- */
-static t_client *
-client_by_address(const char *ip)
-{
-	t_client *client;
-
-	client = client_list_find_by_ip(ip);
-
-	if (client != NULL) {
-		return client;
-	}
-
-	for (client = client_get_first_client(); client != NULL; client = client->next) {
-		if (fw_addr_same(client->ip, ip)) {
-			return client;
-		}
-	}
-
-	return NULL;
-}
-
+/* One client counter read back: update the client's totals if they have grown */
 static void
-outgoing_counter(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx)
+client_counter(unsigned int id, int upload, unsigned long long packets, unsigned long long bytes, void *ctx)
 {
 	t_client *client;
 
 	(void)ctx;
-	debug(LOG_DEBUG, "Read outgoing traffic for %s: Bytes=%llu, Packets=%llu", ip, bytes, packets);
-	client = client_by_address(ip);
+	client = client_list_find_by_id(id);
 
 	if (client == NULL) {
-		debug(LOG_WARNING, "Could not find %s in client list", ip);
+		debug(LOG_DEBUG, "Counter of client id %u, which is not in the client list", id);
 		return;
 	}
 
-	if (client->counters.outgoing < bytes) {
-		client->counters.outgoing_previous = client->counters.outgoing;
-		client->counters.outgoing = bytes;
-		client->counters.outpackets_previous = client->counters.outpackets;
-		client->counters.outpackets = packets;
-		client->counters.last_updated = time(NULL);
-		debug(LOG_DEBUG, "%s - Updated counter.outgoing to %llu bytes, packets=%llu", ip, bytes, packets);
-	}
-}
+	if (upload) {
+		if (client->counters.outgoing < bytes) {
+			client->counters.outgoing_previous = client->counters.outgoing;
+			client->counters.outgoing = bytes;
+			client->counters.outpackets_previous = client->counters.outpackets;
+			client->counters.outpackets = packets;
+			client->counters.last_updated = time(NULL);
+			debug(LOG_DEBUG, "%s - Updated counter.outgoing to %llu bytes, packets=%llu", client->mac, bytes, packets);
+		}
 
-static void
-incoming_counter(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx)
-{
-	t_client *client;
-
-	(void)ctx;
-	debug(LOG_DEBUG, "Read incoming traffic for %s: Bytes=%llu, Packets=%llu", ip, bytes, packets);
-	client = client_by_address(ip);
-
-	if (client == NULL) {
-		debug(LOG_WARNING, "Could not find %s in client list", ip);
 		return;
 	}
 
@@ -1124,7 +1048,7 @@ incoming_counter(const char *ip, unsigned long long packets, unsigned long long 
 		client->counters.incoming = bytes;
 		client->counters.inpackets_previous = client->counters.inpackets;
 		client->counters.inpackets = packets;
-		debug(LOG_DEBUG, "%s - Updated counter.incoming to %llu bytes, packets=%llu", ip, bytes, packets);
+		debug(LOG_DEBUG, "%s - Updated counter.incoming to %llu bytes, packets=%llu", client->mac, bytes, packets);
 	}
 }
 
@@ -1132,15 +1056,9 @@ incoming_counter(const char *ip, unsigned long long packets, unsigned long long 
 int
 iptables_fw_counters_update(void)
 {
-	// Look for outgoing (upload) traffic of authenticated clients.
-	if (fw_counters_read(FW_CHAIN_OUTGOING, outgoing_counter, NULL) < 0) {
-		debug(LOG_ERR, "Unable to read chain %s", FW_CHAIN_OUTGOING);
-		return -1;
-	}
-
-	// Look for incoming (download) traffic
-	if (fw_counters_read(FW_CHAIN_INCOMING, incoming_counter, NULL) < 0) {
-		debug(LOG_ERR, "Unable to read chain %s", FW_CHAIN_INCOMING);
+	// The upload and download counters of the authenticated clients, both families
+	if (fw_counters_read(client_counter, NULL) < 0) {
+		debug(LOG_ERR, "Unable to read the client counters");
 		return -1;
 	}
 
@@ -1223,11 +1141,7 @@ restore_clients(void)
 		}
 
 		if (client->offload_skip == 1) {
-			fw_set_element(1, skip_set(client), client->ip);
-		}
-
-		if (client->ipv6_allowed == 1) {
-			fw_set_element(1, FW_SET_AUTH6, client->mac);
+			fw_set_element(1, FW_SET_FT_SKIPMAC, client->mac);
 		}
 
 		count++;

@@ -52,9 +52,9 @@
 #define FW_CHAIN_FT_OUT "nds_ft_OUT"	/**< flow offload of upload packets */
 
 /* Sets and the flowtable */
-#define FW_SET_FT_SKIP "ndsftSKIP"	/**< IPv4 clients with a limit: their flows are not offloaded */
-#define FW_SET_FT_SKIP6 "ndsftSKIP6"	/**< IPv6 clients with a limit: their flows are not offloaded */
-#define FW_SET_AUTH6 "ndsAUTH6"		/**< MACs whose IPv6 packets are marked authenticated */
+#define FW_SET_FT_SKIPMAC "ndsftSKIPMAC"	/**< MACs of clients with a limit: their flows are not offloaded */
+#define FW_SET_FT_SKIP "ndsftSKIP"	/**< IPv4 addresses the upload of those clients came from (dynamic, a day) */
+#define FW_SET_FT_SKIP6 "ndsftSKIP6"	/**< IPv6 addresses the upload of those clients came from (dynamic, a day) */
 #define FW_FLOWTABLE "ndsft"
 
 /** @brief The comment on the users_to_router rule in the fw4 input chain of the gateway interface */
@@ -208,10 +208,24 @@ int fw_table_present(void);
 
 /* Clients */
 
-/** @brief What one authenticated client's rules need */
+/** @brief The most IPv6 addresses a client's rules are given at once (more are learned by the rules) */
+#define FW_CLIENT_IP6_MAX 8
+
+/** @brief What one authenticated client's rules need
+ *
+ * Each client has, named by its id N:
+ * - counters ndsUP_N and ndsDN_N, shared by its IPv4 and IPv6 rules;
+ * - limits ndsUL_N and ndsDL_N when it has a rate limit, shared the same way;
+ * - set ndsC6_N, its IPv6 addresses. The upload rule adds the source of each
+ *   IPv6 packet from its MAC (link-local left out), with a timeout of a day.
+ * Every rule of the client has the comment "ndscN".
+ */
 struct fw_client {
-	const char *ip;
+	unsigned int id;			/**< the client id, 1 or more */
+	const char *ip;				/**< the IPv4 address, or NULL or "" (an IPv6 address here is added to the set) */
 	const char *mac;
+	const char *ip6[FW_CLIENT_IP6_MAX];	/**< IPv6 addresses already known */
+	int ip6_count;
 	unsigned int mark;			/**< the authenticated mark */
 	unsigned long long out_packets;		/**< counters to start from (a rebuilt ruleset) */
 	unsigned long long out_bytes;
@@ -223,31 +237,42 @@ struct fw_client {
 	unsigned long long down_burst;
 };
 
-/** @brief Add the rules of one client. Returns -1 if its address or MAC is not valid. */
+/** @brief Add the rules, counters, limits and set of one client. Returns -1 if its id, address or MAC is not valid. */
 int fw_client_batch(struct fw_buf *buf, const struct fw_client *client);
+
+/** @brief Delete every rule of client id, then its counters, limits and set
+ *
+ * Returns the number of rules deleted, or -1 if a chain could not be read or nft failed.
+ */
+int fw_client_delete(unsigned int id);
+
+/** @brief Replace a client's upload (upload 1) or download (upload 0) rate rules and limit
+ *
+ * The limit is client->up_limit and up_burst, or down_limit and down_burst (0: no limit).
+ * Returns 0, or -1.
+ */
+int fw_client_rate_replace(const struct fw_client *client, int upload);
 
 /** @brief Delete every rule in a chain that matches this address (or MAC, for ether rules) as a whole word
  *
- * Returns the number of rules deleted, or -1 if the chain could not be read.
+ * Used for the trusted MAC rules. Returns the number of rules deleted, or -1 if the chain could not be read.
  */
 int fw_delete_matching(const char *chain, const char *addr);
 
-/** @brief Replace a client's "return" rule in a rate chain with one with this limit (0: no limit)
- *
- * chain is FW_CHAIN_UPLOAD_RATE (saddr) or FW_CHAIN_DOWNLOAD_RATE (daddr).
- * The counter keeps the packets and bytes given. Returns 0, or -1.
- */
-int fw_rate_replace(const char *chain, const char *ip, unsigned long long limit, unsigned long long burst,
-	unsigned long long packets, unsigned long long bytes);
+/** @brief Add an IPv6 address to a client's set. Returns the nft exit status, or -1. */
+int fw_client_add_ip6(unsigned int id, const char *ip6);
 
-/** @brief Called for each client rule read back: the address and the rule's counters */
-typedef void (*fw_counter_cb)(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx);
+/** @brief Called for each client counter read back: the client id, 1 for upload or 0 for download, and the counts */
+typedef void (*fw_counter_cb)(unsigned int id, int upload, unsigned long long packets, unsigned long long bytes, void *ctx);
 
-/** @brief Read the counters of the mark rules in FW_CHAIN_OUTGOING (saddr) or FW_CHAIN_INCOMING (daddr)
+/** @brief Read the client counters (ndsUP_N and ndsDN_N) from "nft list counters"
  *
- * Returns the number of rules read, or -1 if the chain could not be read.
+ * Returns the number of counters read, or -1 if they could not be read.
  */
-int fw_counters_read(const char *chain, fw_counter_cb cb, void *ctx);
+int fw_counters_read(fw_counter_cb cb, void *ctx);
+
+/** @brief Parse "nft list counters" output, as fw_counters_read does. Returns the number of counters. */
+int fw_counters_parse(char *listing, fw_counter_cb cb, void *ctx);
 
 /** @brief The counters of the rule in chain that jumps to target. Returns 0, or -1 if not found. */
 int fw_jump_counter(const char *chain, const char *target, unsigned long long *packets, unsigned long long *bytes);

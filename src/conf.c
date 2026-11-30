@@ -360,6 +360,11 @@ config_init(int argc, char **argv)
 
 	config.gw_fqdn = set_option_str("gatewayfqdn", DEFAULT_GATEWAYFQDN, debug_level);
 	config.status_path = set_option_str("statuspath", DEFAULT_STATUSPATH, debug_level);
+	config.pages_dir = set_option_str("pagesdir", DEFAULT_PAGESDIR, debug_level);
+	config.language = set_option_str("language", DEFAULT_LANGUAGE, debug_level);
+	config.terms_operator = set_option_str("terms_operator", "", debug_level);
+	config.terms_email = set_option_str("terms_email", "", debug_level);
+	config.terms_retention = set_option_str("terms_retention", "", debug_level);
 	config.gw_interface = set_option_str("gatewayinterface", DEFAULT_GATEWAYINTERFACE, debug_level);
 	config.gw_iprange = set_option_str("gateway_iprange", DEFAULT_GATEWAY_IPRANGE, debug_level);
 	config.fas_key = set_option_str("faskey", DEFAULT_FASKEY, debug_level);
@@ -477,6 +482,9 @@ config_init(int argc, char **argv)
 		liststr = set_list_str("fas_custom_files_list", DEFAULT_FAS_CUSTOM_FILES_LIST, debug_level);
 		parse_fas_custom_files_list(liststr);
 		free(liststr);
+
+		// Kept as a space separated list of language codes
+		config.languages = set_list_str("languages", DEFAULT_LANGUAGES, debug_level);
 	}
 
 	// Before we do anything else, reset the firewall (cleans it, in case we are restarting or after an opennds crash)

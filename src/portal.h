@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file portal.h
+    @brief The built-in portal pages: values from the config and the client
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+*/
+
+#ifndef _PORTAL_H_
+#define _PORTAL_H_
+
+#include "client_list.h"
+
+/** @brief Is the status page (and the 511 page) the built-in one? Returns 1 or 0.
+ *
+ * It is unless statuspath names a custom script. The v11 default script
+ * (client_params.sh) also means the built-in page.
+ */
+int portal_builtin_status(void);
+
+/** @brief Remember a visitor's language choice (?lang=), if that language is offered */
+void portal_remember_language(t_client *client, const char *requested);
+
+/** @brief A gateway URL: http://<gatewayaddress>/<dir>/, or http://<gatewayaddress>/ if dir is NULL */
+void portal_url(char *out, size_t out_size, const char *dir);
+
+/* The pages. Each returns the HTML in the client's language, or NULL.
+ * The caller frees the result. The caller must not hold the client list lock.
+ */
+
+/** @brief The click to continue page (builtin_login 1) or the login page (2) */
+char *portal_login_page(t_client *client, const char *fas);
+
+/** @brief The terms of service page. Back returns to the login page. */
+char *portal_terms_page(t_client *client, const char *fas);
+
+/** @brief The status page: time left, data used and Log out */
+char *portal_status_page(t_client *client);
+
+/** @brief The please wait page, shown while the login completes */
+char *portal_wait_page(t_client *client);
+
+/** @brief The error page. Try again starts the login again. */
+char *portal_error_page(t_client *client);
+
+/** @brief The 511 (log in first) page: the welcome page with Continue going to the login
+ *
+ * lang is the client's language choice, or "" or NULL for the default.
+ */
+char *portal_511_page(const char *lang);
+
+#endif /* _PORTAL_H_ */

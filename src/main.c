@@ -455,8 +455,6 @@ setup_from_config(void)
 	char *preauth_dir = NULL;
 	char *debuglevel = NULL;
 	char libscript[] = "/usr/lib/opennds/libopennds.sh";
-	char themespec1[] = "/usr/lib/opennds/theme_click-to-continue-basic.sh";
-	char themespec2[] = "/usr/lib/opennds/theme_user-email-login-basic.sh";
 	char gw_name_entityencoded[256] = {0};
 	char gw_name_urlencoded[256] = {0};
 	struct stat sb;
@@ -652,23 +650,30 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
 
 	// Check if login script or custom preauth script is enabled
+	// Modes 1 and 2 (and mode 0 without a FAS) use the built-in pages. Mode 3 runs a themespec with the legacy helper.
 	if (config->login_option_enabled >= 1) {
 		debug(LOG_NOTICE, "Login option is Enabled using mode %d.\n", config->login_option_enabled);
 		config->preauth = safe_strdup(libscript);
 
 		if (config->login_option_enabled == 1) {
-			config->themespec_path = safe_strdup(themespec1);
+			config->builtin_login = 1;
 		} else if (config->login_option_enabled == 2) {
-			config->themespec_path = safe_strdup(themespec2);
+			config->builtin_login = 2;
 		}
 
 	} else if (config->login_option_enabled == 0 && config->fas_port == 0 && config->preauth == NULL) {
 		debug(LOG_NOTICE, "Click to Continue option is Enabled.\n");
 		config->preauth = safe_strdup(libscript);
-		config->themespec_path = safe_strdup(themespec1);
+		config->builtin_login = 1;
 	} else if (config->login_option_enabled == 0 && config->fas_port >= 1 ) {
 		debug(LOG_NOTICE, "FAS Enabled.\n");
 		config->preauth = NULL;
+	}
+
+	// The built-in pages need no themespec, so nothing is downloaded for one
+	if (config->builtin_login > 0) {
+		free(config->themespec_path);
+		config->themespec_path = safe_strdup("");
 	}
 
 	if (config->login_option_enabled == 3) {

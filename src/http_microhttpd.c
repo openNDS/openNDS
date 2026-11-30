@@ -47,6 +47,8 @@
 #include "lib/binauth.h"
 #include "lib/codec.h"
 #include "lib/crypto.h"
+#include "main.h"
+#include "portal.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -76,6 +78,9 @@ static int is_foreign_hosts(struct MHD_Connection *connection, const char *host)
 static int get_query(struct MHD_Connection *connection, char **collect_query, const char *separator);
 static char *construct_querystring(struct MHD_Connection *connection, t_client *client, char *originurl, char *querystr);
 static const char *lookup_mimetype(const char *filename);
+static int send_page(struct MHD_Connection *connection, char *html, unsigned int code, const char *refresh_url);
+static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client);
+static int show_builtin_status(struct MHD_Connection *connection, t_client *client);
 
 struct MHD_Daemon * webserver = NULL;
 
@@ -530,6 +535,9 @@ enum MHD_Result libmicrohttpd_cb(
 		}
 	}
 
+	// A language chosen on any page is remembered for this client
+	portal_remember_language(client, MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang"));
+
 	if (client->fw_connection_state == FW_MARK_AUTHENTICATED ||
 			client->fw_connection_state == FW_MARK_TRUSTED) {
 		// client is already authenticated, maybe they clicked/tapped "back" on the CPD browser or maybe they want the info page.
@@ -922,6 +930,9 @@ static int authenticated(struct MHD_Connection *connection,
 			free(query);
 			free(fasurl);
 			return ret;
+		} else if (config->fas_port && config->builtin_login > 0) {
+			free(clientif);
+			return show_builtin_status(connection, client);
 		} else if (config->fas_port && config->preauth) {
 			fasurl = safe_calloc(QUERYMAXLEN);
 			safe_snprintf(fasurl, QUERYMAXLEN, "?clientip=%s%sgatewayname=%s%sgatewayaddress=%s%sclientif=%s%sstatus=authenticated",
@@ -944,6 +955,10 @@ static int authenticated(struct MHD_Connection *connection,
 	}
 
 	if (check_authdir_match(url, config->preauthdir)) {
+
+		if (config->fas_port && config->builtin_login > 0) {
+			return show_builtin_preauth(connection, client);
+		}
 
 		if (config->fas_port) {
 			query = safe_calloc(QUERYMAXLEN);
@@ -972,6 +987,11 @@ static int authenticated(struct MHD_Connection *connection,
 	}
 
 	// User just entered gatewayaddress:gatewayport so give them the info page
+	if ((strcmp(url, "/") == 0 || strcmp(url, "/login") == 0) && portal_builtin_status()) {
+		return show_builtin_status(connection, client);
+	}
+
+	// A custom statuspath script (legacy, v12 only)
 	if (strcmp(url, "/") == 0 || strcmp(url, "/login") == 0) {
 		query = safe_calloc(QUERYMAXLEN);
 
@@ -1126,6 +1146,272 @@ static int show_preauthpage(struct MHD_Connection *connection, const char *query
 			return send_error(connection, 404);
 		}
 	}
+}
+
+/**
+ * @brief send_page - send a page built by portal.c
+ *
+ * html is freed. refresh_url, if not NULL, sends the browser on to that
+ * URL after two seconds, with a Refresh header (no JavaScript).
+ */
+static int send_page(struct MHD_Connection *connection, char *html, unsigned int code, const char *refresh_url)
+{
+	struct MHD_Response *response;
+	char refresh[512];
+	int ret;
+
+	if (html == NULL) {
+		return send_error(connection, 503);
+	}
+
+	response = MHD_create_response_from_buffer(strlen(html), html, MHD_RESPMEM_MUST_FREE);
+
+	if (!response) {
+		free(html);
+		return send_error(connection, 503);
+	}
+
+	MHD_add_response_header(response, "Content-Type", "text/html; charset=utf-8");
+	MHD_add_response_header(response, "Cache-Control", "no-cache, no-store, must-revalidate");
+
+	if (refresh_url != NULL) {
+		snprintf(refresh, sizeof(refresh), "2; url=%s", refresh_url);
+		MHD_add_response_header(response, "Refresh", refresh);
+	}
+
+	if (code == MHD_HTTP_NETWORK_AUTHENTICATION_REQUIRED) {
+		MHD_add_response_header(response, MHD_HTTP_HEADER_CONNECTION, "close");
+	}
+
+	ret = MHD_queue_response(connection, code, response);
+	MHD_destroy_response(response);
+	return ret;
+}
+
+/**
+ * @brief show_builtin_status - the built-in status page for an authenticated client
+ */
+static int show_builtin_status(struct MHD_Connection *connection, t_client *client)
+{
+	return send_page(connection, portal_status_page(client), MHD_HTTP_OK, NULL);
+}
+
+/**
+ * @brief fas_matches_client - is fas the one the gateway made for this client?
+ *
+ * The fas value is base64 of "hid=<hid>, clientip=...". It must carry the
+ * client's current hid, so an old or made up link does not log anyone in.
+ */
+static int fas_matches_client(const char *fas, t_client *client)
+{
+	unsigned char *decoded;
+	char hid[128];
+	size_t decoded_len = 0;
+	size_t hid_len;
+	int match = 0;
+
+	hid[0] = '\0';
+	LOCK_CLIENT_LIST();
+
+	if (client->hid) {
+		snprintf(hid, sizeof(hid), "%s", client->hid);
+	}
+
+	UNLOCK_CLIENT_LIST();
+	hid_len = strlen(hid);
+
+	if (hid_len == 0) {
+		return 0;
+	}
+
+	decoded = safe_calloc(strlen(fas) + 1);
+
+	if (codec_b64decode(fas, decoded, strlen(fas) + 1, &decoded_len) == 0
+			&& decoded_len > 4 + hid_len
+			&& strncmp((char *)decoded, "hid=", 4) == 0
+			&& strncmp((char *)decoded + 4, hid, hid_len) == 0
+			&& strncmp((char *)decoded + 4 + hid_len, QUERYSEPARATOR, strlen(QUERYSEPARATOR)) == 0) {
+		match = 1;
+	}
+
+	free(decoded);
+	return match;
+}
+
+/* A login form field: present, not too long, and no control characters */
+static int field_ok(const char *value, size_t max_len)
+{
+	size_t i;
+
+	if (value == NULL || value[0] == '\0' || strlen(value) > max_len) {
+		return 0;
+	}
+
+	for (i = 0; value[i] != '\0'; i++) {
+		if ((unsigned char)value[i] < 0x20 || value[i] == 0x7f) {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+/**
+ * @brief builtin_auth - log in a client from a built-in page
+ *
+ * As "ndsctl auth" did for the v11 themespecs: the global session length,
+ * rates and quotas, and BinAuth with the "ndsctl_auth" method, so existing
+ * BinAuth scripts see the same thing. Returns 0 if the client is logged in.
+ */
+static int builtin_auth(t_client *client, const char *custom)
+{
+	s_config *config = config_get_config();
+	time_t now = time(NULL);
+	int seconds = 60 * config->sessiontimeout;
+	int rc = -1;
+
+	if (opennds_shutdown_requested()) {
+		return -1;
+	}
+
+	LOCK_CLIENT_LIST();
+
+	if (client->dead == 0 && client->fw_connection_state == FW_MARK_PREAUTHENTICATED) {
+		client->session_start = now;
+
+		if (seconds > 0) {
+			client->session_end = now + seconds;
+		} else {
+			client->session_end = 0;
+		}
+
+		client->session_end_explicit = 0;
+		client->upload_rate = config->upload_rate;
+		client->download_rate = config->download_rate;
+		client->upload_quota = config->upload_quota;
+		client->download_quota = config->download_quota;
+		rc = auth_client_auth_nolock(client->id, "ndsctl_auth", custom);
+	} else if (client->fw_connection_state == FW_MARK_AUTHENTICATED) {
+		// Already logged in, eg the form was sent twice
+		rc = 0;
+	}
+
+	UNLOCK_CLIENT_LIST();
+	return rc;
+}
+
+/**
+ * @brief builtin_login - the Continue or Sign in button was pressed
+ */
+static int builtin_login(struct MHD_Connection *connection, t_client *client, const char *fas)
+{
+	s_config *config = config_get_config();
+	const char *username;
+	const char *email;
+	const char *terms;
+	const char *user_agent = NULL;
+	char custom_raw[256];
+	char custom[384];
+	char userinfo[320];
+	char loginfo[1024];
+	char status_url[256];
+	int rc;
+
+	custom[0] = '\0';
+
+	if (config->builtin_login == 2) {
+		username = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "username");
+		email = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "email");
+		terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
+
+		// The browser checks these too, so this is only for a hand made request
+		if (!field_ok(username, 64) || !field_ok(email, 128) || strchr(email, '@') == NULL
+				|| terms == NULL || strcmp(terms, "yes") != 0) {
+			debug(LOG_INFO, "Login from [%s] is missing a name, email or the terms", client->mac);
+			return send_page(connection, portal_login_page(client, fas), MHD_HTTP_OK, NULL);
+		}
+
+		// BinAuth gets the name and email in the custom string, as with the v11 login themespec
+		snprintf(custom_raw, sizeof(custom_raw), "username=%s emailaddress=%s", username, email);
+
+		if (codec_b64encode((const unsigned char *)custom_raw, strlen(custom_raw), custom, sizeof(custom)) != 0) {
+			custom[0] = '\0';
+		}
+
+		snprintf(userinfo, sizeof(userinfo), "user-email-login, user=%s, email=%s", username, email);
+	} else {
+		snprintf(userinfo, sizeof(userinfo), "click-to-continue");
+	}
+
+	rc = builtin_auth(client, custom);
+
+	MHD_get_connection_values(connection, MHD_HEADER_KIND, get_user_agent_callback, &user_agent);
+	snprintf(loginfo, sizeof(loginfo), "%s, status=%s, mac=%s, ip=%s, client_type=%s, ua=%s",
+		userinfo,
+		rc == 0 ? "authenticated" : "failed",
+		client->mac,
+		client->ip,
+		client->client_type ? client->client_type : "cpd_can",
+		user_agent ? user_agent : "");
+	write_ndslog(NULL, loginfo, 0);
+
+	if (rc != 0) {
+		debug(LOG_NOTICE, "Built-in login failed for [%s]", client->mac);
+		return send_page(connection, portal_error_page(client), MHD_HTTP_OK, NULL);
+	}
+
+	// Please wait, then on to the status page
+	portal_url(status_url, sizeof(status_url), NULL);
+	return send_page(connection, portal_wait_page(client), MHD_HTTP_OK, status_url);
+}
+
+/**
+ * @brief show_builtin_preauth - the built-in click to continue and login pages
+ *
+ * Used for login_option_enabled 1 and 2 (and 0 without a FAS). The query is:
+ *  fas=...                     the welcome or login page
+ *  fas=...&terms=yes           the terms of service
+ *  fas=...&continue=clicked    log in (with username, email and terms=yes for the login page)
+ *  fas=...&lang=xx             the same page in another language
+ */
+static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client)
+{
+	const char *fas;
+	const char *cont;
+	const char *terms;
+	const char *lang;
+	unsigned int state;
+
+	LOCK_CLIENT_LIST();
+	state = client->fw_connection_state;
+	UNLOCK_CLIENT_LIST();
+
+	if (state == FW_MARK_AUTHENTICATED || state == FW_MARK_TRUSTED) {
+		return show_builtin_status(connection, client);
+	}
+
+	fas = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "fas");
+
+	if (fas == NULL || !fas_matches_client(fas, client)) {
+		// An old or made up link: the 511 page starts the login again
+		debug(LOG_INFO, "Login page request from [%s] has no valid fas value", client->mac);
+		return send_error(connection, 511);
+	}
+
+	cont = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "continue");
+	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
+	lang = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang");
+
+	// The language form only shows the page again
+	if (lang == NULL && cont != NULL && strcmp(cont, "clicked") == 0) {
+		return builtin_login(connection, client, fas);
+	}
+
+	if (terms != NULL && strcmp(terms, "yes") == 0) {
+		return send_page(connection, portal_terms_page(client, fas), MHD_HTTP_OK, NULL);
+	}
+
+	return send_page(connection, portal_login_page(client, fas), MHD_HTTP_OK, NULL);
 }
 
 /**
@@ -1296,6 +1582,11 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 	if (check_authdir_match(url, config->preauthdir)) {
 
 		debug(LOG_DEBUG, "preauthdir url detected: %s", url);
+
+		if (config->builtin_login > 0) {
+			return show_builtin_preauth(connection, client);
+		}
+
 		query = safe_calloc(QUERYMAXLEN);
 
 		if (!query) {
@@ -2086,6 +2377,23 @@ static int send_error(struct MHD_Connection *connection, int error)
 		break;
 	case 511:
 		get_client_ip(ip, connection);
+
+		if (portal_builtin_status()) {
+			char lang[sizeof(((t_client *)0)->lang)];
+			t_client *found;
+
+			lang[0] = '\0';
+			LOCK_CLIENT_LIST();
+			found = client_list_find_by_ip(ip);
+
+			if (found) {
+				snprintf(lang, sizeof(lang), "%s", found->lang);
+			}
+
+			UNLOCK_CLIENT_LIST();
+			debug(LOG_INFO, "Network Authentication Required - built-in page for [%s]", ip);
+			return send_page(connection, portal_511_page(lang), MHD_HTTP_NETWORK_AUTHENTICATION_REQUIRED, NULL);
+		}
 
 		page_511 = safe_calloc(HTMLMAXSIZE);
 

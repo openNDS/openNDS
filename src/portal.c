@@ -1,0 +1,369 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file portal.c
+    @brief The built-in portal pages: values from the config and the client
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    The pages are built by src/lib/pages.c from the templates and language
+    files in the pages folder (option pagesdir). This file fills in the run
+    time values: the gateway name, the links, the hidden form fields, the
+    terms of service fill-ins and the client's session figures.
+
+    All links are full gateway URLs (http://<gatewayaddress>/...), so the
+    pages also work when served for another host name (the 511 page).
+*/
+
+#define _GNU_SOURCE
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <pthread.h>
+
+#include "common.h"
+#include "conf.h"
+#include "debug.h"
+#include "safe.h"
+#include "client_list.h"
+#include "fw_iptables.h"
+#include "http_microhttpd_utils.h"
+#include "portal.h"
+#include "lib/pages.h"
+
+/* What differs from page to page */
+struct portal_page {
+	const char *name;
+	const char *form_action;
+	const char *lang_form_action;
+	const char *terms_url;
+	const char *hidden_main;
+	const char *hidden_lang;
+	const struct pages_status *status;
+};
+
+int portal_builtin_status(void)
+{
+	s_config *config = config_get_config();
+
+	if (config->status_path == NULL || config->status_path[0] == '\0') {
+		return 1;
+	}
+
+	if (strcmp(config->status_path, LEGACY_STATUSPATH) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
+void portal_url(char *out, size_t out_size, const char *dir)
+{
+	s_config *config = config_get_config();
+
+	if (dir == NULL) {
+		snprintf(out, out_size, "http://%s/", config->gw_address);
+	} else {
+		snprintf(out, out_size, "http://%s/%s/", config->gw_address, dir);
+	}
+}
+
+void portal_remember_language(t_client *client, const char *requested)
+{
+	s_config *config = config_get_config();
+	struct pages_langs *langs;
+	int i;
+
+	if (client == NULL || requested == NULL || !pages_code_valid(requested)) {
+		return;
+	}
+
+	langs = safe_calloc(sizeof(*langs));
+	pages_languages(config->pages_dir, config->languages, langs);
+
+	for (i = 0; i < langs->count; i++) {
+		if (strcmp(langs->lang[i].code, requested) == 0) {
+			LOCK_CLIENT_LIST();
+			snprintf(client->lang, sizeof(client->lang), "%s", requested);
+			UNLOCK_CLIENT_LIST();
+			debug(LOG_DEBUG, "Client [%s] chose language [%s]", client->mac, requested);
+			break;
+		}
+	}
+
+	free(langs);
+}
+
+/* The client's language choice, or "". The page builders must not hold the client list lock. */
+static void client_lang(t_client *client, char *out, size_t out_size)
+{
+	out[0] = '\0';
+
+	if (client == NULL) {
+		return;
+	}
+
+	LOCK_CLIENT_LIST();
+	snprintf(out, out_size, "%s", client->lang);
+	UNLOCK_CLIENT_LIST();
+}
+
+/* Append one hidden field to fields (a string from safe_calloc, or NULL). Returns the new string. */
+static char *add_hidden(char *fields, const char *name, const char *value)
+{
+	char *escaped;
+	char *joined = NULL;
+
+	escaped = pages_escape(value);
+
+	if (escaped == NULL) {
+		return fields;
+	}
+
+	if (fields == NULL) {
+		safe_asprintf(&joined, "<input type=\"hidden\" name=\"%s\" value=\"%s\">", name, escaped);
+	} else {
+		// The fields go where the template comment was, so each one starts a new, indented line
+		safe_asprintf(&joined, "%s\n        <input type=\"hidden\" name=\"%s\" value=\"%s\">", fields, name, escaped);
+		free(fields);
+	}
+
+	free(escaped);
+	return joined;
+}
+
+/* Build a page in the remembered language (or the default) */
+static char *build(const char *remembered, const struct portal_page *spec)
+{
+	s_config *config = config_get_config();
+	struct pages_langs *langs;
+	struct pages_page page;
+	char asset_prefix[256];
+	char *html;
+
+	langs = safe_calloc(sizeof(*langs));
+	pages_languages(config->pages_dir, config->languages, langs);
+
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = config->pages_dir;
+	page.terms_dir = PAGES_OPERATOR_TERMS_DIR;
+	page.name = spec->name;
+	page.code = pages_choose_language(langs, NULL, remembered, config->language);
+	page.offered = langs;
+	page.status = spec->status;
+	page.hidden_main = spec->hidden_main ? spec->hidden_main : "";
+	page.hidden_lang = spec->hidden_lang ? spec->hidden_lang : "";
+
+	portal_url(asset_prefix, sizeof(asset_prefix), NULL);
+	pages_dict_set(&page.values, "gateway_name", config->gw_name ? config->gw_name : "");
+	pages_dict_set(&page.values, "asset_prefix", asset_prefix);
+	pages_dict_set(&page.values, "form_action", spec->form_action ? spec->form_action : asset_prefix);
+	pages_dict_set(&page.values, "lang_form_action", spec->lang_form_action ? spec->lang_form_action : asset_prefix);
+	pages_dict_set(&page.values, "terms_url", spec->terms_url ? spec->terms_url : "");
+	pages_dict_set(&page.values, "operator_name", config->terms_operator ? config->terms_operator : "");
+	pages_dict_set(&page.values, "contact_email", config->terms_email ? config->terms_email : "");
+	pages_dict_set(&page.values, "data_retention", config->terms_retention ? config->terms_retention : "");
+
+	html = pages_render_page(&page);
+
+	if (html == NULL) {
+		debug(LOG_ERR, "Cannot build the %s page from %s", spec->name, config->pages_dir);
+	}
+
+	pages_dict_free(&page.values);
+	free(langs);
+	return html;
+}
+
+char *portal_login_page(t_client *client, const char *fas)
+{
+	s_config *config = config_get_config();
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char preauth_url[256];
+	char *fas_enc;
+	char *terms_url = NULL;
+	char *hidden_main;
+	char *hidden_lang;
+	char *html;
+	size_t fas_enc_size;
+
+	portal_url(preauth_url, sizeof(preauth_url), config->preauthdir);
+
+	fas_enc_size = strlen(fas) * 3 + 1;
+	fas_enc = safe_calloc(fas_enc_size);
+	uh_urlencode(fas_enc, (int)fas_enc_size, fas, (int)strlen(fas));
+	safe_asprintf(&terms_url, "%s?fas=%s&terms=yes", preauth_url, fas_enc);
+	free(fas_enc);
+
+	hidden_main = add_hidden(NULL, "fas", fas);
+	hidden_main = add_hidden(hidden_main, "continue", "clicked");
+	hidden_lang = add_hidden(NULL, "fas", fas);
+
+	memset(&spec, 0, sizeof(spec));
+
+	if (config->builtin_login == 2) {
+		spec.name = "login";
+	} else {
+		spec.name = "splash";
+	}
+
+	spec.form_action = preauth_url;
+	spec.lang_form_action = preauth_url;
+	spec.terms_url = terms_url;
+	spec.hidden_main = hidden_main;
+	spec.hidden_lang = hidden_lang;
+
+	client_lang(client, lang, sizeof(lang));
+	html = build(lang, &spec);
+	free(terms_url);
+	free(hidden_main);
+	free(hidden_lang);
+	return html;
+}
+
+char *portal_terms_page(t_client *client, const char *fas)
+{
+	s_config *config = config_get_config();
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char preauth_url[256];
+	char *hidden_main;
+	char *hidden_lang;
+	char *html;
+
+	portal_url(preauth_url, sizeof(preauth_url), config->preauthdir);
+
+	// Back returns to the login page; a language change shows the terms again
+	hidden_main = add_hidden(NULL, "fas", fas);
+	hidden_lang = add_hidden(NULL, "fas", fas);
+	hidden_lang = add_hidden(hidden_lang, "terms", "yes");
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "terms";
+	spec.form_action = preauth_url;
+	spec.lang_form_action = preauth_url;
+	spec.hidden_main = hidden_main;
+	spec.hidden_lang = hidden_lang;
+
+	client_lang(client, lang, sizeof(lang));
+	html = build(lang, &spec);
+	free(hidden_main);
+	free(hidden_lang);
+	return html;
+}
+
+/* The client's session figures. The quota shown is the one most used. */
+static void session_figures(t_client *client, struct pages_status *status)
+{
+	time_t now = time(NULL);
+	unsigned long long down_quota;
+	unsigned long long up_quota;
+	unsigned long long down_pct = 0;
+	unsigned long long up_pct = 0;
+
+	memset(status, 0, sizeof(*status));
+
+	LOCK_CLIENT_LIST();
+
+	if (client->session_end == 0) {
+		status->seconds_left = -1;
+	} else if (client->session_end > now) {
+		status->seconds_left = (long long)(client->session_end - now);
+	} else {
+		status->seconds_left = 0;
+	}
+
+	status->down_bytes = client->counters.incoming;
+	status->up_bytes = client->counters.outgoing;
+	down_quota = client->download_quota * 1024ULL;
+	up_quota = client->upload_quota * 1024ULL;
+
+	UNLOCK_CLIENT_LIST();
+
+	if (down_quota > 0) {
+		down_pct = status->down_bytes / (down_quota / 100 ? down_quota / 100 : 1);
+	}
+
+	if (up_quota > 0) {
+		up_pct = status->up_bytes / (up_quota / 100 ? up_quota / 100 : 1);
+	}
+
+	if (down_quota > 0 && (up_quota == 0 || down_pct >= up_pct)) {
+		status->used_bytes = status->down_bytes;
+		status->quota_bytes = down_quota;
+	} else if (up_quota > 0) {
+		status->used_bytes = status->up_bytes;
+		status->quota_bytes = up_quota;
+	} else {
+		status->used_bytes = status->down_bytes + status->up_bytes;
+		status->quota_bytes = 0;
+	}
+}
+
+char *portal_status_page(t_client *client)
+{
+	s_config *config = config_get_config();
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	struct pages_status status;
+	char status_url[256];
+	char deny_url[256];
+
+	session_figures(client, &status);
+	portal_url(status_url, sizeof(status_url), NULL);
+	portal_url(deny_url, sizeof(deny_url), config->denydir);
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "status";
+	spec.form_action = deny_url;
+	spec.lang_form_action = status_url;
+	spec.status = &status;
+	client_lang(client, lang, sizeof(lang));
+	return build(lang, &spec);
+}
+
+char *portal_wait_page(t_client *client)
+{
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char status_url[256];
+
+	portal_url(status_url, sizeof(status_url), NULL);
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "wait";
+	spec.form_action = status_url;
+	spec.lang_form_action = status_url;
+	client_lang(client, lang, sizeof(lang));
+	return build(lang, &spec);
+}
+
+/* error and 511: the button and the language form go to /login, which starts the login again */
+static char *login_again_page(const char *lang, const char *name)
+{
+	struct portal_page spec;
+	char login_url[256];
+
+	portal_url(login_url, sizeof(login_url), NULL);
+	strncat(login_url, "login", sizeof(login_url) - strlen(login_url) - 1);
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = name;
+	spec.form_action = login_url;
+	spec.lang_form_action = login_url;
+	return build(lang, &spec);
+}
+
+char *portal_error_page(t_client *client)
+{
+	char lang[PAGES_CODE_MAX];
+
+	client_lang(client, lang, sizeof(lang));
+	return login_again_page(lang, "error");
+}
+
+char *portal_511_page(const char *lang)
+{
+	return login_again_page(lang ? lang : "", "splash");
+}

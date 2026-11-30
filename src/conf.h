@@ -61,7 +61,12 @@
 #define DEFAULT_GATEWAYPORT "2050"
 #define DEFAULT_GATEWAYFQDN "status.client"
 #define DEFAULT_DHCP_DEFAULT_URL_ENABLE "1"
-#define DEFAULT_STATUSPATH "/usr/lib/opennds/client_params.sh"
+// No statuspath: the built-in status page. The v11 default script path also means built-in.
+#define DEFAULT_STATUSPATH ""
+#define LEGACY_STATUSPATH "/usr/lib/opennds/client_params.sh"
+#define DEFAULT_PAGESDIR "/usr/lib/opennds/pages"
+#define DEFAULT_LANGUAGE "en"
+#define DEFAULT_LANGUAGES ""
 /* Empty: the logs go on the tmpfs mountpoint, as the scripts have always put them */
 #define DEFAULT_LOG_MOUNTPOINT ""
 #define DEFAULT_MAX_PAGE_SIZE "10240"
@@ -215,7 +220,14 @@ typedef struct {
 	char *gw_address;					//@brief Internal IP with port for our web server
 	char *gw_mac;						//@brief MAC address of the interface we manage
 	char *gw_fqdn;						//@brief FQDN of the client status page
-	char *status_path;					//@brief Path to the client status page script
+	char *status_path;					//@brief Path to a custom client status page script, or "" for the built-in page
+	char *pages_dir;					//@brief Folder with the page templates, language files and terms
+	char *language;						//@brief Default language code for the pages
+	char *languages;					//@brief Space separated codes offered in the language selector, or "" for all
+	char *terms_operator;					//@brief Operator name in the terms of service, or "" for the gateway name
+	char *terms_email;					//@brief Contact email in the terms of service, or ""
+	char *terms_retention;					//@brief How long data is kept, in the terms of service, or ""
+	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on
 	unsigned int fas_port;					//@brief Port the fas server will run on

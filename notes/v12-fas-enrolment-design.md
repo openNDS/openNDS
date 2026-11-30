@@ -1,11 +1,48 @@
 # openNDS v12: FAS router enrolment (design)
 
-Status: design for Rob to review, Nov 30 2026. No code yet.
+Status: design, reviewed by Rob on Nov 30 2026 (answers in section 0).
+The router side is being built in v12.
 
 This note describes how a router running openNDS gets its FAS key from
 the FAS, with an operator approving each router. The FAS side is written
 out exactly, so that Webby can build the FAS enrolment script and the
 admin page from it.
+
+## 0. Rob's answers (Nov 30 2026)
+
+These replace the proposals where they differ; the sections below are
+updated to match.
+
+- **E1 Master key.** The FAS makes the master key itself, the first
+  time the operator logs into the admin page. It is stored above the
+  web root, or, if that is not possible, in a folder with a deny-all
+  rule; the admin page then tests whether the file can be fetched over
+  the web and shows a warning if it can. The operator can download a
+  backup of the key once. The operator does not need to know the key.
+- **E2 Waiting page.** "Portal configuration pending. If this persists,
+  please inform a responsible person."
+- **E3** With `fas_enrol` set to 1, a faskey set by hand is ignored.
+- **E4** The pairing code has 8 digits.
+- **E5** Disabling a router logs its clients out.
+- **E6** Approving a router again gives it a fresh key: the FAS keeps a
+  generation number for each router and mixes it into the derivation
+  (section 4.2). The router just uses the key it is given.
+- **E7** A router whose signed requests are refused (eg after the
+  master key changed) sends a new join request by itself after 1 hour,
+  then retries with backoff.
+- **E8** No separate status check at levels 3 and 4: the disable notice
+  rides on the normal poll replies. At levels 1 and 2 a light status
+  check runs every 15 minutes.
+- **E9** The admin login's second step is a one-time code sent by email
+  (Webby documents the SPF, DKIM and DMARC set-up). An authenticator app
+  is future work.
+- **E10** `opennds faskey derive` and faskey_derived are removed. With
+  no remote FAS (the built-in pages, or a themespec on the router) the
+  router keeps its own random faskey and enrolment does not apply.
+- **E11** The gateway hash is always added in clear to the redirect, at
+  levels 1 to 4.
+- **E12** The enrolment url defaults to the FAS url; `fas_enrol_url`
+  overrides it.
 
 ## 1. What this is for
 
@@ -41,7 +78,7 @@ works exactly as it does today (section 12).
   is `option faskey`.
 - **Gateway hash**: the router's identity (section 3).
 - **Join request**: the router's request to be given a key.
-- **Pairing code**: six digits that the router shows and the admin page
+- **Pairing code**: eight digits that the router shows and the admin page
   shows for the same request. The operator approves only if they match.
 
 ## 3. The gateway hash
@@ -69,44 +106,59 @@ Consequences:
 
 ### 4.1 Master key
 
-Made by the operator. The docs will recommend:
+Made by the FAS itself, the first time an operator logs into the admin
+page (E1): 32 random bytes from `random_bytes()`, stored as 64
+lowercase hex characters.
 
-    openssl rand -hex 32
+It is stored above the web root (eg `/etc/opennds-fas/master.key` or
+`<web root>/../opennds-private/master.key`), mode 0400, readable only by
+the user the FAS runs as. If no folder above the web root is writable,
+it goes in a folder inside the web root with a deny-all rule (an
+`.htaccess` with `Require all denied` for Apache, and a note for nginx).
+The admin page then fetches the file's url over the web itself on every
+login and shows a red warning if that works.
 
-64 hex characters. Any string of letters and digits, 16 to 128
-characters, is accepted, but the docs only show the recommended form.
-
-It is held only by the FAS, ideally in a file outside the web root,
-readable only by the user the FAS runs as (eg
-`/etc/opennds-fas/master.key`, mode 0400). It is never stored in the
-FAS database, never shown on the admin page, and never sent anywhere.
-(Rob: "we can come back to this". See the questions.)
+The operator can download a backup of the key once, from the admin
+page, right after it is made (the download is logged and then no longer
+offered). It is never stored in the database, never shown on a page and
+never sent anywhere else. The operator does not need to know it.
 
 ### 4.2 Router key
 
-    router key = derive(master key, gateway hash)
+    router key = derive(master key, gateway hash, generation)
 
-This uses the existing derivation in src/lib/faskey.c (faskey_derive),
-unchanged:
+The generation is a whole number the FAS keeps for each router,
+starting at 1 and going up by one each time the router is approved
+again (E6), so a re-approved router gets a fresh key.
+
+This uses the derivation in src/lib/faskey.c (PBKDF2 then HKDF), with
+the generation added to the HKDF info:
 
     ikm = PBKDF2-HMAC-SHA256(master, "opennds/12 faskey pbkdf2", 50000 rounds, 32 bytes)
     prk = HKDF-Extract(salt "opennds/12 faskey salt", ikm)
-    key = HKDF-Expand(prk, info "opennds/12 fas " + gatewayhash, 32 bytes)
+    key = HKDF-Expand(prk, info "opennds/12 fas " + gatewayhash + ":" + generation, 32 bytes)
     router key = key as 64 lowercase hex characters
 
-PHP reproduces it exactly with its own built-in functions. Checked on
-the box (PHP 8.4) against all six test vectors in
-tests/vectors/faskey_vectors.h; all match:
+(The generation is written in decimal, eg `...a25d:1`. The router never
+works this out: it is given the key. The test vectors in
+tests/vectors/faskey_vectors.h are for the info without the generation,
+which shows that PHP matches the C code; the generation is only extra
+text in the info.)
+
+PHP reproduces the C derivation exactly with its own built-in
+functions. Checked on the box (PHP 8.4) against all six test vectors in
+tests/vectors/faskey_vectors.h (generation left out); all match. With
+the generation:
 
 ```php
-function opennds_router_key(string $master, string $gatewayhash): string
+function opennds_router_key(string $master, string $gatewayhash, int $generation): string
 {
-	if (!preg_match('/^[0-9a-f]{64}$/', $gatewayhash)) {
-		throw new InvalidArgumentException('bad gateway hash');
+	if (!preg_match('/^[0-9a-f]{64}$/', $gatewayhash) || $generation < 1) {
+		throw new InvalidArgumentException('bad gateway hash or generation');
 	}
 
 	$ikm = hash_pbkdf2('sha256', $master, 'opennds/12 faskey pbkdf2', 50000, 32, true);
-	$key = hash_hkdf('sha256', $ikm, 32, 'opennds/12 fas ' . $gatewayhash, 'opennds/12 faskey salt');
+	$key = hash_hkdf('sha256', $ikm, 32, 'opennds/12 fas ' . $gatewayhash . ':' . $generation, 'opennds/12 faskey salt');
 
 	return bin2hex($key);
 }
@@ -126,14 +178,16 @@ Notes for the FAS:
 The router stores the router key as its normal `option faskey`. Every
 FAS level then works as today, with the router key as the shared key.
 
-### 4.3 Remove `faskey_derived`
+### 4.3 `faskey_derived` and `opennds faskey derive` are removed
 
-With enrolment, the router never derives keys itself: the FAS works
-the key out and sends it. The router-side option `faskey_derived`
-(added in phase 8, off by default, never released) is no longer needed.
-Proposal: remove it, and the code in main.c that uses it. If it is set,
-openNDS logs that it is ignored. faskey_derive() stays in src/lib for
-the test vectors (and see question 10 about `opennds faskey derive`).
+With enrolment the router never derives keys itself (E10). The option
+faskey_derived and the command `opennds faskey derive` are removed. If
+faskey_derived is still set, openNDS logs that it is ignored.
+faskey_derive() is removed from src/lib with them; the PHP above and
+its test vectors are kept in this note and in the FAS reference script.
+
+With no remote FAS (the built-in pages, or a themespec on the router),
+the router keeps its own random faskey, and enrolment does not apply.
 
 ## 5. How it fits with the FAS levels
 
@@ -157,15 +211,14 @@ redirects still use the level as today.
   sense, as that FAS can read faskey from the router's config. If
   `fas_enrol` is on with a local FAS, openNDS logs an error and does
   not enrol; faskey works as today.
-- **Levels 2 and 3 need one addition.** At these levels the query to
+- **The gateway hash in clear (E11).** At levels 2 and 3 the query to
   the FAS is encrypted with the key, so the FAS cannot tell which key
-  to use until it knows which router it is. With `fas_enrol` on, the
-  redirect gets one more parameter in clear: `&gatewayhash=<hash>`,
-  after `fas` and `iv`. The gateway hash is not secret (it is already
-  sent in clear with every level 3 and 4 poll). The PHP examples ignore
-  parameters they do not know, so they keep working. At levels 1 and 4
-  the FAS can work the hash out from the gatewayname in the query, but
-  the parameter is added there too, so a FAS has one way to find it.
+  to use until it knows which router it is. So at levels 1 to 4 the
+  redirect always gets one more parameter in clear,
+  `&gatewayhash=<hash>`, after the others (after `fas` and `iv` at
+  levels 2 and 3). The gateway hash is not secret (it is already sent
+  in clear with every level 3 and 4 poll). The PHP examples ignore
+  parameters they do not know, so they keep working.
 
 ## 6. On the router
 
@@ -177,7 +230,7 @@ redirects still use the level as today.
 | `fas_enrol_url` | (empty) | The https url of the enrolment script. Empty means the FAS url, which only works at levels 3 and 4. |
 | `fas_enrol_ca` | (empty) | A CA certificate file (PEM) to trust for the enrolment url, as well as ca-bundle. |
 | `fas_enrol_poll_interval` | `60` | Seconds between asks while waiting for approval. 10 to 3600. |
-| `fas_enrol_check_interval` | `300` | Seconds between checks, once working, that the router has not been disabled. 60 to 86400. |
+| `fas_enrol_check_interval` | `900` | Levels 1 and 2 only: seconds between checks, once working, that the router has not been disabled. 60 to 86400. At levels 3 and 4 the normal polls carry the notice (E8). |
 
 No other option changes. `faskey` stays where it is. `faskey_derived`
 goes (section 4.3).
@@ -198,9 +251,13 @@ With `fas_enrol` set to `1`:
 
 So "enrolment on" is what decides, not "faskey empty". A router that
 already had a random key from a first start before enrolment was
-turned on still enrols, and a key typed in by hand is not used while
-enrolment is on. (An operator who wants a hand-made key turns
+turned on still enrols, and a key typed in by hand is ignored while
+enrolment is on (E3). (An operator who wants a hand-made key turns
 enrolment off.)
+
+Enrolment only applies with a remote FAS: `fas_secure_enabled` 1 to 4
+and a FAS that is not on the router. Otherwise `fas_enrol` is ignored
+with a log line, and the router keeps its own random faskey (E10).
 
 With `fas_enrol` set to `0` (the default): exactly as today.
 
@@ -213,11 +270,12 @@ being disabled):
   reachable, users_to_router works, trusted MACs and the walled garden
   work.
 - Clients that are not logged in are **not let in**. Instead of being
-  sent to the FAS, they get a short page in their language: "This
-  hotspot is being set up. Please try again later." (a new strings
-  entry for the shared page design, HTTP 503).
-- Clients already logged in before a disable stay logged in until
-  their session ends (see question 5).
+  sent to the FAS, they get a short page in their language (E2):
+  "Portal configuration pending. If this persists, please inform a
+  responsible person." (a new strings entry for the shared page design,
+  HTTP 503).
+- When a router is disabled, its logged-in clients are logged out
+  (E5).
 - `opennds status` and the log say that the router is waiting, with
   the pairing code.
 
@@ -324,17 +382,17 @@ Both sides work it out the same way, from things fixed before the FAS
 nonce is known plus the FAS nonce:
 
     d = SHA-256("opennds/12 pairing\n" + gatewayhash + "\n" + request_id + "\n" + pubkey + "\n" + fas_nonce)
-    n = the first 4 bytes of d, as an unsigned number, most significant byte first, modulo 1000000
-    code = n as six digits with leading zeros, shown as "123 456"
+    n = the first 4 bytes of d, as an unsigned number, most significant byte first, modulo 100000000
+    code = n as eight digits with leading zeros, shown as "1234 5678"
 
 ```php
 function opennds_pairing_code(string $gatewayhash, string $request_id, string $pubkey, string $fas_nonce): string
 {
 	$d = hash('sha256', "opennds/12 pairing\n$gatewayhash\n$request_id\n$pubkey\n$fas_nonce", true);
-	$n = unpack('N', substr($d, 0, 4))[1] % 1000000;
-	$s = sprintf('%06d', $n);
+	$n = unpack('N', substr($d, 0, 4))[1] % 100000000;
+	$s = sprintf('%08d', $n);
 
-	return substr($s, 0, 3) . ' ' . substr($s, 3, 3);
+	return substr($s, 0, 4) . ' ' . substr($s, 4, 4);
 }
 ```
 
@@ -342,13 +400,13 @@ Why the FAS nonce: someone who sends a false request for a router's
 gateway hash chooses their own public key. Because the code also
 depends on a number the FAS picks after the request has arrived, they
 cannot try many keys in advance to get the same code as the real
-router. Their chance of a matching code is one in a million per
-request, and the admin page also warns when two requests share a
-gateway hash.
+router. Their chance of a matching code is one in a hundred million
+per request (E4), and the admin page also warns when two requests
+share a gateway hash.
 
 The router shows the code in `opennds status`, `opennds enrol status`
 and the log (notice level): "FAS enrolment: waiting for approval,
-pairing code 123 456". The code is not a secret; it only confirms that
+pairing code 1234 5678". The code is not a secret; it only confirms that
 the request on the admin page is the one from this router.
 
 ### 7.3 Step 2: waiting (`poll`)
@@ -465,7 +523,12 @@ it (section 9.2).
 
 ### 7.6 Step 4: checking while working (`status`)
 
-Every `fas_enrol_check_interval` seconds, and once at each start:
+Once at each start, then:
+
+- at levels 1 and 2: every `fas_enrol_check_interval` seconds (default
+  900, 15 minutes);
+- at levels 3 and 4: only when a normal poll reply says `disabled`
+  (below, E8). There is no regular status check at these levels.
 
 Payload: `nonce=<32 hex, new random each time>, time=<unix>, version=<version>, `
 `authmac`: signed with the router key.
@@ -491,17 +554,29 @@ the record to "disabled", and starts a new join request (Rob's step 9).
 
 If the authmac sent by the router is wrong (eg the master key was
 changed on the FAS), the FAS cannot sign a reply the router can check.
-It replies `invalid` (unsigned). The router logs an error each time
-(once per hour after the first) and carries on; see question 7.
+It replies `invalid` (unsigned). The router logs an error (then once
+per hour) and carries on. If its signed requests (status, confirm, or
+level 3/4 polls) have been refused like this for 1 hour without a
+single good answer, it drops its key and sends a new join request by
+itself, then retries with the backoff of section 8 (E7).
 
 At start, the router also compares the gateway hash in the record
 with the current one. If they differ (name or MAC changed), the key is
 for another identity: the router logs it, deletes faskey and sends a
 new join request.
 
-At levels 3 and 4, a FAS should also refuse the normal polls of a
-disabled router (HTTP 403). openNDS logs this as a FAS failure and
-learns the reason at its next `status` check.
+At levels 3 and 4 (E8), the FAS answers a signed `view` poll from a
+disabled router with:
+
+    disabled <sig>
+    sig = HMAC-SHA256(router key, "disabled\n" + gatewayhash), lowercase hex
+
+instead of the client list. The FAS also refuses every other poll
+action from it with the same reply. A router that gets a `disabled`
+reply with a correct sig does one `status` request at once (it has a
+fresh nonce, so an old `disabled` reply cannot be replayed to make the
+router drop its key). If that confirms `disabled`, the router acts as
+above. A `disabled` reply with a wrong sig is logged and ignored.
 
 ## 8. Retries and backoff
 
@@ -551,6 +626,7 @@ One entry per gateway hash.
 |---|---|
 | gatewayhash | unique |
 | state | `approved` (key issued, not yet confirmed), `working`, `disabled` |
+| generation | starts at 1; the FAS adds 1 each time it approves a new request for this gateway hash after the first (E6) |
 | gatewayname, gatewaymac, hostname, model, version | from the last approved request; version also from `status` |
 | approved_at, approved_by, confirmed_at | |
 | last_seen_at, last_seen_ip | any signed request from this router |
@@ -566,10 +642,13 @@ How the FAS uses the state:
   refused (the client gets an error page; polls get HTTP 403).
 - `status` replies: `ok` for `approved` and `working`, `disabled` for
   `disabled`, `unknown` otherwise.
-- Approving a new request for a gateway hash that is `disabled` puts it
-  back to `approved`. (The router gets the same key again, because the
-  key depends only on the master key and the gateway hash; see
-  question 6.)
+- Approving a new request for a gateway hash that is already known
+  (eg `disabled`) adds 1 to its generation and puts it back to
+  `approved`, so the router gets a fresh key (E6). Its old key no
+  longer works.
+- Disabling a router logs its clients out (E5): the FAS stops
+  answering for it at once, and the router logs out its clients when it
+  learns of the disable.
 
 ### 9.3 Limits
 
@@ -600,8 +679,11 @@ Requirements for Webby. HTTPS only.
   session id at login (`session_regenerate_id(true)`), logged out after
   15 minutes without use and after 8 hours in any case. A log out
   button that ends the session on the server.
-- Optional: a second step with a time-based one-time code (TOTP).
-  See question 9.
+- Second step (E9): after the password, the page emails a one-time
+  code (8 digits, valid 10 minutes, one use, at most 5 tries) to the
+  admin user's email address, and the operator types it in. Webby's
+  docs explain setting up SPF, DKIM and DMARC for the FAS's mail so the
+  codes are delivered. An authenticator app (TOTP) is future work.
 
 ### 10.2 Every page
 
@@ -626,8 +708,8 @@ Requirements for Webby. HTTPS only.
   gateway hash; the gateway hash is already `working` (someone may be
   pretending to be a working router); the MAC in the name differs from
   gatewaymac (should not happen, as the script refuses it).
-- **Approve**: the operator types the pairing code they read on the
-  router (from `opennds status` or the log). The page compares it with
+- **Approve**: the operator types the 8-digit pairing code they read on
+  the router (from `opennds status` or the log). The page compares it with
   the stored code and approves only if it matches. A wrong code is
   logged and counted; after 3 wrong codes the request is rejected.
   Approving makes the wrapped reply (section 7.4).
@@ -636,8 +718,10 @@ Requirements for Webby. HTTPS only.
   disable (with a reason), re-enable (only to `approved` from
   `disabled` if no new request has been made; otherwise approve the new
   request), delete (forget a disabled router).
-- **Master key**: the page never shows it. It shows only whether it
-  was loaded and a fingerprint, so the operator can check that two FAS
+- **Master key** (E1): made by the page at the first login (section
+  4.1), with a one-off backup download and the web-reachability
+  self-test. The page never shows it. It shows only whether it was
+  loaded and a fingerprint, so the operator can check that two FAS
   servers use the same key:
 
       fingerprint = first 16 hex characters of SHA-256("opennds/12 master fingerprint\n" + master key)
@@ -676,13 +760,12 @@ Requirements for Webby. HTTPS only.
   stored, and wrapped replies can only be opened with the routers'
   private keys. It does hold router names and addresses.
 - **The master key leaks.** Every router key can be worked out. The
-  operator must make a new master key and re-enrol every router
-  (question 7).
+  operator must make a new master key; every router then re-enrols by
+  itself after 1 hour (E7) and the operator approves each again.
 - **A router is stolen.** Its faskey can be read from it. The operator
   disables it: the FAS then refuses its logins and polls, whatever it
-  does. The key of a disabled router stays valid in the sense that the
-  same key would come back if the same gateway hash is approved again
-  (question 6).
+  does. If the same gateway hash is approved again later, it gets a new
+  key (the generation goes up), so the stolen key stays useless.
 - **A router's clock is wrong.** Nothing depends on the router's time;
   it is only logged.
 - **Someone replays an old reply to a router.** `status` replies include
@@ -696,8 +779,8 @@ Requirements for Webby. HTTPS only.
 - A single router (or a few) can keep a faskey made at first start, or
   one typed in by hand, and the operator puts the same key in the FAS.
 - The PHP examples keep working unchanged.
-- The `gatewayhash` parameter added at levels 2 and 3 (section 5) is
-  only added when `fas_enrol` is on.
+- The `gatewayhash` parameter added to the redirect (section 5) is
+  always there at levels 1 to 4, and the PHP examples ignore it.
 
 ## 13. Work on the router (for later, after Rob's review)
 
@@ -722,42 +805,10 @@ Readable C, no ucode, no new packages:
 
 ## 14. Questions for Rob
 
-1. **Master key file.** Is "a file outside the web root, readable only
-   by the FAS user" enough for v12, or do you want something else (eg
-   an environment variable set by the web server, or typed in once when
-   the FAS starts)? You said we can come back to this.
-2. **Waiting routers.** While a router waits for approval, should new
-   clients get the "being set up, try later" page (proposed), or should
-   it fall back to something else (eg click-to-continue)?
-3. **Enrolment record decides.** With `fas_enrol` on, a key typed in
-   by hand or made at first start is not used; the router always
-   enrols. OK?
-4. **Pairing code length.** Six digits (one in a million per false
-   request, with a duplicate warning on the page), or eight?
-5. **Disabled router and its logged-in clients.** When a router is
-   disabled, clients already logged in stay until their session ends
-   (proposed), or should the router log them all out?
-6. **Same key after re-approval.** Because the key depends only on the
-   master key and the gateway hash, a disabled router that is approved
-   again gets the same key. Fine for v12, or do you want a "key number"
-   per router (stored on the FAS, mixed into the derivation) so a
-   re-approval gives a fresh key?
-7. **Changing the master key.** Every router then has a key the FAS no
-   longer accepts, and the FAS cannot sign a reply they can check. Is
-   "run `opennds enrol request --yes` on each router" acceptable, or
-   should a router that gets `invalid` for, say, a day start a new
-   request by itself?
-8. **Status check interval.** 5 minutes by default: a disabled router
-   stops at the latest 5 minutes later (the FAS refuses its logins at
-   once anyway). OK?
-9. **Second login step.** Should the admin page have a one-time code
-   (TOTP) as well as a password in v12, or later?
-10. **`opennds faskey derive`.** Without faskey_derived it only derives
-    from the router's own faskey, which is not the master key. Remove
-    the command, or keep it for testing?
-11. **The extra `gatewayhash` parameter** at levels 2 and 3 (needed so
-    the FAS knows which key to use). Add it only with enrolment on
-    (proposed), or always in v12?
-12. **Enrolment URL.** At levels 3 and 4 it defaults to the FAS url
-    (one script answers both the polls and the enrolment, told apart by
-    the `enrol` field). Or should it always be a separate setting?
+All twelve were answered on Nov 30 2026; the answers are in section 0
+and the sections above follow them. Still open:
+
+1. The second admin login step needs the FAS to send email. A FAS host
+   without working mail cannot log in at all. Should there be a way to
+   switch the email step off (eg a setting in the FAS config file, with
+   a warning on every page)?

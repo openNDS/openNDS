@@ -819,6 +819,114 @@ These go into the v12 documentation rewrite:
 5. An IPv4 default route on the gateway interface still stops the
    daemon; IPv6 default routes there are ignored.
 
+## Decisions on phases 4 to 9 (Rob, Nov 30 2026)
+
+The questions on phases 4 to 9 below are kept for the record. Rob's
+answers to questions 1 to 25 (phases 4 to 8), then 26 to 32 (the
+firewall, numbered as Rob answered them). Where a phase 4 to 8
+question is not mentioned, the proposal stands.
+
+Logs and storage (phase 4)
+
+- **log_mountpoint on flash.** openNDS checks that log_mountpoint is a
+   mount point of its own: it must not have the same device (st_dev) as
+   / or, where it exists, /overlay. A tmpfs or a USB stick passes. If
+   the check fails, openNDS logs dire warnings (repeated every 3
+   checkintervals) and uses /tmp instead. The sessions file is then
+   never written to flash every checkinterval.
+- **openNDS has its own log file**, as mesh11sd and apmond do:
+   `<log_mountpoint>/opennds/opennds_log.log`. `max_log_entries`
+   (default 500) limits it; the file is trimmed in place. A line is
+   skipped when free space is low. Repeated lines are suppressed. Errors
+   and notices go to syslog and the file; info and debug go to the file
+   only. Commands: `opennds read_log [-f]`, `opennds write_log` and
+   `opennds write_to_syslog`; the custom BinAuth script gets the last
+   two.
+- The other phase 4 proposals stand: a restored client keeps its own
+   custom string, and cid files and ndsinfo use single quotes.
+
+BinAuth (phase 5)
+
+- The custom script keeps write_to_syslog and write_log (the new
+   commands); that is enough.
+- A custom script that runs for more than 60 seconds is stopped, and
+   the client is **refused**.
+- sessiontimeout from the custom script stays in minutes everywhere.
+- Refused logins are not written to authlog.
+- The undocumented binauth_deprecated option is removed.
+
+DNS (phase 6)
+
+- The walled garden and block list sets hold up to 1024 entries each.
+- The dnsmasq-full warning is logged only when walledgarden_fqdn_list
+  or blocklist_fqdn_list is set, and repeated every 3
+  checkintervals.
+- The IPv6 set names walledgarden6 and blocklist6 stay.
+
+Pages (phase 7)
+
+- The forms keep using GET. POST for forms is noted as future work.
+- The welcome page after login comes back.
+- The "advanced" details come back as a short, readable summary on
+  the status page.
+- Placeholder branding options for the built-in pages: a logo, a
+  banner image, a line of text and a link.
+- Remembering the visitor's language across a credential login is
+  nice to have.
+- The "email" field name stays.
+- The old click-to-continue and email-login themespec scripts move
+  to community.
+- The two new translated strings wait for a native speaker's check.
+
+FAS (phase 8)
+
+- faskey_derived is removed altogether (see the enrolment decisions,
+  E10).
+- Level 3 keeps POST and level 4 keeps GET. All-POST is future work.
+- If libuclient can send a Content-Length instead of chunks, it
+  should.
+- The %2B %2F %3D encoding in the redirect stays.
+- wget_request is dropped.
+- download_resources.sh is ported to C (fetch.c). send_to_fas_custom
+  returning "Queued for the FAS." stays. fast_client_scan is removed.
+
+Firewall (phase 9)
+
+26. "from port" matching the destination port is accepted: the v11
+    source port match was a bug.
+27. "allow tcp" with no port allows only tcp.
+28. openNDS adds the users_to_router rule for a local FAS (on the
+    router, on another port) by itself.
+29. The firewall check thread stays at 5 seconds, separate from
+    checkinterval (one small nft call each time). Rob asked whether the
+    check is done every checkinterval; it is not, and keeping 5 seconds
+    is recommended, so it stays one constant that is easy to change
+    until Rob gives his final word.
+30. Preauthenticated rules after the trusted and authenticated checks:
+    OK.
+31. nftables is added to DEPENDS. The docs warn that adding iptables
+    rules alongside breaks things quickly.
+32. Full IPv4/IPv6 operation now: the portal web server also listens on
+    IPv6, IPv6 clients are redirected to the portal, and the router's
+    IPv6 address on the gateway interface is used in the portal address
+    for them. If a part of this turns out to be very hard, stop and
+    report first.
+
+## Decisions on FAS enrolment (Rob, Nov 30 2026)
+
+E1 to E12, recorded in full in notes/v12-fas-enrolment-design.md
+(section 0): the FAS makes the master key itself; the waiting page says
+"Portal configuration pending. If this persists, please inform a
+responsible person."; a hand-set faskey is ignored with fas_enrol on;
+8-digit pairing code; disabling logs the router's clients out;
+re-approval gives a fresh key (a generation counter on the FAS); a
+refused router re-requests by itself after 1 hour; the disable notice
+rides on the level 3/4 polls, with a light check every 15 minutes at
+levels 1 and 2; emailed one-time code for the admin login;
+`opennds faskey derive` and faskey_derived are removed; the gateway
+hash is always added in clear to the redirect; the enrolment url
+defaults to the FAS url.
+
 ## Questions on phase 4 (for Rob)
 
 1. A restored client now gets back its own custom string. v11 gave it

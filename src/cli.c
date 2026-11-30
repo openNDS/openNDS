@@ -129,6 +129,12 @@ void cli_usage(const char *progname)
 			"  get_list_from_config <list> [newline]\n"
 			"	Print an opennds config list as libopennds.sh does: urlencoded values separated by\n"
 			"	spaces, or with newline the values as they are, one per line\n\n"
+			"  write_log <text> [logname] [date_inhibit]\n"
+			"	Append a line to ndslog.log, or another log in the log directory, as libopennds.sh\n"
+			"	write_log does. Any third argument leaves out the date\n\n"
+			"  check_heartbeat\n"
+			"	Print the time since the last heartbeat of the running daemon. The exit code\n"
+			"	is 0 if it is alive, 1 if not\n\n"
 		);
 	}
 

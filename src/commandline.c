@@ -34,6 +34,7 @@
 #include <errno.h>
 #include <syslog.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include "common.h"
 #include "debug.h"
@@ -47,6 +48,7 @@
 #include "lib/cfg.h"
 #include "lib/clientif.h"
 #include "lib/faskey.h"
+#include "lib/session.h"
 
 static void usage(void);
 
@@ -245,6 +247,102 @@ static int command_syslog(int argc, char **argv)
 	return 0;
 }
 
+/* opennds write_log <text> [logname] [date_inhibit], as libopennds.sh write_log.
+ * Prints "done". A log that cannot be written is reported to the system log.
+ */
+static int command_write_log(int argc, char **argv)
+{
+	struct log_place place;
+	char tmpfs[128];
+	char log_mountpoint[256];
+	char value[32];
+	const char *logname = NULL;
+	const char *problem = NULL;
+	int date_inhibit = 0;
+	int pid;
+	int rc;
+
+	if (argc < 3 || argv[2][0] == '\0') {
+		return 1;
+	}
+
+	if (argc > 3) {
+		logname = argv[3];
+	}
+
+	if (argc > 4 && argv[4][0] != '\0') {
+		date_inhibit = 1;
+	}
+
+	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
+
+	if (cfg_get_option("opennds", "opennds", "log_mountpoint", log_mountpoint, sizeof(log_mountpoint)) != 0) {
+		log_mountpoint[0] = '\0';
+	}
+
+	place.mounts = "/proc/mounts";
+	place.tmpfs = tmpfs;
+	place.log_mountpoint = log_mountpoint;
+	place.max_entries = 100;
+
+	if (cfg_get_option("opennds", "opennds", "max_log_entries", value, sizeof(value)) == 0 && value[0] != '\0') {
+		place.max_entries = atoll(value);
+	}
+
+	rc = log_write(&place, logname, argv[2], date_inhibit, time(NULL));
+
+	if (rc == LOG_WRITE_NOT_MOUNTED) {
+		problem = "Log location is NOT a mountpoint - logs would fill storage space - logging disabled";
+	} else if (rc == LOG_WRITE_TOO_BIG) {
+		problem = "Log file too big, please archive contents and reduce max_log_entries";
+	} else if (rc != LOG_WRITE_DONE) {
+		problem = "Unable to write to the log";
+	}
+
+	if (problem != NULL) {
+		char tag[32];
+
+		pid = log_daemon_pid("/proc");
+
+		if (pid > 0) {
+			snprintf(tag, sizeof(tag), "opennds[%d]", pid);
+		} else {
+			snprintf(tag, sizeof(tag), "opennds[]");
+		}
+
+		openlog(tag, LOG_PERROR, LOG_DAEMON);
+		syslog(LOG_ERR, "%s", problem);
+		closelog();
+	}
+
+	if (rc < 0) {
+		return 1;
+	}
+
+	printf("%s", "done");
+	return 0;
+}
+
+/* opennds check_heartbeat, as libopennds.sh check_heartbeat */
+static int command_check_heartbeat(void)
+{
+	char tmpfs[128];
+	long long age;
+	int rc;
+
+	rc = check_heartbeat();
+	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
+	age = session_heartbeat_age(tmpfs, time(NULL));
+
+	if (age < 0) {
+		printf("No heartbeat found\n");
+	} else {
+		printf("Time since last heartbeat is %lld second(s)\n", age);
+	}
+
+	return rc;
+}
+
 /* Ask before rotating the faskey: --yes, or y on a terminal.
  * Returns 0 to go ahead.
  */
@@ -438,6 +536,14 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "clientif") == 0) {
 		return command_clientif(argc, argv);
+	}
+
+	if (strcmp(argv[1], "write_log") == 0) {
+		return command_write_log(argc, argv);
+	}
+
+	if (strcmp(argv[1], "check_heartbeat") == 0) {
+		return command_check_heartbeat();
 	}
 
 	if (strcmp(argv[1], "get_option_from_config") == 0) {

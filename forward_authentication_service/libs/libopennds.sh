@@ -794,79 +794,9 @@ auth_log () {
 }
 
 write_log () {
-
+	# The log is written by opennds itself, so the daemon and scripts never write it at the same time
 	configure_log_location
-
-	mountcheck=$(df | grep -w  "$log_mountpoint")
-
-	if [ ! -z "$logname" ]; then
-
-		if [ ! -d "$logdir" ]; then
-			mkdir -p "$logdir"
-		fi
-
-
-		logfile="$logdir""$logname"
-
-		awkcmd="awk ""'\$6==""\"$log_mountpoint\"""{print \$4}'"
-
-		if [ -z "$date_inhibit" ];then
-			datetime=$(date)
-			datetime="$datetime, "
-
-			if [ ! -f "$logfile" ]; then
-				echo "$datetime""New log file created" > $logfile
-			fi
-		else
-			touch $logfile
-		fi
-
-		if [ ! -z "$mountcheck" ]; then
-			# Truncate the log file if max_log_entries is set
-			max_log_entries=""
-			option="max_log_entries"
-			get_option_from_config
-
-			if [ -z "$max_log_entries" ]; then
-				max_log_entries=100
-			fi
-
-			if [ "$max_log_entries" -gt 0 ]; then
-				max_log_entries=$((max_log_entries - 1))
-				mv "$logfile" "$logfile.cut"
-				tail -n "$max_log_entries" "$logfile.cut" >> "$logfile"
-				rm "$logfile.cut"
-			fi
-
-			available=$(df | grep -w  "$log_mountpoint" | eval "$awkcmd")
-
-			if [ "$log_mountpoint" = "$mountpoint" ]; then
-				# Check the logfile is not too big
-				min_freespace_to_log_ratio=10
-				filesize=$(ls -s -1 $logfile | awk -F' ' '{print $1}')
-
-				if [ $filesize -eq 0 ]; then
-					filesize=1
-				fi
-				sizeratio=$(($available/$filesize))
-
-				if [ $sizeratio -ge $min_freespace_to_log_ratio ]; then
-					echo "$datetime""$loginfo" >> $logfile
-				else
-					echo "Log file too big, please archive contents and reduce max_log_entries" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-			else
-				if [ "$available" -gt 10 ]; then
-					echo "$datetime""$loginfo" >> $logfile
-				else
-					echo "Log file too big, please archive contents and reduce max_log_entries" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-			fi
-		else
-			echo "Log location is NOT a mountpoint - logs would fill storage space - logging disabled" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-		fi
-	fi
-
+	/usr/bin/opennds write_log "$loginfo" "$logname" "$date_inhibit" > /dev/null
 }
 
 default_header() {
@@ -1920,190 +1850,6 @@ pad_str () {
 	fi
 }
 
-check_heartbeat () {
-	option="checkinterval"
-	get_option_from_config
-
-	if [ -z "$checkinterval" ]; then
-		checkinterval=15
-	fi
-	configure_log_location
-	heartbeatpath="$mountpoint/ndscids/heartbeat"
-
-	if [ -f "$heartbeatpath" ]; then
-
-		local timeout=5
-
-		for tic in $(seq $timeout); do
-			lastbeat=$(cat "$heartbeatpath")
-			timenow=$(date +%s)
-
-			elapsed_time=$(($timenow - $lastbeat))
-
-			if [ $elapsed_time -le $checkinterval ]; then
-				dead=0
-				break
-			else
-				dead=1
-				sleep 1
-			fi
-		done
-
-		exitmessage="Time since last heartbeat is $elapsed_time second(s)"
-	else
-		exitmessage="No heartbeat found"
-		dead=1
-	fi
-}
-
-auth_restore () {
-	configure_log_location
-
-	authlog="$logdir""authlog.log"
-	preemptive_auth="$mountpoint/ndscids/preemptive_auth"
-
-	if [ ! -e "$authlog" ]; then
-		mkdir -p "$logdir"
-		touch "$authlog"
-	fi
-	
-	binauthlog="$logdir""binauthlog.log"
-
-	if [ ! -e "$binauthlog" ]; then
-		mkdir -p "$logdir"
-		touch "$binauthlog"
-	fi
-
-	if [ ! -e "$preemptive_auth" ]; then
-		mkdir -p "$preemptive_auth"
-	fi
-
-	# Get default quotas
-	option="sessiontimeout"
-	get_option_from_config
-
-	if [ -z "$sessiontimeout" ]; then
-		sessiontimeout=1440
-	fi
-
-	option="uploadquota"
-	get_option_from_config
-
-	if [ -z "$uploadquota" ]; then
-		uploadquota=0
-	fi
-
-	option="downloadquota"
-	get_option_from_config
-
-	if [ -z "$downloadquota" ]; then
-		downloadquota=0
-	fi
-
-	option="uploadrate"
-	get_option_from_config
-
-	if [ -z "$uploadrate" ]; then
-		uploadrate=0
-	fi
-
-	option="downloadrate"
-	get_option_from_config
-
-	if [ -z "$downloadrate" ]; then
-		downloadrate=0
-	fi
-
-	# Check if opennds is running
-	local timeout=15
-
-	for tic in $(seq $timeout); do
-		check_heartbeat
-
-		if [ $dead -eq 0 ]; then
-			break
-		fi
-
-		sleep 1
-	done
-
-	if [ $dead -ne 0 ]; then
-		# we should give up
-		echo "opennds failed to become ready - aborting auth_restore"
-		exit 1
-	fi
-
-	# Scan authlog for clients to re-auth:
-	while read -r client; do
-		b64mac="$(echo "$client" | awk -F"=" '{printf("%s", $1)}')""=="
-		client_mac=$(ndsctl b64decode "$b64mac")
-
-		if [ -z "$client_mac" ]; then
-			continue
-		fi
-
-		# Skip client if it is in preemptivemac list
-		list="preemptivemac"
-		get_list_from_config
-
-		status=$(echo "$param" | grep -q "$client_mac"; echo $?)
-
-		if [ "$status" -eq 0 ]; then
-			# skip this client
-			continue
-		fi
-
-		now=$(date +%s)
-		session_end="$(echo "$client" | awk -F"=" '{printf("%s", $2)}')"
-
-		if [ -z "$session_end" ]; then
-			continue
-		fi
-
-		# A session_end of 0 means no time limit (global sessiontimeout of 0), so restore with the global value
-		if [ "$session_end" -eq 0 ]; then
-			sessiontimeout=0
-		else
-			session_left=$(($session_end - $now))
-
-			# Do not restore an expired session or one with less than a minute left.
-			# An empty or zero duration would make ndsctl auth use the global sessiontimeout
-			if [ $session_left -lt 60 ]; then
-				continue
-			fi
-
-			sessiontimeout=$(($session_left / 60))
-		fi
-
-		was_authed=$(grep "$client_mac" "$binauthlog" | tail -1 | awk -F"method=" '{print $2}' | awk -F", " '{print $1}' | grep "deauth")
-
-		reauth=0
-
-		if [ -z "$was_authed" ]; then
-			reauth=1
-		else
-			was_shutdown_deauthed=$(grep "$client_mac" "$binauthlog" | tail -1 | awk -F"method=" '{print $2}' | awk -F", " '{print $1}' | grep "shutdown_deauth")
-
-			if [ ! -z "$was_shutdown_deauthed" ]; then
-				reauth=1
-			fi
-		fi
-
-		if [ $reauth -eq 1 ]; then
-			mac="$client_mac"
-			custom="auth_restore"
-			custom=$(ndsctl b64encode "$custom")
-
-			authstr="$mac,$sessiontimeout,$uploadrate,$downloadrate,$uploadquota,$downloadquota,$custom"
-			macstr=$(echo "$mac" | awk -F":" '{printf "%s%s%s%s%s%s", $1, $2, $3, $4, $5, $6}')
-
-			# Create a file for OpenNDS to use for pre-emptive logins - gets deleted once processed
-			echo -n "$authstr" > "$preemptive_auth/$macstr"
-		fi
-
-	done < $authlog
-}
-
 create_client_ruleset () {
 	status=0
 
@@ -2392,90 +2138,16 @@ send_post_data () {
 }
 
 preemptivemac() {
-	configure_log_location
-	binauthlog="$logdir""binauthlog.log"
-	preemptive_auth="$mountpoint/ndscids/preemptive_auth"
-
-	if [ ! -e "$binauthlog" ]; then
-		mkdir -p "$logdir"
-		touch "$binauthlog"
-	fi
-
-	# Get default quotas
-	option="sessiontimeout"
-	get_option_from_config
-
-	if [ -z "$sessiontimeout" ]; then
-		sessiontimeout=1440
-	fi
-
-	option="uploadquota"
-	get_option_from_config
-
-	if [ -z "$uploadquota" ]; then
-		uploadquota=0
-	fi
-
-	option="downloadquota"
-	get_option_from_config
-
-	if [ -z "$downloadquota" ]; then
-		downloadquota=0
-	fi
-
-	option="uploadrate"
-	get_option_from_config
-
-	if [ -z "$uploadrate" ]; then
-		uploadrate=0
-	fi
-
-	option="downloadrate"
-	get_option_from_config
-
-	if [ -z "$downloadrate" ]; then
-		downloadrate=0
-	fi
-
+	# The daemon reads the preemptivemac list itself every checkinterval.
+	# $1 is an optional client mac to authenticate now, with the global limits.
 	if [ -z "$1" ] || [ "$1" = "quiet" ]; then
 		list="preemptivemac"
 		get_list_from_config
-
-		if [ -z "$param" ]; then
-			return 0
-		fi
-	else
-		param="mac=\"$1\";sessiontimeout=$sessiontimeout;uploadrate=$uploadrate;downloadrate=$downloadrate;uploadquota=$uploadquota;downloadquota=$downloadquota;custom=\"preemptivemac-$1\""
+		return 0
 	fi
 
-	for listblock in $param; do
-		mac=""
-		eval $listblock
-		custom=$(ndsctl b64encode "$custom")
-
-		# skip this client if not in dhcp database
-		iptocheck="$mac"
-		dhcp_check
-
-		if [ -z "$dhcprecord" ]; then
-			continue
-		fi
-
-		# skip this client if already authenticated
-		is_authed=$(grep "$mac" "$binauthlog" | tail -1 | awk -F"method=" '{print $2}' | awk -F", " '{printf "%s", $1}')
-
-		if [ "$is_authed" = "\"ndsctl_auth\"" ] || [ "$is_authed" = "\"preemptive_auth\"" ]; then
-			continue
-		fi
-
-		authstr="$mac,$sessiontimeout,$uploadrate,$downloadrate,$uploadquota,$downloadquota,$custom"
-		macstr=$(echo "$mac" | awk -F":" '{printf "%s%s%s%s%s%s", $1, $2, $3, $4, $5, $6}')
-		echo -n "$authstr" > "$preemptive_auth/$macstr"
-
-		#b64authstr=$(ndsctl b64encode "$authstr")
-
-		#/usr/lib/opennds/libopennds.sh daemon_auth "$b64authstr" "quiet"
-	done
+	custom=$(ndsctl b64encode "preemptivemac-$1")
+	ndsctl auth "$1" 0 0 0 0 0 "$custom" > /dev/null
 }
 
 resolve_fqdn() {
@@ -2546,7 +2218,7 @@ convert_from_la() {
 get_quotas_by_mac() {
 	quotas="0 0 0 0 0"
 	configure_log_location
-	# Cid files are regular files in ndscids. Do not read preemptive_auth: those files are not shell.
+	# Cid files are regular files in ndscids.
 	cidfile=""
 
 	if [ -n "$clientmac" ]; then
@@ -3664,15 +3336,11 @@ elif [ "$1" = "check_heartbeat" ]; then
 	# Check the openNDS heartbeat
 	# Returns the heartbeat status string
 	# and exit code 0 if alive, 1 if dead
-	check_heartbeat
-	echo "$exitmessage"
-	exit $dead
+	/usr/bin/opennds check_heartbeat
+	exit $?
 
 elif [ "$1" = "auth_restore" ]; then
-	# Restore the authentication of clients after a restart
-	# Reads the authenticated client database if created by Binauth
-	auth_restore
-
+	# The daemon restores the sessions it saved when it starts, so there is nothing to do here
 	exit 0
 
 elif [ "$1" = "configure_log_location" ]; then
@@ -3782,18 +3450,7 @@ elif [ "$1" = "get_meshnode_list" ]; then
 	exit 0
 
 elif [ "$1" = "get_next_preemptive_auth" ]; then
-	configure_log_location
-	preemptive_auth="$mountpoint/ndscids/preemptive_auth"
-
-	# One restore file per call. Skip names that are not files. An empty directory leaves the glob literal, so the loop exits 1.
-	for auth_file in "$preemptive_auth"/*; do
-		if [ -f "$auth_file" ]; then
-			cat "$auth_file"
-			rm -f "$auth_file"
-			exit 0
-		fi
-	done
-
+	# The pre-emptive auth queue is kept in the daemon's memory
 	exit 1
 
 elif [ "$1" = "ipv6_routing" ]; then

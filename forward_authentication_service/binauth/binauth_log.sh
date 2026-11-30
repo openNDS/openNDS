@@ -238,7 +238,7 @@ fi
 # advert1_htm
 
 # Parse the database by client mac ($2).
-# Cid files are regular files in ndscids. preemptive_auth is a subdirectory of restore data, not shell.
+# Cid files are regular files in ndscids.
 cidfile=""
 
 if [ -n "$2" ]; then

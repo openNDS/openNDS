@@ -374,8 +374,6 @@ config_init(int argc, char **argv)
 	// The socket name, relative to the tmpfs mountpoint, as ndsctl and the opennds CLI read it
 	config.ndsctl_sock = set_option_str("ndsctlsocket", DEFAULT_NDSCTL_SOCK, debug_level);
 	config.authentication_mark = set_option_str("authentication_mark", DEFAULT_AUTHENTICATION_MARK, debug_level);
-	// Setting binauth in config is deprecated. Use DEFAULT_BINAUTH only.
-	config.binauth = set_option_str("binauth_deprecated", DEFAULT_BINAUTH, "0");
 	config.custombinauth = set_option_str("custombinauth", DEFAULT_CUSTOMBINAUTH, debug_level);
 	config.fas_path = set_option_str("faspath", DEFAULT_FASPATH, debug_level);
 	config.themespec_path = set_option_str("themespec_path", DEFAULT_THEMESPEC_PATH, debug_level);

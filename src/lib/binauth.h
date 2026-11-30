@@ -27,14 +27,14 @@
 /* The longest log line kept */
 #define BINAUTH_INFO_SIZE 8192
 
-/* How long the custom hook may run */
+/* How long the custom hook may run. A hook that runs longer is stopped and the client is refused. */
 #define BINAUTH_HOOK_TIMEOUT_MS 60000
 
 /* What happened to the custom hook */
 #define BINAUTH_HOOK_NOT_RUN 0		/* no hook set, or the client was already refused */
 #define BINAUTH_HOOK_RAN 1
 #define BINAUTH_HOOK_MISSING 2		/* the hook file does not exist */
-#define BINAUTH_HOOK_FAILED 3		/* it could not be run, or ran too long: it is then ignored */
+#define BINAUTH_HOOK_FAILED 3		/* it could not be run (it is then ignored), or ran too long (the client is refused) */
 
 /* What BinAuth needs besides its arguments */
 struct binauth_context {

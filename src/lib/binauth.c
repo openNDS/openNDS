@@ -545,6 +545,10 @@ static void run_hook(const struct binauth_context *ctx, int argc, char *const ar
 			// A sourced hook that ended with "exit 1" refused the client, so it still does
 			result->exitlevel = 1;
 			result->hook = BINAUTH_HOOK_RAN;
+		} else if (rc == SPAWN_ERR_TIMEOUT) {
+			// A hook that does not answer in time refuses the client
+			result->exitlevel = 1;
+			result->hook = BINAUTH_HOOK_FAILED;
 		} else {
 			result->hook = BINAUTH_HOOK_FAILED;
 		}

@@ -8,7 +8,9 @@ Overview
 
 **BinAuth cannot be disabled.**
 
-  BinAuth is built into openNDS. It writes the binauthlog and authlog logs in the log directory, checks reauth_interval, and runs the custom binauth script. The scripts binauth_log.sh and check_reauth_interval.sh are no longer used.
+  BinAuth is built into openNDS. It writes the binauthlog and authlog logs in the log directory, checks reauth_interval, and runs the custom binauth script. The scripts binauth_log.sh and check_reauth_interval.sh are no longer used, and the old option binauth_deprecated, which set another BinAuth program, is ignored.
+
+  Only logins that are allowed are written to authlog. Refused logins are written to binauthlog only.
 
   openNDS itself saves each authenticated client's session in the file "sessions" in the log directory: the time the session ends, the client's own upload and download rates, the upload and download quota it has left, and its custom string.
 
@@ -35,7 +37,7 @@ Custom Binauth Script
    * upload_quota and download_quota: in kB, 0 for the default.
    * loginfo: the line written to binauthlog.
 
-  Anything the script prints is ignored. It may run for up to 60 seconds; after that it is stopped and ignored.
+  Anything the script prints is ignored. It may run for up to 60 seconds. If it has not finished by then, it is stopped and the client is refused (an error goes to the log).
 
   The functions write_to_syslog and write_log can be used in the script.
 

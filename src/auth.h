@@ -49,9 +49,6 @@ void auth_restore_sessions(void);
 
 struct binauth_result;
 
-/** @brief Is BinAuth the built-in one (the default), not a BinAuth program? */
-int auth_binauth_is_builtin(void);
-
 /** @brief Run the built-in BinAuth. argv is the BinAuth arguments, method first.
  *  Returns 0 to allow or 1 to deny. result gets the numbers.
  */

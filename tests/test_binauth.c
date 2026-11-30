@@ -348,7 +348,7 @@ static void test_hook(void)
 
 	write_text(hook, "sleep 3\n");
 	ctx.hook_timeout_ms = 500;
-	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.hook == BINAUTH_HOOK_FAILED && result.exitlevel == 0, "a hook that runs too long is stopped and ignored");
+	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.hook == BINAUTH_HOOK_FAILED && result.hook_status == SPAWN_ERR_TIMEOUT && result.exitlevel == 1, "a hook that runs too long is stopped and refuses the client");
 	ctx.hook_timeout_ms = 5000;
 
 	unlink(hook);

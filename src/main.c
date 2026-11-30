@@ -749,16 +749,8 @@ setup_from_config(void)
 		debug(LOG_NOTICE, "Forwarding Authentication is Enabled.\n");
 	}
 
-	// Report if BinAuth is enabled
-	if (config->binauth) {
-		debug(LOG_NOTICE, "Binauth is Enabled.\n");
-
-		if (auth_binauth_is_builtin()) {
-			debug(LOG_INFO, "Binauth is built in, custom binauth script is %s\n", config->custombinauth);
-		} else {
-			debug(LOG_INFO, "Binauth Script is %s\n", config->binauth);
-		}
-	}
+	// BinAuth is built in and always on
+	debug(LOG_INFO, "The custom binauth script is %s\n", config->custombinauth);
 
 	// Preload remote files defined in themespec
 	if (routercheck > 0) {

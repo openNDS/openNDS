@@ -400,17 +400,6 @@ client_auth(const struct session_auth *entry)
 	debug(LOG_DEBUG, "Exiting client_auth...");
 }
 
-int auth_binauth_is_builtin(void)
-{
-	s_config *config = config_get_config();
-
-	if (config->binauth == NULL) {
-		return 0;
-	}
-
-	return strcmp(config->binauth, DEFAULT_BINAUTH) == 0;
-}
-
 /* A level 3 or 4 FAS is told about each deauth. The FAS thread sends it. */
 static void send_deauth_to_fas(const char *deauth_info)
 {
@@ -468,6 +457,9 @@ int auth_binauth_builtin(int argc, char *argv[], struct binauth_result *result)
 
 	if (result->hook == BINAUTH_HOOK_MISSING) {
 		debug(LOG_ERR, "custom binauth script [ %s ] not found", config->custombinauth);
+	} else if (result->hook == BINAUTH_HOOK_FAILED && result->hook_status == SPAWN_ERR_TIMEOUT) {
+		debug(LOG_ERR, "custom binauth script [ %s ] did not finish within %d seconds, so the client is refused",
+			config->custombinauth, BINAUTH_HOOK_TIMEOUT_MS / 1000);
 	} else if (result->hook == BINAUTH_HOOK_FAILED) {
 		debug(LOG_ERR, "custom binauth script [ %s ] failed: %s", config->custombinauth, spawn_strerror(result->hook_status));
 	}
@@ -492,130 +484,96 @@ static int binauth_action(t_client *client, const char *reason, const char *cust
 	char *client_auth = "client_auth";
 	char *ndsctl_auth = "ndsctl_auth";
 	const char *custom_arg;
-	char *binauth_argv[10];
+	char *custom_copy;
+	char *binauth_argv[9];
 	char incoming[32];
 	char outgoing[32];
 	char session_start_arg[32];
 	char session_end_arg[32];
-	pid_t pid;
-	pid_t waited;
-	int status = 0;
+	struct binauth_result *result;
 	int ret = 1;
 	int rc = 0;
 
-	if (config->binauth) {
-		char *custom_copy;
+	/* Deauth does not pass a new string. Keep the one stored at authentication.
+	   Copy before free: that stored value may be the source. */
+	custom_arg = customdata;
 
-		/* Deauth does not pass a new string. Keep the one stored at authentication.
-		   Copy before free: that stored value may be the source. */
-		custom_arg = customdata;
-
-		if ((!custom_arg || custom_arg[0] == '\0') && client->custom && client->custom[0] != '\0') {
-			custom_arg = client->custom;
-		}
-
-		if (!custom_arg || custom_arg[0] == '\0') {
-			custom_arg = "ZW1wdHk=";
-		}
-
-		custom_copy = safe_strdup(custom_arg);
-		debug(LOG_DEBUG, "customdata=%s", custom_copy);
-		free(client->custom);
-		client->custom = custom_copy;
+	if ((!custom_arg || custom_arg[0] == '\0') && client->custom && client->custom[0] != '\0') {
 		custom_arg = client->custom;
-		debug(LOG_DEBUG, "binauth_action: client->custom [%s]", client->custom);
-
-		// get client's current session start and end
-		sessionstart = client->session_start;
-		sessionend = client->session_end;
-		debug(LOG_DEBUG, "binauth_action client: seconds=%lu, sessionstart=%lu, sessionend=%lu", seconds, sessionstart, sessionend);
-
-		// Check for client_auth reason
-		if (strstr(reason, client_auth) != NULL) {
-			sessionstart = now;
-		}
-
-		// Check for a deauth reason
-		if (strstr(reason, deauth) != NULL) {
-			sessionend = now;
-		}
-
-		// Check for ndsctl_auth reason
-		if (strstr(reason, ndsctl_auth) != NULL) {
-			sessionstart = now;
-		}
-
-		// ndsctl will deadlock if run within the BinAuth script so lock it.
-		// But if a call to ndsctl auth or deauth brought us here then it is locked already.
-		if (strstr(reason, deauth) == NULL && strstr(reason, ndsctl_auth) == NULL) {
-			ret=ndsctl_lock();
-		}
-
-		debug(LOG_DEBUG, "BinAuth %s - client session end time: [ %lu ]", reason, sessionend);
-
-		// The built-in BinAuth, or a BinAuth program run directly. system() would interpret custom data as shell.
-		safe_snprintf(incoming, sizeof(incoming), "%llu", client->counters.incoming);
-		safe_snprintf(outgoing, sizeof(outgoing), "%llu", client->counters.outgoing);
-		safe_snprintf(session_start_arg, sizeof(session_start_arg), "%lu", sessionstart);
-		safe_snprintf(session_end_arg, sizeof(session_end_arg), "%lu", sessionend);
-
-		binauth_argv[0] = config->binauth;
-		binauth_argv[1] = (char *)(reason ? reason : "unknown");
-		binauth_argv[2] = client->mac ? client->mac : (char *)"";
-		binauth_argv[3] = incoming;
-		binauth_argv[4] = outgoing;
-		binauth_argv[5] = session_start_arg;
-		binauth_argv[6] = session_end_arg;
-		binauth_argv[7] = client->token ? client->token : (char *)"";
-		binauth_argv[8] = (char *)custom_arg;
-		binauth_argv[9] = NULL;
-
-		debug(LOG_DEBUG, "BinAuth arguments: [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s]",
-			auth_binauth_is_builtin() ? "built in" : binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
-			binauth_argv[4], binauth_argv[5], binauth_argv[6], binauth_argv[7],
-			binauth_argv[8]);
-
-		if (auth_binauth_is_builtin()) {
-			struct binauth_result *result;
-
-			result = safe_calloc(sizeof(*result));
-			rc = auth_binauth_builtin(8, binauth_argv + 1, result);
-			free(result);
-		} else {
-			rc = posix_spawn(&pid, binauth_argv[0], NULL, NULL, binauth_argv, environ);
-
-			if (rc != 0) {
-				debug(LOG_ERR, "BinAuth posix_spawn failed: %s", strerror(rc));
-				rc = -1;
-			} else {
-				do {
-					waited = waitpid(pid, &status, 0);
-				} while (waited < 0 && errno == EINTR);
-
-				if (waited < 0) {
-					debug(LOG_ERR, "BinAuth waitpid failed: %s", strerror(errno));
-					rc = -1;
-				} else if (WIFEXITED(status)) {
-					rc = WEXITSTATUS(status);
-				} else {
-					rc = status;
-				}
-			}
-		}
-
-		debug(LOG_DEBUG, "binauth return code %d", rc);
-
-		if (strstr(reason, deauth) == NULL && strstr(reason, ndsctl_auth) == NULL) {
-			// unlock ndsctl
-			if (ret == 0) {
-				ndsctl_unlock();
-			}
-		}
-
-		return rc;
 	}
-	// No binauth configured, so good to go
-	return 0;
+
+	if (!custom_arg || custom_arg[0] == '\0') {
+		custom_arg = "ZW1wdHk=";
+	}
+
+	custom_copy = safe_strdup(custom_arg);
+	debug(LOG_DEBUG, "customdata=%s", custom_copy);
+	free(client->custom);
+	client->custom = custom_copy;
+	custom_arg = client->custom;
+	debug(LOG_DEBUG, "binauth_action: client->custom [%s]", client->custom);
+
+	// get client's current session start and end
+	sessionstart = client->session_start;
+	sessionend = client->session_end;
+	debug(LOG_DEBUG, "binauth_action client: seconds=%lu, sessionstart=%lu, sessionend=%lu", seconds, sessionstart, sessionend);
+
+	// Check for client_auth reason
+	if (strstr(reason, client_auth) != NULL) {
+		sessionstart = now;
+	}
+
+	// Check for a deauth reason
+	if (strstr(reason, deauth) != NULL) {
+		sessionend = now;
+	}
+
+	// Check for ndsctl_auth reason
+	if (strstr(reason, ndsctl_auth) != NULL) {
+		sessionstart = now;
+	}
+
+	// ndsctl will deadlock if run within the custom binauth script so lock it.
+	// But if a call to ndsctl auth or deauth brought us here then it is locked already.
+	if (strstr(reason, deauth) == NULL && strstr(reason, ndsctl_auth) == NULL) {
+		ret = ndsctl_lock();
+	}
+
+	debug(LOG_DEBUG, "BinAuth %s - client session end time: [ %lu ]", reason, sessionend);
+
+	safe_snprintf(incoming, sizeof(incoming), "%llu", client->counters.incoming);
+	safe_snprintf(outgoing, sizeof(outgoing), "%llu", client->counters.outgoing);
+	safe_snprintf(session_start_arg, sizeof(session_start_arg), "%lu", sessionstart);
+	safe_snprintf(session_end_arg, sizeof(session_end_arg), "%lu", sessionend);
+
+	binauth_argv[0] = (char *)(reason ? reason : "unknown");
+	binauth_argv[1] = client->mac ? client->mac : (char *)"";
+	binauth_argv[2] = incoming;
+	binauth_argv[3] = outgoing;
+	binauth_argv[4] = session_start_arg;
+	binauth_argv[5] = session_end_arg;
+	binauth_argv[6] = client->token ? client->token : (char *)"";
+	binauth_argv[7] = (char *)custom_arg;
+	binauth_argv[8] = NULL;
+
+	debug(LOG_DEBUG, "BinAuth arguments: [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s]",
+		binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
+		binauth_argv[4], binauth_argv[5], binauth_argv[6], binauth_argv[7]);
+
+	result = safe_calloc(sizeof(*result));
+	rc = auth_binauth_builtin(8, binauth_argv, result);
+	free(result);
+
+	debug(LOG_DEBUG, "binauth return code %d", rc);
+
+	if (strstr(reason, deauth) == NULL && strstr(reason, ndsctl_auth) == NULL) {
+		// unlock ndsctl
+		if (ret == 0) {
+			ndsctl_unlock();
+		}
+	}
+
+	return rc;
 }
 
 static int auth_change_state(t_client *client, const unsigned int new_state, const char *reason, const char *customdata)

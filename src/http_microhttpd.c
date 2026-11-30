@@ -146,7 +146,6 @@ void start_mhd(void)
 
 static int do_binauth(
 	struct MHD_Connection *connection,
-	const char *binauth,
 	t_client *client,
 	int *seconds_ret,
 	unsigned long long int *upload_rate_ret,
@@ -160,16 +159,10 @@ static int do_binauth(
 	char *redirect_url_enc_buf;
 	const char *custom;
 	char *custom_enc;
-	char *msg;
-	char *binauth_argv[9];
-	struct binauth_result *result = NULL;
+	char *binauth_argv[8];
+	struct binauth_result *result;
 	const char *user_agent = NULL;
 	char *enc_user_agent;
-	int seconds;
-	unsigned long long int upload_rate;
-	unsigned long long int download_rate;
-	unsigned long long int upload_quota;
-	unsigned long long int download_quota;
 	int rc = 1;
 
 	// Get the client user agent. The callback stores MHD's header pointer.
@@ -205,31 +198,24 @@ static int do_binauth(
 	debug(LOG_DEBUG, "BinAuth: User Agent is [ %s ]", enc_user_agent);
 
 	// Each value is one argument. Nothing is run through a shell.
-	binauth_argv[0] = (char *)binauth;
-	binauth_argv[1] = "auth_client";
-	binauth_argv[2] = client->mac;
-	binauth_argv[3] = redirect_url_enc_buf;
-	binauth_argv[4] = enc_user_agent;
-	binauth_argv[5] = client->ip;
-	binauth_argv[6] = client->token;
-	binauth_argv[7] = custom_enc;
-	binauth_argv[8] = NULL;
+	binauth_argv[0] = "auth_client";
+	binauth_argv[1] = client->mac;
+	binauth_argv[2] = redirect_url_enc_buf;
+	binauth_argv[3] = enc_user_agent;
+	binauth_argv[4] = client->ip;
+	binauth_argv[5] = client->token;
+	binauth_argv[6] = custom_enc;
+	binauth_argv[7] = NULL;
 
-	debug(LOG_DEBUG, "BinAuth arguments: [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s]",
-		auth_binauth_is_builtin() ? "built in" : binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
-		binauth_argv[4], binauth_argv[5], binauth_argv[6], binauth_argv[7]);
+	debug(LOG_DEBUG, "BinAuth arguments: [%s] [%s] [%s] [%s] [%s] [%s] [%s]",
+		binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
+		binauth_argv[4], binauth_argv[5], binauth_argv[6]);
 
-	// ndsctl will deadlock if run within the BinAuth script or the custom hook so lock it
-	msg = safe_calloc(SMALL_BUF);
+	// ndsctl will deadlock if run within the custom binauth script so lock it
+	result = safe_calloc(sizeof(*result));
 
 	if (ndsctl_lock() == 0) {
-		if (auth_binauth_is_builtin()) {
-			result = safe_calloc(sizeof(*result));
-			rc = auth_binauth_builtin(7, binauth_argv + 1, result);
-		} else {
-			rc = spawn_capture(binauth_argv, msg, SMALL_BUF, NULL, SPAWN_NO_TIMEOUT);
-			debug(LOG_DEBUG, "BinAuth returned arguments: %s", msg);
-		}
+		rc = auth_binauth_builtin(7, binauth_argv, result);
 
 		// unlock ndsctl
 		ndsctl_unlock();
@@ -240,54 +226,26 @@ static int do_binauth(
 	free(enc_user_agent);
 
 	if (rc != 0) {
-		debug(LOG_DEBUG, "BinAuth refused the client or failed to run");
+		debug(LOG_DEBUG, "BinAuth refused the client");
 		free(result);
-		free(msg);
 		return 1;
 	}
 
-	if (result != NULL) {
-		// The built-in BinAuth gives the session length in minutes, as sessiontimeout is
-		if (result->sessiontimeout <= 0) {
-			*seconds_ret = 0;
-		} else if (result->sessiontimeout > INT_MAX / 60) {
-			*seconds_ret = (INT_MAX / 60) * 60;
-		} else {
-			*seconds_ret = (int)result->sessiontimeout * 60;
-		}
-
-		*upload_rate_ret = (unsigned long long)MAX(result->upload_rate, 0);
-		*download_rate_ret = (unsigned long long)MAX(result->download_rate, 0);
-		*upload_quota_ret = (unsigned long long)MAX(result->upload_quota, 0);
-		*download_quota_ret = (unsigned long long)MAX(result->download_quota, 0);
-		debug(LOG_DEBUG, "BinAuth returned session length: %d seconds", *seconds_ret);
-		free(result);
-		free(msg);
-		return 0;
+	// BinAuth gives the session length in minutes, as sessiontimeout is
+	if (result->sessiontimeout <= 0) {
+		*seconds_ret = 0;
+	} else if (result->sessiontimeout > INT_MAX / 60) {
+		*seconds_ret = (INT_MAX / 60) * 60;
+	} else {
+		*seconds_ret = (int)result->sessiontimeout * 60;
 	}
 
-	rc = sscanf(msg, "%d %llu %llu %llu %llu", &seconds, &upload_rate, &download_rate, &upload_quota, &download_quota);
-	debug(LOG_DEBUG, "BinAuth returned session length: %d", seconds);
-	free(msg);
-
-	// store assigned parameters
-	switch (rc) {
-		case 5:
-			*download_quota_ret = MAX(download_quota, 0);
-		case 4:
-			*upload_quota_ret = MAX(upload_quota, 0);
-		case 3:
-			*download_rate_ret = MAX(download_rate, 0);
-		case 2:
-			*upload_rate_ret = MAX(upload_rate, 0);
-		case 1:
-			*seconds_ret = MAX(seconds, 0);
-			break;
-		default:
-			/* No number was read. Refuse, rather than accept with the defaults. */
-			return -1;
-	}
-
+	*upload_rate_ret = (unsigned long long)MAX(result->upload_rate, 0);
+	*download_rate_ret = (unsigned long long)MAX(result->download_rate, 0);
+	*upload_quota_ret = (unsigned long long)MAX(result->upload_quota, 0);
+	*download_quota_ret = (unsigned long long)MAX(result->download_quota, 0);
+	debug(LOG_DEBUG, "BinAuth returned session length: %d seconds", *seconds_ret);
+	free(result);
 	return 0;
 }
 
@@ -691,42 +649,37 @@ static int authenticate_client(struct MHD_Connection *connection,
 		custom="bmE=";
 	}
 
-	if (config->binauth) {
-		rc = do_binauth(
-			connection,
-			config->binauth,
-			client,
-			&seconds,
-			&uploadrate,
-			&downloadrate,
-			&uploadquota,
-			&downloadquota,
-			redirect_url
-		);
+	rc = do_binauth(
+		connection,
+		client,
+		&seconds,
+		&uploadrate,
+		&downloadrate,
+		&uploadquota,
+		&downloadquota,
+		redirect_url
+	);
 
-		if (rc != 0) {
-			/*BinAuth denies access so redirect client back to login/splash page where they can try again.
-				If FAS is enabled, this will cause nesting of the contents of redirect_url,
-				FAS should account for this if used with BinAuth.
-			*/
+	if (rc != 0) {
+		/*BinAuth denies access so redirect client back to login/splash page where they can try again.
+			If FAS is enabled, this will cause nesting of the contents of redirect_url,
+			FAS should account for this if used with BinAuth.
+		*/
 
-			redirect_url_enc = safe_calloc(REDIRECT_URL_ENC_BUF);
-			uh_urlencode(redirect_url_enc, REDIRECT_URL_ENC_BUF, redirect_url, strlen(redirect_url));
+		redirect_url_enc = safe_calloc(REDIRECT_URL_ENC_BUF);
+		uh_urlencode(redirect_url_enc, REDIRECT_URL_ENC_BUF, redirect_url, strlen(redirect_url));
 
-			debug(LOG_DEBUG, "redirect_url after binauth deny: %s", redirect_url);
-			debug(LOG_DEBUG, "redirect_url_enc after binauth deny: %s", redirect_url_enc);
+		debug(LOG_DEBUG, "redirect_url after binauth deny: %s", redirect_url);
+		debug(LOG_DEBUG, "redirect_url_enc after binauth deny: %s", redirect_url_enc);
 
-			querystr = safe_calloc(ENC_QUERYSTR);
-			querystr=construct_querystring(connection, client, redirect_url_enc, querystr);
-			ret = encode_and_redirect_to_splashpage(connection, client, redirect_url_enc, querystr);
-			free(querystr);
-			free(redirect_url_enc);
-			return ret;
-		}
-		rc = auth_client_auth(client->id, "client_auth", custom);
-	} else {
-		rc = auth_client_auth(client->id, NULL, custom);
+		querystr = safe_calloc(ENC_QUERYSTR);
+		querystr=construct_querystring(connection, client, redirect_url_enc, querystr);
+		ret = encode_and_redirect_to_splashpage(connection, client, redirect_url_enc, querystr);
+		free(querystr);
+		free(redirect_url_enc);
+		return ret;
 	}
+	rc = auth_client_auth(client->id, "client_auth", custom);
 
 	// override remaining client values that might have been set by binauth
 

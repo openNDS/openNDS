@@ -10,6 +10,7 @@
 #include <string.h>
 #include <time.h>
 
+#include <libubox/blobmsg.h>
 #include <libubox/uclient.h>
 #include <libubox/uloop.h>
 
@@ -92,9 +93,36 @@ static void data_read_cb(struct uclient *cl)
 	}
 }
 
+/* A reply with neither a length nor chunks ends when the server closes the connection */
+static int reply_ends_at_close(struct uclient *cl)
+{
+	enum {
+		HDR_CONTENT_LENGTH,
+		HDR_TRANSFER_ENCODING,
+		HDR_MAX
+	};
+	static const struct blobmsg_policy policy[HDR_MAX] = {
+		[HDR_CONTENT_LENGTH] = { .name = "content-length", .type = BLOBMSG_TYPE_STRING },
+		[HDR_TRANSFER_ENCODING] = { .name = "transfer-encoding", .type = BLOBMSG_TYPE_STRING },
+	};
+	struct blob_attr *tb[HDR_MAX];
+
+	if (cl->meta == NULL || cl->status_code == 0) {
+		return 0;
+	}
+
+	blobmsg_parse(policy, HDR_MAX, tb, blob_data(cl->meta), blob_len(cl->meta));
+
+	if (tb[HDR_CONTENT_LENGTH] != NULL || tb[HDR_TRANSFER_ENCODING] != NULL) {
+		return 0;
+	}
+
+	return 1;
+}
+
 static void data_eof_cb(struct uclient *cl)
 {
-	if (!cl->data_eof) {
+	if (!cl->data_eof && !reply_ends_at_close(cl)) {
 		finish(cl, "the connection closed early");
 		return;
 	}
@@ -179,7 +207,8 @@ int fetch_init(void)
 	return 0;
 }
 
-int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
+/* One request. body is NULL for a GET. */
+static int fetch_request(const char *url, const char *user_agent, const char *content_type, const char *body,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
 {
 	struct fetch_state st;
@@ -232,11 +261,19 @@ int fetch_post(const char *url, const char *user_agent, const char *content_type
 		return -1;
 	}
 
-	uclient_http_set_request_type(cl, "POST");
+	if (body != NULL) {
+		uclient_http_set_request_type(cl, "POST");
+	} else {
+		uclient_http_set_request_type(cl, "GET");
+	}
+
 	uclient_http_reset_headers(cl);
 	uclient_http_set_header(cl, "User-Agent", user_agent);
-	uclient_http_set_header(cl, "Content-Type", content_type);
-	uclient_write(cl, body, (int)strlen(body));
+
+	if (body != NULL) {
+		uclient_http_set_header(cl, "Content-Type", content_type);
+		uclient_write(cl, body, (int)strlen(body));
+	}
 
 	if (uclient_request(cl) != 0) {
 		uclient_free(cl);
@@ -271,4 +308,16 @@ int fetch_post(const char *url, const char *user_agent, const char *content_type
 	}
 
 	return 0;
+}
+
+int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
+{
+	return fetch_request(url, user_agent, content_type, body, reply, reply_size, timeout_ms, err, err_size);
+}
+
+int fetch_get(const char *url, const char *user_agent,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
+{
+	return fetch_request(url, user_agent, NULL, NULL, reply, reply_size, timeout_ms, err, err_size);
 }

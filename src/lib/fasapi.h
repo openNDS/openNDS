@@ -53,6 +53,8 @@ int fasapi_encrypt_query(const char *faskey, const char *query, const char *iv, 
  * auth_get=<action>&gatewayhash=<gatewayhash>&payload=<base64 payload>&authmac=<hmac>,
  * form encoded. The payload is base64 encoded here. authmac is
  * HMAC-SHA256(faskey, action "\n" gatewayhash "\n" base64 payload) in hex.
+ * Level 4 sends the same string as the query of a GET, as v11 wget_request
+ * did: base64 needs only + / = encoded, and both encode them the same way.
  * Returns 0 or -1.
  */
 int fasapi_request_body(const char *faskey, const char *action, const char *gatewayhash, const char *payload,

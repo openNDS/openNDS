@@ -43,4 +43,11 @@ int fetch_init(void);
 int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size);
 
+/** @brief GET a URL and read the reply
+ *
+ * The same as fetch_post(), with no body.
+ */
+int fetch_get(const char *url, const char *user_agent,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size);
+
 #endif /* _NDS_FETCH_H_ */

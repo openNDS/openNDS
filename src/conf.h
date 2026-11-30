@@ -31,7 +31,7 @@
 #ifndef _CONF_H_
 #define _CONF_H_
 
-#define VERSION "11.2.0"
+#define VERSION "12.0.0beta"
 
 /*
  * Defines how many times should we try detecting the interface with the default route (in seconds).

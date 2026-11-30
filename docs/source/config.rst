@@ -69,16 +69,12 @@ debuglevel 2 + LOG_DEBUG
 
 .. _firewall-restart-hook:
 
-fwhook_enabled - Firewall Restart hook
-**************************************
+fwhook_enabled - Firewall Restart hook (removed)
+************************************************
 
-Specific to OpenWrt only, Firewall 4 (FW4) informs openNDS when it is restarting.
-
-If enabled (Set to 1), openNDS reinserts any nftables it may need in the FW4 ruleset.
-
-Default: 1
-
-``option fwhook_enabled '1'``
+This option has gone. openNDS no longer needs to be told when the system
+firewall restarts: it checks its own rules every few seconds and puts back
+anything that has gone. See :doc:`debug`.
 
 .. _ndsctl-socket-access:
 

@@ -201,6 +201,8 @@ Access is automatically granted to resources required for normal operation of th
 
 By default the user to router access rules are **not** passed through to the system firewall for additional processing.
 
+On OpenWrt, the system firewall (fw4) blocks most traffic from a guest network to the router itself, and that would block the portal too. So openNDS puts one rule of its own, marked "!opennds: users_to_router", at the top of the fw4 input chain for the openNDS interface. It lets that traffic on to the openNDS rules described here. If fw4 is reloaded and the rule goes, openNDS puts it back within a few seconds.
+
 .. _users-to-router-passthrough:
 
 users_to_router_passthrough - Users to Router Passthrough
@@ -319,7 +321,7 @@ In addition you can limit access to the Walled Garden to a list of IP ports:
 
 Restart openNDS to activate the Walled Garden.
 
-openNDS makes two sets in the nds_filter table, walledgarden for IPv4 addresses and walledgarden6 for IPv6 addresses. dnsmasq adds the addresses it looks up for the listed sites to them (the block list uses blocklist and blocklist6 in the same way). You can see them with ``nft list set inet nds_filter walledgarden`` and ``nft list set inet nds_filter walledgarden6``.
+openNDS makes two sets in its own table, inet opennds,, walledgarden for IPv4 addresses and walledgarden6 for IPv6 addresses. dnsmasq adds the addresses it looks up for the listed sites to them (the block list uses blocklist and blocklist6 in the same way). You can see them with ``nft list set inet opennds walledgarden`` and ``nft list set inet opennds walledgarden6``.
 
 To make these changes permanent (eg survive a reboot), run the command:
 

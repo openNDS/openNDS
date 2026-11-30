@@ -128,7 +128,7 @@ The OpenWrt system firewall (fw4) has its own flow offloading, set by the ``flow
 
 fw4 flow offloading bypasses openNDS client accounting, rate limits and quotas for all clients, so it is a security risk on a captive portal.
 
-If either option is set to 1 when openNDS starts, openNDS sets it to 0 in ``/etc/config/firewall``, reloads the firewall and logs a warning. Firewall changes staged by other packages are not committed. If an uncommitted firewall change enables fw4 flow offloading, openNDS cannot disable it and logs a warning instead.
+If either option is set to 1 when openNDS starts, openNDS sets it to 0 in ``/etc/config/firewall`` and logs a warning. If fw4 is running, it is reloaded so the change takes effect. Only these two options are written: other firewall changes that have not been committed stay as they are, except an uncommitted change to these two options, which is dropped.
 
 IPv6
 ****

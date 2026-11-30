@@ -305,61 +305,11 @@ send_to_fas_custom:
 
 Returns exit code 0 if handed to openNDS, 1 if not
 
-users_to_router:
-----------------
-
-    arg1: users_to_router, sets allow or passthrough mode for users_to_router rules.
-
-        arg2: the mode to set (ie allow, passthrough or cleanup)
-
-
-    Passthrough facilitates chaining to lower priority nftables tables/chains (eg FW4 in OpenWrt)
-
-Returns exit code 0 if set, 1 if failed
-
-pre_setup:
-----------
-
-    arg1: pre_setup, creates/configures openNDS nftables base chains
-
-Returns exit code 0 if successful, 1 if failed
-
-delete_chains:
---------------
-
-    arg1: delete_chains, deletes the openNDS nftables base chains
-
-Returns exit code 0 always
-
-delete_client_rule:
--------------------
-
-    arg1: delete_client_rule, deletes a client rule
-
-        arg2: is the table
-
-        arg3: is the chain
-
-        arg4: is the verdict - accept, drop, queue, continue, return, jump, goto or all
-
-        arg5: is the client ip address
-
-Returns exit code 0 if successful
-
-replace_client_rule
--------------------
-
-    arg1: replace_client_rule, deletes a client rule
-
-        arg2: is the table
-
-        arg3: is the chain
-
-        arg4: is the verdict - accept, drop, queue, continue, return, jump, goto or all
-
-        arg5: is the client ip address
-
-Returns exit code 0 if successful
+The firewall subcommands users_to_router, pre_setup, delete_chains,
+delete_client_rule, replace_client_rule, create_client_ruleset and
+gatewayroute_flowtables have been removed. openNDS sets up and looks after
+its own firewall rules (see :doc:`debug`). To remove them after openNDS has
+stopped, use ``opennds fw_cleanup``.
 
 pad_string
 ----------

@@ -29,12 +29,18 @@ openNDS supports four levels of debugging to syslog.
 
  Logging level can also be set using ndsctl.
 
-Firewall Cleanup
-****************
+The openNDS Firewall Rules
+**************************
 
- When stopped, openNDS deletes its nftables rules (in the tables inet nds_filter, inet nds_mangle and inet nds_nat), attempting to leave the router's firewall in its original state. If not (for example, if openNDS crashes instead of exiting cleanly) subsequently starting and stopping openNDS should remove its rules.
+ openNDS keeps all its firewall rules in one nftables table of its own, ``inet opennds``. It does not change the system firewall's own tables, apart from one rule on OpenWrt: the users_to_router rule in the fw4 input chain of the openNDS interface (see :doc:`config_access`).
 
- On OpenWrt with Firewall 4 (FW4), when the firewall restarts, the firewall restart hook (``option fwhook_enabled``, default 1) notifies openNDS so that it can reinsert the rules it needs. See :doc:`config`.
+ Every 5 seconds openNDS checks that its table is still there, and that the users_to_router rule is still in fw4. If another program has deleted the table, or emptied the whole firewall (as a fw4 restart can do), openNDS builds the table again, then puts back the rules of every client that is logged in, with the data they have used so far and their rate limits. If only the users_to_router rule has gone (a fw4 reload), it puts that back. openNDS never stops, restarts or empties the system firewall itself.
+
+ When stopped, openNDS deletes its table and the users_to_router rule, leaving the firewall as it was. If openNDS crashes instead of stopping cleanly, the init script removes them, and so does removing the package. They can also be removed by hand, once openNDS has stopped, with:
+
+    ``opennds fw_cleanup``
+
+ When it starts, openNDS also removes anything left by openNDS v11: the tables inet nds_filter, inet nds_mangle and inet nds_nat, and the old firewall include that ran restart.sh.
 
 Packet Marking
 **************
@@ -52,7 +58,7 @@ Firewall (nftables) Conflicts
 
  The openNDS tables can be listed individually, for example:
 
-    ``nft list table inet nds_filter``
+    ``nft list table inet opennds``
 
 .. note::
  The following tutorial covers the older iptables firewall. openNDS now uses nftables, but the general concepts may still be useful:

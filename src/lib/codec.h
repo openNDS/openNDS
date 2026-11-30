@@ -53,4 +53,12 @@ int codec_b64decode(const char *src, unsigned char *out, size_t out_size, size_t
  */
 int codec_pad_string(const char *hand, const char *pad, const char *str, char *out, size_t out_size);
 
+/** @brief Is str a custom name/value pair: a name, sep, and a value, both not empty?
+ *
+ * As the v11 awk check (awk -F sep 'NF>1 && $1!="" && $2!=""'): the text
+ * before the first sep and the text between it and the next sep (or the
+ * end) must not be empty. Returns 1 if so, 0 if not.
+ */
+int codec_pair_ok(const char *str, const char *sep);
+
 #endif /* _NDS_CODEC_H_ */

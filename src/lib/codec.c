@@ -492,3 +492,38 @@ int codec_pad_string(const char *hand, const char *pad, const char *str, char *o
 
 	return 0;
 }
+
+int codec_pair_ok(const char *str, const char *sep)
+{
+	const char *at;
+	const char *value;
+	size_t sep_len;
+
+	if (str == NULL || sep == NULL) {
+		return 0;
+	}
+
+	sep_len = strlen(sep);
+
+	if (sep_len == 0) {
+		return 0;
+	}
+
+	at = strstr(str, sep);
+
+	if (at == NULL || at == str) {
+		return 0;
+	}
+
+	value = at + sep_len;
+
+	if (*value == '\0') {
+		return 0;
+	}
+
+	if (strncmp(value, sep, sep_len) == 0) {
+		return 0;
+	}
+
+	return 1;
+}

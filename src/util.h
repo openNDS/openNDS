@@ -88,14 +88,10 @@ int ndsctl_lock();
 // @brief unlocks ndsctl
 void ndsctl_unlock();
 
-// @brief startdaemon
-int startdaemon(char *cmd, int daemonpid);
 
 // @brief count substrings
 int count_substrings(char* string, char* substring);
 
-// @brief stopdaemon
-int stopdaemon(int daemonpid);
 
 // @brief Write the ndsinfo file for themespecs and scripts. Exits if it cannot.
 void write_ndsinfo(void);

@@ -89,12 +89,24 @@ static void test_pad(void)
 	check(codec_pad_string("middle", "00", "1", out, sizeof(out)) == -1, "pad_string rejects an unknown hand");
 }
 
+static void test_pair(void)
+{
+	check(codec_pair_ok("name%3dvalue", "%3d") == 1, "pair: name=value is a pair");
+	check(codec_pair_ok("name%3dvalue%3dmore", "%3d") == 1, "pair: a second separator after a value is accepted");
+	check(codec_pair_ok("%3dvalue", "%3d") == 0, "pair: an empty name is not a pair");
+	check(codec_pair_ok("name%3d", "%3d") == 0, "pair: an empty value is not a pair");
+	check(codec_pair_ok("name%3d%3dvalue", "%3d") == 0, "pair: an empty value before a second separator is not a pair");
+	check(codec_pair_ok("name", "%3d") == 0, "pair: no separator is not a pair");
+	check(codec_pair_ok("a%22%3b%20reboot%3dx", "%3d") == 1, "pair: shell characters are just text");
+}
+
 int main(void)
 {
 	test_legacy();
 	test_rfc3986();
 	test_b64();
 	test_pad();
+	test_pair();
 
 	return finish("codec");
 }

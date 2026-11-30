@@ -421,12 +421,6 @@ setup_from_config(void)
 	// Drop pending dhcp changes left by an earlier run
 	revert_dhcp_changes();
 
-	if (!((stat(libscript, &sb) == 0) && S_ISREG(sb.st_mode) && (sb.st_mode & S_IXUSR))) {
-		debug(LOG_ERR, "Library libopennds does not exist or is not executable");
-		debug(LOG_ERR, "Exiting...");
-		exit(1);
-	}
-
 	debug(LOG_INFO, "tmpfs mountpoint is [%s]", config->tmpfsmountpoint);
 
 	// Check for libmicrohttp version at runtime, ie actual installed version
@@ -609,6 +603,16 @@ setup_from_config(void)
 	} else if (config->login_option_enabled == 0 && config->fas_port >= 1 ) {
 		debug(LOG_NOTICE, "FAS Enabled.\n");
 		config->preauth = NULL;
+	}
+
+	// Only a themespec (mode 3) still runs the legacy helper
+	if (config->preauth != NULL && config->builtin_login == 0) {
+
+		if (!((stat(config->preauth, &sb) == 0) && S_ISREG(sb.st_mode) && (sb.st_mode & S_IXUSR))) {
+			debug(LOG_ERR, "The legacy themespec helper %s does not exist or is not executable", config->preauth);
+			debug(LOG_ERR, "Exiting...");
+			exit(1);
+		}
 	}
 
 	// The built-in pages need no themespec, so nothing is downloaded for one

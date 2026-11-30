@@ -59,6 +59,7 @@
 #include "lib/cfg.h"
 #include "lib/dns.h"
 #include "lib/pages.h"
+#include "lib/codec.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -384,15 +385,35 @@ static void wait_while_dormant(void)
 	}
 }
 
+/* Is nodogsplash installed? (v11 asked libopennds.sh is_nodog, which ran "type nodogsplash") */
+static int nodogsplash_installed(void)
+{
+	static const char *const paths[] = {
+		"/usr/bin/nodogsplash",
+		"/usr/sbin/nodogsplash",
+		"/bin/nodogsplash",
+		"/sbin/nodogsplash",
+		NULL
+	};
+	int i;
+
+	for (i = 0; paths[i] != NULL; i++) {
+
+		if (access(paths[i], X_OK) == 0) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
 // Sets the default config parameters and initialises the configuration system
 void
 config_init(int argc, char **argv)
 {
 	const char *gatewayname;
 	char *gatewayname_raw;
-	char *libcmd;
 	char debug_level[STATUS_BUF];
-	char *msg;
 	FILE *fd;
 	char *lockfile;
 	char tmpfs[128];
@@ -400,18 +421,10 @@ config_init(int argc, char **argv)
 	int setlevel;
 
 	// Check if nodogsplash is installed. If it is, issue a warning and exit
-	libcmd = safe_calloc(STATUS_BUF);
-	msg = safe_calloc(STATUS_BUF);
-
-	safe_snprintf(libcmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh \"is_nodog\"");
-
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, libcmd) == 0) {
-		debug(LOG_DEBUG, "NoDogSplash is installed, to continue please uninstall it and restart openNDS, exiting.....");
+	if (nodogsplash_installed()) {
+		debug(LOG_ERR, "NoDogSplash is installed, to continue please uninstall it and restart openNDS, exiting.....");
 		exit (1);
 	}
-
-	free(libcmd);
-	free(msg);
 
 	// get configured debuglevel
 	memset(debug_level, 0, STATUS_BUF);
@@ -1025,8 +1038,6 @@ void parse_fas_custom_parameters_list(const char ptr[])
 	char *ptrcopy = NULL;
 	char *ptrcopyptr;
 	char *possibleparam = NULL;
-	char msg[512] = {0};
-	char *cmd = NULL;
 	char possibleparam_urlencoded[512] = {0};
 
 	// strsep modifies original, so let's make a copy
@@ -1040,21 +1051,12 @@ void parse_fas_custom_parameters_list(const char ptr[])
 			uh_urlencode(possibleparam_urlencoded, sizeof(possibleparam_urlencoded), possibleparam, strlen(possibleparam));
 			debug(LOG_DEBUG, "[%s] is the urlencoded Custom FAS Parameter", possibleparam_urlencoded);
 
-			safe_asprintf(&cmd,
-				"echo \"%s\" | awk -F'%s' 'NF>1 && $1!=\"\" && $2!=\"\" {printf \"%s\",$0}'",
-				possibleparam_urlencoded,
-				CUSTOM_SEPARATOR,
-				FORMAT_SPECIFIER
-			);
-			debug(LOG_DEBUG, "Parse command [%s]", cmd);
-			memset(msg, 0, sizeof(msg));
-			execute_ret_url_encoded(msg, sizeof(msg) - 1, cmd);
-			free(cmd);
-			if (strcmp(msg, possibleparam_urlencoded) == 0) {
-				debug(LOG_INFO, "Adding parameter [%s] [%s]", possibleparam, msg);
+			// name=value, both not empty, as the v11 awk check
+			if (codec_pair_ok(possibleparam_urlencoded, CUSTOM_SEPARATOR)) {
+				debug(LOG_INFO, "Adding parameter [%s]", possibleparam);
 				add_to_fas_custom_parameters_list(possibleparam);
 			} else {
-				debug(LOG_WARNING, "Invalid Custom Parameter [%s] [%s] - skipping", possibleparam, msg);
+				debug(LOG_WARNING, "Invalid Custom Parameter [%s] - skipping", possibleparam);
 			}
 		}
 	}
@@ -1071,8 +1073,6 @@ void parse_fas_custom_variables_list(const char ptr[])
 	char *ptrcopy = NULL;
 	char *ptrcopyptr;
 	char *possiblevar = NULL;
-	char msg[512] = {0};
-	char *cmd = NULL;
 	char possiblevar_urlencoded[512] = {0};
 
 	debug(LOG_INFO, "Parsing list [%s] for Custom FAS Variables", ptr);
@@ -1088,21 +1088,12 @@ void parse_fas_custom_variables_list(const char ptr[])
 			uh_urlencode(possiblevar_urlencoded, sizeof(possiblevar_urlencoded), possiblevar, strlen(possiblevar));
 			debug(LOG_DEBUG, "[%s] is the urlencoded Custom FAS Variable", possiblevar_urlencoded);
 
-			safe_asprintf(&cmd,
-				"echo \"%s\" | awk -F'%s' 'NF>1 && $1!=\"\" && $2!=\"\" {printf \"%s\",$0}'",
-				possiblevar_urlencoded,
-				CUSTOM_SEPARATOR,
-				FORMAT_SPECIFIER
-			);
-			debug(LOG_DEBUG, "Parse command [%s]", cmd);
-			memset(msg, 0, sizeof(msg));
-			execute_ret_url_encoded(msg, sizeof(msg) - 1, cmd);
-			free(cmd);
-			if (strcmp(msg, possiblevar_urlencoded) == 0) {
-				debug(LOG_INFO, "Adding variable [%s] [%s]", possiblevar, msg);
+			// name=value, both not empty, as the v11 awk check
+			if (codec_pair_ok(possiblevar_urlencoded, CUSTOM_SEPARATOR)) {
+				debug(LOG_INFO, "Adding variable [%s]", possiblevar);
 				add_to_fas_custom_variables_list(possiblevar);
 			} else {
-				debug(LOG_WARNING, "Invalid Custom Variable [%s] [%s] - skipping", possiblevar, msg);
+				debug(LOG_WARNING, "Invalid Custom Variable [%s] - skipping", possiblevar);
 			}
 		}
 	}
@@ -1119,8 +1110,6 @@ void parse_fas_custom_images_list(const char ptr[])
 	char *ptrcopy = NULL;
 	char *ptrcopyptr;
 	char *possibleimage = NULL;
-	char msg[512] = {0};
-	char *cmd = NULL;
 	char possibleimage_urlencoded[512] = {0};
 
 	debug(LOG_INFO, "Parsing list [%s] for Custom FAS Images", ptr);
@@ -1136,21 +1125,12 @@ void parse_fas_custom_images_list(const char ptr[])
 			uh_urlencode(possibleimage_urlencoded, sizeof(possibleimage_urlencoded), possibleimage, strlen(possibleimage));
 			debug(LOG_DEBUG, "[%s] is the urlencoded Custom FAS Image", possibleimage_urlencoded);
 
-			safe_asprintf(&cmd,
-				"echo \"%s\" | awk -F'%s' 'NF>1 && $1!=\"\" && $2!=\"\" {printf \"%s\",$0}'",
-				possibleimage_urlencoded,
-				CUSTOM_SEPARATOR,
-				FORMAT_SPECIFIER
-			);
-			debug(LOG_DEBUG, "Parse command [%s]", cmd);
-			memset(msg, 0, sizeof(msg));
-			execute_ret_url_encoded(msg, sizeof(msg) - 1, cmd);
-			free(cmd);
-			if (strcmp(msg, possibleimage_urlencoded) == 0) {
-				debug(LOG_INFO, "Adding image [%s] [%s]", possibleimage, msg);
+			// name=value, both not empty, as the v11 awk check
+			if (codec_pair_ok(possibleimage_urlencoded, CUSTOM_SEPARATOR)) {
+				debug(LOG_INFO, "Adding image [%s]", possibleimage);
 				add_to_fas_custom_images_list(possibleimage);
 			} else {
-				debug(LOG_WARNING, "Invalid Custom Image [%s] [%s] - skipping", possibleimage, msg);
+				debug(LOG_WARNING, "Invalid Custom Image [%s] - skipping", possibleimage);
 			}
 		}
 	}
@@ -1167,8 +1147,6 @@ void parse_fas_custom_files_list(const char ptr[])
 	char *ptrcopy = NULL;
 	char *ptrcopyptr;
 	char *possiblefile = NULL;
-	char msg[512] = {0};
-	char *cmd = NULL;
 	char possiblefile_urlencoded[512] = {0};
 
 	debug(LOG_INFO, "Parsing list [%s] for Custom FAS Files", ptr);
@@ -1184,21 +1162,12 @@ void parse_fas_custom_files_list(const char ptr[])
 			uh_urlencode(possiblefile_urlencoded, sizeof(possiblefile_urlencoded), possiblefile, strlen(possiblefile));
 			debug(LOG_DEBUG, "[%s] is the urlencoded Custom FAS Image", possiblefile_urlencoded);
 
-			safe_asprintf(&cmd,
-				"echo \"%s\" | awk -F'%s' 'NF>1 && $1!=\"\" && $2!=\"\" {printf \"%s\",$0}'",
-				possiblefile_urlencoded,
-				CUSTOM_SEPARATOR,
-				FORMAT_SPECIFIER
-			);
-			debug(LOG_DEBUG, "Parse command [%s]", cmd);
-			memset(msg, 0, sizeof(msg));
-			execute_ret_url_encoded(msg, sizeof(msg) - 1, cmd);
-			free(cmd);
-			if (strcmp(msg, possiblefile_urlencoded) == 0) {
-				debug(LOG_INFO, "Adding file [%s] [%s]", possiblefile, msg);
+			// name=value, both not empty, as the v11 awk check
+			if (codec_pair_ok(possiblefile_urlencoded, CUSTOM_SEPARATOR)) {
+				debug(LOG_INFO, "Adding file [%s]", possiblefile);
 				add_to_fas_custom_files_list(possiblefile);
 			} else {
-				debug(LOG_WARNING, "Invalid Custom File [%s] [%s] - skipping", possiblefile, msg);
+				debug(LOG_WARNING, "Invalid Custom File [%s] - skipping", possiblefile);
 			}
 		}
 	}

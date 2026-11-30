@@ -128,6 +128,97 @@ static void test_aes(void)
 	check(crypto_aes256_cbc_encrypt((const unsigned char *)faskey, iv, "0123456789abcdef", 16, enc, 31, &enc_len) != 0, "aes refuses a short output buffer");
 }
 
+static void test_x25519(void)
+{
+	unsigned char k[32];
+	unsigned char u[32];
+	unsigned char out[32];
+	unsigned char alice_sk[32];
+	unsigned char alice_pk[32];
+	unsigned char bob_sk[32];
+	unsigned char bob_pk[32];
+	unsigned char shared_a[32];
+	unsigned char shared_b[32];
+	unsigned char zero[32];
+	char hex[65];
+
+	/* RFC 7748 section 5.2, first test vector */
+	unhex("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4", k, sizeof(k));
+	unhex("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c", u, sizeof(u));
+	check(crypto_x25519(k, u, out) == 0, "x25519 runs");
+	crypto_hex(out, sizeof(out), hex);
+	check(strcmp(hex, "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552") == 0, "x25519 matches RFC 7748 5.2");
+
+	/* RFC 7748 section 6.1: both public keys and the shared secret */
+	unhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a", alice_sk, sizeof(alice_sk));
+	unhex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb", bob_sk, sizeof(bob_sk));
+	memset(u, 0, sizeof(u));
+	u[0] = 9;
+	check(crypto_x25519(alice_sk, u, alice_pk) == 0, "x25519 public key runs");
+	crypto_hex(alice_pk, sizeof(alice_pk), hex);
+	check(strcmp(hex, "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a") == 0, "x25519 public key matches RFC 7748 6.1");
+	check(crypto_x25519(bob_sk, u, bob_pk) == 0, "x25519 second public key runs");
+	crypto_hex(bob_pk, sizeof(bob_pk), hex);
+	check(strcmp(hex, "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f") == 0, "x25519 second public key matches RFC 7748 6.1");
+	check(crypto_x25519_shared(alice_sk, bob_pk, shared_a) == 0, "x25519 shared runs");
+	check(crypto_x25519_shared(bob_sk, alice_pk, shared_b) == 0, "x25519 shared runs the other way");
+	crypto_hex(shared_a, sizeof(shared_a), hex);
+	check(strcmp(hex, "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742") == 0, "x25519 shared matches RFC 7748 6.1");
+	check(memcmp(shared_a, shared_b, sizeof(shared_a)) == 0, "both sides get the same shared secret");
+
+	/* A peer key of zero gives an all-zero secret, which is refused */
+	memset(zero, 0, sizeof(zero));
+	check(crypto_x25519_shared(alice_sk, zero, shared_a) != 0, "x25519 shared refuses an all-zero result");
+
+	/* A new key pair works with the other side */
+	check(crypto_x25519_keypair(alice_sk, alice_pk) == 0, "x25519 key pair runs");
+	check(crypto_x25519_shared(alice_sk, bob_pk, shared_a) == 0, "new key pair: shared runs");
+	check(crypto_x25519_shared(bob_sk, alice_pk, shared_b) == 0, "new key pair: shared runs the other way");
+	check(memcmp(shared_a, shared_b, sizeof(shared_a)) == 0, "new key pair: same shared secret");
+	crypto_wipe(alice_sk, sizeof(alice_sk));
+}
+
+static void test_gcm(void)
+{
+	unsigned char key[32];
+	unsigned char iv[12];
+	unsigned char ct[64];
+	unsigned char tag[16];
+	unsigned char out[64];
+	unsigned char zero[64];
+	const char *aad = "opennds/12 enrol\n"
+		"5af5f12dc371bda3caf08a19b6356e97d6d3eca36a074bb36bab1a86d16d8490\n"
+		"0123456789abcdef0123456789abcdef";
+
+	/* Made with PHP openssl_encrypt(..., "aes-256-gcm", ...) as in design note 7.4 */
+	check(crypto_unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", key, sizeof(key)) == 0, "gcm key hex");
+	check(crypto_unhex("a0a1a2a3a4a5a6a7a8a9aaab", iv, sizeof(iv)) == 0, "gcm iv hex");
+	check(crypto_unhex("847d1f4b70f835de5350e2b0331ef7b844946872ab8f7b5bac3f43e44f9d4067"
+		"eb4f23cb961b35053cf860ab3f49b09f747d202906e22a1c27383238c114b785", ct, sizeof(ct)) == 0, "gcm ciphertext hex");
+	check(crypto_unhex("9ff571743c82f0092a080760e1983557", tag, sizeof(tag)) == 0, "gcm tag hex");
+	check(crypto_aes256_gcm_decrypt(key, iv, sizeof(iv), aad, strlen(aad), ct, sizeof(ct), tag, out) == 0, "gcm decrypt runs");
+	check(memcmp(out, "becf537a15ec4d7f481b989701eb065f99d499f8cddc633f3ffad20bff9fed25", 64) == 0, "gcm decrypt matches PHP");
+
+	memset(zero, 0, sizeof(zero));
+	tag[15] ^= 1;
+	check(crypto_aes256_gcm_decrypt(key, iv, sizeof(iv), aad, strlen(aad), ct, sizeof(ct), tag, out) != 0, "gcm refuses a changed tag");
+	check(memcmp(out, zero, sizeof(out)) == 0, "gcm wipes the output on a bad tag");
+	tag[15] ^= 1;
+	ct[0] ^= 1;
+	check(crypto_aes256_gcm_decrypt(key, iv, sizeof(iv), aad, strlen(aad), ct, sizeof(ct), tag, out) != 0, "gcm refuses a changed ciphertext");
+	ct[0] ^= 1;
+	check(crypto_aes256_gcm_decrypt(key, iv, sizeof(iv), aad, strlen(aad) - 1, ct, sizeof(ct), tag, out) != 0, "gcm refuses changed extra data");
+}
+
+static void test_unhex(void)
+{
+	unsigned char b[2];
+
+	check(crypto_unhex("0aFf", b, 2) == 0 && b[0] == 0x0a && b[1] == 0xff, "unhex reads both cases");
+	check(crypto_unhex("0a", b, 2) != 0, "unhex refuses a short string");
+	check(crypto_unhex("0g00", b, 2) != 0, "unhex refuses a non-hex character");
+}
+
 static void test_random(void)
 {
 	unsigned char a[32];
@@ -154,6 +245,9 @@ int main(void)
 	test_pbkdf2();
 	test_hkdf();
 	test_aes();
+	test_x25519();
+	test_gcm();
+	test_unhex();
 	test_random();
 
 	return finish("crypto");

@@ -9,10 +9,10 @@
     opennds-openssl package). Only the backend files include mbedtls or
     OpenSSL headers, so the rest of openNDS is the same for both.
 
-    The backend provides SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 and
-    AES-256-CBC on whole blocks. crypto.c builds the rest on those: random
-    bytes (getrandom), HKDF (RFC 5869), AES-256-CBC with PKCS#7 padding and
-    hex output. Both backends are checked against the same
+    The backend provides SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256,
+    AES-256-CBC on whole blocks, X25519 and AES-256-GCM decryption. crypto.c
+    builds the rest on those: random bytes (getrandom), HKDF (RFC 5869),
+    AES-256-CBC with PKCS#7 padding, X25519 key pairs and hex output. Both backends are checked against the same
     test vectors (make test).
 */
 
@@ -60,7 +60,52 @@ int crypto_pbkdf2_sha256(const void *password, size_t password_len, const void *
 int crypto_aes256_cbc_blocks(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char iv[CRYPTO_AES_BLOCK_LEN],
 	const unsigned char *in, size_t len, unsigned char *out);
 
+/** @brief Length of an X25519 secret key, public key or shared secret in bytes */
+#define CRYPTO_X25519_LEN 32
+
+/** @brief Length of an AES-GCM tag in bytes (the full tag is always used) */
+#define CRYPTO_GCM_TAG_LEN 16
+
+/** @brief X25519 (RFC 7748): multiply the point u by the scalar k.
+ *
+ * All values are raw bytes in the RFC 7748 byte order (little endian).
+ * The scalar is clamped as RFC 7748 says. With u = 9 (the base point) the
+ * result is the public key for the secret key k.
+ * Returns 0 or -1.
+ */
+int crypto_x25519(const unsigned char k[CRYPTO_X25519_LEN], const unsigned char u[CRYPTO_X25519_LEN],
+	unsigned char out[CRYPTO_X25519_LEN]);
+
+/** @brief AES-256-GCM decryption, checking the 16-byte tag.
+ *
+ * out holds len bytes. Returns 0 only when the tag is right; otherwise -1
+ * and out is wiped.
+ */
+int crypto_aes256_gcm_decrypt(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char *iv, size_t iv_len,
+	const void *aad, size_t aad_len, const unsigned char *in, size_t len,
+	const unsigned char tag[CRYPTO_GCM_TAG_LEN], unsigned char *out);
+
 /* ---- crypto.c, the same for both backends ---- */
+
+/** @brief Make an X25519 key pair: a random secret key and its public key.
+ *
+ * Returns 0 or -1.
+ */
+int crypto_x25519_keypair(unsigned char secret[CRYPTO_X25519_LEN], unsigned char pub[CRYPTO_X25519_LEN]);
+
+/** @brief X25519 shared secret of our secret key and the peer's public key.
+ *
+ * Fails (-1) when the result is all zeros, which a bad peer key gives
+ * (RFC 7748 section 6.1).
+ */
+int crypto_x25519_shared(const unsigned char secret[CRYPTO_X25519_LEN], const unsigned char peer[CRYPTO_X25519_LEN],
+	unsigned char shared[CRYPTO_X25519_LEN]);
+
+/** @brief Read hex (either case) into bytes.
+ *
+ * hex must be exactly 2 * len characters. Returns 0 or -1.
+ */
+int crypto_unhex(const char *hex, unsigned char *out, size_t len);
 
 /** @brief AES-256-CBC encryption with PKCS#7 padding, as PHP openssl_encrypt() does.
  *

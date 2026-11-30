@@ -146,6 +146,88 @@ int crypto_aes256_cbc_encrypt(const unsigned char key[CRYPTO_AES256_KEY_LEN], co
 	return 0;
 }
 
+int crypto_x25519_keypair(unsigned char secret[CRYPTO_X25519_LEN], unsigned char pub[CRYPTO_X25519_LEN])
+{
+	unsigned char base[CRYPTO_X25519_LEN];
+
+	memset(base, 0, sizeof(base));
+	base[0] = 9;
+
+	if (crypto_random(secret, CRYPTO_X25519_LEN) != 0) {
+		return -1;
+	}
+
+	if (crypto_x25519(secret, base, pub) != 0) {
+		crypto_wipe(secret, CRYPTO_X25519_LEN);
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_x25519_shared(const unsigned char secret[CRYPTO_X25519_LEN], const unsigned char peer[CRYPTO_X25519_LEN],
+	unsigned char shared[CRYPTO_X25519_LEN])
+{
+	unsigned char any = 0;
+	size_t i;
+
+	if (crypto_x25519(secret, peer, shared) != 0) {
+		crypto_wipe(shared, CRYPTO_X25519_LEN);
+		return -1;
+	}
+
+	for (i = 0; i < CRYPTO_X25519_LEN; i++) {
+		any |= shared[i];
+	}
+
+	if (any == 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+static int hex_digit(char c)
+{
+	if (c >= '0' && c <= '9') {
+		return c - '0';
+	}
+
+	if (c >= 'a' && c <= 'f') {
+		return c - 'a' + 10;
+	}
+
+	if (c >= 'A' && c <= 'F') {
+		return c - 'A' + 10;
+	}
+
+	return -1;
+}
+
+int crypto_unhex(const char *hex, unsigned char *out, size_t len)
+{
+	size_t i;
+	int high;
+	int low;
+
+	if (hex == NULL || strlen(hex) != 2 * len) {
+		return -1;
+	}
+
+	for (i = 0; i < len; i++) {
+		high = hex_digit(hex[2 * i]);
+		low = hex_digit(hex[2 * i + 1]);
+
+		if (high < 0 || low < 0) {
+			return -1;
+		}
+
+		out[i] = (unsigned char)(high * 16 + low);
+	}
+
+	return 0;
+}
+
 void crypto_hex(const unsigned char *in, size_t len, char *out)
 {
 	const char digits[] = "0123456789abcdef";

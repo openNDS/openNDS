@@ -7,6 +7,7 @@
 
 #include <limits.h>
 #include <stdio.h>
+#include <string.h>
 
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
@@ -124,6 +125,107 @@ int crypto_aes256_cbc_blocks(const unsigned char key[CRYPTO_AES256_KEY_LEN], con
 	EVP_CIPHER_CTX_free(ctx);
 
 	if (ok != 1 || (size_t)(written + last) != len) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_x25519(const unsigned char k[CRYPTO_X25519_LEN], const unsigned char u[CRYPTO_X25519_LEN],
+	unsigned char out[CRYPTO_X25519_LEN])
+{
+	EVP_PKEY *own;
+	EVP_PKEY *peer;
+	EVP_PKEY_CTX *ctx = NULL;
+	size_t out_len = CRYPTO_X25519_LEN;
+	int ok = 0;
+
+	/* OpenSSL clamps the scalar and masks the top bit of u itself */
+	own = EVP_PKEY_new_raw_private_key(EVP_PKEY_X25519, NULL, k, CRYPTO_X25519_LEN);
+	peer = EVP_PKEY_new_raw_public_key(EVP_PKEY_X25519, NULL, u, CRYPTO_X25519_LEN);
+
+	if (own != NULL && peer != NULL) {
+		ctx = EVP_PKEY_CTX_new(own, NULL);
+	}
+
+	if (ctx != NULL) {
+		ok = EVP_PKEY_derive_init(ctx);
+	}
+
+	if (ok == 1) {
+		ok = EVP_PKEY_derive_set_peer(ctx, peer);
+	}
+
+	if (ok == 1) {
+		ok = EVP_PKEY_derive(ctx, out, &out_len);
+	}
+
+	EVP_PKEY_CTX_free(ctx);
+	EVP_PKEY_free(peer);
+	EVP_PKEY_free(own);
+
+	if (ok != 1 || out_len != CRYPTO_X25519_LEN) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_aes256_gcm_decrypt(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char *iv, size_t iv_len,
+	const void *aad, size_t aad_len, const unsigned char *in, size_t len,
+	const unsigned char tag[CRYPTO_GCM_TAG_LEN], unsigned char *out)
+{
+	EVP_CIPHER_CTX *ctx;
+	unsigned char tag_copy[CRYPTO_GCM_TAG_LEN];
+	int written = 0;
+	int last = 0;
+	int ok;
+
+	if (len > INT_MAX || aad_len > INT_MAX || iv_len > INT_MAX) {
+		return -1;
+	}
+
+	ctx = EVP_CIPHER_CTX_new();
+
+	if (ctx == NULL) {
+		return -1;
+	}
+
+	/* EVP_CTRL_GCM_SET_TAG takes a non-const pointer */
+	memcpy(tag_copy, tag, sizeof(tag_copy));
+
+	ok = EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, NULL, NULL);
+
+	if (ok == 1) {
+		ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, (int)iv_len, NULL);
+	}
+
+	if (ok == 1) {
+		ok = EVP_DecryptInit_ex(ctx, NULL, NULL, key, iv);
+	}
+
+	if (ok == 1 && aad_len > 0) {
+		ok = EVP_DecryptUpdate(ctx, NULL, &written, aad, (int)aad_len);
+	}
+
+	if (ok == 1) {
+		written = 0;
+		ok = EVP_DecryptUpdate(ctx, out, &written, in, (int)len);
+	}
+
+	if (ok == 1) {
+		ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, CRYPTO_GCM_TAG_LEN, tag_copy);
+	}
+
+	if (ok == 1) {
+		/* This is where a wrong tag is found */
+		ok = EVP_DecryptFinal_ex(ctx, out + written, &last);
+	}
+
+	EVP_CIPHER_CTX_free(ctx);
+
+	if (ok != 1 || (size_t)(written + last) != len) {
+		crypto_wipe(out, len);
 		return -1;
 	}
 

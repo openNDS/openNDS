@@ -80,6 +80,8 @@
 #include "lib/net.h"
 #include "lib/clientif.h"
 #include "lib/spawn.h"
+#include "lib/log.h"
+#include "lib/session.h"
 
 /* wait_for_interface: 30 tries, 2 seconds apart */
 #define IFACE_WAIT_TRIES 30
@@ -212,91 +214,101 @@ int stopdaemon(int daemonpid)
 
 void write_ndsinfo(void)
 {
-	char *cmd;
-	char *msg;
-	char write_yes[] = "done";
+	s_config *config = config_get_config();
+	int rc = 0;
 
+	if (session_cid_remove(config->tmpfsmountpoint, SESSION_NDSINFO) != 0) {
+		rc = -1;
+	}
+
+	if (rc == 0) {
+		rc = session_cid_set(config->tmpfsmountpoint, SESSION_NDSINFO, "tmpfsmountpoint", config->tmpfsmountpoint);
+	}
+
+	if (rc == 0) {
+		rc = session_cid_set(config->tmpfsmountpoint, SESSION_NDSINFO, "gatewaynamehtml", config->http_encoded_gw_name);
+	}
+
+	if (rc == 0) {
+		rc = session_cid_set(config->tmpfsmountpoint, SESSION_NDSINFO, "gatewayaddress", config->gw_ip);
+	}
+
+	if (rc == 0) {
+		rc = session_cid_set(config->tmpfsmountpoint, SESSION_NDSINFO, "gatewayfqdn", config->gw_fqdn);
+	}
+
+	if (rc == 0) {
+		rc = session_cid_set(config->tmpfsmountpoint, SESSION_NDSINFO, "version", VERSION);
+	}
+
+	if (rc != 0) {
+		debug(LOG_ERR, "Unable to write ndsinfo, exiting ...");
+		exit(1);
+	}
+}
+
+int cid_remove(const char *cid)
+{
 	s_config *config = config_get_config();
 
-	msg = safe_calloc(SMALL_BUF);
-	safe_asprintf(&cmd,
-		"/usr/lib/opennds/libopennds.sh write ndsinfo '%s' 'tmpfsmountpoint=\"%s\"'",
-		config->tmpfsmountpoint,
-		config->tmpfsmountpoint
-	);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, cmd);
-
-	if (strcmp(msg, write_yes) != 0) {
-		debug(LOG_ERR, "Unable to write ndsinfo, exiting ...");
-		exit(1);
+	if (session_cid_remove(config->tmpfsmountpoint, cid) != 0) {
+		debug(LOG_INFO, "Failed to remove client info [%s]", cid);
+		return -1;
 	}
 
-	free(msg);
-	free(cmd);
+	return 0;
+}
 
-	msg = safe_calloc(SMALL_BUF);
-	safe_asprintf(&cmd,
-		"/usr/lib/opennds/libopennds.sh write ndsinfo '%s' 'gatewaynamehtml=\"%s\"'",
-		config->tmpfsmountpoint,
-		config->http_encoded_gw_name
-	);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, cmd);
+int cid_set(const char *cid, const char *name, const char *value)
+{
+	s_config *config = config_get_config();
 
-	if (strcmp(msg, write_yes) != 0) {
-		debug(LOG_ERR, "Unable to write ndsinfo, exiting ...");
-		exit(1);
+	if (value == NULL) {
+		value = "";
 	}
 
-	free(msg);
-	free(cmd);
-
-	msg = safe_calloc(SMALL_BUF);
-	safe_asprintf(&cmd,
-		"/usr/lib/opennds/libopennds.sh write ndsinfo '%s' 'gatewayaddress=\"%s\"'",
-		config->tmpfsmountpoint,
-		config->gw_ip
-	);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, cmd);
-
-	if (strcmp(msg, write_yes) != 0) {
-		debug(LOG_ERR, "Unable to write ndsinfo, exiting ...");
-		exit(1);
+	if (session_cid_set(config->tmpfsmountpoint, cid, name, value) != 0) {
+		debug(LOG_INFO, "Failed to write client info [%s] to [%s]", name, cid);
+		return -1;
 	}
 
-	free(msg);
-	free(cmd);
+	return 0;
+}
 
-	msg = safe_calloc(SMALL_BUF);
-	safe_asprintf(&cmd,
-		"/usr/lib/opennds/libopennds.sh write ndsinfo '%s' 'gatewayfqdn=\"%s\"'",
-		config->tmpfsmountpoint,
-		config->gw_fqdn
-	);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, cmd);
+int cid_parse(const char *cid, const char *list)
+{
+	s_config *config = config_get_config();
 
-	if (strcmp(msg, write_yes) != 0) {
-		debug(LOG_ERR, "Unable to write ndsinfo, exiting ...");
-		exit(1);
+	if (session_cid_parse(config->tmpfsmountpoint, cid, list) != 0) {
+		debug(LOG_INFO, "Failed to write client info list to [%s]", cid);
+		return -1;
 	}
 
-	free(msg);
-	free(cmd);
+	return 0;
+}
 
-	msg = safe_calloc(SMALL_BUF);
-	safe_asprintf(&cmd,
-		"/usr/lib/opennds/libopennds.sh write ndsinfo '%s' 'version=%s'",
-		config->tmpfsmountpoint,
-		VERSION
-	);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, cmd);
+int write_ndslog(const char *logname, const char *text, int date_inhibit)
+{
+	s_config *config = config_get_config();
+	struct log_place place;
+	int rc;
 
-	if (strcmp(msg, write_yes) != 0) {
-		debug(LOG_ERR, "Unable to write ndsinfo, exiting ...");
-		exit(1);
+	place.mounts = "/proc/mounts";
+	place.tmpfs = config->tmpfsmountpoint;
+	place.log_mountpoint = config->log_mountpoint;
+	place.max_entries = (long long)config->max_log_entries;
+
+	rc = log_write(&place, logname, text, date_inhibit, time(NULL));
+
+	if (rc == LOG_WRITE_NOT_MOUNTED) {
+		debug(LOG_ERR, "Log location is NOT a mountpoint - logs would fill storage space - logging disabled");
+	} else if (rc == LOG_WRITE_TOO_BIG) {
+		debug(LOG_ERR, "Log file too big, please archive contents and reduce max_log_entries");
+	} else if (rc != LOG_WRITE_DONE) {
+		debug(LOG_ERR, "Unable to write to the log");
 	}
 
-	free(msg);
-	free(cmd);
+	return rc;
 }
 
 /* The name gatewayroute pinged as a last resort: fasremotefqdn if set, otherwise one.one.one.one */
@@ -511,6 +523,67 @@ static int reap_register(pid_t pid)
 	return -1;
 }
 
+int spawn_background(char *const argv[])
+{
+	pid_t pid;
+	posix_spawn_file_actions_t actions;
+	sigset_t block_chld;
+	sigset_t oldset;
+	int blocked = 0;
+	int rc;
+
+	rc = posix_spawn_file_actions_init(&actions);
+
+	if (rc != 0) {
+		return -1;
+	}
+
+	// The child must be registered before the SIGCHLD handler can see it exit
+	sigemptyset(&block_chld);
+	sigaddset(&block_chld, SIGCHLD);
+
+	if (pthread_sigmask(SIG_BLOCK, &block_chld, &oldset) == 0) {
+		blocked = 1;
+	}
+
+	if (posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0) != 0) {
+		rc = -1;
+	}
+
+	if (rc == 0 && posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0) != 0) {
+		rc = -1;
+	}
+
+	if (rc == 0 && posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0) != 0) {
+		rc = -1;
+	}
+
+	if (rc == 0 && posix_spawnp(&pid, argv[0], &actions, NULL, argv, environ) != 0) {
+		rc = -1;
+	}
+
+	posix_spawn_file_actions_destroy(&actions);
+
+	if (rc == 0) {
+		if (reap_register(pid) != 0) {
+			pid_t waited;
+
+			do {
+				waited = waitpid(pid, NULL, 0);
+			} while (waited < 0 && errno == EINTR);
+		} else {
+			// The child may already have exited before its pid was recorded
+			reap_registered_children();
+		}
+	}
+
+	if (blocked) {
+		pthread_sigmask(SIG_SETMASK, &oldset, NULL);
+	}
+
+	return rc;
+}
+
 int download_remotes(int refresh)
 {
 	s_config *config = config_get_config();
@@ -519,12 +592,6 @@ int download_remotes(int refresh)
 	const char *webroot;
 	char refresh_arg[16];
 	char *argv[8];
-	pid_t pid;
-	posix_spawn_file_actions_t actions;
-	sigset_t block_chld;
-	sigset_t oldset;
-	int blocked = 0;
-	int rc;
 
 	// If themespec is not set then we do not need to download remotes
 	// client_params.sh does its own downloads for the 511 status pages
@@ -545,7 +612,7 @@ int download_remotes(int refresh)
 
 	if (config->online_status > 0) {
 		snprintf(refresh_arg, sizeof(refresh_arg), "%d", refresh);
-		argv[0] = "libopennds.sh";
+		argv[0] = "/usr/lib/opennds/libopennds.sh";
 		argv[1] = "download";
 		argv[2] = config->themespec_path;
 		argv[3] = (char *)images;
@@ -555,42 +622,8 @@ int download_remotes(int refresh)
 		argv[7] = NULL;
 
 		/* Arguments stay out of the shell, so quotes and $() in the lists are data. */
-		rc = posix_spawn_file_actions_init(&actions);
-		sigemptyset(&block_chld);
-		sigaddset(&block_chld, SIGCHLD);
-
-		if (pthread_sigmask(SIG_BLOCK, &block_chld, &oldset) == 0) {
-			blocked = 1;
-		}
-
-		if (rc == 0) {
-			if (posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0) != 0
-					|| posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0) != 0
-					|| posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0) != 0
-					|| posix_spawn(&pid, "/usr/lib/opennds/libopennds.sh", &actions, NULL, argv, environ) != 0) {
-				rc = -1;
-			}
-
-			posix_spawn_file_actions_destroy(&actions);
-		}
-
-		if (rc == 0) {
-			if (reap_register(pid) != 0) {
-				pid_t waited;
-
-				do {
-					waited = waitpid(pid, NULL, 0);
-				} while (waited < 0 && errno == EINTR);
-			} else {
-				/* The child may already have exited before its pid was recorded. */
-				reap_registered_children();
-			}
-		} else {
+		if (spawn_background(argv) != 0) {
 			debug(LOG_DEBUG, "Cannot download remotes - failed to start");
-		}
-
-		if (blocked) {
-			pthread_sigmask(SIG_SETMASK, &oldset, NULL);
 		}
 	} else {
 		debug(LOG_DEBUG, "Cannot download remotes - upstream gateway(s) are offline");
@@ -599,47 +632,41 @@ int download_remotes(int refresh)
 	return 0;
 }
 
-int write_client_info(char* msg, int msg_len, const char *mode, const char *cid, const char *info)
-{
-	char *cmd = NULL;
-	s_config *config = config_get_config();
-	cmd = safe_calloc(MID_BUF);
-	debug(LOG_DEBUG, "Client Info: %s", info);
-	safe_snprintf(cmd, MID_BUF, "/usr/lib/opennds/libopennds.sh '%s' '%s' '%s' '%s'", mode, cid, config->tmpfsmountpoint, info);
-	debug(LOG_DEBUG, "WriteClientInfo command: %s", cmd);
-
-	if (execute_ret_url_encoded(msg, msg_len - 1, cmd) == 0) {
-		debug(LOG_DEBUG, "Client Info updated: %s", info);
-	} else {
-		debug(LOG_INFO, "Failed to write client info [%s] - retrying", info);
-		sleep(1);
-
-		if (execute_ret_url_encoded(msg, msg_len - 1, cmd) == 0) {
-			debug(LOG_DEBUG, "Client Info updated: %s", info);
-		} else {
-			debug(LOG_INFO, "Failed to write client info [%s] - giving up", info);
-		}
-	}
-	free (cmd);
-	return 0;
-}
-
+/* Is another openNDS running? Its heartbeat is newer than checkinterval.
+ * A heartbeat that is too old gets five more seconds, as the watchdog may
+ * be busy. Returns 0 if it is alive, 1 if not.
+ */
 int check_heartbeat()
 {
-	char *cmd;
-	char *msg;
-	int ret;
+	char tmpfs[64];
+	char value[16];
+	long long checkinterval = 15;
+	long long age;
+	int tic;
 
-	cmd = safe_calloc(SMALL_BUF);
-	msg = safe_calloc(STATUS_BUF);
+	if (log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs)) != 0) {
+		return 1;
+	}
 
-	safe_snprintf(cmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh check_heartbeat");
+	if (cfg_get_option("opennds", "opennds", "checkinterval", value, sizeof(value)) == 0 && atoll(value) > 0) {
+		checkinterval = atoll(value);
+	}
 
-	ret = execute_ret_url_encoded(msg, STATUS_BUF - 1, cmd);
+	for (tic = 0; tic < 5; tic++) {
+		age = session_heartbeat_age(tmpfs, time(NULL));
 
-	free (cmd);
-	free (msg);
-	return ret;
+		if (age < 0) {
+			return 1;
+		}
+
+		if (age <= checkinterval) {
+			return 0;
+		}
+
+		sleep(1);
+	}
+
+	return 1;
 }
 
 /* Read an option of the opennds config through libuci (cfg_legacy_option),

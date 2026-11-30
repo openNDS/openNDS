@@ -446,7 +446,7 @@ ndsctl_auth(FILE *fp, char *arg)
 	int downloadrate = config->download_rate;
 	unsigned long long int uploadquota = config->upload_quota;
 	unsigned long long int downloadquota = config->download_quota;
-	char *libcmd;
+	char loginfo[256];
 	char *msg;
 	char *msg2;
 	char *customdata;
@@ -577,17 +577,8 @@ ndsctl_auth(FILE *fp, char *arg)
 							client->client_type = safe_strdup("preemptive");
 
 							// log the preemptive authentication
-							safe_asprintf(&libcmd,
-								"/usr/lib/opennds/libopennds.sh write_log \"mac=%s, ip=%s, client_type=%s\"",
-								macclient,
-								ipclient,
-								client->client_type
-							);
-
-							free(msg2);
-							msg2 = safe_calloc(64);
-							rc = execute_ret_url_encoded(msg2, 64 - 1, libcmd);
-							free(libcmd);
+							snprintf(loginfo, sizeof(loginfo), "mac=%s, ip=%s, client_type=%s", macclient, ipclient, client->client_type);
+							write_ndslog(NULL, loginfo, 0);
 						}
 
 					} else {

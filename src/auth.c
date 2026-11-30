@@ -41,6 +41,8 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <spawn.h>
+#include <net/if.h>
+#include <sys/stat.h>
 
 #include "safe.h"
 #include "conf.h"
@@ -52,6 +54,10 @@
 #include "util.h"
 #include "http_microhttpd_utils.h"
 #include "http_microhttpd.h"
+#include "lib/log.h"
+#include "lib/session.h"
+#include "lib/net.h"
+#include "lib/cfg.h"
 
 #define ENABLE 1
 #define DISABLE 0
@@ -62,217 +68,324 @@ extern pthread_mutex_t config_mutex;
 // Count number of authentications
 unsigned int authenticated_since_start = 0;
 
+/* Saved sessions are not written until the sessions saved by the last run
+ * have been queued and tried, so a quick restart does not lose them. They
+ * are not written again once the clients are logged out for a shutdown.
+ */
+static int sessions_ready = 0;
+static int sessions_frozen = 0;
+
+/* A file in the log directory */
+static const char *log_path(const char *name, char *out, size_t out_size)
+{
+	s_config *config = config_get_config();
+	char logdir[512];
+
+	if (log_logdir(config->tmpfsmountpoint, config->log_mountpoint, logdir, sizeof(logdir)) != 0) {
+		logdir[0] = '\0';
+	}
+
+	snprintf(out, out_size, "%s%s", logdir, name);
+	return out;
+}
+
+static const char *binauthlog_path(char *out, size_t out_size)
+{
+	return log_path("binauthlog.log", out, out_size);
+}
+
+/* Save what each authenticated client has left, so a restart can restore it.
+ * The caller holds the client list lock.
+ */
+static void save_sessions(void)
+{
+	s_config *config = config_get_config();
+	struct session_record *records;
+	struct session_record *record;
+	t_client *client;
+	char path[600];
+	char logdir[512];
+	int count = 0;
+	int size = 0;
+
+	if (sessions_ready == 0 || sessions_frozen == 1) {
+		return;
+	}
+
+	for (client = client_get_first_client(); client != NULL; client = client->next) {
+		size++;
+	}
+
+	records = calloc((size_t)size + 1, sizeof(*records));
+
+	if (records == NULL) {
+		debug(LOG_ERR, "Out of memory saving sessions");
+		return;
+	}
+
+	for (client = client_get_first_client(); client != NULL; client = client->next) {
+		if (client->fw_connection_state != FW_MARK_AUTHENTICATED && client->fw_connection_state != FW_MARK_AUTH_BLOCKED) {
+			continue;
+		}
+
+		record = &records[count];
+
+		// A used up quota is not saved: the client is about to be logged out
+		if (session_quota_left(client->upload_quota, client->counters.outgoing, &record->upload_quota) != 0) {
+			continue;
+		}
+
+		if (session_quota_left(client->download_quota, client->counters.incoming, &record->download_quota) != 0) {
+			continue;
+		}
+
+		snprintf(record->mac, sizeof(record->mac), "%s", client->mac);
+		record->session_end = (long long)client->session_end;
+		record->upload_rate = client->upload_rate;
+		record->download_rate = client->download_rate;
+
+		if (client->custom != NULL && strlen(client->custom) < sizeof(record->custom)) {
+			snprintf(record->custom, sizeof(record->custom), "%s", client->custom);
+		}
+
+		count++;
+	}
+
+	if (log_logdir(config->tmpfsmountpoint, config->log_mountpoint, logdir, sizeof(logdir)) == 0) {
+		mkdir(logdir, 0755);
+	}
+
+	if (session_store_write(log_path(SESSION_STORE, path, sizeof(path)), records, count) != 0) {
+		debug(LOG_ERR, "Unable to save the sessions to [%s]", path);
+	} else {
+		debug(LOG_DEBUG, "Saved [%d] session(s) to [%s]", count, path);
+	}
+
+	free(records);
+}
+
+/* Is mac in the preemptivemac list? Those clients are authenticated from the list. */
+static int is_preemptive_mac(const char *mac)
+{
+	struct session_auth defaults;
+	struct session_auth entry;
+	char list[MID_BUF];
+	char *rest;
+	char *line;
+
+	if (cfg_get_list("opennds", "opennds", "preemptivemac", "\n", list, sizeof(list)) != 0) {
+		return 0;
+	}
+
+	memset(&defaults, 0, sizeof(defaults));
+	rest = list;
+
+	while ((line = strsep(&rest, "\n")) != NULL) {
+		if (session_preemptive_parse(line, &defaults, &entry) == 0 && strcasecmp(entry.mac, mac) == 0) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+/* After a restart from v11, there are no saved sessions yet. Restore from
+ * authlog.log, as v11 did: the time left with the global rates and quotas.
+ * A client whose last BinAuth event was a logout other than at shutdown is
+ * not restored.
+ */
+static int restore_from_authlog(time_t now)
+{
+	s_config *config = config_get_config();
+	struct session_auth auth;
+	char authlog[600];
+	char binauthlog[600];
+	char line[256];
+	char method[64];
+	long long session_end;
+	long long left;
+	FILE *fp;
+	int count = 0;
+
+	fp = fopen(log_path("authlog.log", authlog, sizeof(authlog)), "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	binauthlog_path(binauthlog, sizeof(binauthlog));
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		memset(&auth, 0, sizeof(auth));
+
+		if (session_authlog_parse(line, auth.mac, sizeof(auth.mac), &session_end) != 0) {
+			continue;
+		}
+
+		if (is_preemptive_mac(auth.mac)) {
+			continue;
+		}
+
+		if (session_end != 0) {
+			left = session_end - (long long)now;
+
+			if (left < SESSION_MIN_LEFT) {
+				continue;
+			}
+
+			auth.seconds = left;
+		}
+
+		session_last_method(binauthlog, auth.mac, method, sizeof(method));
+
+		if (strstr(method, "deauth") != NULL && strstr(method, "shutdown_deauth") == NULL) {
+			continue;
+		}
+
+		auth.upload_rate = config->upload_rate;
+		auth.download_rate = config->download_rate;
+		auth.upload_quota = config->upload_quota;
+		auth.download_quota = config->download_quota;
+		snprintf(auth.custom, sizeof(auth.custom), "%s", "YXV0aF9yZXN0b3Jl");
+
+		if (session_queue_push(&auth) == 0) {
+			count++;
+		}
+	}
+
+	fclose(fp);
+	return count;
+}
+
+/* Queue the sessions saved by the last run (auth_restore) */
+void auth_restore_sessions(void)
+{
+	struct session_record *records = NULL;
+	struct session_auth auth;
+	char path[600];
+	time_t now = time(NULL);
+	int count = 0;
+	int queued = 0;
+	int rc;
+	int i;
+
+	rc = session_store_read(log_path(SESSION_STORE, path, sizeof(path)), &records, &count);
+
+	if (rc == 1) {
+		queued = restore_from_authlog(now);
+		debug(LOG_NOTICE, "No saved sessions, [%d] client(s) queued from the authlog", queued);
+		return;
+	}
+
+	if (rc != 0) {
+		debug(LOG_ERR, "Unable to read the saved sessions [%s]", path);
+		return;
+	}
+
+	for (i = 0; i < count; i++) {
+		if (is_preemptive_mac(records[i].mac)) {
+			continue;
+		}
+
+		if (session_record_to_auth(&records[i], now, &auth) != 0) {
+			continue;
+		}
+
+		if (session_queue_push(&auth) == 0) {
+			queued++;
+		}
+	}
+
+	free(records);
+	debug(LOG_NOTICE, "[%d] saved session(s) queued for restore", queued);
+}
+
+/* Authenticate a client from the pre-emptive auth queue.
+ * A client that is not on the client list is added, by mac, if it is
+ * connected to the gateway interface and pre-emptive authentication is
+ * allowed.
+ */
 static void
-client_auth(char *arg)
+client_auth(const struct session_auth *entry)
 {
 	s_config *config = config_get_config();
 	t_client *client;
 	unsigned id;
-	int rc = -1;
-	int seconds = 60 * config->sessiontimeout;
-	int custom_seconds;
-	int uploadrate = config->upload_rate;
-	int downloadrate = config->download_rate;
-	unsigned long long int uploadquota = config->upload_quota;
-	unsigned long long int downloadquota = config->download_quota;
-	char *libcmd;
-	char *msg;
-	char *msg2;
-	char *customdata;
-	char *argcopy;
-	char *argbase;
-	const char *arg2;
-	const char *arg3;
-	const char *arg4;
-	const char *arg5;
-	const char *arg6;
-	const char *arg7;
-	const char *arg8;
-	char *ptr;
-	const char *ipclient;
-	const char *macclient;
+	char ip[NET_ADDR_SIZE];
+	char mac[NET_MAC_SIZE];
+	char ifname[IF_NAMESIZE];
+	char loginfo[256];
+	long long seconds = 60LL * config->sessiontimeout;
 	time_t now = time(NULL);
+	int state;
 
-	debug(LOG_DEBUG, "Entering client_auth [%s]", arg);
+	debug(LOG_DEBUG, "Entering client_auth [%s] seconds [%lld] restore [%d]", entry->mac, entry->seconds, entry->restore);
 
-	argbase = strdup(arg);
-
-	if (argbase == NULL) {
-		debug(LOG_ERR, "client_auth: out of memory");
-		return;
-	}
-
-	argcopy = argbase;
-
-	// arg2 = ip|mac|tok
-	arg2 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg2 [%s]", arg2);
-
-	// arg3 = scheduled duration (minutes) until deauth
-	arg3 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg3 [%s]", arg3);
-
-	if (arg3 != NULL) {
-		custom_seconds = 60 * strtol(arg3, &ptr, 10);
-		if (custom_seconds > 0) {
-			seconds = custom_seconds;
-		}
-	}
-	debug(LOG_DEBUG, "Client session duration [%d] seconds", seconds);
-
-	// arg4 = upload rate (kb/s)
-	arg4 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg4 [%s]", arg4);
-
-	if (arg4 != NULL) {
-		uploadrate = strtol(arg4, &ptr, 10);
-	}
-
-	// arg5 = download rate (kb/s)
-	arg5 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg5 [%s]", arg5);
-
-	if (arg5 != NULL) {
-		downloadrate = strtol(arg5, &ptr, 10);
-	}
-
-	// arg6 = upload quota (kB)
-	arg6 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg6 [%s]", arg6);
-
-	if (arg6 != NULL) {
-		uploadquota = strtoll(arg6, &ptr, 10);
-	}
-
-	// arg7 = download quota (kB)
-	arg7 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg7 [%s]", arg7);
-
-	if (arg7 != NULL) {
-		downloadquota = strtoll(arg7, &ptr, 10);
-	}
-
-	// arg8 = custom data string - max 256 characters
-	arg8 = strsep(&argcopy, ",");
-	debug(LOG_DEBUG, "arg8 [%s]", arg8);
-
-	customdata = safe_calloc(CUSTOM_ENC);
-
-	if (arg8 != NULL) {
-	snprintf(customdata, CUSTOM_ENC, "%s", arg8);
-	debug(LOG_DEBUG, "customdata [%s]", customdata);
+	if (entry->seconds > 0) {
+		seconds = entry->seconds;
 	}
 
 	LOCK_CLIENT_LIST();
-	debug(LOG_DEBUG, "find in client list - arg2: [%s]", arg2);
-	client = client_list_find_by_any(arg2, arg2, arg2);
+	client = client_list_find_by_mac(entry->mac);
 	id = client ? client->id : 0;
-	debug(LOG_DEBUG, "client id: [%d]", id);
 
-	if (!id  && config->allow_preemptive_authentication == 1) {
-		// Client is neither preauthenticated nor authenticated
-		// If Preemptive authentication is enabled we should try to auth by mac
-		debug(LOG_DEBUG, "Client is not in client list.");
-		// Get the client ip and mac from the neighbour table
-		msg = safe_calloc(64);
-		rc = get_client_address(arg2, msg, 64);
+	if (!id && config->allow_preemptive_authentication == 1) {
+		// Find the client's ip in the neighbour table
+		state = net_neigh_find(entry->mac, ip, sizeof(ip), mac, sizeof(mac));
 
-		if (rc == 0) {
-			debug(LOG_DEBUG, "Client ip/mac: %s", msg);
-
-			if (strcmp(msg, "-") == 0) {
-				debug(LOG_DEBUG, "Client [%s] is not connected", arg2);
-			} else {
-				ipclient = strtok(msg, " ");
-				macclient = strtok(NULL, " ");
-				debug(LOG_DEBUG, "Client ip [%s], mac [%s]", ipclient, macclient);
-
-				// check if client ip is on our subnet
-				msg2 = safe_calloc(64);
-				rc = get_interface_by_ip(ipclient, msg2, 64);
-
-				if (rc == 0) {
-
-					if (strcmp(config->gw_interface, msg2) == 0) {
-						debug(LOG_DEBUG, "Pre-emptive Authentication: Client [%s] is on our subnet using interface [%s]", ipclient, msg2);
-
-						client = client_list_add_client(macclient, ipclient);
-
-						if (client) {
-							id = client ? client->id : 0;
-							debug(LOG_DEBUG, "client id: [%d]", id);
-							free(client->client_type);
-							client->client_type = safe_strdup("preemptive");
-
-							// log the preemptive authentication
-							safe_asprintf(&libcmd,
-								"/usr/lib/opennds/libopennds.sh write_log \"mac=%s, ip=%s, client_type=%s\"",
-								macclient,
-								ipclient,
-								client->client_type
-							);
-
-							// Reuse msg2
-							free(msg2);
-							msg2 = safe_calloc(64);
-							rc = execute_ret_url_encoded(msg2, 64 - 1, libcmd);
-							free(libcmd);
-						}
-
-					} else {
-						debug(LOG_NOTICE, "Pre-emptive Authentication: Client ip address [%s] is  NOT on our subnet", ipclient);
-						id = 0;
-					}
-				} else {
-					debug(LOG_DEBUG, "ip subnet test failed: Continuing...");
-				}
-			free(msg2);
-			}
-		free(msg);
-
+		if ((state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) || mac[0] == '\0') {
+			debug(LOG_DEBUG, "Client [%s] is not connected", entry->mac);
+		} else if (get_interface_by_ip(ip, ifname, sizeof(ifname)) != 0) {
+			debug(LOG_DEBUG, "ip subnet test failed: Continuing...");
+		} else if (strcmp(config->gw_interface, ifname) != 0) {
+			debug(LOG_NOTICE, "Pre-emptive Authentication: Client ip address [%s] is  NOT on our subnet", ip);
 		} else {
-			debug(LOG_DEBUG, "Client connection not found: Continuing...");
-			free(msg);
-			rc = -1;
+			debug(LOG_DEBUG, "Pre-emptive Authentication: Client [%s] is on our subnet using interface [%s]", ip, ifname);
+			client = client_list_add_client(mac, ip);
+
+			if (client) {
+				id = client->id;
+				free(client->client_type);
+				client->client_type = safe_strdup("preemptive");
+
+				// log the preemptive authentication
+				snprintf(loginfo, sizeof(loginfo), "mac=%s, ip=%s, client_type=%s", mac, ip, client->client_type);
+				write_ndslog(NULL, loginfo, 0);
+			}
 		}
 	}
 
-	if (id) {
+	if (!id) {
+		debug(LOG_DEBUG, "Client is not in client list.");
+	} else if (client->fw_connection_state == FW_MARK_PREAUTHENTICATED) {
+		client->session_start = now;
 
-		if (strcmp(fw_connection_state_as_string(client->fw_connection_state), "Preauthenticated") == 0) {
-			// set client values
-			client->session_start = now;
-
-			if (seconds > 0) {
-				client->session_end = now + seconds;
-			} else {
-				client->session_end = 0;
-			}
-
-			client->upload_rate = uploadrate;
-			client->download_rate = downloadrate;
-			client->upload_quota = uploadquota;
-			client->download_quota = downloadquota;
-
-			debug(LOG_DEBUG, "auth_client: client session start time [ %lu ], end time [ %lu ]", now, client->session_end);
-
-			rc = auth_client_auth_nolock(id, "preemptive_auth", customdata);
+		if (seconds > 0) {
+			client->session_end = now + seconds;
+		} else {
+			client->session_end = 0;
 		}
 
-	} else {
-		// Client is neither preauthenticated nor authenticated
-		// If Preemptive authentication is enabled we should have tried to auth by mac
-		debug(LOG_DEBUG, "Client is not in client list.");
-		rc = -1;
+		client->upload_rate = entry->upload_rate;
+		client->download_rate = entry->download_rate;
+		client->upload_quota = entry->upload_quota;
+		client->download_quota = entry->download_quota;
+
+		// A restored session keeps its own end time and limits
+		if (entry->restore) {
+			client->session_end_explicit = 1;
+			client->restored = 1;
+		}
+
+		debug(LOG_DEBUG, "auth_client: client session start time [ %lu ], end time [ %lu ]", now, client->session_end);
+
+		auth_client_auth_nolock(id, "preemptive_auth", entry->custom);
+		client->restored = 0;
 	}
 
 	UNLOCK_CLIENT_LIST();
-
-	free(argbase);
-	free(customdata);
 	debug(LOG_DEBUG, "Exiting client_auth...");
 }
-
 
 static int binauth_action(t_client *client, const char *reason, const char *customdata)
 {
@@ -408,8 +521,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 	s_config *config = config_get_config();
 	const unsigned int state = client->fw_connection_state;
 	const time_t now = time(NULL);
-	char *libcmd;
-	char *msg;
+	char binauthlog[600];
 	int action;
 	int exitcode;
 	time_t sessionseconds_binauth;
@@ -439,41 +551,44 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			iptables_fw_authenticate(client);
 
 			// Get parameters assigned by binauth, default to 0 if none assigned
-			libcmd = safe_calloc(SMALL_BUF);
-			safe_snprintf(libcmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh get_quotas_by_mac \"%s\"", client->mac );
+			sessionseconds_binauth = 0;
+			upload_rate = 0;
+			download_rate = 0;
+			upload_quota = 0;
+			download_quota = 0;
 
-			msg = safe_calloc(SMALL_BUF);
+			// A restored session keeps its own limits
+			if (client->restored == 0) {
+				struct session_quotas quotas;
 
-			{
-				long long q_session = 0;
-				long long q_uprate = 0;
-				long long q_downrate = 0;
-				long long q_upquota = 0;
-				long long q_downquota = 0;
-				int q_fields = 0;
+				session_quotas_by_mac(config->tmpfsmountpoint, binauthlog_path(binauthlog, sizeof(binauthlog)), client->mac, &quotas);
+				debug(LOG_DEBUG, "assigned parameters [ %lld %lld %lld %lld %lld ]",
+					quotas.sessiontimeout,
+					quotas.upload_rate,
+					quotas.download_rate,
+					quotas.upload_quota,
+					quotas.download_quota
+				);
 
-				if (execute_ret_url_encoded(msg, SMALL_BUF, libcmd) == 0) {
-					q_fields = sscanf(msg, "%lld %lld %lld %lld %lld",
-						&q_session, &q_uprate, &q_downrate, &q_upquota, &q_downquota);
+				if (quotas.sessiontimeout > 0) {
+					sessionseconds_binauth = 60 * quotas.sessiontimeout;
 				}
 
-				free(libcmd);
-				debug(LOG_DEBUG, "assigned parameters [ %s ]", msg);
-
-				if (q_fields != 5) {
-					debug(LOG_WARNING, "Quota reply is incomplete, using default limits");
-					q_session = 0;
-					q_uprate = 0;
-					q_downrate = 0;
-					q_upquota = 0;
-					q_downquota = 0;
+				if (quotas.upload_rate > 0) {
+					upload_rate = (unsigned long long)quotas.upload_rate;
 				}
 
-				sessionseconds_binauth = q_session > 0 ? 60 * q_session : 0;
-				upload_rate = q_uprate > 0 ? (unsigned long long)q_uprate : 0;
-				download_rate = q_downrate > 0 ? (unsigned long long)q_downrate : 0;
-				upload_quota = q_upquota > 0 ? (unsigned long long)q_upquota : 0;
-				download_quota = q_downquota > 0 ? (unsigned long long)q_downquota : 0;
+				if (quotas.download_rate > 0) {
+					download_rate = (unsigned long long)quotas.download_rate;
+				}
+
+				if (quotas.upload_quota > 0) {
+					upload_quota = (unsigned long long)quotas.upload_quota;
+				}
+
+				if (quotas.download_quota > 0) {
+					download_quota = (unsigned long long)quotas.download_quota;
+				}
 			}
 
 			debug(LOG_DEBUG, "sessionseconds_binauth [ %ld ]", (long)sessionseconds_binauth);
@@ -545,7 +660,6 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			if (-1 == iptables_fw_counters_update()) {
 				debug(LOG_ERR, "Could not get counters from firewall!");
 				iptables_fw_deauthenticate(client);
-				free(msg);
 				return -1;
 			}
 
@@ -563,8 +677,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			}
 
 			client->fw_connection_state = new_state;
-
-			free(msg);
+			save_sessions();
 
 		} else if (new_state == FW_MARK_TRUSTED) {
 			return -1;
@@ -580,6 +693,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			binauth_action(client, reason, customdata);
 
 			client_list_delete(client);
+			save_sessions();
 
 		} else if (new_state == FW_MARK_AUTH_BLOCKED) {
 			client->window_start = now;
@@ -634,6 +748,74 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 	return 0;
 }
 
+/* Queue the clients in the preemptivemac list that have a DHCP lease and
+ * are not already authenticated (preemptivemac)
+ */
+static void queue_preemptive_macs(void)
+{
+	s_config *config = config_get_config();
+	struct session_auth defaults;
+	struct session_auth entry;
+	t_client *client;
+	char *list;
+	char *rest;
+	char *line;
+	int authed;
+	int rc;
+
+	list = safe_calloc(STATUS_BUF * 64);
+	rc = cfg_get_list("opennds", "opennds", "preemptivemac", "\n", list, STATUS_BUF * 64);
+
+	if (rc < 0) {
+		debug(LOG_ERR, "Unable to read the preemptivemac list");
+	}
+
+	if (rc != 0) {
+		free(list);
+		return;
+	}
+
+	memset(&defaults, 0, sizeof(defaults));
+	defaults.upload_rate = config->upload_rate;
+	defaults.download_rate = config->download_rate;
+	defaults.upload_quota = config->upload_quota;
+	defaults.download_quota = config->download_quota;
+	rest = list;
+
+	while ((line = strsep(&rest, "\n")) != NULL) {
+		if (session_preemptive_parse(line, &defaults, &entry) != 0) {
+			debug(LOG_WARNING, "preemptivemac entry without a valid mac [%s]", line);
+			continue;
+		}
+
+		// skip this client if not in dhcp database
+		if (dhcp_lease_check(entry.mac) != 0) {
+			continue;
+		}
+
+		// skip this client if already authenticated
+		LOCK_CLIENT_LIST();
+		client = client_list_find_by_mac(entry.mac);
+		authed = 0;
+
+		if (client != NULL && client->fw_connection_state != FW_MARK_PREAUTHENTICATED) {
+			authed = 1;
+		}
+
+		UNLOCK_CLIENT_LIST();
+
+		if (authed) {
+			continue;
+		}
+
+		if (session_queue_push(&entry) != 0) {
+			debug(LOG_WARNING, "Pre-emptive auth queue is full, [%s] not queued", entry.mac);
+		}
+	}
+
+	free(list);
+}
+
 /** See if they are still active,
  *  refresh their traffic counters,
  *  remove and deny them if timed out
@@ -653,8 +835,7 @@ fw_refresh_client_list(void)
 	unsigned long long int downrate;
 	int action;
 	char *dnscmd;
-	char *pmaccmd;
-	char *gnpa;
+	struct session_auth entry;
 
 	// Check if router is online
 	int watchdog = 1;
@@ -1050,59 +1231,91 @@ fw_refresh_client_list(void)
 		}
 	}
 
+	// Keep the saved sessions up to date with what each client has used
+	save_sessions();
+
 	UNLOCK_CLIENT_LIST();
 
-	// Refresh preemptivemacs
-	pmaccmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(pmaccmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh preemptivemac quiet");
-	if (system(pmaccmd) != 0) {
-		debug(LOG_ERR, "failure: %s", pmaccmd);
-	}
-	free(pmaccmd);
+	// Queue the clients in the preemptivemac list, then authenticate the queue
+	queue_preemptive_macs();
 
-	// Poll preemprive_auth files for clients to auth:
-
-	// Loop through database files
-	pmaccmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(pmaccmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh get_next_preemptive_auth");
-
-	gnpa = safe_calloc(SMALL_BUF);
-
-	while (execute_ret_url_encoded(gnpa, STATUS_BUF - 1, "/usr/lib/opennds/libopennds.sh get_next_preemptive_auth") == 0) {
-		debug(LOG_DEBUG, "auth string [ %s ]", gnpa);
-		client_auth(gnpa);
-		free(gnpa);
-		gnpa = safe_calloc(SMALL_BUF);
+	while (session_queue_pop(&entry) == 1) {
+		client_auth(&entry);
 	}
 
-	debug(LOG_DEBUG, "done with preemprive_auth checks");
-	free(gnpa);
-	free(pmaccmd);
-	// done authing
+	debug(LOG_DEBUG, "done with preemptive_auth checks");
+
+	// The sessions saved by the last run have now been tried
+	if (sessions_ready == 0) {
+		LOCK_CLIENT_LIST();
+		sessions_ready = 1;
+		save_sessions();
+		UNLOCK_CLIENT_LIST();
+	}
+}
+
+/* The watchdog's checks, as libopennds.sh mhdcheck did them: write the
+ * heartbeat, then give the web server and the nftables ruleset up to four
+ * tries each, a second apart. Returns 1 if the web server must be restarted.
+ * If the ruleset has gone, openNDS is restarted.
+ */
+static int watchdog_check(void)
+{
+	s_config *config = config_get_config();
+	char *restart_argv[] = {"/etc/init.d/opennds", "restart", NULL};
+	int mhd_ok = 0;
+	int nft_ok = 0;
+	int tic;
+
+	if (session_heartbeat_write(config->tmpfsmountpoint, time(NULL)) != 0) {
+		debug(LOG_ERR, "Unable to write the heartbeat");
+	}
+
+	for (tic = 0; tic < 4 && mhd_ok == 0; tic++) {
+		if (tic > 0) {
+			sleep(1);
+		}
+
+		mhd_ok = session_mhd_alive(config->gw_address, 1000);
+	}
+
+	for (tic = 0; tic < 4 && nft_ok == 0; tic++) {
+		if (tic > 0) {
+			sleep(1);
+		}
+
+		nft_ok = session_nft_alive();
+	}
+
+	if (nft_ok == 0) {
+		debug(LOG_EMERG, "The openNDS nftables ruleset is missing or has been removed by another process.");
+		debug(LOG_WARNING, "Restarting....");
+
+		if (spawn_background(restart_argv) != 0) {
+			debug(LOG_ERR, "Unable to start [%s restart]", restart_argv[0]);
+		}
+	}
+
+	if (mhd_ok == 0) {
+		return 1;
+	}
+
+	return 0;
 }
 
 /** Launched in its own thread.
- *  This just wakes up every config.checkinterval seconds, and calls fw_refresh_client_list()
-@todo This thread loops infinitely, need a watchdog to verify that it is still running?
-*/
+ *  This just wakes up every config.checkinterval seconds: it runs the
+ *  watchdog checks and calls fw_refresh_client_list()
+ */
 void *
 thread_client_timeout_check(void *arg)
 {
 	pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
 	pthread_mutex_t cond_mutex = PTHREAD_MUTEX_INITIALIZER;
 	struct timespec timeout;
-	char msg[8] = {0};
-	const char mhd_fail[] = "2";
-	char *testcmd;
 	s_config *config = config_get_config();
 
-	// Build command to check MHD
-	testcmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(testcmd, STATUS_BUF,
-		"/usr/lib/opennds/libopennds.sh mhdcheck \"%s\"",
-		config->gw_address
-	);
-
+	(void)arg;
 
 	while (1) {
 		// check gateway mac
@@ -1114,23 +1327,17 @@ thread_client_timeout_check(void *arg)
 		}
 		debug(LOG_DEBUG, "Watchdog: Gateway Interface [%s], mac [%s]", config->gw_interface, config->gw_mac);
 
-		// check MHD
-		if (execute_ret_url_encoded(msg, sizeof(msg) - 1, testcmd) == 0) {
-			debug(LOG_DEBUG, "MHD Test Result: %s", msg);
-		} else {
-			debug(LOG_DEBUG, "MHD Test failed: Continuing...");
-		}
-
-		if (strcmp(msg, mhd_fail) == 0) {
+		// check MHD and the ruleset
+		if (watchdog_check() == 1) {
 			debug(LOG_INFO, "MHD Watchdog - Restart requested");
 			debug(LOG_DEBUG, "MHD Watchdog - Attempting to stop failing MHD instance");
 			stop_mhd();
 			debug(LOG_DEBUG, "MHD Watchdog - Restarting MHD");
 			start_mhd();
 			debug(LOG_INFO, "MHD Restarted");
+		} else {
+			debug(LOG_DEBUG, "MHD Test Result: 1");
 		}
-
-		memset(msg, 0, sizeof(msg));
 
 		debug(LOG_DEBUG, "Starting Refresh Client List");
 
@@ -1152,7 +1359,6 @@ thread_client_timeout_check(void *arg)
 		pthread_mutex_unlock(&cond_mutex);
 	}
 
-	free(testcmd);
 	return NULL;
 }
 
@@ -1276,6 +1482,14 @@ auth_client_deauth_all()
 	t_client *cp1, *cp2;
 
 	LOCK_CLIENT_LIST();
+
+	// Save what each client has left before they are logged out, then keep it
+	if (iptables_fw_counters_update() == -1) {
+		debug(LOG_ERR, "Could not get counters from firewall!");
+	}
+
+	save_sessions();
+	sessions_frozen = 1;
 
 	for (cp1 = cp2 = client_get_first_client(); NULL != cp1; cp1 = cp2) {
 		cp2 = cp1->next;

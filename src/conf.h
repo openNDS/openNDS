@@ -62,7 +62,8 @@
 #define DEFAULT_GATEWAYFQDN "status.client"
 #define DEFAULT_DHCP_DEFAULT_URL_ENABLE "1"
 #define DEFAULT_STATUSPATH "/usr/lib/opennds/client_params.sh"
-#define DEFAULT_LOG_MOUNTPOINT "/tmp"
+/* Empty: the logs go on the tmpfs mountpoint, as the scripts have always put them */
+#define DEFAULT_LOG_MOUNTPOINT ""
 #define DEFAULT_MAX_PAGE_SIZE "10240"
 #define DEFAULT_FASPORT "443"
 #define DEFAULT_LOGIN_OPTION_ENABLED "1"

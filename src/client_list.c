@@ -457,22 +457,11 @@ static void
 _client_list_free_node(t_client *client)
 {
 
-	char *msg;
-	char *cidinfo;
-
 	debug(LOG_DEBUG, "Freeing client node [ %lu ] [ %s ]", client, client->mac);
 
-	if (client->cid) {
-
-		// Remove any existing cidfile:
-		if (strlen(client->cid) > 0) {
-			msg = safe_calloc(SMALL_BUF);
-			cidinfo = safe_calloc(MID_BUF);
-			safe_snprintf(cidinfo, MID_BUF, "cid=\"%s\"", client->cid);
-			write_client_info(msg, SMALL_BUF, "rmcid", client->cid, cidinfo);
-			free(msg);
-			free(cidinfo);
-		}
+	// Remove any existing cidfile
+	if (client->cid && client->cid[0] != '\0') {
+		cid_remove(client->cid);
 	}
 
 	free(client->ip);

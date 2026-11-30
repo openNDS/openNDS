@@ -44,4 +44,7 @@ void *thread_client_timeout_check(void *arg);
 /** @brief Deauth all authenticated clients */
 void auth_client_deauth_all();
 
+/** @brief Queue the sessions saved by the last run, so they are restored (auth_restore) */
+void auth_restore_sessions(void);
+
 #endif

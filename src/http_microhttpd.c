@@ -1467,7 +1467,6 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 	char *query_str;
 	char *query_str_b64;
 	char *msg;
-	char *cidinfo;
 	char *gw_url_raw;
 	char *gw_url;
 	char *phpcmd;
@@ -1577,85 +1576,50 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 					}
 				}
 
-				// Write the new cidfile:
-				msg = safe_calloc(STATUS_BUF);
-				cidinfo = safe_calloc(SMALL_BUF);
-
+				// Write the new cidfile for themespecs and BinAuth
 				if (client->cid && client->cid[0] != '\0') {
 					debug(LOG_DEBUG, "removing previous cid file [%s]", client->cid);
-					write_client_info(msg, SMALL_BUF, "rmcid", client->cid, "");
+					cid_remove(client->cid);
 				}
 
 				free(client->cid);
 				client->cid = safe_strdup(cid);
 				debug(LOG_DEBUG, "writing cid file [%s]", cid);
 
-				safe_snprintf(cidinfo, MID_BUF, "cid=\"%s\"", cid);
-				write_client_info(msg, SMALL_BUF, "rmcid", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "hid=\"%s\"\0", client->hid);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "clientip=\"%s\"\0", client->ip);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "clientmac=\"%s\"\0", client->mac);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "cpi_query=\"%s\"\0", cpi_query);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "client_type=\"%s\"\0", clienttype);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "gatewayname=\"%s\"\0", config->http_encoded_gw_name);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "gatewayurl=\"%s\"\0", gw_url);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "version=\"%s\"\0", VERSION);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "gatewayaddress=\"%s\"\0", config->gw_address);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "gatewaymac=\"%s\"\0", config->gw_mac);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "originurl=\"%s\"\0", originurl);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
-
-				safe_snprintf(cidinfo, SMALL_BUF, "clientif=\"%s\"\0", clientif);
-				write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
+				cid_remove(cid);
+				cid_set(cid, "hid", client->hid);
+				cid_set(cid, "clientip", client->ip);
+				cid_set(cid, "clientmac", client->mac);
+				cid_set(cid, "cpi_query", cpi_query);
+				cid_set(cid, "client_type", clienttype);
+				cid_set(cid, "gatewayname", config->http_encoded_gw_name);
+				cid_set(cid, "gatewayurl", gw_url);
+				cid_set(cid, "version", VERSION);
+				cid_set(cid, "gatewayaddress", config->gw_address);
+				cid_set(cid, "gatewaymac", config->gw_mac);
+				cid_set(cid, "originurl", originurl);
+				cid_set(cid, "clientif", clientif);
 
 				if (config->themespec_path) {
-					safe_snprintf(cidinfo, SMALL_BUF, "themespec=\"%s\"\0", config->themespec_path);
-					write_client_info(msg, STATUS_BUF, "write", cid, cidinfo);
+					cid_set(cid, "themespec", config->themespec_path);
 				}
 
-				if (config->custom_params && config->custom_params[0] != '\0') {
-					safe_snprintf(cidinfo, SMALL_BUF, "%s\0", config->custom_params);
-					write_client_info(msg, STATUS_BUF, "parse", cid, cidinfo);
+				if (custom_params[0] != '\0') {
+					cid_parse(cid, custom_params);
 				}
 
-				if (config->custom_vars && config->custom_vars[0] != '\0') {
-					safe_snprintf(cidinfo, SMALL_BUF, "%s\0", config->custom_vars);
-					write_client_info(msg, STATUS_BUF, "parse", cid, cidinfo);
+				if (custom_vars[0] != '\0') {
+					cid_parse(cid, custom_vars);
 				}
 
-				if (config->custom_images && config->custom_images[0] != '\0') {
-					safe_snprintf(cidinfo, SMALL_BUF, "%s\0", config->custom_images);
-					write_client_info(msg, STATUS_BUF, "parse", cid, cidinfo);
+				if (custom_images[0] != '\0') {
+					cid_parse(cid, custom_images);
 				}
 
-				if (config->custom_files && config->custom_files[0] != '\0') {
-					safe_snprintf(cidinfo, SMALL_BUF, "%s\0", config->custom_files);
-					write_client_info(msg, STATUS_BUF, "parse", cid, cidinfo);
+				if (custom_files[0] != '\0') {
+					cid_parse(cid, custom_files);
 				}
 
-				free(msg);
-				free(cidinfo);
 				free(query_str);
 				free(query_str_b64);
 				free(clientif);

@@ -60,6 +60,7 @@
 #include "debug.h"
 #include "lib/net.h"
 #include "lib/crypto.h"
+#include "lib/session.h"
 #include "lib/codec.h"
 #include "conf.h"
 #include "main.h"
@@ -265,6 +266,11 @@ termination_handler(int s)
 
 	debug(LOG_INFO, "Flushing firewall rules...");
 	iptables_fw_destroy();
+
+	// No heartbeat now, so a new openNDS can start at once
+	if (config->tmpfsmountpoint != NULL && session_heartbeat_remove(config->tmpfsmountpoint) != 0) {
+		debug(LOG_ERR, "Unable to remove the heartbeat");
+	}
 
 	debug(LOG_NOTICE, "Exiting...");
 	exit(s == 0 ? 0 : 1);
@@ -992,7 +998,6 @@ static void
 main_loop(int argc, char **argv)
 {
 	int result = 0;
-	char *cmd;
 	pthread_t tid;
 	s_config *config;
 
@@ -1020,6 +1025,9 @@ main_loop(int argc, char **argv)
 		termination_handler(0);
 	}
 
+	// Queue the sessions saved by the last run. The thread below restores them.
+	auth_restore_sessions();
+
 	// Start watchdog, client statistics and timeout clean-up thread
 	result = pthread_create(&tid_client_check, NULL, thread_client_timeout_check, NULL);
 	if (result != 0) {
@@ -1041,12 +1049,6 @@ main_loop(int argc, char **argv)
 	if (execute("/usr/lib/opennds/libopennds.sh users_to_router allow > /dev/null 2>&1") != 0) {
 		debug(LOG_WARNING, "users_to_router allow failed");
 	}
-
-	safe_asprintf(&cmd, "/usr/lib/opennds/libopennds.sh \"auth_restore\" &");
-	if (system(cmd) != 0) {
-		debug(LOG_ERR, "failure: %s", cmd);
-	}
-	free(cmd);
 
 	result = pthread_join(tid, NULL);
 

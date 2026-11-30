@@ -97,16 +97,21 @@ int count_substrings(char* string, char* substring);
 // @brief stopdaemon
 int stopdaemon(int daemonpid);
 
-// @brief write_ndsinfo
+// @brief Write the ndsinfo file for themespecs and scripts. Exits if it cannot.
 void write_ndsinfo(void);
 
-/* @brief writes an element or elements of client info to the cidfile,
- * mode can be:
- * write (write the info)
- * or
- * parse (parse the info string for multiple elements and write)
+/* Client data (cid) files, read by themespecs and BinAuth. Each value is
+ * written in single quotes, so it is data when the file is sourced.
  */
-int write_client_info(char* msg, int msg_len, const char *mode, const char *cid, const char *info);
+int cid_remove(const char *cid);
+int cid_set(const char *cid, const char *name, const char *value);
+int cid_parse(const char *cid, const char *list);
+
+// @brief Append a line to ndslog.log (or another log in the log directory), as write_log did
+int write_ndslog(const char *logname, const char *text, int date_inhibit);
+
+// @brief Start a program in the background. The SIGCHLD handler collects it.
+int spawn_background(char *const argv[]);
 
 /* @brief Returns the client local interface,
  * meshnode mac address (null if mesh not present) and

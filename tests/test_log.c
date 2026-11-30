@@ -13,6 +13,8 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
+#include <time.h>
+
 #include "lib/log.h"
 #include "lib/spawn.h"
 #include "test_common.h"
@@ -50,6 +52,24 @@ static void make_proc_entry(const char *proc, const char *pid, const char *cmdli
 	mkdir(path, 0755);
 	snprintf(path, sizeof(path), "%s/%s/cmdline", proc, pid);
 	write_file(path, cmdline, len);
+}
+
+static char *read_text(const char *path)
+{
+	static char buf[8192];
+	FILE *fp = fopen(path, "r");
+	size_t len;
+
+	buf[0] = '\0';
+
+	if (fp == NULL) {
+		return buf;
+	}
+
+	len = fread(buf, 1, sizeof(buf) - 1, fp);
+	buf[len] = '\0';
+	fclose(fp);
+	return buf;
 }
 
 int main(void)
@@ -152,6 +172,65 @@ int main(void)
 	check(log_daemon_pid(proc) == 500, "the daemon started with -f is found");
 	make_proc_entry(proc, "450", "/usr/bin/opennds\0", 17);
 	check(log_daemon_pid(proc) == 450, "the lowest daemon pid is taken");
+
+	// write_log
+	{
+		struct log_place place;
+		char logdir[512];
+		char line[600];
+		char logfile[600];
+		time_t when = 1764460800;
+		int i;
+
+		snprintf(logdir, sizeof(logdir), "%s/logs", dir);
+		mkdir(logdir, 0755);
+		snprintf(line, sizeof(line), "tmpfs %s tmpfs rw 0 0\n", dir);
+		write_text(mounts, line);
+
+		place.mounts = mounts;
+		place.tmpfs = dir;
+		place.log_mountpoint = logdir;
+		place.max_entries = 100;
+		check(log_write(&place, NULL, "x", 0, when) == LOG_WRITE_NOT_MOUNTED, "write_log refuses a log mountpoint that is not mounted");
+		snprintf(logfile, sizeof(logfile), "%s/ndslog", logdir);
+		check(!exists(logfile), "nothing is created when the log mountpoint is not mounted");
+
+		place.log_mountpoint = "";
+		setenv("TZ", "UTC", 1);
+		tzset();
+		check(log_write(&place, NULL, "first", 0, when) == LOG_WRITE_DONE, "write_log writes to the tmpfs");
+		snprintf(logfile, sizeof(logfile), "%s/ndslog/ndslog.log", dir);
+		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025, New log file created\nSun Nov 30 00:00:00 UTC 2025, first\n") == 0, "a new log starts with the date and New log file created");
+		check(log_write(&place, "authlog.log", "b64=0", 1, when) == LOG_WRITE_DONE, "write_log without the date");
+		snprintf(logfile, sizeof(logfile), "%s/ndslog/authlog.log", dir);
+		check(strcmp(read_text(logfile), "b64=0\n") == 0, "no date and no header with date_inhibit");
+		check(log_write(&place, "../x", "y", 0, when) == -1 && log_write(&place, "..", "y", 0, when) == -1, "write_log refuses a log name with a path");
+		check(log_write(&place, NULL, "", 0, when) == -1, "write_log refuses an empty text");
+
+		place.max_entries = 3;
+
+		for (i = 0; i < 5; i++) {
+			snprintf(line, sizeof(line), "line %d", i);
+			log_write(&place, "cut.log", line, 1, when);
+		}
+
+		snprintf(logfile, sizeof(logfile), "%s/ndslog/cut.log", dir);
+		check(strcmp(read_text(logfile), "line 2\nline 3\nline 4\n") == 0, "max_log_entries keeps the last lines, the new one included");
+		place.max_entries = 1;
+		log_write(&place, "cut.log", "only", 1, when);
+		check(strcmp(read_text(logfile), "only\n") == 0, "max_log_entries 1 keeps only the new line");
+		place.max_entries = 0;
+		log_write(&place, "cut.log", "more", 1, when);
+		check(strcmp(read_text(logfile), "only\nmore\n") == 0, "max_log_entries 0 keeps everything");
+
+		// another mountpoint
+		snprintf(line, sizeof(line), "tmpfs %s tmpfs rw 0 0\n/dev/sda1 %s ext4 rw 0 0\n", dir, logdir);
+		write_text(mounts, line);
+		place.log_mountpoint = logdir;
+		check(log_write(&place, NULL, "usb", 1, when) == LOG_WRITE_DONE, "write_log writes to a mounted log_mountpoint");
+		snprintf(logfile, sizeof(logfile), "%s/ndslog/ndslog.log", logdir);
+		check(strcmp(read_text(logfile), "usb\n") == 0, "the log is in <log_mountpoint>/ndslog/");
+	}
 
 	rm_argv[2] = dir;
 

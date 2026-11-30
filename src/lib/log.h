@@ -13,6 +13,7 @@
 #define _NDS_LOG_H_
 
 #include <stddef.h>
+#include <time.h>
 
 /* Where the debug level for externals is kept, under the tmpfs mountpoint */
 #define LOG_DEBUGLEVEL_FILE "ndsdebuglevel"
@@ -63,5 +64,37 @@ int log_daemon_pid(const char *proc);
  * -1 if msg is empty.
  */
 int log_syslog(const char *tmpfs, const char *msg, const char *type);
+
+/* log_write results */
+#define LOG_WRITE_DONE 0
+#define LOG_WRITE_NOT_MOUNTED 1
+#define LOG_WRITE_TOO_BIG 2
+
+/* The log written when no log name is given */
+#define LOG_DEFAULT_NAME "ndslog.log"
+
+/* Where log_write writes, and how much it keeps */
+struct log_place {
+	const char *mounts;		/* the mount table, normally "/proc/mounts" */
+	const char *tmpfs;		/* the tmpfs mountpoint */
+	const char *log_mountpoint;	/* the log_mountpoint option, or NULL or "" for the tmpfs */
+	long long max_entries;		/* the max_log_entries option: the lines kept, 0 for no limit */
+};
+
+/** @brief libopennds.sh write_log: append a line to a log in "<log mountpoint>/ndslog/"
+ *
+ * logname is a file name (no '/'); NULL or "" is ndslog.log. Unless
+ * date_inhibit is set, the line starts with the date and ", ", and a new
+ * file starts with a "New log file created" line. The log mountpoint must
+ * be a mountpoint, so a log never fills the root file system. The file
+ * is cut to its last max_entries lines, the new line included. On the
+ * tmpfs the free space must be at least 10 times the log size; elsewhere
+ * more than 10 kB must be free.
+ *
+ * now is the time for the date, normally time(NULL).
+ * Returns LOG_WRITE_DONE, LOG_WRITE_NOT_MOUNTED, LOG_WRITE_TOO_BIG, or -1
+ * on error (an empty text, a bad name, or a file that cannot be written).
+ */
+int log_write(const struct log_place *place, const char *logname, const char *text, int date_inhibit, time_t now);
 
 #endif /* _NDS_LOG_H_ */

@@ -16,7 +16,10 @@
 #include <ftw.h>
 #include <unistd.h>
 #include <syslog.h>
+#include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 
 #include "lib/log.h"
 
@@ -398,4 +401,321 @@ int log_syslog(const char *tmpfs, const char *msg, const char *type)
 	syslog(type_priority(type), "libopennds - [%s]", msg);
 	closelog();
 	return 1;
+}
+
+/* Is dir a mountpoint in the mount table? The shell used df | grep -w dir. */
+static int is_mountpoint(const char *mounts, const char *dir)
+{
+	FILE *fp;
+	char line[1024];
+	char source[256];
+	char target[512];
+	int found = 0;
+
+	fp = fopen(mounts, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		if (sscanf(line, "%255s %511s", source, target) != 2) {
+			continue;
+		}
+
+		if (strcmp(target, dir) == 0) {
+			found = 1;
+			break;
+		}
+	}
+
+	fclose(fp);
+	return found;
+}
+
+/* The whole file in a malloc'd buffer, NUL terminated. Missing file: an empty buffer. */
+static char *read_all(int fd, size_t *len)
+{
+	char *buf;
+	char *bigger;
+	size_t size = 4096;
+	size_t used = 0;
+	ssize_t n;
+
+	buf = malloc(size);
+
+	if (buf == NULL) {
+		return NULL;
+	}
+
+	while (1) {
+		if (used + 1 >= size) {
+			size = size * 2;
+			bigger = realloc(buf, size);
+
+			if (bigger == NULL) {
+				free(buf);
+				return NULL;
+			}
+
+			buf = bigger;
+		}
+
+		n = read(fd, buf + used, size - 1 - used);
+
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+
+			free(buf);
+			return NULL;
+		}
+
+		if (n == 0) {
+			break;
+		}
+
+		used += (size_t)n;
+	}
+
+	buf[used] = '\0';
+	*len = used;
+	return buf;
+}
+
+static int write_all(int fd, const char *buf, size_t len)
+{
+	ssize_t n;
+
+	while (len > 0) {
+		n = write(fd, buf, len);
+
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+
+			return -1;
+		}
+
+		buf += n;
+		len -= (size_t)n;
+	}
+
+	return 0;
+}
+
+/* Keep the last keep lines of the open log, as tail -n keep did.
+ * The file is rewritten in place, so the lock on it stays good.
+ */
+static int cut_lines(int fd, long long keep)
+{
+	char *buf;
+	char *start;
+	size_t len = 0;
+	size_t i;
+	long long lines = 0;
+	int rc;
+
+	if (lseek(fd, 0, SEEK_SET) < 0) {
+		return -1;
+	}
+
+	buf = read_all(fd, &len);
+
+	if (buf == NULL) {
+		return -1;
+	}
+
+	/* Walk back from the end. A last line without a newline still counts. */
+	start = buf;
+	i = len;
+
+	if (i > 0 && buf[i - 1] == '\n') {
+		i--;
+	}
+
+	while (i > 0) {
+		if (buf[i - 1] == '\n') {
+			lines++;
+
+			if (lines >= keep) {
+				start = buf + i;
+				break;
+			}
+		}
+
+		i--;
+	}
+
+	if (keep <= 0) {
+		start = buf + len;
+	}
+
+	if (start == buf) {
+		free(buf);
+		return 0;
+	}
+
+	rc = 0;
+
+	if (ftruncate(fd, 0) != 0 || lseek(fd, 0, SEEK_SET) < 0) {
+		rc = -1;
+	}
+
+	if (rc == 0) {
+		rc = write_all(fd, start, len - (size_t)(start - buf));
+	}
+
+	free(buf);
+	return rc;
+}
+
+/* The date as busybox date prints it, then ", " */
+static void date_prefix(time_t now, char *out, size_t out_size)
+{
+	struct tm tm;
+	char date[64];
+
+	localtime_r(&now, &tm);
+
+	if (strftime(date, sizeof(date), "%a %b %e %H:%M:%S %Z %Y", &tm) == 0) {
+		date[0] = '\0';
+	}
+
+	snprintf(out, out_size, "%s, ", date);
+}
+
+/* Is there room for the log? */
+static int has_room(const struct log_place *place, const char *mountpoint, int fd)
+{
+	struct statvfs vfs;
+	struct stat st;
+	unsigned long long available;
+	unsigned long long filesize;
+
+	if (statvfs(mountpoint, &vfs) != 0) {
+		return 0;
+	}
+
+	// kB free for an ordinary user, as df shows
+	available = ((unsigned long long)vfs.f_bavail * vfs.f_frsize) / 1024;
+
+	if (strcmp(mountpoint, place->tmpfs) != 0) {
+		return available > 10;
+	}
+
+	if (fstat(fd, &st) != 0) {
+		return 0;
+	}
+
+	// kB used by the log, as ls -s shows
+	filesize = (unsigned long long)st.st_blocks / 2;
+
+	if (filesize == 0) {
+		filesize = 1;
+	}
+
+	return available / filesize >= 10;
+}
+
+int log_write(const struct log_place *place, const char *logname, const char *text, int date_inhibit, time_t now)
+{
+	const char *mountpoint;
+	char logdir[512];
+	char logfile[768];
+	char prefix[96];
+	struct stat st;
+	int is_new;
+	int fd;
+	int rc;
+	int n;
+
+	if (text == NULL || text[0] == '\0') {
+		return -1;
+	}
+
+	if (logname == NULL || logname[0] == '\0') {
+		logname = LOG_DEFAULT_NAME;
+	}
+
+	if (strchr(logname, '/') != NULL || strcmp(logname, ".") == 0 || strcmp(logname, "..") == 0) {
+		return -1;
+	}
+
+	mountpoint = place->tmpfs;
+
+	if (place->log_mountpoint != NULL && place->log_mountpoint[0] != '\0') {
+		mountpoint = place->log_mountpoint;
+	}
+
+	if (!is_mountpoint(place->mounts, mountpoint)) {
+		return LOG_WRITE_NOT_MOUNTED;
+	}
+
+	if (log_logdir(place->tmpfs, mountpoint, logdir, sizeof(logdir)) != 0) {
+		return -1;
+	}
+
+	if (mkdir(logdir, 0755) != 0 && errno != EEXIST) {
+		return -1;
+	}
+
+	n = snprintf(logfile, sizeof(logfile), "%s%s", logdir, logname);
+
+	if (n < 0 || (size_t)n >= sizeof(logfile)) {
+		return -1;
+	}
+
+	prefix[0] = '\0';
+
+	if (!date_inhibit) {
+		date_prefix(now, prefix, sizeof(prefix));
+	}
+
+	is_new = (stat(logfile, &st) != 0);
+
+	fd = open(logfile, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+
+	if (fd < 0) {
+		return -1;
+	}
+
+	// The daemon and scripts can write at the same time
+	if (flock(fd, LOCK_EX) != 0) {
+		close(fd);
+		return -1;
+	}
+
+	rc = 0;
+
+	if (is_new && !date_inhibit) {
+		if (write_all(fd, prefix, strlen(prefix)) != 0 || write_all(fd, "New log file created\n", 21) != 0) {
+			rc = -1;
+		}
+	}
+
+	if (rc == 0 && place->max_entries > 0) {
+		rc = cut_lines(fd, place->max_entries - 1);
+	}
+
+	if (rc == 0 && !has_room(place, mountpoint, fd)) {
+		rc = LOG_WRITE_TOO_BIG;
+	}
+
+	if (rc == 0) {
+		if (lseek(fd, 0, SEEK_END) < 0) {
+			rc = -1;
+		}
+	}
+
+	if (rc == 0) {
+		if (write_all(fd, prefix, strlen(prefix)) != 0 || write_all(fd, text, strlen(text)) != 0 || write_all(fd, "\n", 1) != 0) {
+			rc = -1;
+		}
+	}
+
+	close(fd);
+	return rc;
 }

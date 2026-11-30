@@ -232,9 +232,16 @@ Essential Access
 
 Essential access for DNS and DHCP is granted by default.
 
-IPv6 neighbour discovery, router solicitation and DHCPv6 (udp port 547) are always allowed, so clients can set up IPv6 on the client network. Ping (IPv4) is allowed at up to 4 per second.
+IPv6 neighbour discovery (including duplicate address detection), router solicitation and advertisement, multicast listener reports and DHCPv6 (udp port 547) are always allowed, whether a client is logged in or not, so clients and other access points can set up IPv6 on the client network. They are never redirected to the portal. Ping (IPv4) is allowed at up to 4 per second.
 
-The portal port (gatewayport, default 2050) is always allowed. If a FAS runs on this router on a port of its own (fasremoteip is the gateway address and fasremotefqdn is the gateway FQDN), that port is allowed too, so you do not need a users_to_router rule for it.
+The portal port (gatewayport, default 2050) is always allowed.
+
+openNDS also allows, by itself, tcp to these services on the router, so you do not need a users_to_router rule for them:
+
+ * A FAS on this router, on a port of its own (fasremoteip is the gateway address and fasremotefqdn is the gateway FQDN).
+ * apmond, when it is installed and enabled (``/etc/init.d/apmond enabled``, and apmond's option enabled is not 0): its port, apmond option port (default 2468). Access points on the client network send it their reports, and they are not logged in to the portal.
+
+These automatic rules are checked every checkinterval, so if apmond is enabled, disabled or moved to another port, the rule follows within a checkinterval. Each change is logged. They are in the chain ndsRTA of the openNDS table (``nft list chain inet opennds ndsRTA``), for IPv4 and IPv6.
 
 In a users_to_router rule, ``port`` means the destination port on the router. A rule with a protocol and no port, such as ``allow tcp``, allows that protocol only, on any port.
 

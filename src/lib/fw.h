@@ -46,6 +46,7 @@
 #define FW_CHAIN_REDIRECT "ndsRDR"	/**< the portal redirect for packets from the gateway interface */
 #define FW_CHAIN_TO_INTERNET "ndsNET"	/**< packets from the gateway interface to the Internet */
 #define FW_CHAIN_TO_ROUTER "ndsRTR"	/**< packets from the gateway interface to the router */
+#define FW_CHAIN_AUTO_TO_ROUTER "ndsRTA"	/**< the automatic users_to_router rules (fw_auto_port), rewritten when they change */
 #define FW_CHAIN_AUTHENTICATED "ndsAUT"	/**< packets of authenticated clients to the Internet */
 #define FW_CHAIN_FT_INC "nds_ft_INC"	/**< flow offload of download packets */
 #define FW_CHAIN_FT_OUT "nds_ft_OUT"	/**< flow offload of upload packets */
@@ -124,6 +125,43 @@ int fw_rule_to_nft(const char *rule, char *out, size_t out_size);
  */
 int fw_ruleset_add(struct fw_buf *buf, const char *chain, const char *list);
 
+/** @brief An automatic users_to_router rule: tcp to this port on the router is accepted
+ *
+ * openNDS adds these by itself, for services on the router that clients
+ * must reach before they log in, such as a FAS on this router. They go in
+ * their own chain, so they can be changed while openNDS runs.
+ */
+struct fw_auto_port {
+	int port;		/**< 1 to 65535 */
+	char why[32];		/**< what it is for, eg "local FAS"; used as the rule comment */
+};
+
+/** @brief The most automatic users_to_router rules */
+#define FW_AUTO_PORTS_MAX 8
+
+/** @brief Add an automatic rule to a list, unless the port is not valid or is already there
+ *
+ * count is the number in the list now. Returns the new number.
+ */
+int fw_auto_port_add(struct fw_auto_port *ports, int count, int port, const char *why);
+
+/** @brief 1 if two lists of automatic rules are the same */
+int fw_auto_ports_same(const struct fw_auto_port *a, int a_count, const struct fw_auto_port *b, int b_count);
+
+/** @brief Write the batch that replaces the automatic users_to_router rules */
+void fw_auto_ports_batch(struct fw_buf *buf, const struct fw_auto_port *ports, int count);
+
+/** @brief The apmond port to accept, from the apmond config: 0 if apmond is not in use
+ *
+ * enabled is apmond.setup.enabled (NULL if not set: enabled), port is
+ * apmond.setup.port (NULL if not set: 2468), and init_enabled is 1 if
+ * /etc/init.d/apmond is enabled. A port that is not 1 to 65535 gives 2468.
+ */
+int fw_apmond_port(const char *enabled, const char *port, int init_enabled);
+
+/** @brief The default apmond port */
+#define FW_APMOND_DEFAULT_PORT 2468
+
 /** @brief What the whole openNDS ruleset needs to know */
 struct fw_setup {
 	const char *gw_interface;
@@ -134,7 +172,8 @@ struct fw_setup {
 	const char *fas_ip4;		/**< the FAS addresses, or NULL */
 	const char *fas_ip6;
 	int fas_port;			/**< 0 if there is no FAS to let preauthenticated users reach */
-	int fas_local_port;		/**< a FAS port on this router to accept, or 0 */
+	const struct fw_auto_port *auto_ports;	/**< the automatic users_to_router rules */
+	int auto_count;
 	unsigned int mark_trusted;
 	unsigned int mark_authenticated;
 	unsigned int mark_mask;

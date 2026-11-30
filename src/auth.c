@@ -941,6 +941,9 @@ fw_refresh_client_list(void)
 	// A refused log_mountpoint: say so every few checkintervals
 	check_log_mountpoint();
 
+	// Services on the router that clients reach before they log in, such as apmond, may have started or stopped
+	fw_auto_rules_refresh();
+
 	if (routercheck > 0) {
 		/* If the refresh interval has expired, refresh the downloaded remote files.
 			This can be used to update data files or images used by openNDS from storage on a remote server.

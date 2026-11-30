@@ -897,6 +897,15 @@ Firewall (phase 9)
 27. "allow tcp" with no port allows only tcp.
 28. openNDS adds the users_to_router rule for a local FAS (on the
     router, on another port) by itself.
+    Later the same day Rob chose option A for apmond as well: when
+    apmond is installed and enabled (/etc/init.d/apmond enabled and
+    apmond.setup.enabled is not 0), openNDS allows tcp to
+    apmond.setup.port (default 2468, 1 to 65535) on the router, IPv4
+    and IPv6, before the reject. These automatic rules live in their
+    own chain (ndsRTA) and are checked every checkinterval, so the rule
+    is added or removed when apmond changes. ICMPv6 neighbour discovery
+    (NS/NA, RS/RA, DAD) is always allowed for clients that are not
+    logged in, and never redirected.
 29. The firewall check thread stays at 5 seconds, separate from
     checkinterval (one small nft call each time). Rob asked whether the
     check is done every checkinterval; it is not, and keeping 5 seconds

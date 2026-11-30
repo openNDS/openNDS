@@ -694,6 +694,7 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_REDIRECT);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_TO_INTERNET);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_TO_ROUTER);
+	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_AUTO_TO_ROUTER);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_AUTHENTICATED);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_FT_INC);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_FT_OUT);
@@ -734,12 +735,15 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add rule %s %s ct state invalid counter drop\n", T, FW_CHAIN_TO_ROUTER);
 	fw_buf_add(buf, "add rule %s %s tcp dport %d counter accept\n", T, FW_CHAIN_TO_ROUTER, setup->gw_port);
 
-	if (setup->fas_local_port > 0 && setup->fas_local_port <= 65535 && setup->fas_local_port != setup->gw_port) {
-		fw_buf_add(buf, "add rule %s %s tcp dport %d counter accept\n", T, FW_CHAIN_TO_ROUTER, setup->fas_local_port);
-	}
+	// IPv6 neighbour discovery (including duplicate address detection), router solicitation
+	// and advertisement, and DHCPv6 are needed on the client link, by clients and by other
+	// access points on it, whether they are logged in or not
+	fw_buf_add(buf, "add rule %s %s icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, mld-listener-report, mld2-listener-report } counter accept\n", T, FW_CHAIN_TO_ROUTER);
 
-	// IPv6 neighbour discovery, router solicitation and DHCPv6 are needed on the client link
-	fw_buf_add(buf, "add rule %s %s icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } counter accept\n", T, FW_CHAIN_TO_ROUTER);
+	// The automatic rules, such as a FAS on this router
+	fw_buf_add(buf, "add rule %s %s counter jump %s\n", T, FW_CHAIN_TO_ROUTER, FW_CHAIN_AUTO_TO_ROUTER);
+	fw_auto_ports_batch(buf, setup->auto_ports, setup->auto_count);
+
 	fw_buf_add(buf, "add rule %s %s udp dport 547 counter accept\n", T, FW_CHAIN_TO_ROUTER);
 	fw_buf_add(buf, "add rule %s %s icmp type echo-request limit rate 4/second counter accept\n", T, FW_CHAIN_TO_ROUTER);
 	fw_buf_add(buf, "add rule %s %s icmp type echo-request counter drop\n", T, FW_CHAIN_TO_ROUTER);
@@ -1378,4 +1382,78 @@ int fw_fw4_offload_off(void)
 	}
 
 	return 1;
+}
+
+int fw_auto_port_add(struct fw_auto_port *ports, int count, int port, const char *why)
+{
+	int i;
+
+	if (port < 1 || port > 65535 || count >= FW_AUTO_PORTS_MAX) {
+		return count;
+	}
+
+	for (i = 0; i < count; i++) {
+		if (ports[i].port == port) {
+			return count;
+		}
+	}
+
+	ports[count].port = port;
+	snprintf(ports[count].why, sizeof(ports[count].why), "%s", why);
+	return count + 1;
+}
+
+int fw_auto_ports_same(const struct fw_auto_port *a, int a_count, const struct fw_auto_port *b, int b_count)
+{
+	int i;
+
+	if (a_count != b_count) {
+		return 0;
+	}
+
+	for (i = 0; i < a_count; i++) {
+		if (a[i].port != b[i].port || strcmp(a[i].why, b[i].why) != 0) {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+void fw_auto_ports_batch(struct fw_buf *buf, const struct fw_auto_port *ports, int count)
+{
+	int i;
+
+	fw_buf_add(buf, "flush chain %s %s\n", FW_TABLE, FW_CHAIN_AUTO_TO_ROUTER);
+
+	for (i = 0; i < count; i++) {
+		fw_buf_add(buf, "add rule %s %s tcp dport %d counter accept comment \"%s\"\n",
+			FW_TABLE, FW_CHAIN_AUTO_TO_ROUTER, ports[i].port, ports[i].why);
+	}
+}
+
+int fw_apmond_port(const char *enabled, const char *port, int init_enabled)
+{
+	long value;
+	char *end;
+
+	if (!init_enabled) {
+		return 0;
+	}
+
+	if (enabled != NULL && strcmp(enabled, "0") == 0) {
+		return 0;
+	}
+
+	if (port == NULL || port[0] == '\0') {
+		return FW_APMOND_DEFAULT_PORT;
+	}
+
+	value = strtol(port, &end, 10);
+
+	if (*end != '\0' || value < 1 || value > 65535) {
+		return FW_APMOND_DEFAULT_PORT;
+	}
+
+	return (int)value;
 }

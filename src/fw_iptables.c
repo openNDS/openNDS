@@ -41,6 +41,8 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <glob.h>
+#include <unistd.h>
 
 #include "common.h"
 
@@ -227,6 +229,123 @@ fas_addresses(s_config *config, char *ip4, size_t ip4_size, char *ip6, size_t ip
 	}
 }
 
+/* The automatic users_to_router rules now in the firewall */
+static struct fw_auto_port auto_ports[FW_AUTO_PORTS_MAX];
+static int auto_count = 0;
+
+/* Is /etc/init.d/apmond enabled? This is the test "/etc/init.d/apmond enabled" makes. */
+static int apmond_init_enabled(void)
+{
+	glob_t found;
+	int enabled = 0;
+
+	if (access("/etc/init.d/apmond", X_OK) != 0) {
+		return 0;
+	}
+
+	if (glob("/etc/rc.d/S[0-9][0-9]apmond", 0, NULL, &found) == 0) {
+		enabled = (found.gl_pathc > 0);
+		globfree(&found);
+	}
+
+	return enabled;
+}
+
+/* The apmond port to accept, or 0 if apmond is not installed and enabled */
+static int apmond_port(void)
+{
+	char enabled[16];
+	char port[16];
+	const char *enabled_value = NULL;
+	const char *port_value = NULL;
+
+	if (!apmond_init_enabled()) {
+		return 0;
+	}
+
+	if (cfg_get_option("apmond", "apmond", "enabled", enabled, sizeof(enabled)) == 0) {
+		enabled_value = enabled;
+	}
+
+	if (cfg_get_option("apmond", "apmond", "port", port, sizeof(port)) == 0) {
+		port_value = port;
+	}
+
+	return fw_apmond_port(enabled_value, port_value, 1);
+}
+
+/* Work out the automatic users_to_router rules. To add another, add it here. */
+static int collect_auto_ports(struct fw_auto_port *ports)
+{
+	s_config *config = config_get_config();
+	int count = 0;
+
+	// A FAS on this router, on a port of its own
+	if (config->fas_port != 0
+		&& (int)config->fas_port != (int)config->gw_port
+		&& config->fas_remoteip != NULL
+		&& config->fas_remotefqdn != NULL
+		&& config->gw_fqdn != NULL
+		&& strcmp(config->fas_remoteip, config->gw_ip) == 0
+		&& strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0) {
+		count = fw_auto_port_add(ports, count, (int)config->fas_port, "local FAS");
+	}
+
+	// apmond on this router: access points on the client network send it their reports
+	count = fw_auto_port_add(ports, count, apmond_port(), "apmond");
+
+	return count;
+}
+
+static void log_auto_ports(const struct fw_auto_port *ports, int count)
+{
+	int i;
+
+	for (i = 0; i < count; i++) {
+		debug(LOG_NOTICE, "users_to_router: tcp port %d on this router is allowed automatically (%s)", ports[i].port, ports[i].why);
+	}
+}
+
+void fw_auto_rules_refresh(void)
+{
+	struct fw_auto_port ports[FW_AUTO_PORTS_MAX];
+	struct fw_buf buf;
+	int count;
+	int rc;
+
+	count = collect_auto_ports(ports);
+
+	pthread_mutex_lock(&fw_mutex);
+
+	if (fw_stopped || fw_auto_ports_same(ports, count, auto_ports, auto_count)) {
+		pthread_mutex_unlock(&fw_mutex);
+		return;
+	}
+
+	fw_buf_init(&buf);
+	fw_auto_ports_batch(&buf, ports, count);
+	rc = fw_buf_run(&buf);
+
+	if (rc != 0) {
+		batch_failed("update the automatic users_to_router rules", rc, &buf);
+	} else {
+		memcpy(auto_ports, ports, sizeof(ports));
+		auto_count = count;
+	}
+
+	pthread_mutex_unlock(&fw_mutex);
+	fw_buf_free(&buf);
+
+	if (rc == 0) {
+		debug(LOG_NOTICE, "The automatic users_to_router rules have changed");
+		log_auto_ports(ports, count);
+
+		if (count == 0) {
+			debug(LOG_NOTICE, "There are no automatic users_to_router rules now");
+		}
+	}
+}
+
 /* Build the whole ruleset in the openNDS table, replacing any that is there.
  * Trusted MACs are added too. Client rules are not.
  */
@@ -241,7 +360,10 @@ fw_build(void)
 	char *users_to_router;
 	char *preauthenticated;
 	char *authenticated;
+	struct fw_auto_port ports[FW_AUTO_PORTS_MAX];
 	t_MAC *pt;
+	int count;
+	int new_ports = 0;
 	int bad;
 	int rc;
 
@@ -262,16 +384,11 @@ fw_build(void)
 		setup.fas_ip4 = fas_ip4;
 		setup.fas_ip6 = fas_ip6;
 		setup.fas_port = config->fas_port;
-
-		// A FAS on this router, on a port of its own
-		if (config->fas_remoteip != NULL
-			&& config->fas_remotefqdn != NULL
-			&& config->gw_fqdn != NULL
-			&& strcmp(config->fas_remoteip, config->gw_ip) == 0
-			&& strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0) {
-			setup.fas_local_port = config->fas_port;
-		}
 	}
+
+	count = collect_auto_ports(ports);
+	setup.auto_ports = ports;
+	setup.auto_count = count;
 
 	users_to_router = set_list_str("users_to_router", DEFAULT_USERS_TO_ROUTER, "2");
 	preauthenticated = set_list_str("preauthenticated_users", DEFAULT_PREAUTHENTICATED_USERS, "2");
@@ -308,9 +425,16 @@ fw_build(void)
 		flow_devices[0] = '\0';
 	} else {
 		fw_stopped = 0;
+		new_ports = !fw_auto_ports_same(ports, count, auto_ports, auto_count);
+		memcpy(auto_ports, ports, sizeof(ports));
+		auto_count = count;
 	}
 
 	pthread_mutex_unlock(&fw_mutex);
+
+	if (new_ports) {
+		log_auto_ports(ports, count);
+	}
 
 	fw_buf_free(&buf);
 	free(users_to_router);

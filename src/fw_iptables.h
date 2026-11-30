@@ -57,6 +57,9 @@ void fw_fqdn_sets_setup(void);
 /** @brief The thread that puts back the openNDS table and the users_to_router rule if they go */
 void *thread_fw_check(void *arg);
 
+/** @brief Add or remove automatic users_to_router rules (a FAS on this router, apmond) if they have changed. Run every checkinterval. */
+void fw_auto_rules_refresh(void);
+
 /** @brief Update the flowtable devices from the upstream status */
 void iptables_fw_flowtable_update(const char *status);
 

@@ -147,7 +147,54 @@ static void test_setup_text(void)
 	check(before(buf.data, "ndsAUT ip daddr 192.168.0.0/16 counter drop", "ndsAUT counter accept\nadd rule inet opennds ndsAUT counter accept"),
 		"authenticated rules in the order given");
 	check(strstr(buf.data, "nds_ft_INC counter return") != NULL && strstr(buf.data, "flowtable") == NULL, "no flowtable without devices");
+	check(strstr(buf.data, "nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert") != NULL, "IPv6 neighbour discovery reaches the router");
+	check(before(buf.data, "nd-router-advert", "ndsRTR counter reject"), "neighbour discovery is before the reject");
+	check(before(buf.data, "ndsRTR counter jump ndsRTA", "ndsRTR counter reject") && strstr(buf.data, "add chain inet opennds ndsRTA\n") != NULL,
+		"the automatic rules chain is used before the reject");
 	fw_buf_free(&buf);
+
+	// Automatic users_to_router rules
+	{
+		struct fw_auto_port ports[FW_AUTO_PORTS_MAX];
+		struct fw_auto_port other[FW_AUTO_PORTS_MAX];
+		int count = 0;
+		int other_count = 0;
+
+		count = fw_auto_port_add(ports, count, 8443, "local FAS");
+		count = fw_auto_port_add(ports, count, 0, "apmond");
+		check(count == 1, "port 0 (not in use) is not added");
+		count = fw_auto_port_add(ports, count, 2468, "apmond");
+		count = fw_auto_port_add(ports, count, 2468, "apmond");
+		count = fw_auto_port_add(ports, count, 70000, "bad");
+		check(count == 2, "a port already there or out of range is not added");
+		other_count = fw_auto_port_add(other, other_count, 8443, "local FAS");
+		check(!fw_auto_ports_same(ports, count, other, other_count), "lists that differ are not the same");
+		other_count = fw_auto_port_add(other, other_count, 2468, "apmond");
+		check(fw_auto_ports_same(ports, count, other, other_count), "the same lists are the same");
+
+		setup = sample_setup();
+		setup.auto_ports = ports;
+		setup.auto_count = count;
+		fw_buf_init(&buf);
+		fw_setup_batch(&buf, &setup);
+		check(strstr(buf.data, "add rule inet opennds ndsRTA tcp dport 8443 counter accept comment \"local FAS\"\n") != NULL
+			&& strstr(buf.data, "add rule inet opennds ndsRTA tcp dport 2468 counter accept comment \"apmond\"\n") != NULL,
+			"the automatic rules are in the setup");
+		fw_buf_free(&buf);
+
+		fw_buf_init(&buf);
+		fw_auto_ports_batch(&buf, ports, 1);
+		check(strcmp(buf.data, "flush chain inet opennds ndsRTA\nadd rule inet opennds ndsRTA tcp dport 8443 counter accept comment \"local FAS\"\n") == 0,
+			"a change replaces the automatic rules");
+		fw_buf_free(&buf);
+
+		check(fw_apmond_port(NULL, NULL, 1) == 2468, "apmond enabled with no options uses port 2468");
+		check(fw_apmond_port("1", "3000", 1) == 3000, "the apmond port option is used");
+		check(fw_apmond_port("1", "0", 1) == 2468 && fw_apmond_port("1", "65536", 1) == 2468 && fw_apmond_port("1", "12a", 1) == 2468,
+			"a port that is not valid gives 2468");
+		check(fw_apmond_port("0", "3000", 1) == 0, "apmond disabled in its config gives no rule");
+		check(fw_apmond_port("1", "3000", 0) == 0, "apmond not enabled at boot gives no rule");
+	}
 
 	// A newline in the interface name must not get into a batch
 	setup.gw_interface = "br-lan\nflush ruleset";

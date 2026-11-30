@@ -5,7 +5,26 @@ the plan; the work follows in reviewable commits, each with tests.
 Line numbers are not given; names refer to 12.0.0beta after the FAS
 enrolment commits.
 
-## Where 12.0.0beta is now
+## Status (Nov 30 2026)
+
+Done, in these commits on 12.0.0beta:
+
+- 6f87d6f http: find the client MAC with netlink, and accept
+  [addr]:port in Host
+- 03e6e89 fw: per client counters, limits and IPv6 set, for both
+  families
+- 5575af6 clients: one record per MAC with IPv4 and up to 8 IPv6
+  addresses
+- 6380b85 portal: serve and redirect IPv6 clients at the gateway IPv6
+  address
+
+Differences from the plan below: the gateway IPv6 address is read at
+startup only (the web server is bound to it); the FAS query
+gatewayaddress and gatewayurl follow the family the client used.
+The runtime test p12 is in the v12 test environment, not in the tree.
+The section below describes the tree before this work.
+
+## Where 12.0.0beta was before
 
 - A client record has one address, `ip`, and is found by MAC and IP
   together (`client_list_find(mac, ip)`). A device that comes over

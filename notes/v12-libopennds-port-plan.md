@@ -430,6 +430,8 @@ IPv6 together.
   - Still IPv4 only on purpose, until the firewall handles IPv6 clients
     (phase 9): a client looked up by mac (pre-emptive auth) comes from
     the IPv4 neighbour table, and fasremotefqdn resolves to IPv4.
+    (Later: the client record gained its IPv6 addresses in the IPv6
+    rework; fasremotefqdn resolves to both families since phase 9.)
   - Tests: tests/test_net runs in new network and mount namespaces with
     a test network (`TEST_NET=1`, on in tests/run-sdk-tests.sh).
 
@@ -709,8 +711,10 @@ IPv6 together.
   - fast_client_scan removed from the docs and the default config (the
     daemon never read it in v12).
   - The firewall check stays one constant (FW_CHECK_SECONDS in fw_iptables.c, 5 s).
-  - IPv6: on hold for Rob's decision (see the IPv6 report). Until then
-    unauthenticated IPv6 web traffic is rejected, as in v11.
+  - IPv6: done after Rob's decision (t260u), see notes/v12-ipv6-plan.md.
+    One client record per MAC with IPv4 and up to 8 IPv6 addresses,
+    per client named counters and limits shared by both families, the
+    portal on the gateway IPv6 address and the IPv6 redirect.
 
 ## Interface kept for legacy themespecs and FAS
 

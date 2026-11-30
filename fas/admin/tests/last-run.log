@@ -1,0 +1,388 @@
+== php -l
+  all 34 files OK
+== unit
+Unit tests
+  ok   faskey_derive vector 0 (no generation) matches C
+  ok   faskey_derive vector 1 (no generation) matches C
+  ok   faskey_derive vector 2 (no generation) matches C
+  ok   faskey_derive vector 3 (no generation) matches C
+  ok   faskey_derive vector 4 (no generation) matches C
+  ok   faskey_derive vector 5 (no generation) matches C
+  ok   faskey_sign_v11 vector 0 matches C
+  ok   faskey_sign_v11 vector 1 matches C
+  ok   faskey_sign_v11 vector 2 matches C
+  ok   faskey_sign_v11 vector 3 matches C
+  ok   generation changes the router key
+  ok   generation is ":<decimal>" after the gateway hash in the HKDF info
+  ok   reusing ikm gives the same key
+  ok   generation 0 is refused
+  ok   pairing code is "dddd dddd"
+  ok   pairing code depends on the FAS nonce
+  ok   fingerprint is 16 hex
+  ok   payload parses
+  ok   payload without the final ", " is refused
+  ok   repeated name is refused
+  ok   bad base64 is refused
+  ok   payload over 4096 bytes is refused
+  ok   MAC found in the gateway name
+  ok   bidi override and control characters are neutralised
+  ok   sodium: reply has the 64/24/128/32 hex fields
+  ok   sodium: router unwraps the key
+  ok   sodium: a changed tag (or wrong key pair) is refused
+  ok   sodium: an all-zero public key is refused
+  ok   openssl: reply has the 64/24/128/32 hex fields
+  ok   openssl: router unwraps the key
+  ok   openssl: a changed tag (or wrong key pair) is refused
+  ok   openssl: an all-zero public key is refused
+  ok   public key check
+  ok   pairing code accepted as typed: "1234 5678"
+  ok   pairing code accepted as typed: "12345678"
+  ok   pairing code accepted as typed: " 1234 5678 "
+  ok   pairing code with a newline is refused
+  ok   pairing code accepted as typed: "1234-5678"
+  ok   pairing code accepted as typed: "1234 - 5678"
+  ok   pairing code accepted as typed: "1234\u00a05678"
+  ok   pairing code accepted as typed: "1234\u20095678"
+  ok   pairing code accepted as typed: "1234\u202f5678"
+  ok   pairing code accepted as typed: "\u00a012345678\u2009"
+  ok   pairing code accepted as typed: "1234  5678"
+  ok   pairing code accepted as typed: "1234\u20115678"
+  ok   pairing code accepted as typed: "0083 0751"
+  ok   pairing code refused: 
+  ok   pairing code refused: 3132333420353637
+  ok   pairing code refused: 313233203435363738
+  ok   pairing code refused: 313233343536373839
+  ok   pairing code refused: 31323334203536373839
+  ok   pairing code refused: 313261342035363738
+  ok   pairing code refused: 616263642065666768
+  ok   pairing code refused: 313233342d2d35363738
+  ok   pairing code refused: 313233345f35363738
+  ok   pairing code refused: 313233342e35363738
+  ok   pairing code refused: 3132203334203536203738
+  ok   pairing code refused: efbc913233342035363738
+  ok   pairing code refused: 31323334203536373800
+  ok   pairing code refused: ff313233342035363738
+  ok   pairing code refused: 2d3132333435363738
+  ok   pairing code refused: 31323334353637382d
+  ok   pairing code refused: 2b313233342035363738
+  ok   pairing code refused: d9a1d9a2d9a3d9a420d9a5d9a6d9a7d9a8
+  ok   pairing code refused: 202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020203132333435363738
+  ok   vector 0: router key from the stored ikm = full derivation
+  ok   vector 1: router key from the stored ikm = full derivation
+  ok   vector 2: router key from the stored ikm = full derivation
+  ok   vector 3: router key from the stored ikm = full derivation
+  ok   vector 4: router key from the stored ikm = full derivation
+  ok   vector 5: router key from the stored ikm = full derivation
+  ok   a router key from the ikm is cheap (1 us; PBKDF2 is skipped)
+  ok   router key from ikm refuses short
+  ok   router key from ikm refuses gen 0
+  ok   router key from ikm refuses bad gh
+  ok   master key made
+  ok   a new key file holds ikm = PBKDF2(master)
+  ok   key file is guarded and 0400
+  ok   stored ikm matches the master key
+  ok   old master.key.php without ikm is read
+  ok   old master.key.php: fas_key_ikm works out PBKDF2(master)
+  ok   old master.key.php: ikm added once, guarded, 0400
+  ok   old master.key.php: no plain copy left behind
+  ok   old master.key.php: same master key afterwards
+  ok   old master.key without ikm is read
+  ok   old master.key: fas_key_ikm works out PBKDF2(master)
+  ok   old master.key: ikm added once, guarded, 0400
+  ok   old master.key: no plain copy left behind
+  ok   old master.key: same master key afterwards
+  ok   a backup file (comments, key, ikm) parses as is
+  ok   damaged key material is refused
+  ok   an ikm from another master key is caught
+  ok   each upgrade is in the audit log
+  ok   plain password with quotes and backslashes: hashed and removed
+  ok   the rewritten file reads back the same
+  ok   setup complete with one good admin
+  ok   a password_hash that is not a hash is refused
+  ok   password and password_hash together are refused
+  ok   no credentials.php: no admins
+  ok   X25519 matches RFC 7748 6.1
+  ok   enrol_vectors.h wrap 0 unwraps to its router key
+  ok   enrol_vectors.h wrap 1 unwraps to its router key
+  ok   enrol_vectors.h wrap 2 unwraps to its router key
+  ok   three wrap vectors
+  ok   tests/print-vectors.php --c-header gives the committed enrol_vectors.h
+
+105 passed, 0 failed
+== enrol_vectors.h, checked without the FAS code
+62 vector checks passed
+== smoke (files, key folder inside the web root)
+Smoke test: http://127.0.0.1:18741/fas (storage: files, key folder inside the web root)
+  ok   fresh install shows setup, no default login
+  ok   CSP header
+  ok   X-Frame-Options, Referrer-Policy, Cache-Control
+  ok   session cookie is HttpOnly and SameSite=Strict
+  ok   no JavaScript
+  ok   setup warning: no credentials.php
+  ok   no setup token
+  ok   no command line tool for admins
+  ok   hash form: short password refused
+  ok   hash form shows a hash of the password, ready to paste
+  ok   the hash page does not echo the password
+  ok   credentials.sample.php as it is: refused, setup warning
+  ok   a sample email domain is refused
+  ok   the email is mandatory
+  ok   a file without the guard line is refused
+  ok   a syntax error is reported, not a blank page
+  ok   plain password that cannot be removed: clear error, and the hash form
+  ok   login refused while a plain password cannot be removed
+  ok   the read-only file was not changed
+  ok   with the hash: setup complete, no warning, hash form gone
+  ok   plain password replaced by its hash in credentials.php
+  ok   rewritten file keeps the guard line, mode 0600
+  ok   the stored hash is of the password
+  ok   no setup warning once done
+  ok   hash form refused once setup is complete
+  ok   login page
+  ok   POST without CSRF token is refused
+  ok   wrong password refused
+  ok   an immediate retry is throttled (growing delay)
+  ok   password accepted, second step
+  ok   session id changed at login
+  ok   sign-in code emailed (mail stub): 8715 4651
+  ok   email has From and Message-ID
+  ok   wrong code refused
+  ok   logged in: requests page
+  ok   master key made at first login
+  ok   a bad entry: setup warning on every page, logged-in admin carries on
+  ok   fixed: the warning goes
+  ok   master key file has mode 0400
+  ok   master key is 64 lowercase hex
+  ok   key file holds ikm = PBKDF2(master) (no PBKDF2 per poll)
+  ok   master key not on the page
+  ok   code is single use; a new browser is not logged in
+  ok   key page shows a fingerprint, not the key
+  ok   exposure check: php -S ignores .htaccess (warning shown), the PHP guard still hides the key
+  ok   fetching master.key.php over HTTP gives nothing
+  ok   missing fields: invalid
+  ok   unknown action: HTTP 400 invalid
+  ok   GET enrol.php: 400
+  ok   gateway hash that is not sha256(gatewayname): invalid
+  ok   join request: received <fas_nonce>
+  ok   the same request again gets the same answer
+  ok   poll: pending
+  ok   poll again at once: busy 10
+  ok   request listed with name and MAC
+  ok   pairing code is not shown (the operator types it from the router)
+  ok   model decoded for reading
+  ok   the code field says how to get the code: on-site Wi-Fi, or opennds status
+  ok   a GET with action parameters approves nothing
+  ok   wrong pairing code refused and counted
+  ok   the right digits with a letter in them: refused, and counted as a wrong try
+  ok   right pairing code without the space (12345678): approved
+  ok   poll: approved <eph_pub> <iv> <ct> <tag>
+  ok   router unwraps its key (X25519 + HKDF + AES-256-GCM)
+  ok   key = derive(master, gatewayhash, generation 1)
+  ok   a later poll gets the same reply until confirm
+  ok   no router key, master key or ikm in the database
+  ok   confirm with a bad authmac: invalid
+  ok   confirm: ack
+  ok   poll after confirm: unknown (wrapped key deleted)
+  ok   router is working
+  ok   status: signed ok
+  ok   level 3 poll with the enrolled key is accepted
+  ok   level 3 redirect: key picked by the gateway hash in the query, fas= read, rhid right
+  ok   level 4 redirect: key picked by the gateway hash in the query, fas= read, rhid right
+  ok   a redirect without &gatewayhash= is refused
+  ok   a redirect with an unknown gateway hash is refused
+  ok   a gatewayname in fas= that does not hash to the gateway hash in the query is refused
+  ok   router disabled
+  ok   reason is escaped
+  ok   level 3 poll of a disabled router: "disabled <sig>", sig = HMAC(key, "disabled\n" + gatewayhash)
+  ok   a disabled router's poll with a wrong authmac: HTTP 403 invalid (unsigned)
+  ok   poll for an unknown gateway hash: HTTP 403
+  ok   client redirect for a disabled router is refused
+  ok   status: signed disabled
+  ok   a status reply does not verify with another nonce (no replay)
+  ok   re-enable (same key)
+  ok   request from a disabled router carries a warning
+  ok   re-approved, code typed as shown with a no-break space and stray spaces
+  ok   fresh key, generation 2
+  ok   confirm generation 2
+  ok   status signed with the old key: invalid
+  ok   deleted
+  ok   status after delete: signed unknown
+  ok   three badly formed codes (7 digits, letters, 1234_5678) reject the request
+  ok   poll: rejected
+  ok   more than 5 join requests a minute from one address: busy 600
+  ok   backup download holds the key, as an attachment
+  ok   backup also holds the ikm line, so the file restores as it is
+  ok   a second download is refused
+  ok   exposure check: a plain key file in the web root is reported as DANGER
+  ok   the danger banner is on every page
+  ok   a missing master key is reported, not silently replaced
+  ok   no new master key was made behind the operator's back
+  ok   audit log has login_failed
+  ok   audit log has login
+  ok   audit log has master_key_created
+  ok   audit log has join_request
+  ok   audit log has pairing_code_wrong
+  ok   audit log has approve
+  ok   audit log has confirmed
+  ok   audit log has disable
+  ok   audit log has reenable
+  ok   audit log has delete
+  ok   audit log has reject
+  ok   audit log has limit_hit
+  ok   audit log has master_key_backup
+  ok   audit log has csrf_refused
+  ok   audit hash chain intact
+  ok   self-check page
+  ok   old session cookie no longer works after log out
+
+121 passed, 0 failed
+== smoke (sqlite, key folder outside the web root)
+Smoke test: http://127.0.0.1:18742/fas (storage: sqlite, key folder outside the web root)
+  ok   fresh install shows setup, no default login
+  ok   CSP header
+  ok   X-Frame-Options, Referrer-Policy, Cache-Control
+  ok   session cookie is HttpOnly and SameSite=Strict
+  ok   no JavaScript
+  ok   setup warning: no credentials.php
+  ok   no setup token
+  ok   no command line tool for admins
+  ok   hash form: short password refused
+  ok   hash form shows a hash of the password, ready to paste
+  ok   the hash page does not echo the password
+  ok   credentials.sample.php as it is: refused, setup warning
+  ok   a sample email domain is refused
+  ok   the email is mandatory
+  ok   a file without the guard line is refused
+  ok   a syntax error is reported, not a blank page
+  ok   plain password that cannot be removed: clear error, and the hash form
+  ok   login refused while a plain password cannot be removed
+  ok   the read-only file was not changed
+  ok   with the hash: setup complete, no warning, hash form gone
+  ok   plain password replaced by its hash in credentials.php
+  ok   rewritten file keeps the guard line, mode 0600
+  ok   the stored hash is of the password
+  ok   no setup warning once done
+  ok   hash form refused once setup is complete
+  ok   login page
+  ok   POST without CSRF token is refused
+  ok   wrong password refused
+  ok   an immediate retry is throttled (growing delay)
+  ok   password accepted, second step
+  ok   session id changed at login
+  ok   sign-in code emailed (mail stub): 2787 3450
+  ok   email has From and Message-ID
+  ok   wrong code refused
+  ok   logged in: requests page
+  ok   master key made at first login
+  ok   a bad entry: setup warning on every page, logged-in admin carries on
+  ok   fixed: the warning goes
+  ok   master key file has mode 0400
+  ok   master key is 64 lowercase hex
+  ok   key file holds ikm = PBKDF2(master) (no PBKDF2 per poll)
+  ok   master key not on the page
+  ok   code is single use; a new browser is not logged in
+  ok   key page shows a fingerprint, not the key
+  ok   exposure check: outside the web root
+  ok   missing fields: invalid
+  ok   unknown action: HTTP 400 invalid
+  ok   GET enrol.php: 400
+  ok   gateway hash that is not sha256(gatewayname): invalid
+  ok   join request: received <fas_nonce>
+  ok   the same request again gets the same answer
+  ok   poll: pending
+  ok   poll again at once: busy 10
+  ok   request listed with name and MAC
+  ok   pairing code is not shown (the operator types it from the router)
+  ok   model decoded for reading
+  ok   the code field says how to get the code: on-site Wi-Fi, or opennds status
+  ok   a GET with action parameters approves nothing
+  ok   wrong pairing code refused and counted
+  ok   the right digits with a letter in them: refused, and counted as a wrong try
+  ok   right pairing code without the space (12345678): approved
+  ok   poll: approved <eph_pub> <iv> <ct> <tag>
+  ok   router unwraps its key (X25519 + HKDF + AES-256-GCM)
+  ok   key = derive(master, gatewayhash, generation 1)
+  ok   a later poll gets the same reply until confirm
+  ok   no router key, master key or ikm in the database
+  ok   confirm with a bad authmac: invalid
+  ok   confirm: ack
+  ok   poll after confirm: unknown (wrapped key deleted)
+  ok   router is working
+  ok   status: signed ok
+  ok   level 3 poll with the enrolled key is accepted
+  ok   level 3 redirect: key picked by the gateway hash in the query, fas= read, rhid right
+  ok   level 4 redirect: key picked by the gateway hash in the query, fas= read, rhid right
+  ok   a redirect without &gatewayhash= is refused
+  ok   a redirect with an unknown gateway hash is refused
+  ok   a gatewayname in fas= that does not hash to the gateway hash in the query is refused
+  ok   router disabled
+  ok   reason is escaped
+  ok   level 3 poll of a disabled router: "disabled <sig>", sig = HMAC(key, "disabled\n" + gatewayhash)
+  ok   a disabled router's poll with a wrong authmac: HTTP 403 invalid (unsigned)
+  ok   poll for an unknown gateway hash: HTTP 403
+  ok   client redirect for a disabled router is refused
+  ok   status: signed disabled
+  ok   a status reply does not verify with another nonce (no replay)
+  ok   re-enable (same key)
+  ok   request from a disabled router carries a warning
+  ok   re-approved, code typed as shown with a no-break space and stray spaces
+  ok   fresh key, generation 2
+  ok   confirm generation 2
+  ok   status signed with the old key: invalid
+  ok   deleted
+  ok   status after delete: signed unknown
+  ok   three badly formed codes (7 digits, letters, 1234_5678) reject the request
+  ok   poll: rejected
+  ok   more than 5 join requests a minute from one address: busy 600
+  ok   backup download holds the key, as an attachment
+  ok   backup also holds the ikm line, so the file restores as it is
+  ok   a second download is refused
+  ok   audit log has login_failed
+  ok   audit log has login
+  ok   audit log has master_key_created
+  ok   audit log has join_request
+  ok   audit log has pairing_code_wrong
+  ok   audit log has approve
+  ok   audit log has confirmed
+  ok   audit log has disable
+  ok   audit log has reenable
+  ok   audit log has delete
+  ok   audit log has reject
+  ok   audit log has limit_hit
+  ok   audit log has master_key_backup
+  ok   audit log has csrf_refused
+  ok   audit hash chain intact
+  ok   self-check page
+  ok   old session cookie no longer works after log out
+
+116 passed, 0 failed
+== openNDS 229f83c2a393ef73d1b56245cbecce2f2a2aebf1: test_enrol with our enrol_vectors.h (openssl)
+all enrol tests passed
+== interop (router library 229f83c2a393ef73d1b56245cbecce2f2a2aebf1 vs this FAS)
+Interop: openNDS router library vs this FAS at http://127.0.0.1:18761/fas
+  ok   admin logged in (credentials.php, emailed code)
+  ok   C: gateway hash = sha256(url-encoded gateway name)
+  ok   request: HTTP 200 "received 28b16dff002c43e425b4bfc65c441915" -> C: received code=6641 2378
+  ok   waiting page line from C: "Pairing code: 6641 2378"
+  ok   poll: "pending" -> C: pending
+  ok   request listed with the name, model and MAC the C library sent
+  ok   the code is not on the admin page
+  ok   approved with the code as shown ("dddd dddd")
+  ok   poll: approved; C unwraps the 64-hex router key = HKDF(ikm, gh:1)
+  ok   confirm (signed by C): "ack" -> C: ack
+  ok   status (signed by C, fresh nonce): "ok af75a0eff…" -> C: ok signed-ok
+  ok   status sent to the FAS url (E12): C: ok signed-ok
+  ok   level 3 poll accepted; C: not disabled
+  ok   level 3 poll of a disabled router: HTTP 200 "disabled <sig>"; C: sig right
+  ok   status: C: disabled signed-ok
+  ok   poll for an unknown gateway hash: HTTP 403 "invalid" (C: invalid; a non-2xx never drops the key)
+  ok   new request after disable: C: received code=4824 4081
+  ok   re-approved (code typed without the space)
+  ok   C unwraps a fresh key = HKDF(ikm, gh:2)
+  ok   confirm with the new key: C: ack
+  ok   status: C: ok signed-ok
+  ok   a second status within 5 s: "busy 10" -> C: busy 10
+  ok   status of a deleted router: C: unknown signed-ok
+
+23 passed, 0 failed
+== ALL TESTS PASSED

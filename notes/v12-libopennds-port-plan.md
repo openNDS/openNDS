@@ -633,6 +633,58 @@ IPv6 together.
     down (logged once). The phase 4 to 7 runs again with the same
     results.
 
+- **Phase 9 (firewall): done** (Nov 30 2026, not yet router-tested).
+  - src/lib/fw.c builds every rule in one table of openNDS's own,
+    `inet opennds`, through `nft -f -` batches. There is no fw4 include
+    or hook any more: fw_include.sh and restart.sh are gone, and so is
+    the fwhook_enabled option. The only rule outside the table is
+    users_to_router, at the top of the fw4 input chain of the gateway
+    interface (comment "!opennds: users_to_router").
+  - The table: an empty marker chain ndsMARK; base chains ndsPRE,
+    ndsPOST, ndsNAT, ndsINP, ndsFWD, nds_allow_INP and nds_allow_FWD;
+    regular chains ndsTRU, ndsOUT, ndsINC, ndsDLR, ndsULR, ndsRDR,
+    ndsNET, ndsRTR, ndsAUT, nds_ft_INC and nds_ft_OUT; sets ndsftSKIP,
+    ndsftSKIP6 and ndsAUTH6, the walled garden and block list sets; one
+    flowtable, ndsft. The three rulesets are parsed in C; rules that are
+    not valid are logged and left out.
+  - Clients get their rules by address family, so IPv6 clients are
+    counted, limited and offloaded too. fasremotefqdn is resolved to
+    IPv4 and IPv6, and the FAS rules are made for both.
+  - A thread checks every 5 seconds. If the table has gone (deleted, or
+    the whole ruleset flushed), it builds it again, with the walled
+    garden and block list sets and users_to_router, then puts back the
+    rules of every authenticated client from the client list, with
+    their counters and rate limits. If only users_to_router has gone
+    (a fw4 reload), it puts that back. fw4 is never stopped, restarted
+    or flushed. The watchdog no longer restarts openNDS for a missing
+    ruleset.
+  - fw4 flow offloading is switched off through libuci (only those two
+    options committed); fw4 is reloaded only if it is running.
+  - At start openNDS removes v11 leftovers: the nds_filter, nds_mangle
+    and nds_nat tables, and the firewall include section `opennds` if
+    it still points to restart.sh (only that section is committed).
+  - New command `opennds fw_cleanup`, used by the init script after the
+    daemon stops and by the package removal script.
+  - libopennds.sh: create_client_ruleset, gatewayroute_flowtables,
+    users_to_router, pre_setup, delete_chains, delete_client_rule and
+    replace_client_rule are removed, with their functions. gatewayroute
+    no longer touches the flowtables. The init script no longer calls
+    libopennds.sh, and the ipv6_routing call is gone (decision 10).
+  - Finding a client by mac is dual-stack (decision 2 on phase 3): IPv4
+    first, then a global IPv6 entry that answers.
+  - Docs: debug.rst (the firewall rules, the check, cleanup),
+    config_access.rst, config.rst, libraries.rst and traffic.rst.
+  - Tests: tests/test_fw (the nft text, and with the real nft in a
+    network namespace: the whole ruleset, clients, counters, trust,
+    users_to_router, v11 tables), test_cfg (deleting the include
+    section), test_net (an IPv6-only client). A daemon run with the real
+    nft, a stand-in fw4 and a client in its own namespace: the portal
+    redirect, users_to_router, counters, the table deleted, fw4
+    reloaded, the ruleset flushed (all put back, the client still
+    logged in), deauth, stop, fw_cleanup, the v11 leftovers. The phase
+    4 to 8 runs again with the same results. Flowtables cannot be
+    loaded into the box kernel, so they are checked as nft text only.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name
@@ -859,3 +911,25 @@ These go into the v12 documentation rewrite:
    OK?
 7. download_resources.sh (remote images for themespecs) still uses
    wget/uclient-fetch. Leave it for the cleanup phase?
+
+## Questions on phase 9 (for Rob)
+
+1. In a ruleset, "allow tcp port 2080" and "allow tcp from port 2080"
+   now both match the port the traffic is going to. v11 matched the
+   source port for "from", which was almost never useful. OK?
+2. "allow tcp" with no port now allows only tcp. v11 ignored the
+   protocol and allowed everything. OK?
+3. A FAS on the router itself on another port (fasport) is reachable
+   only through a users_to_router rule, as in v11, unless fasremotefqdn
+   is the gateway's own name. Should openNDS open the FAS port on the
+   router by itself when fasremoteip is the gateway address?
+4. The firewall is checked every 5 seconds. After a fw4 restart the
+   portal can be open, or clients cut off, for up to 5 seconds. Is 5
+   seconds right? Each check is one small nft call.
+5. Preauthenticated rules now come after the trusted and authenticated
+   checks in ndsNET (v11 put them first), so a preauthenticated "block"
+   rule cannot stop a logged-in client. OK?
+6. nftables (the nft program) is still not in DEPENDS, as in v11; fw4
+   brings it in on OpenWrt. Add +nftables to be safe?
+7. The portal redirect is still IPv4 only (an IPv6 client's port 80 is
+   not redirected), as in v11. Leave IPv6 redirect for later?

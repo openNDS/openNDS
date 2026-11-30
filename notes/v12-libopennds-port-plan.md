@@ -487,6 +487,40 @@ IPv6 together.
     fallback, a deauthed client not being saved, the watchdog and the
     library shims.
 
+- **Phase 5 (BinAuth built in): done** (Nov 30 2026, not yet
+  router-tested).
+  - src/lib/binauth.c does what binauth_log.sh and
+    check_reauth_interval.sh did: the same binauthlog and authlog lines,
+    the client data and client_zone in the log line, the reauth_interval
+    check (read from the config each time), and the five numbers for the
+    client. binauth_log.sh and check_reauth_interval.sh are removed.
+  - The custom hook (option custombinauth) is still a shell script, run
+    with /bin/sh in a shell of its own. It gets the BinAuth arguments as
+    $1 and on, the variables binauth_log.sh gave it (as environment
+    variables) and the client data file's variables, and the functions
+    write_to_syslog and write_log. What it prints is thrown away; the
+    daemon reads exitlevel, the five numbers and loginfo after it ends.
+    `exit 1` still refuses. It is stopped after 60 seconds and then
+    ignored.
+  - BinAuth auth_client is no longer run as a shell command line: its
+    arguments are passed as they are.
+  - send_to_fas_deauthed: the daemon runs it itself (libopennds.sh, in
+    the background, argv only) for each deauth when fas_secure_enabled
+    is 3. The sending itself moves to C with the FAS code in phase 8.
+  - A BinAuth program set with the undocumented binauth_deprecated
+    option is still run as before, with the same arguments.
+  - Tests: tests/test_binauth (log lines byte for byte, authlog, client
+    data, zone, reauth_interval, the hook: numbers, refusal, exit codes,
+    timeout, a custom string that would run commands in a shell), and a
+    run of the daemon with a client in its own network namespace: web
+    login (auth_client, client_auth) with numbers set by the hook, a
+    refusal by the hook, a refusal by reauth_interval, and the phase 4
+    run again with the same results.
+  - The three phase 4 choices waiting for Rob are each one line:
+    SESSION_RESTORE_OWN_CUSTOM in src/lib/session.h,
+    SAVE_SESSIONS_EACH_CHECK in src/auth.c, and set_value in
+    src/lib/session.c for the quoting (the reader takes both forms).
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name
@@ -636,3 +670,23 @@ These go into the v12 documentation rewrite:
    (name='value'), not double quotes, so they are safe to source.
    Scripts that source them see the same values. Scripts that read
    them as text with their own parsing would see the new quotes. OK?
+
+## Questions on phase 5 (for Rob)
+
+1. The custom binauth script now runs in a shell of its own, not inside
+   binauth_log.sh. It gets the same variables and arguments, and
+   write_to_syslog and write_log, but not the other functions that were
+   inside binauth_log.sh (get_client_zone, urlencode,
+   configure_log_location). Is that enough?
+2. A custom binauth script that runs for more than 60 seconds is
+   stopped and ignored (the client is let in with the values it had).
+   v11 waited for ever. Is 60 seconds right, and should a stopped script
+   let the client in or refuse it?
+3. With the built-in BinAuth, sessiontimeout set by the custom script at
+   auth_client is taken as minutes, as everywhere else. v11 took that one
+   value as seconds (a v11 bug that made a 30 minute session 30 seconds
+   at web login). OK?
+4. A refused login is no longer written to authlog. v11 wrote it, so a
+   refused client could be let back in after a restart. OK?
+5. Should the undocumented binauth_deprecated option (to run your own
+   BinAuth program instead of the built-in one) be kept, or removed?

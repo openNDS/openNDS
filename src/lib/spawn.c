@@ -175,7 +175,7 @@ static int setup_attr(posix_spawnattr_t *attr)
 	return rc;
 }
 
-static pid_t start_child(char *const argv[], int in_fd, int out_fd)
+static pid_t start_child(char *const argv[], char *const envp[], int in_fd, int out_fd)
 {
 	posix_spawn_file_actions_t actions;
 	posix_spawnattr_t attr;
@@ -202,7 +202,7 @@ static pid_t start_child(char *const argv[], int in_fd, int out_fd)
 	}
 
 	if (rc == 0) {
-		rc = posix_spawnp(&pid, argv[0], &actions, &attr, argv, environ);
+		rc = posix_spawnp(&pid, argv[0], &actions, &attr, argv, envp);
 	}
 
 	posix_spawnattr_destroy(&attr);
@@ -354,7 +354,7 @@ static int run_pipes(int *in_fd, const char *input, int *out_fd, char *out, size
 	return 0;
 }
 
-static int spawn_exec(char *const argv[], const char *input, char *out, size_t out_size, size_t *out_len, int timeout_ms)
+static int spawn_exec(char *const argv[], char *const envp[], const char *input, char *out, size_t out_size, size_t *out_len, int timeout_ms)
 {
 	int in_fds[2] = {-1, -1};
 	int out_fds[2] = {-1, -1};
@@ -403,7 +403,11 @@ static int spawn_exec(char *const argv[], const char *input, char *out, size_t o
 		}
 	}
 
-	pid = start_child(argv, in_fds[0], out_fds[1]);
+	if (envp == NULL) {
+		envp = environ;
+	}
+
+	pid = start_child(argv, envp, in_fds[0], out_fds[1]);
 
 	/* The child has its own copies of these now */
 	close_fd(&in_fds[0]);
@@ -447,12 +451,12 @@ static int spawn_exec(char *const argv[], const char *input, char *out, size_t o
 
 int spawn_run(char *const argv[], int timeout_ms)
 {
-	return spawn_exec(argv, NULL, NULL, 0, NULL, timeout_ms);
+	return spawn_exec(argv, NULL, NULL, NULL, 0, NULL, timeout_ms);
 }
 
 int spawn_capture(char *const argv[], char *out, size_t out_size, size_t *out_len, int timeout_ms)
 {
-	return spawn_exec(argv, NULL, out, out_size, out_len, timeout_ms);
+	return spawn_exec(argv, NULL, NULL, out, out_size, out_len, timeout_ms);
 }
 
 int spawn_pipe(char *const argv[], const char *input, char *out, size_t out_size, size_t *out_len, int timeout_ms)
@@ -461,7 +465,12 @@ int spawn_pipe(char *const argv[], const char *input, char *out, size_t out_size
 		input = "";
 	}
 
-	return spawn_exec(argv, input, out, out_size, out_len, timeout_ms);
+	return spawn_exec(argv, NULL, input, out, out_size, out_len, timeout_ms);
+}
+
+int spawn_capture_env(char *const argv[], char *const envp[], char *out, size_t out_size, size_t *out_len, int timeout_ms)
+{
+	return spawn_exec(argv, envp, NULL, out, out_size, out_len, timeout_ms);
 }
 
 const char *spawn_strerror(int rc)

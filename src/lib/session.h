@@ -99,6 +99,20 @@ int session_cid_set(const char *tmpfs, const char *cid, const char *name, const 
  */
 int session_cid_parse(const char *tmpfs, const char *cid, const char *list);
 
+/** @brief The client data file for mac: the last one, in name order, that mentions it
+ *
+ * cid receives the file name (not the path). Returns 0 if found, 1 if not.
+ */
+int session_cid_find(const char *tmpfs, const char *mac, char *cid, size_t cid_size);
+
+/** @brief The value of name in a client data file, as the shell "." command would set it
+ *
+ * The last assignment wins. Values in single quotes (as session_cid_set
+ * writes them, '\'' included), in double quotes, or bare up to the end
+ * of the line are read. Returns 0 if found, 1 if not, -1 on error.
+ */
+int session_cid_get(const char *tmpfs, const char *cid, const char *name, char *out, size_t out_size);
+
 /** @brief Write the time to the heartbeat file. Returns 0 or -1. */
 int session_heartbeat_write(const char *tmpfs, time_t now);
 

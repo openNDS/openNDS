@@ -70,6 +70,14 @@ int main(void)
 	rc = spawn_run(kill_argv, 2000);
 	check(rc == SPAWN_ERR_SIGNAL, "program ended by a signal is SPAWN_ERR_SIGNAL");
 
+	{
+		char *env_argv[] = {"/bin/sh", "-c", "printf '%s|%s' \"$ONE\" \"$HOME\"", NULL};
+		char *envp[] = {"ONE=$(not run)", NULL};
+
+		rc = spawn_capture_env(env_argv, envp, out, sizeof(out), &len, 2000);
+		check(rc == 0 && strcmp(out, "$(not run)|") == 0, "spawn_capture_env gives exactly the environment passed");
+	}
+
 	if (failures > 0) {
 		printf("%d test(s) failed\n", failures);
 		return 1;

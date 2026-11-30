@@ -97,4 +97,12 @@ struct log_place {
  */
 int log_write(const struct log_place *place, const char *logname, const char *text, int date_inhibit, time_t now);
 
+/** @brief Remove every line of a log in "<log mountpoint>/ndslog/" that starts with key and "="
+ *
+ * Used for authlog.log, where each line is "<key>=<value>". The file is
+ * locked and rewritten in place. A missing log is not an error.
+ * Returns 0, or -1 on error (a bad name or key, or a file that cannot be written).
+ */
+int log_remove_key(const struct log_place *place, const char *logname, const char *key);
+
 #endif /* _NDS_LOG_H_ */

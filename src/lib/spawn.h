@@ -56,6 +56,12 @@ int spawn_capture(char *const argv[], char *out, size_t out_size, size_t *out_le
  */
 int spawn_pipe(char *const argv[], const char *input, char *out, size_t out_size, size_t *out_len, int timeout_ms);
 
+/** @brief As spawn_capture, with envp as the program's whole environment
+ *
+ * envp is "name=value" strings ending with NULL.
+ */
+int spawn_capture_env(char *const argv[], char *const envp[], char *out, size_t out_size, size_t *out_len, int timeout_ms);
+
 /** @brief A short text for a spawn return value, for log messages */
 const char *spawn_strerror(int rc);
 

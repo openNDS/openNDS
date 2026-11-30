@@ -642,6 +642,212 @@ static int find_cid_file(const char *tmpfs, const char *mac, char *out, size_t o
 	return found;
 }
 
+/* The whole of an open file in a malloc'd buffer, NUL terminated */
+static char *read_file(int fd, size_t *len)
+{
+	char *buf;
+	char *bigger;
+	size_t size = 4096;
+	size_t used = 0;
+	ssize_t n;
+
+	buf = malloc(size);
+
+	if (buf == NULL) {
+		return NULL;
+	}
+
+	while (1) {
+		if (used + 1 >= size) {
+			size = size * 2;
+			bigger = realloc(buf, size);
+
+			if (bigger == NULL) {
+				free(buf);
+				return NULL;
+			}
+
+			buf = bigger;
+		}
+
+		n = read(fd, buf + used, size - 1 - used);
+
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+
+			free(buf);
+			return NULL;
+		}
+
+		if (n == 0) {
+			break;
+		}
+
+		used += (size_t)n;
+	}
+
+	buf[used] = '\0';
+	*len = used;
+	return buf;
+}
+
+int session_cid_find(const char *tmpfs, const char *mac, char *cid, size_t cid_size)
+{
+	char path[768];
+	const char *name;
+
+	if (mac == NULL || mac[0] == '\0') {
+		return 1;
+	}
+
+	if (find_cid_file(tmpfs, mac, path, sizeof(path)) != 0) {
+		return 1;
+	}
+
+	name = strrchr(path, '/');
+
+	if (name == NULL) {
+		name = path;
+	} else {
+		name++;
+	}
+
+	if (snprintf(cid, cid_size, "%s", name) >= (int)cid_size) {
+		return 1;
+	}
+
+	return 0;
+}
+
+/* Add one character to a value being read, if there is room */
+static void value_add(char *out, size_t out_size, size_t *used, char c)
+{
+	if (*used + 1 < out_size) {
+		out[*used] = c;
+		*used = *used + 1;
+	}
+}
+
+/* Read one shell word starting at text, as "." would: quoted parts and
+ * backslash escapes are joined, and the word ends at an unquoted space
+ * or newline. Returns a pointer just after the word.
+ */
+static const char *read_word(const char *text, char *out, size_t out_size)
+{
+	const char *p = text;
+	size_t used = 0;
+
+	while (*p != '\0' && *p != '\n' && *p != ' ' && *p != '\t') {
+		if (*p == '\'') {
+			p++;
+
+			while (*p != '\0' && *p != '\'') {
+				value_add(out, out_size, &used, *p);
+				p++;
+			}
+
+			if (*p == '\'') {
+				p++;
+			}
+		} else if (*p == '"') {
+			p++;
+
+			while (*p != '\0' && *p != '"') {
+				if (*p == '\\' && p[1] != '\0' && strchr("\\\"$`", p[1]) != NULL) {
+					p++;
+				}
+
+				value_add(out, out_size, &used, *p);
+				p++;
+			}
+
+			if (*p == '"') {
+				p++;
+			}
+		} else if (*p == '\\' && p[1] != '\0') {
+			p++;
+			value_add(out, out_size, &used, *p);
+			p++;
+		} else {
+			value_add(out, out_size, &used, *p);
+			p++;
+		}
+	}
+
+	out[used] = '\0';
+	return p;
+}
+
+int session_cid_get(const char *tmpfs, const char *cid, const char *name, char *out, size_t out_size)
+{
+	char path[768];
+	char *text;
+	char *value;
+	const char *p;
+	size_t name_len;
+	size_t len = 0;
+	int fd;
+	int found = 1;
+
+	if (out == NULL || out_size == 0 || name == NULL) {
+		return -1;
+	}
+
+	out[0] = '\0';
+	name_len = strlen(name);
+
+	if (!session_cid_valid(cid) || !is_var_name(name, name_len)) {
+		return -1;
+	}
+
+	if (cid_path(tmpfs, cid, path, sizeof(path)) != 0) {
+		return -1;
+	}
+
+	fd = open(path, O_RDONLY | O_CLOEXEC);
+
+	if (fd < 0) {
+		return 1;
+	}
+
+	text = read_file(fd, &len);
+	close(fd);
+
+	if (text == NULL) {
+		return -1;
+	}
+
+	value = malloc(out_size);
+
+	if (value == NULL) {
+		free(text);
+		return -1;
+	}
+
+	p = text;
+
+	while (*p != '\0') {
+		if (strncmp(p, name, name_len) == 0 && p[name_len] == '=') {
+			p = read_word(p + name_len + 1, value, out_size);
+			memcpy(out, value, strlen(value) + 1);
+			found = 0;
+		} else {
+			// Skip this assignment, which can run over several lines inside quotes
+			p = read_word(p, value, out_size);
+		}
+
+		while (*p == ' ' || *p == '\t' || *p == '\n') {
+			p++;
+		}
+	}
+
+	free(value);
+	free(text);
+	return found;
+}
+
 /* The quota names BinAuth writes to a client data file, in session_quotas order */
 static const char *const quota_names[] = {
 	"sessiontimeout",

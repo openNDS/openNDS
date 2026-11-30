@@ -719,3 +719,107 @@ int log_write(const struct log_place *place, const char *logname, const char *te
 	close(fd);
 	return rc;
 }
+
+int log_remove_key(const struct log_place *place, const char *logname, const char *key)
+{
+	char logdir[512];
+	char logfile[768];
+	char *buf;
+	char *line;
+	char *next;
+	char *kept;
+	size_t len = 0;
+	size_t kept_len = 0;
+	size_t key_len;
+	size_t line_len;
+	int fd;
+	int rc = 0;
+	int n;
+
+	if (logname == NULL || logname[0] == '\0' || key == NULL || key[0] == '\0') {
+		return -1;
+	}
+
+	if (strchr(logname, '/') != NULL || strcmp(logname, ".") == 0 || strcmp(logname, "..") == 0) {
+		return -1;
+	}
+
+	if (strchr(key, '\n') != NULL) {
+		return -1;
+	}
+
+	if (log_logdir(place->tmpfs, place->log_mountpoint, logdir, sizeof(logdir)) != 0) {
+		return -1;
+	}
+
+	n = snprintf(logfile, sizeof(logfile), "%s%s", logdir, logname);
+
+	if (n < 0 || (size_t)n >= sizeof(logfile)) {
+		return -1;
+	}
+
+	fd = open(logfile, O_RDWR | O_CLOEXEC);
+
+	if (fd < 0) {
+		if (errno == ENOENT) {
+			return 0;
+		}
+
+		return -1;
+	}
+
+	if (flock(fd, LOCK_EX) != 0) {
+		close(fd);
+		return -1;
+	}
+
+	buf = read_all(fd, &len);
+
+	if (buf == NULL) {
+		close(fd);
+		return -1;
+	}
+
+	kept = malloc(len + 1);
+
+	if (kept == NULL) {
+		free(buf);
+		close(fd);
+		return -1;
+	}
+
+	key_len = strlen(key);
+	line = buf;
+
+	while (line < buf + len) {
+		next = strchr(line, '\n');
+
+		if (next == NULL) {
+			line_len = strlen(line);
+		} else {
+			line_len = (size_t)(next - line) + 1;
+		}
+
+		if (!(strncmp(line, key, key_len) == 0 && line[key_len] == '=')) {
+			memcpy(kept + kept_len, line, line_len);
+			kept_len += line_len;
+		}
+
+		line += line_len;
+	}
+
+	if (kept_len != len) {
+		if (ftruncate(fd, 0) != 0 || lseek(fd, 0, SEEK_SET) < 0) {
+			rc = -1;
+		}
+
+		if (rc == 0) {
+			rc = write_all(fd, kept, kept_len);
+		}
+	}
+
+	free(kept);
+	free(buf);
+	close(fd);
+	return rc;
+}

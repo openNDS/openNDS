@@ -87,6 +87,7 @@ The method will be set to one of the following values:
  * "**ndsctl_auth**" - NDS has authorised the client because of an ndsctl command (for example, a client let in by a FAS at level 3 or 4).
  * "**ndsctl_deauth**" - NDS has deauthenticated the client because of an ndsctl command.
  * "**shutdown_deauth**" - NDS has deauthenticated the client because it received a shutdown command.
+ * "**fas_disabled_deauth**" - NDS has deauthenticated the client because the FAS disabled this router (FAS enrolment, see :doc:`enrol`).
 
 Additional arguments depend on the method type:
 

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="{{v:lang}}" dir="{{v:dir}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>{{t:pending.title}}</title>
+  <link rel="stylesheet" href="{{v:asset_prefix}}splash.css">
+  <link rel="icon" href="{{v:asset_prefix}}images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="{{v:logo_url}}" width="200" height="99" alt="{{t:logo.alt}}">
+      <p class="brand__name">{{v:gateway_name}}</p>
+    </header>{{v:brand_text_html}}
+    <main>
+      <div class="msg">
+        <h1 class="title">{{t:pending.title}}</h1>
+        <p class="lede">{{t:pending.lede}}</p>
+        <p class="lede"{{v:code_hidden}}>{{t:pending.code:v:pairing_code}}</p>
+      </div>
+    </main>
+    <footer class="foot">
+      <form class="langform{{v:langform_class}}" method="get" action="{{v:lang_form_action}}">
+        <label class="langform__label" for="ui-lang">{{t:ui.language}}</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          {{v:lang_options}}
+        </select>
+        <button class="langform__go" type="submit">{{t:ui.language_go}}</button>
+      </form>
+      <p>{{t:footer.provided:v:gateway_name}}</p>{{v:brand_link_html}}
+    </footer>
+  </div>
+</body>
+</html>

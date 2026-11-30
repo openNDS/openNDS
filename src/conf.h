@@ -115,6 +115,9 @@
 #define DEFAULT_FAS_REMOTEFQDN "disabled"
 #define DEFAULT_FAS_REMOTEIP "disabled"
 #define DEFAULT_FASKEY_DERIVED "0"
+#define DEFAULT_FAS_ENROL "0"
+#define DEFAULT_FAS_ENROL_POLL_INTERVAL 60
+#define DEFAULT_FAS_ENROL_CHECK_INTERVAL 900
 
 /* N.B.: default policies here must be ACCEPT, REJECT, or RETURN
  * In the .conf file, they must be allow, block, or passthrough
@@ -250,7 +253,11 @@ typedef struct {
 	char *fas_remotefqdn;					//@brief FQDN of a remote FAS
 	char *fas_url;						//@brief URL of a remote FAS
 	int fas_key_derived;					//@brief The removed option faskey_derived, only read to say it is ignored
-	char *fas_key_active;					//@brief The key shared with the FAS
+	int fas_enrol;						//@brief 1: get the FAS key from the FAS (FAS enrolment)
+	char *fas_enrol_url;					//@brief The https url of the enrolment script, empty for the FAS url
+	char *fas_enrol_ca;					//@brief A CA file to trust for the enrolment url, as well as ca-bundle
+	unsigned int fas_enrol_poll_interval;			//@brief Seconds between asks while waiting for approval
+	unsigned int fas_enrol_check_interval;			//@brief Levels 1 and 2: seconds between checks that the router is not disabled
 	char *fas_gatewayhash;					//@brief SHA-256 of the urlencoded gatewayname, as the FAS sees it
 	char *fas_hid;						//@brief Hash provider for FAS
 	char *themespec_path;					//@brief Path to the ThemeSpec file to use for login_option_enabled = 3
@@ -309,6 +316,15 @@ s_config *config_get_config(void);
 
 // @brief Initialise the conf system
 void config_init(int argc, char **argv);
+
+// @brief Copy the key shared with the FAS into out. Returns 0, or -1 if there is no key (eg while enrolling).
+int config_fas_key(char *out, size_t out_size);
+
+// @brief Set the key shared with the FAS, or clear it with NULL. Safe to call from any thread.
+void config_set_fas_key(const char *key);
+
+// @brief Make and save a random faskey if none is set (not with FAS enrolment)
+void config_generate_faskey(void);
 void parse_trusted_mac_list(const char[]);
 void parse_fas_custom_parameters_list(const char[]);
 void parse_fas_custom_variables_list(const char[]);

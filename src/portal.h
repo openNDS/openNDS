@@ -54,4 +54,7 @@ char *portal_error_page(t_client *client);
  */
 char *portal_511_page(const char *lang);
 
+/** @brief The FAS enrolment waiting page (HTTP 503), with the pairing code if there is one */
+char *portal_pending_page(t_client *client, const char *pairing_code);
+
 #endif /* _PORTAL_H_ */

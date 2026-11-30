@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
@@ -71,6 +72,8 @@ static const struct argument arguments[] = {
 	{"untrust", "MAC %s untrusted.\n", "Failed to untrust MAC %s.\n"},
 	{"fas_custom", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
 	{"fas_deauthed", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
+	{"enrol_status", NULL, NULL},
+	{"enrol_request", "A new join request is being sent to the FAS. See: opennds enrol status\n", "Not done: FAS enrolment is not in use (fas_enrol).\n"},
 	{"b64decode", NULL, NULL},
 	{"b64encode", NULL, NULL},
 	{NULL, NULL, NULL}
@@ -118,6 +121,12 @@ void cli_usage(const char *progname)
 			"  faskey rotate [--yes]\n"
 			"	Generate and store a new FAS key, after asking for confirmation (--yes for scripts).\n"
 			"	Any FAS using the old key stops working until it is given the new key\n\n"
+			"  enrol status\n"
+			"	Show the FAS enrolment state: the pairing code while waiting for approval,\n"
+			"	the gateway hash, the enrolment url and the last answer from the FAS\n\n"
+			"  enrol request [--yes]\n"
+			"	Drop the FAS key (if any) and send a new join request to the FAS, after asking\n"
+			"	for confirmation (--yes for scripts). Clients wait until it is approved\n\n"
 			"  tmpfs\n"
 			"	Print the tmpfs mountpoint\n\n"
 			"  write_to_syslog <message> [emerg|err|warn|notice|info|debug]\n"
@@ -386,6 +395,51 @@ static void cli_unlock(int *lockfd)
 	close(*lockfd);
 }
 
+/* opennds enrol request: the router stops letting clients in until it is approved again, so ask first */
+static int confirm_enrol_request(int argc, char **argv, int i)
+{
+	char answer[16];
+	size_t len;
+
+	if (argc > i + 2 && strcmp(argv[i + 2], "--yes") == 0) {
+		return 0;
+	}
+
+	if (argc > i + 2) {
+		fprintf(stderr, "Usage: opennds enrol request [--yes]\n");
+		return 1;
+	}
+
+	if (!isatty(STDIN_FILENO)) {
+		fprintf(stderr, "Not done: confirmation is needed. Run this on a terminal, or add --yes.\n");
+		return 1;
+	}
+
+	printf("This drops the FAS key (if any) and sends a new join request to the FAS.\n");
+	printf("Clients are not let in until the new request is approved on the FAS admin page.\n");
+	printf("Send a new join request? [y/N] ");
+	fflush(stdout);
+
+	if (fgets(answer, sizeof(answer), stdin) == NULL) {
+		printf("\nNot done.\n");
+		return 1;
+	}
+
+	len = strlen(answer);
+
+	while (len > 0 && (answer[len - 1] == '\n' || answer[len - 1] == '\r')) {
+		answer[len - 1] = '\0';
+		len--;
+	}
+
+	if (strcasecmp(answer, "y") == 0 || strcasecmp(answer, "yes") == 0) {
+		return 0;
+	}
+
+	printf("Not done.\n");
+	return 1;
+}
+
 int cli_main(const char *progname, int argc, char **argv)
 {
 	const struct argument *arg;
@@ -472,6 +526,24 @@ int cli_main(const char *progname, int argc, char **argv)
 		} else {
 			fas_arg = find_argument("fas_deauthed");
 		}
+	}
+
+	// opennds enrol status|request [--yes]
+	if (strcmp(argv[i], "enrol") == 0) {
+		if (argc > i + 1 && strcmp(argv[i + 1], "status") == 0 && argc == i + 2) {
+			fas_arg = find_argument("enrol_status");
+		} else if (argc > i + 1 && strcmp(argv[i + 1], "request") == 0) {
+			if (confirm_enrol_request(argc, argv, i) != 0) {
+				return 1;
+			}
+
+			fas_arg = find_argument("enrol_request");
+		} else {
+			fprintf(stderr, "Usage: %s enrol status|request [--yes]\n", progname);
+			return 1;
+		}
+
+		str_b64[0] = '\0';
 	}
 
 	// Check the command before reading the config

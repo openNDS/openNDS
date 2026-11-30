@@ -30,12 +30,15 @@
 #include "common.h"
 #include "conf.h"
 #include "debug.h"
+#include "enrol.h"
 #include "fas.h"
 #include "main.h"
 #include "ndsctl_thread.h"
 #include "safe.h"
 #include "lib/cfg.h"
+#include "lib/crypto.h"
 #include "lib/fasapi.h"
+#include "lib/faskey.h"
 #include "lib/fetch.h"
 
 /* Default and limits of nat_traversal_poll_interval, as authmon.sh had them */
@@ -70,11 +73,12 @@ static int queue_length = 0;
 
 /* Set when the thread starts, then only read */
 static char fas_url[1024];
-static char fas_key[256];
 static char gatewayhash[65];
 static char user_agent[64];
 static int poll_seconds = POLL_DEFAULT_SECONDS;
 static int use_get = 0;
+static int use_polls = 0;
+static int wake = 0;
 
 /* Only the FAS thread uses these */
 static int last_failed = 0;
@@ -86,15 +90,25 @@ static int fas_request(const char *action, const char *payload, char *reply, siz
 	char *url;
 	char *scratch = NULL;
 	char err[128];
+	char fas_key[FASKEY_MAX_LEN + 1];
 	size_t body_size;
 	size_t url_size;
+	int status = 0;
 	int rc;
+
+	// With FAS enrolment there is no key until the FAS has given one
+	if (config_fas_key(fas_key, sizeof(fas_key)) != 0) {
+		debug(LOG_DEBUG, "FAS: no key yet, so the %s request is not sent", action);
+		return -1;
+	}
 
 	/* base64 makes 4 characters of 3 bytes, and percent-encoding at most 3 of 1 */
 	body_size = strlen(payload) * 4 + 1024;
 	body = safe_calloc(body_size);
+	rc = fasapi_request_body(fas_key, action, gatewayhash, payload, body, body_size);
+	crypto_wipe(fas_key, sizeof(fas_key));
 
-	if (fasapi_request_body(fas_key, action, gatewayhash, payload, body, body_size) != 0) {
+	if (rc != 0) {
 		debug(LOG_ERR, "FAS: unable to build the %s request", action);
 		free(body);
 		return -1;
@@ -110,14 +124,17 @@ static int fas_request(const char *action, const char *payload, char *reply, siz
 		url_size = strlen(fas_url) + strlen(body) + 2;
 		url = safe_calloc(url_size);
 		snprintf(url, url_size, "%s?%s", fas_url, body);
-		rc = fetch_get(url, user_agent, reply, reply_size, timeout_ms, err, sizeof(err));
+		rc = fetch_get_status(url, user_agent, reply, reply_size, timeout_ms, err, sizeof(err), &status);
 		free(url);
 	} else {
-		rc = fetch_post(fas_url, user_agent, "application/x-www-form-urlencoded", body,
-			reply, reply_size, timeout_ms, err, sizeof(err));
+		rc = fetch_post_status(fas_url, user_agent, "application/x-www-form-urlencoded", body,
+			reply, reply_size, timeout_ms, err, sizeof(err), &status);
 	}
 
 	free(body);
+
+	// FAS enrolment watches the replies for "disabled <sig>" and for refusals
+	enrol_poll_result(rc, status, reply);
 
 	if (rc != 0) {
 		/* Say it once, not every poll, until it works again */
@@ -247,44 +264,125 @@ static void poll_once(void)
 	fas_request("view", ack, NULL, 0, REQUEST_TIMEOUT_MS);
 }
 
+/* Drop the notices waiting, while there is no key to sign them with */
+static void drop_queued(void)
+{
+	struct notice *n;
+
+	while (1) {
+		pthread_mutex_lock(&queue_mutex);
+		n = queue_pop();
+		pthread_mutex_unlock(&queue_mutex);
+
+		if (n == NULL) {
+			return;
+		}
+
+		debug(LOG_INFO, "FAS: no key yet, so the %s notice is dropped", n->action);
+		notice_free(n);
+	}
+}
+
+/* Level 3 and 4 polls run only while there is a key (with FAS enrolment, once it has arrived) */
+static int polling_now(void)
+{
+	char key[FASKEY_MAX_LEN + 1];
+	int have_key;
+
+	if (!use_polls) {
+		return 0;
+	}
+
+	have_key = (config_fas_key(key, sizeof(key)) == 0);
+	crypto_wipe(key, sizeof(key));
+
+	return have_key;
+}
+
 static void *fas_thread(void *arg)
 {
 	struct timespec until;
 	time_t give_up;
+	long wait;
+	long enrol_wait;
+	int cleared = 0;
+	int polling;
 	int stop = 0;
 
 	(void)arg;
 
-	fas_request("clear", "none", NULL, 0, REQUEST_TIMEOUT_MS);
-	debug(LOG_NOTICE, "FAS: nat_traversal_poll_interval is %d second(s)", poll_seconds);
+	if (use_polls) {
+		debug(LOG_NOTICE, "FAS: nat_traversal_poll_interval is %d second(s)", poll_seconds);
+	}
 
 	while (!stop) {
-		send_queued(REQUEST_TIMEOUT_MS, 0);
+		enrol_wait = 3600;
 
-		if (!opennds_shutdown_requested()) {
-			poll_once();
+		if (enrol_enabled() && !opennds_shutdown_requested()) {
+			enrol_wait = enrol_step();
+		}
+
+		polling = polling_now();
+
+		if (polling) {
+			// At start, and when a key arrives, clear old entries from the FAS list
+			if (!cleared) {
+				fas_request("clear", "none", NULL, 0, REQUEST_TIMEOUT_MS);
+				cleared = 1;
+			}
+
+			send_queued(REQUEST_TIMEOUT_MS, 0);
+
+			if (!opennds_shutdown_requested()) {
+				poll_once();
+			}
+
+			wait = poll_seconds;
+		} else {
+			cleared = 0;
+			drop_queued();
+			wait = 3600;
+		}
+
+		if (enrol_wait < wait) {
+			wait = enrol_wait;
+		}
+
+		if (wait < 1) {
+			wait = 1;
 		}
 
 		clock_gettime(CLOCK_REALTIME, &until);
-		until.tv_sec += poll_seconds;
+		until.tv_sec += wait;
 
 		pthread_mutex_lock(&queue_mutex);
 
-		while (!stopping && queue_head == NULL) {
+		while (!stopping && !wake && (queue_head == NULL || !polling)) {
 			if (pthread_cond_timedwait(&queue_cond, &queue_mutex, &until) == ETIMEDOUT) {
 				break;
 			}
 		}
 
+		wake = 0;
 		stop = stopping;
 		pthread_mutex_unlock(&queue_mutex);
 	}
 
 	// Send what is still waiting, eg the shutdown_deauth notices, but do not hold up the stop
-	give_up = time(NULL) + STOP_GIVE_UP_SECONDS;
-	send_queued(STOP_REQUEST_TIMEOUT_MS, give_up);
+	if (polling_now()) {
+		give_up = time(NULL) + STOP_GIVE_UP_SECONDS;
+		send_queued(STOP_REQUEST_TIMEOUT_MS, give_up);
+	}
 
 	return NULL;
+}
+
+void fas_wake(void)
+{
+	pthread_mutex_lock(&queue_mutex);
+	wake = 1;
+	pthread_cond_signal(&queue_cond);
+	pthread_mutex_unlock(&queue_mutex);
 }
 
 static void read_poll_interval(void)
@@ -312,17 +410,23 @@ int fas_start(void)
 {
 	s_config *config = config_get_config();
 
-	if (config->fas_port == 0 || config->fas_secure_enabled < 3) {
+	if (config->fas_port != 0 && config->fas_secure_enabled >= 3) {
+		use_polls = 1;
+	} else {
+		use_polls = 0;
+	}
+
+	// The thread also runs FAS enrolment, at any level
+	if (!use_polls && !enrol_enabled()) {
 		return 0;
 	}
 
-	if (config->fas_key_active == NULL || config->fas_url == NULL || config->fas_gatewayhash == NULL) {
-		debug(LOG_ERR, "FAS: no key, url or gateway hash, so the FAS thread is not started");
+	if (config->fas_url == NULL || config->fas_gatewayhash == NULL) {
+		debug(LOG_ERR, "FAS: no url or gateway hash, so the FAS thread is not started");
 		return -1;
 	}
 
 	snprintf(fas_url, sizeof(fas_url), "%s", config->fas_url);
-	snprintf(fas_key, sizeof(fas_key), "%s", config->fas_key_active);
 	snprintf(gatewayhash, sizeof(gatewayhash), "%s", config->fas_gatewayhash);
 	snprintf(user_agent, sizeof(user_agent), "openNDS(authmon;NDS:%s;)", VERSION);
 	read_poll_interval();
@@ -341,7 +445,9 @@ int fas_start(void)
 	pthread_mutex_lock(&queue_mutex);
 	running = 1;
 	pthread_mutex_unlock(&queue_mutex);
-	if (use_get) {
+	if (!use_polls) {
+		debug(LOG_INFO, "FAS: thread started for FAS enrolment");
+	} else if (use_get) {
 		debug(LOG_INFO, "FAS: thread started for %s (GET requests, level 4)", fas_url);
 	} else {
 		debug(LOG_INFO, "FAS: thread started for %s (POST requests, level 3)", fas_url);

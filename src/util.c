@@ -68,6 +68,7 @@
 #include <microhttpd.h>
 
 #include "common.h"
+#include "enrol.h"
 #include "client_list.h"
 #include "safe.h"
 #include "util.h"
@@ -1218,6 +1219,7 @@ void
 ndsctl_status(FILE *fp)
 {
 	char timebuf[64];
+	char enrol_text[1024];
 	char durationbuf[64];
 	s_config *config;
 	t_client *client;
@@ -1307,6 +1309,11 @@ ndsctl_status(FILE *fp)
 
 		if (config->fas_gatewayhash) {
 			fprintf(fp, "FAS gateway hash: %s\n", config->fas_gatewayhash);
+		}
+
+		if (enrol_enabled()) {
+			enrol_status_text(enrol_text, sizeof(enrol_text));
+			fprintf(fp, "%s", enrol_text);
 		}
 	} else {
 		fprintf(fp, "FAS: Disabled\n");

@@ -24,6 +24,9 @@ int fas_start(void);
  */
 void fas_stop(void);
 
+/** @brief Wake the FAS thread now, eg for opennds enrol request */
+void fas_wake(void);
+
 /** @brief Queue a deauthentication notice for the FAS (action "deauthed")
  *
  * Returns 0 if it was queued, -1 if the FAS thread is not running.

@@ -75,6 +75,7 @@ Contents:
    binauth
    fas
    fas_api
+   enrol
    libraries
    clientstatus
 

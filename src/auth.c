@@ -1581,3 +1581,22 @@ auth_client_deauth_all()
 
 	UNLOCK_CLIENT_LIST();
 }
+
+/** Log out every logged-in client, eg when the FAS disables this router (FAS enrolment) */
+void auth_client_deauth_authenticated(const char *reason)
+{
+	t_client *cp1;
+	t_client *cp2;
+
+	LOCK_CLIENT_LIST();
+
+	for (cp1 = cp2 = client_get_first_client(); NULL != cp1; cp1 = cp2) {
+		cp2 = cp1->next;
+
+		if (cp1->fw_connection_state == FW_MARK_AUTHENTICATED || cp1->fw_connection_state == FW_MARK_AUTH_BLOCKED) {
+			auth_change_state(cp1, FW_MARK_PREAUTHENTICATED, reason, NULL);
+		}
+	}
+
+	UNLOCK_CLIENT_LIST();
+}

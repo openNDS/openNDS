@@ -10,7 +10,7 @@ The shared key
 
 The router and the FAS share a secret, ``option faskey``. On the FAS it is usually called ``$key``.
 
-The option faskey_derived and the command ``opennds faskey derive`` have been removed. A FAS that wants its own key for each router can give each router its key with FAS enrolment (``option fas_enrol``, see :doc:`fas`).
+The option faskey_derived and the command ``opennds faskey derive`` have been removed. A FAS that wants its own key for each router can give each router its key with FAS enrolment (``option fas_enrol``, see :doc:`enrol` and the section below).
 
 The gateway hash
 ****************
@@ -104,9 +104,43 @@ Any reply with an HTTP status other than 2xx counts as a failure. openNDS logs t
 
 Deauthed and custom notices are queued and sent by the same background job as the polls, so they never hold up the gateway. When openNDS stops, it tries for up to about 5 seconds to send what is still queued.
 
+FAS enrolment
+*************
+
+With ``option fas_enrol '1'`` the router gets its key from the FAS (see :doc:`enrol`). The full design, with PHP for every step, is notes/v12-fas-enrolment-design.md in the source. In short:
+
+Every request is an HTTP POST form to the enrolment url, always https with the certificate checked, with the user agent ``openNDS(enrol;NDS:<version>;)`` and the fields:
+
+* ``enrol``: ``request``, ``poll``, ``confirm`` or ``status``.
+* ``gatewayhash``: the gateway hash.
+* ``payload``: base64 of ``name=value`` pairs, each followed by a comma and a space.
+* ``authmac``: for ``confirm`` and ``status`` only, HMAC-SHA256 with the router key of the action, a newline, the gateway hash, a newline and the base64 payload, as the poll requests above.
+
+Replies are one line of text with HTTP 200. Any action may get ``busy <seconds>``: the router waits that long (at most an hour) and asks again.
+
+``request``
+	Payload: ``request_id`` (32 hex), ``pubkey`` (the router's X25519 public key, 64 hex), ``gatewayname`` (url-encoded, as in the FAS query), ``gatewaymac`` (no colons), ``gatewayaddress``, ``hostname``, ``model``, ``version``, ``time``. Reply: ``received <fas_nonce>`` (32 hex).
+
+	Pairing code: the first 4 bytes of SHA-256("opennds/12 pairing\n" gatewayhash "\n" request_id "\n" pubkey "\n" fas_nonce), as an unsigned number (most significant byte first), modulo 100000000, as 8 digits shown "1234 5678". The router shows it on its waiting page, in ``opennds status`` and in the log; the operator types it into the admin page.
+
+``poll``
+	Payload: ``request_id``. Replies: ``pending``; ``approved <eph_pub> <iv> <ciphertext> <tag>``; ``rejected``; ``unknown`` (the router makes a new request).
+
+	The key is wrapped with an X25519 key pair made for it: shared = X25519(ephemeral secret, router public key); wrapping key = HKDF-SHA256 of shared with salt ``opennds/12 enrol salt`` and info "opennds/12 enrol wrap\n" gatewayhash "\n" request_id "\n" eph_pub "\n" router pubkey; the router key, as its 64 hex characters, is encrypted with AES-256-GCM, a 12 byte iv, a 16 byte tag and the extra data "opennds/12 enrol\n" gatewayhash "\n" request_id.
+
+``confirm``
+	Signed. Payload: ``request_id``, ``time``. Reply: ``ack``. Repeated at each poll interval until acknowledged (up to a day).
+
+``status``
+	Signed. Payload: ``nonce`` (32 hex, new each time), ``time``, ``version``. Reply: ``<word> <sig>``, word ``ok``, ``disabled`` or ``unknown``, sig = HMAC-SHA256(router key, word "\n" gatewayhash "\n" nonce). A signed ``disabled`` or ``unknown`` makes the router drop its key and ask to join again. A request whose authmac is wrong gets ``invalid``, unsigned.
+
+At levels 3 and 4 the FAS answers every poll from a disabled router with ``disabled <sig>``, sig = HMAC-SHA256(router key, "disabled\n" gatewayhash), with HTTP 200. The router then checks with ``status`` before it acts. A poll for an unknown gateway hash or with a wrong authmac gets HTTP 403 and ``invalid``.
+
+The router never drops its key because of an unsigned reply or an HTTP status other than 2xx. Failed requests are retried after 10 s, doubling up to 10 minutes, plus up to 20 % at random. If its signed requests are refused (HTTP 400 or 403, or ``invalid``) for an hour with no good answer, it asks to join again (E7 in the design note).
+
 Testing a FAS
 *************
 
-* ``opennds status`` shows the gateway hash and whether the derived key is used.
+* ``opennds status`` shows the gateway hash, and with FAS enrolment its state (``opennds enrol status`` shows only that).
 * ``opennds send_to_fas_custom "hello"`` sends a custom notice.
 * With ``option debuglevel '3'`` every request and reply is in the system log, starting "FAS:".

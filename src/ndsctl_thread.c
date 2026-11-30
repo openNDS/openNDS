@@ -44,6 +44,7 @@
 #include <sys/stat.h>
 #include <arpa/inet.h>
 
+#include "enrol.h"
 #include "common.h"
 #include "util.h"
 #include "conf.h"
@@ -72,6 +73,7 @@ static void ndsctl_auth(FILE *fp, char *arg);
 static void ndsctl_deauth(FILE *fp, char *arg);
 static void ndsctl_debuglevel(FILE *fp, char *arg);
 static void ndsctl_fas(FILE *fp, const char *action, const char *arg);
+static void ndsctl_enrol_status(FILE *fp);
 
 static int socket_set_non_blocking(int sockfd);
 static int ndsctl_resume_accept(int epoll_fd, int sock);
@@ -424,6 +426,14 @@ ndsctl_handler(int fd)
 		ndsctl_fas(fp, "custom", (request + 11));
 	} else if (strncmp(request, "fas_deauthed ", 13) == 0) {
 		ndsctl_fas(fp, "deauthed", (request + 13));
+	} else if (strncmp(request, "enrol_status", 12) == 0) {
+		ndsctl_enrol_status(fp);
+	} else if (strncmp(request, "enrol_request", 13) == 0) {
+		if (enrol_request_new() == 0) {
+			fprintf(fp, "Yes");
+		} else {
+			fprintf(fp, "No");
+		}
 	} else if (strncmp(request, "debuglevel", 10) == 0) {
 		ndsctl_debuglevel(fp, (request + 11));
 	}
@@ -438,6 +448,16 @@ ndsctl_handler(int fd)
 	// Close and flush fp, also closes underlying fd
 	fclose(fp);
 	return ret;
+}
+
+/* opennds enrol status */
+static void
+ndsctl_enrol_status(FILE *fp)
+{
+	char text[1024];
+
+	enrol_status_text(text, sizeof(text));
+	fprintf(fp, "%s", text);
 }
 
 /* A string for the FAS, base64 encoded by the CLI. The FAS thread sends it. */

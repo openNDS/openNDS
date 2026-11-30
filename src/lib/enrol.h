@@ -20,6 +20,10 @@
 #include <stddef.h>
 
 /* The record and the request's private key, in /etc so they survive a reboot */
+#ifndef ENROL_DIR
+#define ENROL_DIR "/etc/opennds"
+#endif
+
 #ifndef ENROL_RECORD_PATH
 #define ENROL_RECORD_PATH "/etc/opennds/enrol"
 #endif

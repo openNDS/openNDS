@@ -40,6 +40,7 @@ struct portal_page {
 	const char *hidden_main;
 	const char *hidden_lang;
 	const char *continue_url;
+	const char *pairing_code;
 	const struct pages_status *status;
 };
 
@@ -204,6 +205,14 @@ static char *build(const char *remembered, const struct portal_page *spec)
 		pages_dict_set(&page.values, "continue_url", asset_prefix);
 		pages_dict_set(&page.values, "origin_text", "");
 		pages_dict_set(&page.values, "continue_hidden", " hidden");
+	}
+
+	if (spec->pairing_code != NULL && spec->pairing_code[0] != '\0') {
+		pages_dict_set(&page.values, "pairing_code", spec->pairing_code);
+		pages_dict_set(&page.values, "code_hidden", "");
+	} else {
+		pages_dict_set(&page.values, "pairing_code", "");
+		pages_dict_set(&page.values, "code_hidden", " hidden");
 	}
 
 	html = pages_render_page(&page);
@@ -451,4 +460,21 @@ char *portal_error_page(t_client *client)
 char *portal_511_page(const char *lang)
 {
 	return login_again_page(lang ? lang : "", "splash");
+}
+
+char *portal_pending_page(t_client *client, const char *pairing_code)
+{
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char root_url[256];
+
+	portal_url(root_url, sizeof(root_url), NULL);
+	client_lang(client, lang, sizeof(lang));
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "pending";
+	spec.form_action = root_url;
+	spec.lang_form_action = root_url;
+	spec.pairing_code = pairing_code;
+	return build(lang, &spec);
 }

@@ -107,3 +107,9 @@ status.allowance=Datenvolumen
 fmt.device=%1 (MAC %2)
 fmt.updown=Download %1, Upload %2
 unit.kbps=kbit/s
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portal-Konfiguration ausstehend.
+pending.lede=Wenn dies anhält, informieren Sie bitte eine verantwortliche Person.
+pending.code=Kopplungscode: %1

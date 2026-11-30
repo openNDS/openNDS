@@ -97,3 +97,9 @@ status.allowance=Datategoed
 fmt.device=%1 (MAC %2)
 fmt.updown=Download %1, upload %2
 unit.kbps=kbit/s
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portaalconfiguratie in behandeling.
+pending.lede=Als dit zo blijft, informeer dan een verantwoordelijke persoon.
+pending.code=Koppelcode: %1

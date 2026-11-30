@@ -71,6 +71,7 @@
 #include "auth.h"
 #include "client_list.h"
 #include "ndsctl_thread.h"
+#include "enrol.h"
 #include "fw_iptables.h"
 #include "fas.h"
 #include "util.h"
@@ -712,9 +713,6 @@ setup_from_config(void)
 			exit(1);
 		}
 
-		// The key the FAS shares
-		config->fas_key_active = config->fas_key;
-
 		if (config->fas_key_derived == 1) {
 			debug(LOG_NOTICE, "option faskey_derived has been removed and is ignored. The FAS uses faskey (with fas_enrol, the key the FAS gave this router).");
 		}
@@ -737,6 +735,9 @@ setup_from_config(void)
 
 		debug(LOG_NOTICE, "Forwarding Authentication is Enabled.\n");
 	}
+
+	// FAS enrolment: decide whether it applies, and which key to use (src/enrol.c)
+	enrol_setup();
 
 	// BinAuth is built in and always on
 	debug(LOG_INFO, "The custom binauth script is %s\n", config->custombinauth);
@@ -842,7 +843,7 @@ main_loop(int argc, char **argv)
 	}
 	pthread_detach(tid_client_check);
 
-	// Start the FAS thread (fas_secure_enabled 3 and 4)
+	// Start the FAS thread (fas_secure_enabled 3 and 4, and FAS enrolment)
 	if (fas_start() != 0) {
 		debug(LOG_ERR, "FATAL: Failed to start the FAS thread - exiting");
 		termination_handler(1);

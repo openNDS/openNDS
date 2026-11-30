@@ -45,6 +45,8 @@ Deauthentication:
 
 	"shutdown_deauth": Client was deauthenticated by openNDS terminating.
 
+	"fas_disabled_deauth": Client was deauthenticated because the FAS disabled this router (FAS enrolment).
+
 BinAuth is built into openNDS and is always on. It writes the binauthlog and authlog logs, checks reauth_interval and runs the custom binauth script.
 
 .. _set-custombinauth:
@@ -181,6 +183,55 @@ eg. Use the command - `echo "mysecretopenNDSfaskey" | sha256sum`
 Option faskey must be pre-shared with FAS. (It is automatically pre-shared with Themespec files)
 
 ``option faskey '328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689'``
+
+With FAS enrolment (``option fas_enrol '1'``) the FAS gives the router its key, and a faskey set by hand is not used. See :doc:`enrol`.
+
+.. _set-fas-enrol:
+
+fas_enrol - FAS Enrolment
+*************************
+
+Default: 0
+
+Set to 1 for the router to get its faskey from the FAS, with an operator approving each router on the FAS admin page. Only applies with a remote FAS at fas_secure_enabled 1 to 4. See :doc:`enrol`.
+
+``option fas_enrol '1'``
+
+fas_enrol_url - Enrolment URL
+=============================
+
+Default: empty, meaning the FAS url (levels 3 and 4 only)
+
+The https url of the FAS enrolment script. Must be set at levels 1 and 2, where the FAS url is http.
+
+``option fas_enrol_url 'https://fas.example.com/enrol.php'``
+
+fas_enrol_ca - Enrolment CA
+===========================
+
+Default: empty
+
+A CA certificate file (PEM) to trust for the enrolment url, as well as the ca-bundle package. For a FAS with its own certificate authority. The certificate is always checked; there is no option to switch the check off.
+
+``option fas_enrol_ca '/etc/opennds/fas-ca.crt'``
+
+fas_enrol_poll_interval - Enrolment Poll Interval
+=================================================
+
+Default: 60. Allowed: 10 to 3600
+
+Seconds between asks while the router waits for approval.
+
+``option fas_enrol_poll_interval '60'``
+
+fas_enrol_check_interval - Enrolment Check Interval
+===================================================
+
+Default: 900. Allowed: 60 to 86400
+
+Levels 1 and 2 only: seconds between checks, once working, that the router has not been disabled. At levels 3 and 4 the normal polls carry the notice.
+
+``option fas_enrol_check_interval '900'``
 
 .. _set-security-level-fas-secure-enabled:
 

@@ -111,3 +111,9 @@ status.allowance=حصة البيانات
 fmt.device=%1 (MAC %2)
 fmt.updown=تنزيل %1، رفع %2
 unit.kbps=كيلوبت/ث
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=إعداد البوابة قيد الانتظار.
+pending.lede=إذا استمر ذلك، يرجى إبلاغ شخص مسؤول.
+pending.code=رمز الاقتران: %1

@@ -49,6 +49,8 @@
 #include "http_microhttpd.h"
 #include "fw_iptables.h"
 #include "util.h"
+#include "lib/crypto.h"
+#include "lib/faskey.h"
 
 
 // Client counter
@@ -406,10 +408,9 @@ t_client *
 client_list_find_by_token(const char token[])
 {
 	t_client *ptr;
-	s_config *config;
-	config = config_get_config();
 	char *rhid;
 	char *rhidraw = NULL;
+	char faskey[FASKEY_MAX_LEN + 1];
 
 	ptr = firstclient;
 
@@ -418,7 +419,9 @@ client_list_find_by_token(const char token[])
 		if (strlen(token) > 8) {
 			// hid mode
 			rhidraw = safe_calloc(SMALL_BUF);
-			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", ptr->hid, config->fas_key_active);
+			config_fas_key(faskey, sizeof(faskey));
+			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", ptr->hid, faskey);
+			crypto_wipe(faskey, sizeof(faskey));
 
 			rhid = safe_calloc(SMALL_BUF);
 			hash_str(rhid, SMALL_BUF, rhidraw);

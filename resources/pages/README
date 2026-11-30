@@ -8,7 +8,8 @@ tests/test_pages.c checks that openNDS gives the same pages as the
 kit's previews.
 
 templates/  The pages: splash (click to continue), login, terms,
-            status, wait, welcome (after login) and error.
+            status, wait, welcome (after login), error and pending
+            (FAS enrolment: waiting for approval, with the pairing code).
 lang/       One strings file per language. English (en.txt) is the
             source; a string missing from another file is shown in
             English.

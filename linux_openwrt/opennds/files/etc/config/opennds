@@ -741,6 +741,33 @@ config opennds 'setup'
 	#option faskey '328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689'
 	###########################################################################################
 
+	# Option: fas_enrol
+	# Default: 0
+	# Set to 1 for this router to get its faskey from the FAS, with an operator approving it on the FAS admin page.
+	# Only with a remote FAS at fas_secure_enabled 1 to 4. While enrolment is on, a faskey set by hand is not used.
+	# Until it is approved, clients see "Portal configuration pending" with a pairing code,
+	# which is also shown by: opennds enrol status
+	#
+	#option fas_enrol '1'
+	#
+	# Option: fas_enrol_url
+	# Default: the FAS url (levels 3 and 4). Must be an https url; needed at levels 1 and 2.
+	#
+	#option fas_enrol_url 'https://fas.example.com/enrol.php'
+	#
+	# Option: fas_enrol_ca
+	# Default: none. A CA certificate (PEM) to trust for the enrolment url, for a FAS with its own CA.
+	#
+	#option fas_enrol_ca '/etc/opennds/fas-ca.crt'
+	#
+	# Option: fas_enrol_poll_interval (10 to 3600 seconds, default 60): how often to ask while waiting for approval
+	# Option: fas_enrol_check_interval (60 to 86400 seconds, default 900): levels 1 and 2, how often to check
+	# that the router has not been disabled
+	#
+	#option fas_enrol_poll_interval '60'
+	#option fas_enrol_check_interval '900'
+	###########################################################################################
+
 	# Option: fas_secure_enabled
 	# Default: 1
 

@@ -161,6 +161,92 @@ static char *set_option_text(const char *option, const char *default_option)
 	return safe_strdup(msg);
 }
 
+/*
+ * option_in_range - a whole number option between low and high, or the
+ * default (with a warning) if it is set to anything else.
+ */
+static unsigned int option_in_range(const char *option, unsigned int default_value, unsigned int low, unsigned int high)
+{
+	char value[32];
+	char *end;
+	long number;
+
+	if (cfg_get_option("opennds", "opennds", option, value, sizeof(value)) != 0 || value[0] == '\0') {
+		return default_value;
+	}
+
+	number = strtol(value, &end, 10);
+
+	if (end == value || *end != '\0' || number < (long)low || number > (long)high) {
+		debug(LOG_WARNING, "%s [%s] must be %u to %u, so %u is used", option, value, low, high, default_value);
+		return default_value;
+	}
+
+	return (unsigned int)number;
+}
+
+/* The key shared with the FAS. MHD threads read it while the FAS thread may change it (FAS enrolment). */
+static pthread_mutex_t fas_key_mutex = PTHREAD_MUTEX_INITIALIZER;
+static char fas_key_now[FASKEY_MAX_LEN + 1];
+
+int config_fas_key(char *out, size_t out_size)
+{
+	int rc = -1;
+
+	pthread_mutex_lock(&fas_key_mutex);
+
+	if (fas_key_now[0] != '\0' && strlen(fas_key_now) < out_size) {
+		strcpy(out, fas_key_now);
+		rc = 0;
+	}
+
+	pthread_mutex_unlock(&fas_key_mutex);
+
+	if (rc != 0 && out_size > 0) {
+		out[0] = '\0';
+	}
+
+	return rc;
+}
+
+void config_set_fas_key(const char *key)
+{
+	pthread_mutex_lock(&fas_key_mutex);
+	crypto_wipe(fas_key_now, sizeof(fas_key_now));
+
+	if (key != NULL && strlen(key) < sizeof(fas_key_now)) {
+		strcpy(fas_key_now, key);
+	}
+
+	pthread_mutex_unlock(&fas_key_mutex);
+}
+
+void config_generate_faskey(void)
+{
+	char newkey[FASKEY_HEX_SIZE];
+
+	// The key itself is never logged
+	if (config.fas_key != NULL && strcmp(config.fas_key, DEFAULT_FASKEY) != 0) {
+		return;
+	}
+
+	if (faskey_generate(newkey) != 0) {
+		debug(LOG_ERR, "Unable to generate a faskey");
+		return;
+	}
+
+	free(config.fas_key);
+	config.fas_key = safe_strdup(newkey);
+
+	if (cfg_commit_option("opennds", "opennds", "faskey", newkey) == 0) {
+		debug(LOG_NOTICE, "faskey generated");
+	} else {
+		debug(LOG_ERR, "faskey generated but could not be saved to the opennds config");
+	}
+
+	crypto_wipe(newkey, sizeof(newkey));
+}
+
 // While dormant, check the configuration every DORMANT_CHECK_INTERVAL seconds
 #define DORMANT_CHECK_INTERVAL 15
 
@@ -310,7 +396,6 @@ config_init(int argc, char **argv)
 	char *lockfile;
 	char tmpfs[128];
 	char logplace[256];
-	char newkey[FASKEY_HEX_SIZE];
 	int setlevel;
 
 	// Check if nodogsplash is installed. If it is, issue a warning and exit
@@ -385,6 +470,8 @@ config_init(int argc, char **argv)
 	config.brand_text = set_option_text("brand_text", "");
 	config.brand_link = set_option_text("brand_link", "");
 	config.brand_link_text = set_option_text("brand_link_text", "");
+	config.fas_enrol_url = set_option_text("fas_enrol_url", "");
+	config.fas_enrol_ca = set_option_text("fas_enrol_ca", "");
 
 	if (config.brand_logo[0] != '\0' && !pages_link_ok(config.brand_logo) && !pages_asset_ok(config.brand_logo)) {
 		debug(LOG_WARNING, "brand_logo [%s] is not a file under webroot or an http(s) address, so the default logo is used", config.brand_logo);
@@ -453,6 +540,9 @@ config_init(int argc, char **argv)
 	sscanf(set_option_str("users_to_router_passthrough", DEFAULT_USERS_TO_ROUTER_PASSTHROUGH, debug_level), "%d", &config.users_to_router_passthrough);
 	sscanf(set_option_str("fas_secure_enabled", DEFAULT_FAS_SECURE_ENABLED, debug_level), "%u", &config.fas_secure_enabled);
 	sscanf(set_option_str("faskey_derived", DEFAULT_FASKEY_DERIVED, debug_level), "%u", &config.fas_key_derived);
+	sscanf(set_option_str("fas_enrol", DEFAULT_FAS_ENROL, debug_level), "%d", &config.fas_enrol);
+	config.fas_enrol_poll_interval = option_in_range("fas_enrol_poll_interval", DEFAULT_FAS_ENROL_POLL_INTERVAL, 10, 3600);
+	config.fas_enrol_check_interval = option_in_range("fas_enrol_check_interval", DEFAULT_FAS_ENROL_CHECK_INTERVAL, 60, 86400);
 	sscanf(set_option_str("remotes_refresh_interval", DEFAULT_REMOTES_REFRESH_INTERVAL, debug_level), "%u", &config.remotes_refresh_interval);
 	sscanf(set_option_str("checkinterval", DEFAULT_CHECKINTERVAL, debug_level), "%u", &config.checkinterval);
 	sscanf(set_option_str("ratecheckwindow", DEFAULT_RATE_CHECK_WINDOW, debug_level), "%u", &config.rate_check_window);
@@ -481,7 +571,6 @@ config_init(int argc, char **argv)
 	config.url_encoded_gw_name = NULL;
 	config.fas_url = NULL;
 	config.fas_hid = NULL;
-	config.fas_key_active = NULL;
 	config.fas_gatewayhash = NULL;
 	config.custom_params = NULL;
 	config.custom_vars = NULL;
@@ -549,26 +638,14 @@ config_init(int argc, char **argv)
 
 	debug(LOG_NOTICE, "Interface %s is at %s (%s)", config.gw_interface, config.gw_ip, config.gw_mac);
 
-	// Generate a unique faskey if not set in config. The key itself is never logged.
-	if (strcmp(config.fas_key, DEFAULT_FASKEY) == 0) {
-		if (faskey_generate(newkey) == 0) {
-			free(config.fas_key);
-			config.fas_key = safe_strdup(newkey);
-
-			if (cfg_commit_option("opennds", "opennds", "faskey", newkey) == 0) {
-				debug(LOG_NOTICE, "faskey generated");
-			} else {
-				debug(LOG_ERR, "faskey generated but could not be saved to the opennds config");
-			}
-
-			crypto_wipe(newkey, sizeof(newkey));
-		} else {
-			debug(LOG_ERR, "Unable to generate a faskey");
-		}
+	// Generate a unique faskey if not set in config, except with FAS enrolment, where the FAS gives the key.
+	// If enrolment turns out not to apply (no remote FAS), setup_from_config makes one then.
+	if (config.fas_enrol != 1) {
+		config_generate_faskey();
 	}
 
-	// The key shared with a FAS
-	config.fas_key_active = config.fas_key;
+	// The key shared with a FAS. With enrolment, src/enrol.c decides whether this key is used.
+	config_set_fas_key(config.fas_key);
 
 	// Clean up any old database files and set some needed parameters
 	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));

@@ -46,7 +46,9 @@
 #include "lib/spawn.h"
 #include "lib/binauth.h"
 #include "lib/codec.h"
+#include "enrol.h"
 #include "lib/crypto.h"
+#include "lib/faskey.h"
 #include "lib/fasapi.h"
 #include "main.h"
 #include "portal.h"
@@ -82,6 +84,7 @@ static const char *lookup_mimetype(const char *filename);
 static int send_page(struct MHD_Connection *connection, char *html, unsigned int code, const char *refresh_url);
 static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client);
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client);
+static int show_pending(struct MHD_Connection *connection, t_client *client);
 
 struct MHD_Daemon * webserver = NULL;
 
@@ -545,6 +548,7 @@ static int try_to_authenticate(struct MHD_Connection *connection, t_client *clie
 	const char *tok;
 	char *rhid;
 	char *rhidraw;
+	char faskey[FASKEY_MAX_LEN + 1];
 
 	config = config_get_config();
 
@@ -562,9 +566,12 @@ static int try_to_authenticate(struct MHD_Connection *connection, t_client *clie
 		if (strlen(tok) > 8) {
 			// hid mode
 			rhidraw = safe_calloc(SMALL_BUF);
-			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", client->hid, config->fas_key_active);
+			config_fas_key(faskey, sizeof(faskey));
+			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", client->hid, faskey);
+			crypto_wipe(faskey, sizeof(faskey));
 			rhid = safe_calloc(STATUS_BUF);
 			hash_str(rhid, STATUS_BUF, rhidraw);
+			crypto_wipe(rhidraw, SMALL_BUF);
 			free (rhidraw);
 			if (tok && !strcmp(rhid, tok)) {
 				// rhid is valid
@@ -1145,6 +1152,22 @@ static int send_page(struct MHD_Connection *connection, char *html, unsigned int
 /**
  * @brief show_builtin_status - the built-in status page for an authenticated client
  */
+/**
+ * @brief The FAS enrolment waiting page, HTTP 503, with the pairing code
+ *
+ * Shown to clients that are not logged in while the router waits for its
+ * FAS key, so staff on site can read the pairing code from a phone.
+ */
+static int show_pending(struct MHD_Connection *connection, t_client *client)
+{
+	char code[16];
+
+	portal_remember_language(client, MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang"));
+	enrol_code(code, sizeof(code));
+
+	return send_page(connection, portal_pending_page(client, code), MHD_HTTP_SERVICE_UNAVAILABLE, NULL);
+}
+
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client)
 {
 	const char *welcome;
@@ -1542,6 +1565,11 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 		return MHD_NO;
 	}
 
+	if (accept && strcmp(accept, "application/captive+json") == 0 && enrol_waiting()) {
+		// FAS enrolment: no portal to send the client to yet
+		return send_json(connection, "{ \"captive\": true }");
+	}
+
 	if (accept && strcmp(accept, "application/captive+json") == 0) {
 		debug(LOG_DEBUG, "preauthenticated: Accept header [%s]", accept);
 		debug(LOG_NOTICE, "preauthenticated: RFC 8908 captive+json request received from client at [%s] [%s]", client->ip, client->mac);
@@ -1608,8 +1636,17 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 	// Did user just access gatewayaddress:gatewayport directly or by redirect
 	if (strcmp(url, "/") == 0) {
 		if (strcmp(host, config->gw_address) == 0 || strcmp(host, config->gw_ip) == 0 || strcmp(host, config->gw_fqdn) == 0) {
+			if (enrol_waiting()) {
+				return show_pending(connection, client);
+			}
+
 			return send_error(connection, 511);
 		}
+	}
+
+	// FAS enrolment: until the FAS has given the key, the portal pages and logins wait
+	if (enrol_waiting() && (check_authdir_match(url, config->preauthdir) || check_authdir_match(url, config->authdir))) {
+		return show_pending(connection, client);
 	}
 
 	// Check for preauthdir
@@ -1745,6 +1782,11 @@ static int redirect_to_splashpage(struct MHD_Connection *connection, t_client *c
 	const char *separator = "&";
 	char *querystr = NULL;
 
+	// FAS enrolment: instead of the FAS, the waiting page with the pairing code
+	if (enrol_waiting()) {
+		return show_pending(connection, client);
+	}
+
 	query = safe_calloc(QUERYMAXLEN);
 
 	if (!query) {
@@ -1814,6 +1856,7 @@ static int redirect_to_splashpage(struct MHD_Connection *connection, t_client *c
 static char *construct_querystring(struct MHD_Connection *connection, t_client *client, char *originurl, char *querystr ) {
 
 	char cid[87] = {0};
+	char faskey[FASKEY_MAX_LEN + 1];
 	char *clienttype;
 	char *clientif;
 	char *query_str;
@@ -2012,7 +2055,9 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 		/* Encrypted as the v11 php-cli call did it, so the PHP FAS examples can read it */
 		msg = safe_calloc(QUERYMAXLEN);
 
-		if (fasapi_encrypt_query(config->fas_key_active, querystr, NULL, msg, QUERYMAXLEN) == 0) {
+		config_fas_key(faskey, sizeof(faskey));
+
+		if (fasapi_encrypt_query(faskey, querystr, NULL, msg, QUERYMAXLEN) == 0) {
 			snprintf(querystr, QUERYMAXLEN, "%s", msg);
 		} else {
 			debug(LOG_ERR, "Error encrypting query string - too long");
@@ -2020,6 +2065,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 		}
 
 		crypto_wipe(msg, QUERYMAXLEN);
+		crypto_wipe(faskey, sizeof(faskey));
 		free(msg);
 		free(clientif);
 

@@ -291,6 +291,7 @@ static void test_real_nft(void)
 	unsigned long long packets = 99;
 	unsigned long long bytes = 99;
 	char chain[64];
+	char *listing;
 	int rc;
 
 	fw_buf_init(&buf);
@@ -397,6 +398,26 @@ static void test_real_nft(void)
 	check(fw_table_present() == 0, "the marker chain has gone");
 	check(fw_table_destroy() == 0, "deleting it again is fine");
 	check(fw_delete_matching(FW_CHAIN_OUTGOING, "192.168.50.10") == -1, "no chain to read");
+
+	// Tables left by openNDS v11 go; another table stays
+	rc = fw_nft_batch(
+		"add table inet nds_filter\n"
+		"add chain inet nds_filter ndsNET\n"
+		"add table inet nds_nat\n"
+		"add table inet keepme\n");
+	check(rc == 0, "v11 tables made");
+	check(fw_v11_tables_destroy() == 0, "v11 tables deleted");
+	listing = fw_list_table("inet nds_filter");
+	check(listing == NULL, "nds_filter has gone");
+	free(listing);
+	listing = fw_list_table("inet nds_nat");
+	check(listing == NULL, "nds_nat has gone");
+	free(listing);
+	listing = fw_list_table("inet keepme");
+	check(listing != NULL, "another table is left alone");
+	free(listing);
+	check(fw_v11_tables_destroy() == 0, "deleting them again is fine");
+	fw_nft_batch("delete table inet keepme\n");
 	fw_nft_batch("delete table inet fw4\n");
 }
 

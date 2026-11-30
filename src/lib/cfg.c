@@ -681,6 +681,106 @@ int cfg_commit_option(const char *package, const char *type, const char *option,
 	return revert_pending(package, type, option);
 }
 
+/* Delete the named section if its option has value. The private savedir
+ * means pending changes are ignored and only the deletion is committed.
+ * Returns 1 if deleted, 0 if there was nothing to delete, -1 on error.
+ */
+static int delete_one(const char *savedir, const char *package, const char *section, const char *option, const char *value)
+{
+	struct uci_context *ctx;
+	struct uci_ptr ptr;
+	const char *current;
+	char name[128];
+	int rc = -1;
+
+	if (snprintf(name, sizeof(name), "%s.%s", package, section) >= (int)sizeof(name)) {
+		return -1;
+	}
+
+	ctx = open_context(savedir);
+
+	if (ctx == NULL) {
+		return -1;
+	}
+
+	memset(&ptr, 0, sizeof(ptr));
+
+	// This also loads the package
+	if (uci_lookup_ptr(ctx, &ptr, name, true) == UCI_OK) {
+		rc = 0;
+
+		if (ptr.s != NULL) {
+			current = uci_lookup_option_string(ctx, ptr.s, option);
+
+			if (current != NULL && strcmp(current, value) == 0) {
+				rc = -1;
+
+				if (uci_delete(ctx, &ptr) == UCI_OK) {
+					if (uci_commit(ctx, &ptr.p, false) == UCI_OK) {
+						rc = 1;
+					}
+				}
+			}
+		}
+	}
+
+	if (ptr.p != NULL) {
+		uci_unload(ctx, ptr.p);
+	}
+
+	uci_free_context(ctx);
+	return rc;
+}
+
+/* Drop any pending change to the named section */
+static void revert_section(const char *package, const char *section)
+{
+	struct uci_context *ctx;
+	struct uci_ptr ptr;
+	char name[128];
+
+	if (snprintf(name, sizeof(name), "%s.%s", package, section) >= (int)sizeof(name)) {
+		return;
+	}
+
+	ctx = open_context(NULL);
+
+	if (ctx == NULL) {
+		return;
+	}
+
+	memset(&ptr, 0, sizeof(ptr));
+
+	if (uci_lookup_ptr(ctx, &ptr, name, true) == UCI_OK) {
+		uci_revert(ctx, &ptr);
+	}
+
+	uci_free_context(ctx);
+}
+
+int cfg_commit_delete_section(const char *package, const char *section, const char *option, const char *value)
+{
+	char savedir[] = "/tmp/.opennds-uci-XXXXXX";
+	int rc;
+
+	if (package == NULL || section == NULL || option == NULL || value == NULL) {
+		return -1;
+	}
+
+	if (mkdtemp(savedir) == NULL) {
+		return -1;
+	}
+
+	rc = delete_one(savedir, package, section, option, value);
+	remove_savedir(savedir);
+
+	if (rc == 1) {
+		revert_section(package, section);
+	}
+
+	return rc;
+}
+
 /* Remove trailing white space, or only trailing newlines */
 static void trim_right(char *str, int newlines_only)
 {

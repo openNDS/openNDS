@@ -792,6 +792,17 @@ int fw_table_destroy(void)
 	return fw_nft_batch(batch);
 }
 
+int fw_v11_tables_destroy(void)
+{
+	return fw_nft_batch(
+		"add table inet nds_filter\n"
+		"delete table inet nds_filter\n"
+		"add table inet nds_mangle\n"
+		"delete table inet nds_mangle\n"
+		"add table inet nds_nat\n"
+		"delete table inet nds_nat\n");
+}
+
 int fw_table_present(void)
 {
 	char *argv[] = {"nft", "list", "chain", "inet", "opennds", FW_CHAIN_MARKER, NULL};

@@ -159,6 +159,11 @@ void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace);
 /** @brief Delete the openNDS table if there is one. Returns 0, or the nft error. */
 int fw_table_destroy(void);
 
+/** @brief Delete the three tables of openNDS v11 (nds_filter, nds_mangle and nds_nat), if a
+ * v11 left them behind. Nothing else is touched. Returns 0, or the nft error.
+ */
+int fw_v11_tables_destroy(void);
+
 /** @brief 1 if the openNDS table is there (its marker chain is listed), 0 if not */
 int fw_table_present(void);
 

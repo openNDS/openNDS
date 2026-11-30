@@ -49,6 +49,7 @@
 #include "lib/clientif.h"
 #include "lib/faskey.h"
 #include "lib/session.h"
+#include "lib/fw.h"
 
 static void usage(void);
 
@@ -343,6 +344,33 @@ static int command_check_heartbeat(void)
 	return rc;
 }
 
+/* opennds fw_cleanup: remove the openNDS firewall rules after the daemon has
+ * stopped (init.d and package removal). Removes the users_to_router rule from
+ * fw4, the openNDS table, and any tables left by openNDS v11. fw4 itself is not
+ * touched otherwise.
+ */
+static int command_fw_cleanup(void)
+{
+	int rc = 0;
+
+	if (fw_u2r_remove() < 0) {
+		// fw4 is not running, so there is no users_to_router rule
+		printf("fw4 is not running\n");
+	}
+
+	if (fw_table_destroy() != 0) {
+		fprintf(stderr, "Unable to delete the openNDS nftables table\n");
+		rc = 1;
+	}
+
+	if (fw_v11_tables_destroy() != 0) {
+		fprintf(stderr, "Unable to delete the openNDS v11 nftables tables\n");
+		rc = 1;
+	}
+
+	return rc;
+}
+
 /* Ask before rotating the faskey: --yes, or y on a terminal.
  * Returns 0 to go ahead.
  */
@@ -544,6 +572,10 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "check_heartbeat") == 0) {
 		return command_check_heartbeat();
+	}
+
+	if (strcmp(argv[1], "fw_cleanup") == 0) {
+		return command_fw_cleanup();
 	}
 
 	if (strcmp(argv[1], "get_option_from_config") == 0) {

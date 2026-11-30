@@ -93,6 +93,7 @@ int main(void)
 	char base_template[] = "/tmp/opennds-test-cfg-XXXXXX";
 	char *base;
 	char path[512];
+	char fwpath[512];
 	char out[256];
 	char tiny[4];
 	char *text;
@@ -192,6 +193,25 @@ int main(void)
 	check(strstr(read_all(path), "k2") == NULL, "nothing is written then");
 	check(cfg_commit_option("opennds", "opennds", "faskey", "") == -1, "an empty value is refused");
 	check(cfg_commit_option("missing", "opennds", "faskey", "k3") == -1, "commit fails for a missing package");
+
+	// The v11 firewall include is deleted, and nothing else is committed with it
+	snprintf(fwpath, sizeof(fwpath), "%s/firewall", confdir);
+	write_text(fwpath,
+		"config defaults\n\toption input 'REJECT'\n\n"
+		"config include 'opennds'\n\toption type 'script'\n\toption path '/usr/lib/opennds/restart.sh'\n\n"
+		"config include 'other'\n\toption path '/etc/other.sh'\n");
+	set_pending("firewall.@defaults[0].input=ACCEPT");
+	check(cfg_commit_delete_section("firewall", "opennds", "path", "/usr/lib/opennds/restart.sh") == 1, "the v11 include is deleted");
+	text = read_all(fwpath);
+	check(strstr(text, "restart.sh") == NULL && strstr(text, "/etc/other.sh") != NULL, "only that section goes");
+	check(strstr(text, "option input 'REJECT'") != NULL, "a pending firewall change is not committed");
+	check(cfg_get_option("firewall", "defaults", "input", out, sizeof(out)) == 0 && strcmp(out, "ACCEPT") == 0,
+		"the pending firewall change is still pending");
+	check(cfg_commit_delete_section("firewall", "opennds", "path", "/usr/lib/opennds/restart.sh") == 0, "a second delete finds nothing");
+	write_text(fwpath, "config include 'opennds'\n\toption path '/etc/mine.sh'\n");
+	check(cfg_commit_delete_section("firewall", "opennds", "path", "/usr/lib/opennds/restart.sh") == 0, "a section of the same name for something else is kept");
+	check(strstr(read_all(fwpath), "/etc/mine.sh") != NULL, "it is still in the file");
+	check(cfg_commit_delete_section("nothere", "opennds", "path", "x") == -1, "a missing package is an error");
 	check(private_dirs_left() == left_before, "no private delta directory is left behind");
 
 	// v11 get_option_from_config and get_list_from_config output, from the v11 shell functions

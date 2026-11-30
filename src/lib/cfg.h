@@ -44,6 +44,16 @@ int cfg_get_list(const char *package, const char *type, const char *list, const 
  */
 int cfg_commit_option(const char *package, const char *type, const char *option, const char *value);
 
+/** @brief Delete one named section, committing only that change
+ *
+ * The section is deleted only if its option has the given value, so a
+ * section of the same name made by someone else is left alone. Other
+ * pending changes to the package stay pending; pending changes to this
+ * section are dropped. Returns 1 if deleted, 0 if there was nothing to
+ * delete, -1 on error.
+ */
+int cfg_commit_delete_section(const char *package, const char *section, const char *option, const char *value);
+
 /** @brief Find a section by type and an option value
  *
  * The name of the first section of type (any type if NULL) whose option is

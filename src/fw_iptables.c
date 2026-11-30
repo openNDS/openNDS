@@ -54,6 +54,7 @@
 #include "lib/net.h"
 #include "lib/dns.h"
 #include "lib/fw.h"
+#include "lib/cfg.h"
 
 #define FW_DEVICES_MAX 1024
 
@@ -318,6 +319,29 @@ fw_build(void)
 	return rc;
 }
 
+/* Remove what openNDS v11 may have left: its three nftables tables, and the
+ * firewall include that ran restart.sh when fw4 restarted. Only that section
+ * of the firewall config is committed; fw4 is not reloaded, as the include
+ * only ran when fw4 started.
+ */
+static void
+fw_v11_cleanup(void)
+{
+	int rc;
+
+	if (fw_v11_tables_destroy() != 0) {
+		debug(LOG_WARNING, "Unable to delete the nftables tables of openNDS v11");
+	}
+
+	rc = cfg_commit_delete_section("firewall", "opennds", "path", "/usr/lib/opennds/restart.sh");
+
+	if (rc == 1) {
+		debug(LOG_NOTICE, "The openNDS v11 include has been removed from the firewall config");
+	} else if (rc < 0) {
+		debug(LOG_WARNING, "Unable to check the firewall config for the openNDS v11 include");
+	}
+}
+
 // Initialize the firewall rules.
 int
 iptables_fw_init(void)
@@ -329,6 +353,8 @@ iptables_fw_init(void)
 	if (init_marks() != 0) {
 		return -1;
 	}
+
+	fw_v11_cleanup();
 
 	// fw4 flow offloading would let client packets bypass the openNDS counters, rate limits and quotas
 	rc = fw_fw4_offload_off();

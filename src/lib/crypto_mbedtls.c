@@ -5,6 +5,9 @@
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
+#include <string.h>
+
+#include <mbedtls/aes.h>
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
 #include <mbedtls/sha256.h>
@@ -80,6 +83,36 @@ int crypto_pbkdf2_sha256(const void *password, size_t password_len, const void *
 
 	ret = mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256, password, password_len, salt, salt_len,
 		iterations, (uint32_t)out_len, out);
+
+	if (ret != 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int crypto_aes256_cbc_blocks(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char iv[CRYPTO_AES_BLOCK_LEN],
+	const unsigned char *in, size_t len, unsigned char *out)
+{
+	mbedtls_aes_context ctx;
+	unsigned char chain[CRYPTO_AES_BLOCK_LEN];
+	int ret;
+
+	if (len % CRYPTO_AES_BLOCK_LEN != 0) {
+		return -1;
+	}
+
+	/* mbedtls changes the IV as it goes, so it works on a copy */
+	memcpy(chain, iv, sizeof(chain));
+	mbedtls_aes_init(&ctx);
+	ret = mbedtls_aes_setkey_enc(&ctx, key, 256);
+
+	if (ret == 0) {
+		ret = mbedtls_aes_crypt_cbc(&ctx, MBEDTLS_AES_ENCRYPT, len, chain, in, out);
+	}
+
+	mbedtls_aes_free(&ctx);
+	crypto_wipe(chain, sizeof(chain));
 
 	if (ret != 0) {
 		return -1;

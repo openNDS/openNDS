@@ -91,6 +91,43 @@ static void test_hkdf(void)
 	check(strcmp(out_hex, hkdf_okm_hex) == 0, "hkdf expand matches RFC 5869 A.1");
 }
 
+static void test_aes(void)
+{
+	/* The PHP FAS examples use the first 32 characters of faskey as the key */
+	const char *faskey = "c775e7b757ede630cd0aa1113bd102661ab38829ca52a6422ab782862f268646";
+	const unsigned char *iv = (const unsigned char *)"0123456789abcdef";
+	unsigned char nist_key[32];
+	unsigned char nist_iv[16];
+	unsigned char nist_in[16];
+	unsigned char enc[64];
+	char enc_hex[129];
+	size_t enc_len;
+
+	/* NIST SP 800-38A F.2.5, first block */
+	unhex("603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", nist_key, sizeof(nist_key));
+	unhex("000102030405060708090a0b0c0d0e0f", nist_iv, sizeof(nist_iv));
+	unhex("6bc1bee22e409f96e93d7e117393172a", nist_in, sizeof(nist_in));
+	check(crypto_aes256_cbc_blocks(nist_key, nist_iv, nist_in, 16, enc) == 0, "aes cbc blocks run");
+	crypto_hex(enc, 16, enc_hex);
+	check(strcmp(enc_hex, "f58c4c04d6e5f1ba779eabfb5f7bfbd6") == 0, "aes cbc matches NIST SP 800-38A");
+	check(crypto_aes256_cbc_blocks(nist_key, nist_iv, nist_in, 15, enc) != 0, "aes cbc blocks refuse a part block");
+
+	/* Expected values from PHP openssl_encrypt(..., "aes-256-cbc", $faskey, OPENSSL_RAW_DATA, $iv) */
+	check(crypto_aes256_cbc_encrypt((const unsigned char *)faskey, iv, "", 0, enc, sizeof(enc), &enc_len) == 0, "aes of nothing runs");
+	crypto_hex(enc, enc_len, enc_hex);
+	check(strcmp(enc_hex, "e2280c6ea0400f19c4561799a6f2a280") == 0, "aes of nothing is one block of padding, as PHP");
+
+	check(crypto_aes256_cbc_encrypt((const unsigned char *)faskey, iv, "hid=abc, clientip=192.168.1.2, ", 31, enc, sizeof(enc), &enc_len) == 0, "aes runs");
+	crypto_hex(enc, enc_len, enc_hex);
+	check(strcmp(enc_hex, "15d8a76deb185fc7eb60824de96901ccfab5e64310f7a33f2df77c123a99479d") == 0, "aes matches PHP");
+
+	check(crypto_aes256_cbc_encrypt((const unsigned char *)faskey, iv, "0123456789abcdef", 16, enc, sizeof(enc), &enc_len) == 0, "aes of a whole block runs");
+	crypto_hex(enc, enc_len, enc_hex);
+	check(strcmp(enc_hex, "3d29d558dbbf751a034d5dcdf4b11f78b0e7a8b330aeda8945c14a26441023ba") == 0, "a whole block gets a block of padding, as PHP");
+
+	check(crypto_aes256_cbc_encrypt((const unsigned char *)faskey, iv, "0123456789abcdef", 16, enc, 31, &enc_len) != 0, "aes refuses a short output buffer");
+}
+
 static void test_random(void)
 {
 	unsigned char a[32];
@@ -116,6 +153,7 @@ int main(void)
 	test_hmac();
 	test_pbkdf2();
 	test_hkdf();
+	test_aes();
 	test_random();
 
 	return finish("crypto");

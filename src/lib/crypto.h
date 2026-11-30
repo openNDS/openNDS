@@ -9,9 +9,10 @@
     opennds-openssl package). Only the backend files include mbedtls or
     OpenSSL headers, so the rest of openNDS is the same for both.
 
-    The backend provides SHA-256, HMAC-SHA256 and PBKDF2-HMAC-SHA256.
-    crypto.c builds the rest on those: random bytes (getrandom), HKDF
-    (RFC 5869) and hex output. Both backends are checked against the same
+    The backend provides SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 and
+    AES-256-CBC on whole blocks. crypto.c builds the rest on those: random
+    bytes (getrandom), HKDF (RFC 5869), AES-256-CBC with PKCS#7 padding and
+    hex output. Both backends are checked against the same
     test vectors (make test).
 */
 
@@ -45,7 +46,29 @@ int crypto_hmac_sha256(const void *key, size_t key_len, const void *data, size_t
 int crypto_pbkdf2_sha256(const void *password, size_t password_len, const void *salt, size_t salt_len,
 	unsigned int iterations, unsigned char *out, size_t out_len);
 
+/** @brief Length of an AES-256 key in bytes */
+#define CRYPTO_AES256_KEY_LEN 32
+
+/** @brief Length of an AES block and of a CBC initialisation vector in bytes */
+#define CRYPTO_AES_BLOCK_LEN 16
+
+/** @brief AES-256-CBC encryption of whole blocks, with no padding.
+ *
+ * len must be a multiple of CRYPTO_AES_BLOCK_LEN. out holds len bytes.
+ * Returns 0 or -1.
+ */
+int crypto_aes256_cbc_blocks(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char iv[CRYPTO_AES_BLOCK_LEN],
+	const unsigned char *in, size_t len, unsigned char *out);
+
 /* ---- crypto.c, the same for both backends ---- */
+
+/** @brief AES-256-CBC encryption with PKCS#7 padding, as PHP openssl_encrypt() does.
+ *
+ * out_size must be at least in_len + CRYPTO_AES_BLOCK_LEN. The length of the
+ * result goes in *out_len. Returns 0 or -1.
+ */
+int crypto_aes256_cbc_encrypt(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char iv[CRYPTO_AES_BLOCK_LEN],
+	const void *in, size_t in_len, unsigned char *out, size_t out_size, size_t *out_len);
 
 /** @brief Cryptographically secure random bytes from the kernel. Returns 0 or -1. */
 int crypto_random(void *buf, size_t len);

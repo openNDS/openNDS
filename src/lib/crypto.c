@@ -9,6 +9,7 @@
 */
 
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/random.h>
 #include <sys/types.h>
@@ -97,6 +98,52 @@ int crypto_hkdf_expand(const unsigned char prk[CRYPTO_SHA256_LEN], const void *i
 	crypto_wipe(input, sizeof(input));
 
 	return rc;
+}
+
+int crypto_aes256_cbc_encrypt(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char iv[CRYPTO_AES_BLOCK_LEN],
+	const void *in, size_t in_len, unsigned char *out, size_t out_size, size_t *out_len)
+{
+	unsigned char *padded;
+	size_t pad;
+	size_t total;
+	size_t i;
+	int rc;
+
+	*out_len = 0;
+
+	/* PKCS#7: always 1 to 16 bytes of padding, each holding the count */
+	pad = CRYPTO_AES_BLOCK_LEN - (in_len % CRYPTO_AES_BLOCK_LEN);
+	total = in_len + pad;
+
+	if (total < in_len || out_size < total) {
+		return -1;
+	}
+
+	padded = malloc(total);
+
+	if (padded == NULL) {
+		return -1;
+	}
+
+	if (in_len > 0) {
+		memcpy(padded, in, in_len);
+	}
+
+	for (i = in_len; i < total; i++) {
+		padded[i] = (unsigned char)pad;
+	}
+
+	rc = crypto_aes256_cbc_blocks(key, iv, padded, total, out);
+	crypto_wipe(padded, total);
+	free(padded);
+
+	if (rc != 0) {
+		return -1;
+	}
+
+	*out_len = total;
+
+	return 0;
 }
 
 void crypto_hex(const unsigned char *in, size_t len, char *out)

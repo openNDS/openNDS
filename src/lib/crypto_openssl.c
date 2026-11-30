@@ -87,3 +87,45 @@ int crypto_pbkdf2_sha256(const void *password, size_t password_len, const void *
 
 	return 0;
 }
+
+int crypto_aes256_cbc_blocks(const unsigned char key[CRYPTO_AES256_KEY_LEN], const unsigned char iv[CRYPTO_AES_BLOCK_LEN],
+	const unsigned char *in, size_t len, unsigned char *out)
+{
+	EVP_CIPHER_CTX *ctx;
+	int written = 0;
+	int last = 0;
+	int ok;
+
+	if (len % CRYPTO_AES_BLOCK_LEN != 0 || len > INT_MAX) {
+		return -1;
+	}
+
+	ctx = EVP_CIPHER_CTX_new();
+
+	if (ctx == NULL) {
+		return -1;
+	}
+
+	ok = EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), NULL, key, iv);
+
+	if (ok == 1) {
+		/* crypto.c pads, so OpenSSL must not pad again */
+		ok = EVP_CIPHER_CTX_set_padding(ctx, 0);
+	}
+
+	if (ok == 1) {
+		ok = EVP_EncryptUpdate(ctx, out, &written, in, (int)len);
+	}
+
+	if (ok == 1) {
+		ok = EVP_EncryptFinal_ex(ctx, out + written, &last);
+	}
+
+	EVP_CIPHER_CTX_free(ctx);
+
+	if (ok != 1 || (size_t)(written + last) != len) {
+		return -1;
+	}
+
+	return 0;
+}

@@ -1467,7 +1467,13 @@ int session_record_to_auth(const struct session_record *record, time_t now, stru
 	auth->download_rate = record->download_rate;
 	auth->upload_quota = record->upload_quota;
 	auth->download_quota = record->download_quota;
-	snprintf(auth->custom, sizeof(auth->custom), "%s", record->custom);
+
+	if (SESSION_RESTORE_OWN_CUSTOM) {
+		snprintf(auth->custom, sizeof(auth->custom), "%s", record->custom);
+	} else {
+		snprintf(auth->custom, sizeof(auth->custom), "%s", SESSION_RESTORE_V11_CUSTOM);
+	}
+
 	auth->restore = 1;
 	return 0;
 }

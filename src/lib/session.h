@@ -34,6 +34,14 @@
 /* The longest base64 custom string kept for a client */
 #define SESSION_CUSTOM_SIZE 1024
 
+/* A restored client keeps its own custom string. Set this to 0 to give it
+ * the v11 custom string "auth_restore" (base64 YXV0aF9yZXN0b3Jl) instead.
+ */
+#define SESSION_RESTORE_OWN_CUSTOM 1
+
+/* The v11 custom string for a restored client */
+#define SESSION_RESTORE_V11_CUSTOM "YXV0aF9yZXN0b3Jl"
+
 /* A session with less time left than this is not restored */
 #define SESSION_MIN_LEFT 60
 

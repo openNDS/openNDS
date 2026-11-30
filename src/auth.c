@@ -76,6 +76,13 @@ unsigned int authenticated_since_start = 0;
  */
 static int sessions_ready = 0;
 
+/* The sessions file is also written every checkinterval, so the quota left
+ * is up to date if openNDS stops without a shutdown. Set this to 0 to write
+ * it only when a client logs in or out and at shutdown (less flash wear when
+ * log_mountpoint is on flash or USB).
+ */
+#define SAVE_SESSIONS_EACH_CHECK 1
+
 static int sessions_frozen = 0;
 
 /* A file in the log directory */
@@ -249,7 +256,7 @@ static int restore_from_authlog(time_t now)
 		auth.download_rate = config->download_rate;
 		auth.upload_quota = config->upload_quota;
 		auth.download_quota = config->download_quota;
-		snprintf(auth.custom, sizeof(auth.custom), "%s", "YXV0aF9yZXN0b3Jl");
+		snprintf(auth.custom, sizeof(auth.custom), "%s", SESSION_RESTORE_V11_CUSTOM);
 
 		if (session_queue_push(&auth) == 0) {
 			count++;
@@ -1338,7 +1345,9 @@ fw_refresh_client_list(void)
 	}
 
 	// Keep the saved sessions up to date with what each client has used
-	save_sessions();
+	if (SAVE_SESSIONS_EACH_CHECK) {
+		save_sessions();
+	}
 
 	UNLOCK_CLIENT_LIST();
 

@@ -5,7 +5,10 @@ with clarifications agreed with Webby the same day (HTTP 200 `disabled
 <sig>` and 403 `invalid` for level 3/4 polls, the pairing code not
 shown on the admin page, forgotten routers, `busy` on every action, the
 generation as ":<n>", a shared database for a second FAS, and the ikm
-in the key file). The router side is being built in v12.
+in the key file). Rob's later decision the same day: the waiting page
+shows the pairing code, so staff on site can read it from a phone
+without SSH; pre-registering MACs on the FAS is dropped. The router
+side is being built in v12.
 
 This note describes how a router running openNDS gets its FAS key from
 the FAS, with an operator approving each router. The FAS side is written
@@ -23,8 +26,15 @@ updated to match.
   rule; the admin page then tests whether the file can be fetched over
   the web and shows a warning if it can. The operator can download a
   backup of the key once. The operator does not need to know the key.
-- **E2 Waiting page.** "Portal configuration pending. If this persists,
-  please inform a responsible person."
+- **E2 Waiting page.** Shows, in the client's language:
+
+      Portal configuration pending.
+      If this persists, please inform a responsible person.
+      Pairing code: 1234 5678
+
+  The pairing code is shown on the page (Rob, later on Nov 30 2026), so
+  staff on site read it from any phone that joins the network, with no
+  SSH. Pre-registering MACs on the FAS is not done.
 - **E3** With `fas_enrol` set to 1, a faskey set by hand is ignored.
 - **E4** The pairing code has 8 digits.
 - **E5** Disabling a router logs its clients out.
@@ -60,8 +70,11 @@ With enrolment:
 - Each router's key is worked out from the master key and the router's
   gateway hash. The FAS can work it out again at any time, so it does
   not need to store any router keys.
-- A new router asks the FAS to join. The operator checks the request on
-  the admin page and approves it. The router then picks up its key from
+- A new router asks the FAS to join. Someone on site joins the guest
+  network with a phone, opens any web page and reads the pairing code
+  from the waiting page (or an admin reads it with `opennds status`).
+  The operator finds the request on the admin page, types in that code
+  and approves it. The router then picks up its key from
   the FAS, stores it as its normal `option faskey`, and starts working.
 - The operator can switch a router off (disable it). It then has to ask
   to join again.
@@ -82,8 +95,10 @@ works exactly as it does today (section 12).
   is `option faskey`.
 - **Gateway hash**: the router's identity (section 3).
 - **Join request**: the router's request to be given a key.
-- **Pairing code**: eight digits that the router shows and the admin page
-  shows for the same request. The operator approves only if they match.
+- **Pairing code**: eight digits that the router works out for its
+  request and shows on its waiting page, in `opennds status` and in the
+  log. The FAS works out the same code. The operator types the code into
+  the admin page, which approves only if it matches.
 
 ## 3. The gateway hash
 
@@ -279,14 +294,21 @@ being disabled):
   reachable, users_to_router works, trusted MACs and the walled garden
   work.
 - Clients that are not logged in are **not let in**. Instead of being
-  sent to the FAS, they get a short page in their language (E2):
-  "Portal configuration pending. If this persists, please inform a
-  responsible person." (a new strings entry for the shared page design,
-  HTTP 503).
+  sent to the FAS, they get a short page in their language (E2), HTTP
+  503, built from the shared page design with new strings entries:
+
+      Portal configuration pending.
+      If this persists, please inform a responsible person.
+      Pairing code: 1234 5678
+
+  The code line is shown while a join request is waiting. Before the
+  FAS has answered the first request (so there is no code yet), and
+  while the router waits after a rejection, the page has only the first
+  two lines.
 - When a router is disabled, its logged-in clients are logged out
   (E5).
-- `opennds status` and the log say that the router is waiting, with
-  the pairing code.
+- The waiting page, `opennds status`, `opennds enrol status` and the
+  log say that the router is waiting, with the pairing code.
 
 ### 6.4 Files on the router
 
@@ -415,10 +437,23 @@ router. Their chance of a matching code is one in a hundred million
 per request (E4), and the admin page also warns when two requests
 share a gateway hash.
 
-The router shows the code in `opennds status`, `opennds enrol status`
-and the log (notice level): "FAS enrolment: waiting for approval,
-pairing code 1234 5678". The code is not a secret; it only confirms that
-the request on the admin page is the one from this router.
+The router shows the code:
+
+- on the waiting page every client that is not logged in gets
+  (section 6.3), as "Pairing code: 1234 5678", so staff on site read it
+  from a phone, with no SSH;
+- in `opennds status` and `opennds enrol status`;
+- in the log (notice level): "FAS enrolment: waiting for approval,
+  pairing code 1234 5678".
+
+The 8 digits are always shown as two groups of 4 separated by one
+space. The admin page accepts the code typed with or without the space.
+
+The code is not a secret, so showing it to anyone on the guest network
+is fine: it only confirms that the request on the admin page is the one
+from this router. Someone who sends a false request cannot make their
+request's code equal the real router's code, because the code depends
+on the FAS nonce (above).
 
 ### 7.3 Step 2: waiting (`poll`)
 
@@ -746,16 +781,19 @@ Requirements for Webby. HTTPS only.
 - **Requests waiting**: for each request the gateway name (decoded for
   reading), MAC, gateway hash (first 12 characters, full on hover),
   hostname, model, version, source address, when received and when last
-  polled. The pairing code is not shown: the operator reads it on the
-  router and types it in, which is what proves the request is from that
-  router.
+  polled. The pairing code is not shown: the operator gets it from the
+  router (its waiting page, read on site from a phone, or `opennds
+  status`) and types it in, which is what proves the request is from
+  that router.
 - **Warnings** next to a request: another pending request with the same
   gateway hash; the gateway hash is already `working` (someone may be
   pretending to be a working router); the MAC in the name differs from
   gatewaymac (should not happen, as the script refuses it).
-- **Approve**: the operator types the 8-digit pairing code they read on
-  the router (from `opennds status` or the log). The page compares it with
-  the stored code and approves only if it matches. A wrong code is
+- **Approve**: the operator types the 8-digit pairing code read from the
+  router: on site from the waiting page on a phone, or from `opennds
+  status` or the log. The page accepts it with or without the space
+  between the two groups of 4, compares it with the stored code and
+  approves only if it matches. A wrong code is
   logged and counted; after 3 wrong codes the request is rejected.
   Approving makes the wrapped reply (section 7.4).
 - **Reject**: with an optional reason.
@@ -805,7 +843,7 @@ Requirements for Webby. HTTPS only.
   the real FAS would never see that router's logins.
 - **A false router asks to join** (for a real router's gateway hash, or
   a made-up one). The operator approves only with the pairing code read
-  on the real router. The code cannot be guessed in advance (section
+  from the real router (its waiting page or `opennds status`). The code cannot be guessed in advance (section
   7.2). The page warns about duplicates.
 - **Someone floods the enrolment script.** The limits in section 9.3.
 - **The FAS database leaks.** It holds no keys: router keys are not

@@ -62,6 +62,7 @@
 #include "lib/crypto.h"
 #include "lib/session.h"
 #include "lib/codec.h"
+#include "lib/dns.h"
 #include "conf.h"
 #include "main.h"
 #include "commandline.h"
@@ -174,6 +175,125 @@ static void ignore_sigpipe(void) {
 
 
 
+/* Drop the pending dhcp changes openNDS made (not if mesh11sd is installed: it keeps its own there) */
+static void revert_dhcp_changes(void)
+{
+	int rc = dns_revert();
+
+	if (rc == 0) {
+		debug(LOG_INFO, "Pending dhcp config changes reverted");
+	} else if (rc == 1) {
+		debug(LOG_INFO, "mesh11sd is installed, so pending dhcp config changes are kept");
+	} else {
+		debug(LOG_ERR, "Could not revert the pending dhcp config changes");
+	}
+}
+
+/* The gateway FQDN and DHCP option 114 (RFC8910), then reload dnsmasq and wait for it */
+static void setup_dnsmasq(s_config *config)
+{
+	const char *cpid_name;
+	int rc;
+
+	// For the client status page, dnsmasq answers the gateway FQDN with the gateway address
+	if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
+		if (dns_gateway_fqdn(config->gw_interface, config->gw_ip, config->gw_fqdn) == 0) {
+			debug(LOG_INFO, "Client status Page: Configured");
+		} else {
+			debug(LOG_ERR, "Client Status Page: could not set the gateway FQDN in the dhcp config");
+		}
+	}
+
+	if (strcmp(config->gw_fqdn, "status.client") == 0) {
+		free(config->gw_fqdn);
+		config->gw_fqdn = safe_strdup(config->gw_ip);
+	}
+
+	if (config->dhcp_default_url_enable == 1) {
+		debug(LOG_DEBUG, "Enabling RFC8910 support");
+
+		if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0 && strcmp(config->gw_fqdn, "status.client") != 0) {
+			cpid_name = config->gw_fqdn;
+		} else {
+			cpid_name = config->gw_address;
+		}
+
+		rc = dns_captive_portal_url(config->gw_interface, cpid_name);
+
+		if (rc == 0) {
+			debug(LOG_INFO, "RFC8910 support is enabled");
+		} else if (rc == 1) {
+			debug(LOG_WARNING, "RFC8910: no network zone uses %s, so DHCP option 114 is not set", config->gw_interface);
+		} else {
+			debug(LOG_ERR, "RFC8910: could not set DHCP option 114 in the dhcp config");
+		}
+	} else {
+		debug(LOG_DEBUG, "RFC8910 support is disabled");
+	}
+
+	// Reload dnsmasq (because we need it to resolve our gateway fqdn) and wait for it
+	if (dns_dnsmasq("reload") == 0) {
+		debug(LOG_INFO, "Dnsmasq reloaded");
+	} else {
+		debug(LOG_ERR, "Dnsmasq reload failed!");
+	}
+}
+
+/* Set up one FQDN set, logging what happened */
+static int setup_fqdn_set(const char *name, const char *verdict, const char *title)
+{
+	struct dns_set_result result;
+	int rc;
+
+	rc = dns_set_setup(name, verdict, &result);
+
+	if (result.invalid[0] != '\0') {
+		debug(LOG_WARNING, "%s: these entries are invalid, please remove them: %s", title, result.invalid);
+	}
+
+	if (rc != 0) {
+		debug(LOG_ERR, "%s: could not set up the nft sets or the dhcp config", title);
+		return 0;
+	}
+
+	if (result.fqdns > 0) {
+		debug(LOG_INFO, "%s: %d FQDN(s), IPv4 set %s and IPv6 set %s6", title, result.fqdns, name, name);
+	}
+
+	return result.fqdns;
+}
+
+/* The walled garden and block list sets. dnsmasq-full fills them; without it nothing is set up
+ * and the client check thread logs a warning every DNS_WARN_EVERY_CHECKS checkintervals.
+ */
+static void setup_fqdn_sets(void)
+{
+	char *argv[] = {DNS_DNSMASQ_INIT, "reload", NULL};
+	int fqdns = 0;
+
+	// Clean up sections left by an earlier run
+	dns_set_remove("walledgarden");
+	dns_set_remove("blocklist");
+
+	if (!dns_dnsmasq_has_nftset()) {
+		return;
+	}
+
+	fqdns += setup_fqdn_set("walledgarden", "accept", "Walled Garden");
+	fqdns += setup_fqdn_set("blocklist", "reject", "Block List");
+
+	if (fqdns == 0) {
+		return;
+	}
+
+	// Reload dnsmasq again for the sets, but this time in the background
+	if (spawn_background(argv) == 0) {
+		debug(LOG_INFO, "Dnsmasq reloading");
+	} else {
+		debug(LOG_ERR, "Dnsmasq reload failed!");
+	}
+}
+
 /**@internal
  * @brief Handles SIGCHLD signals to avoid zombie processes
  *
@@ -203,8 +323,6 @@ termination_handler(int s)
 {
 	static pthread_mutex_t sigterm_mutex = PTHREAD_MUTEX_INITIALIZER;
 	char *fasssl = NULL;
-	char *dnscmd;
-	char *msg;
 	s_config *config;
 	config = config_get_config();
 
@@ -230,37 +348,18 @@ termination_handler(int s)
 		free(fasssl);
 	}
 
-	// Revert any uncommitted uci configs
-	safe_asprintf(&dnscmd, "/usr/lib/opennds/dnsconfig.sh \"revert\"");
-	msg = safe_calloc(STATUS_BUF);
+	// Drop the pending dhcp changes openNDS made, then restart dnsmasq
+	revert_dhcp_changes();
 
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-		debug(LOG_INFO, "Revert request sent");
-	}
+	// If the dhcp changes were kept (mesh11sd), remove the walled garden and block list sections
+	dns_set_remove("walledgarden");
+	dns_set_remove("blocklist");
 
-	free(dnscmd);
-	free(msg);
-
-	// If Walled Garden nftset exists, destroy it.
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete walledgarden");
-	free(msg);
-
-	// If Block List nftset exists, destroy it.
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete blocklist");
-	free(msg);
-
-	// Restart dnsmasq
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"restart_only\" ");
-	debug(LOG_DEBUG, "restart command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
+	if (dns_dnsmasq("restart") == 0) {
 		debug(LOG_INFO, "Dnsmasq restarted");
 	} else {
 		debug(LOG_ERR, "Dnsmasq restart failed!");
 	}
-	free(dnscmd);
 
 	auth_client_deauth_all();
 
@@ -363,7 +462,6 @@ setup_from_config(void)
 	struct stat sb;
 	time_t sysuptime;
 	time_t now = time(NULL);
-	char *dnscmd;
 
 	s_config *config;
 
@@ -381,15 +479,8 @@ setup_from_config(void)
 	debug(LOG_DEBUG, "Authentication mark: %s", config->authentication_mark);
 	free(mark_auth);
 
-	// Revert any uncommitted uci configs
-	safe_asprintf(&dnscmd, "/usr/lib/opennds/dnsconfig.sh \"revert\"");
-	msg = safe_calloc(STATUS_BUF);
-
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-		debug(LOG_INFO, "Revert request sent");
-	}
-	free(dnscmd);
-	free(msg);
+	// Drop pending dhcp changes left by an earlier run
+	revert_dhcp_changes();
 
 	if (!((stat(libscript, &sb) == 0) && S_ISREG(sb.st_mode) && (sb.st_mode & S_IXUSR))) {
 		debug(LOG_ERR, "Library libopennds does not exist or is not executable");
@@ -509,97 +600,8 @@ setup_from_config(void)
 		config->custom_files = safe_strdup("");
 	}
 
-	// Do any required dnsmasq configurations and restart it
-
-	// For Client status Page - configure the hosts file
-	if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
-		/* Fixed text is 46 bytes. An IPv6 address is up to 45, a FQDN up to 253, plus NUL. */
-		size_t hostconf_len = sizeof("/usr/lib/opennds/dnsconfig.sh \"hostconf\" \"\" \"\"")
-			+ (INET6_ADDRSTRLEN - 1) + 253;
-
-		dnscmd = safe_calloc(hostconf_len);
-
-		if (safe_snprintf(dnscmd, hostconf_len, "/usr/lib/opennds/dnsconfig.sh \"hostconf\" \"%s\" \"%s\"",
-			config->gw_ip,
-			config->gw_fqdn
-		) < 1) {
-			debug(LOG_ERR, "Client Status Page: Hosts setup command does not fit");
-			free(dnscmd);
-		} else {
-			msg = safe_calloc(SMALL_BUF);
-
-			if (execute_ret_url_encoded(msg, SMALL_BUF - 1, dnscmd) == 0) {
-				debug(LOG_INFO, "Client status Page: Configured");
-			} else {
-				debug(LOG_ERR, "Client Status Page: Hosts setup script failed to execute");
-			}
-
-			free(dnscmd);
-			free(msg);
-		}
-	}
-
-	if (strcmp(config->gw_fqdn, "status.client") == 0) {
-		free(config->gw_fqdn);
-		config->gw_fqdn = safe_strdup(config->gw_ip);
-	}
-
-	if (config->dhcp_default_url_enable == 1) {
-		const char *cpid_name;
-		size_t cpidconf_len;
-
-		debug(LOG_DEBUG, "Enabling RFC8910 support");
-
-		if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0 && strcmp(config->gw_fqdn, "status.client") != 0) {
-			cpid_name = config->gw_fqdn;
-		} else {
-			cpid_name = config->gw_address;
-		}
-
-		/* Fixed text plus the name. set_option_str allows a name longer than STATUS_BUF. */
-		cpidconf_len = sizeof("/usr/lib/opennds/dnsconfig.sh \"cpidconf\" \"\"") + strlen(cpid_name);
-		dnscmd = safe_calloc(cpidconf_len);
-
-		if (safe_snprintf(dnscmd, cpidconf_len, "/usr/lib/opennds/dnsconfig.sh \"cpidconf\" \"%s\"", cpid_name) < 1) {
-			debug(LOG_ERR, "RFC8910 setup command does not fit");
-			free(dnscmd);
-		} else {
-			msg = safe_calloc(STATUS_BUF);
-
-			if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-				debug(LOG_INFO, "RFC8910 support is enabled");
-			} else {
-				debug(LOG_ERR, "RFC8910 setup script failed to execute");
-			}
-
-			free(dnscmd);
-			free(msg);
-		}
-	} else {
-		debug(LOG_DEBUG, "Disabling RFC8910 support");
-		dnscmd = safe_calloc(STATUS_BUF);
-		safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"cpidconf\"");
-		msg = safe_calloc(STATUS_BUF);
-
-		if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-			debug(LOG_INFO, "RFC8910 support is disabled");
-		} else {
-			debug(LOG_ERR, "RFC8910 setup script failed to execute");
-		}
-		free(dnscmd);
-		free(msg);
-	}
-
-	// Reload dnsmasq (because we need it to resolve our gateway fqdn) and wait for it
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"reload_only\" ");
-	debug(LOG_DEBUG, "reload command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
-		debug(LOG_INFO, "Dnsmasq reloading");
-	} else {
-		debug(LOG_ERR, "Dnsmasq reload failed!");
-	}
-	free(dnscmd);
+	// Do any required dnsmasq configurations and reload it
+	setup_dnsmasq(config);
 
 	// Encode gatewayname
 	char idbuf[STATUS_BUF] = {0};
@@ -951,49 +953,8 @@ setup_from_config(void)
 		free(ruleset);
 	}
 
-	// nft sets
-
-	// Clean up: If nftsets exist, destroy them.
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete walledgarden");
-	free(msg);
-
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete blocklist");
-	free(msg);
-
-
-	// Set up the Walled Garden
-	msg = safe_calloc(SMALL_BUF);
-
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh nftset insert walledgarden") == 0) {
-		debug(LOG_INFO, "Walled Garden Setup Request sent");
-	}
-
-	free(msg);
-
-	// Set up the Block List
-	msg = safe_calloc(SMALL_BUF);
-
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh nftset insert blocklist reject") == 0) {
-		debug(LOG_INFO, "Block List Setup Request sent");
-	}
-
-	free(msg);
-
-	// Reload dnsmasq again for nftsets, but this time we can do it in the background
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"reload_only\" &");
-	debug(LOG_DEBUG, "reload command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
-		debug(LOG_INFO, "Dnsmasq reloading");
-	} else {
-		debug(LOG_ERR, "Dnsmasq reload failed!");
-	}
-
-	free(dnscmd);
-
-
+	// The walled garden and block list sets, filled by dnsmasq-full
+	setup_fqdn_sets();
 }
 
 /**@internal

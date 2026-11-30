@@ -56,6 +56,7 @@
 #include "lib/crypto.h"
 #include "lib/faskey.h"
 #include "lib/cfg.h"
+#include "lib/dns.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -175,7 +176,7 @@ static const char *gateway_not_ready_reason(const char gw_interface[])
 /* Logs optional packages that are missing */
 static void log_missing_dependencies(void)
 {
-	if (execute("dnsmasq --version 2> /dev/null | grep -q ' nftset '") != 0) {
+	if (!dns_dnsmasq_has_nftset()) {
 		debug(LOG_NOTICE, "Optional: dnsmasq-full (dnsmasq with nftset support) is not installed. It is needed for walledgarden_fqdn_list and blocklist_fqdn_list.");
 	}
 }

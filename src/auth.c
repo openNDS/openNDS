@@ -58,6 +58,7 @@
 #include "lib/session.h"
 #include "lib/net.h"
 #include "lib/cfg.h"
+#include "lib/dns.h"
 #include "lib/binauth.h"
 #include "lib/spawn.h"
 
@@ -929,6 +930,23 @@ static void queue_preemptive_macs(void)
 	free(list);
 }
 
+/* walledgarden_fqdn_list and blocklist_fqdn_list need dnsmasq-full. Without it they are
+ * not used, and this warns on the first check and then every DNS_WARN_EVERY_CHECKS checks.
+ */
+static void check_fqdn_lists(void)
+{
+	static unsigned int checks = 0;
+
+	if (checks % DNS_WARN_EVERY_CHECKS == 0) {
+		if (dns_fqdn_lists_configured() && !dns_dnsmasq_has_nftset()) {
+			debug(LOG_WARNING, "walledgarden_fqdn_list or blocklist_fqdn_list is set, but dnsmasq-full is not installed,"
+				" so these lists are not being used. Install dnsmasq-full (it replaces dnsmasq), then restart openNDS.");
+		}
+	}
+
+	checks++;
+}
+
 /** See if they are still active,
  *  refresh their traffic counters,
  *  remove and deny them if timed out
@@ -947,7 +965,6 @@ fw_refresh_client_list(void)
 	unsigned long long int uprate;
 	unsigned long long int downrate;
 	int action;
-	char *dnscmd;
 	struct session_auth entry;
 
 	// Check if router is online
@@ -955,17 +972,8 @@ fw_refresh_client_list(void)
 	int routercheck;
 	routercheck = check_routing(watchdog);
 
-	// If Walled Garden ipset exists, copy it to the nftset.
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"ipset_to_nftset\" \"walledgarden\" %d &", config->checkinterval);
-	system(dnscmd);
-	free(dnscmd);
-
-	// If Block List ipset exists, copy it to the nftset.
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"ipset_to_nftset\" \"blocklist\" %d &", config->checkinterval);
-	system(dnscmd);
-	free(dnscmd);
+	// Without dnsmasq-full the FQDN lists cannot be used: say so every few checkintervals
+	check_fqdn_lists();
 
 	if (routercheck > 0) {
 		/* If the refresh interval has expired, refresh the downloaded remote files.

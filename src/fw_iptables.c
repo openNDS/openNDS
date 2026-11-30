@@ -54,6 +54,7 @@
 #include "debug.h"
 #include "util.h"
 #include "lib/net.h"
+#include "lib/dns.h"
 
 static int _iptables_init_marks(void);
 static int spawn_argv(char *const argv[]);
@@ -294,7 +295,6 @@ iptables_fw_init(void)
 	int fas_port = 0;
 	t_MAC *pt;
 	int rc = 0;
-	char *dnscmd;
 	char *fqdnip;
 
 	debug(LOG_NOTICE, "Initializing firewall rules");
@@ -526,15 +526,11 @@ iptables_fw_init(void)
 	 */
 
 	// Reload dnsmasq
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"reload_only\"");
-	debug(LOG_DEBUG, "reload command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
+	if (dns_dnsmasq("reload") == 0) {
 		debug(LOG_INFO, "Dnsmasq reloaded");
 	} else {
 		debug(LOG_ERR, "Dnsmasq reload failed!");
 	}
-	free(dnscmd);
 
 	free(gw_interface);
 	free(gw_iprange);

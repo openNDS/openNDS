@@ -67,7 +67,7 @@ tmpfs:
 
 mhdcheck:
 ---------
-    **arg1**: "*mhdcheck*", checks if MHD is running (used by MHD watchdog)
+    **arg1**: "*mhdcheck*", checks if MHD is running. The daemon's own watchdog no longer uses it.
 
     *returns*: "1" if MHD is running, "2" if MHD is not running
 
@@ -217,6 +217,12 @@ write_log:
     arg1: "write_log", write a string to the openNDS log
 
         arg2: contains the string to log
+
+        arg3: optional log file name in the log directory (default ndslog.log)
+
+        arg4: if set, the date is left out
+
+    The line is written by ``opennds write_log``, which takes the same arguments.
 
     *returns*: "done"
 
@@ -392,16 +398,14 @@ Returns exit code 0 if successful
 check_heartbeat
 ---------------
 
-    arg1: check_heartbeat, check the openNDS heartbeat
+    arg1: check_heartbeat, check the openNDS heartbeat (the same as ``opennds check_heartbeat``)
 
 Returns the heartbeat status string and exit code 0 if alive, 1 if dead
 
 auth_restore
 ------------
 
-    arg1: auth_restore, restore the authentication of clients after a restart.
-
-        Reads the authenticated client database if created by Binauth
+    arg1: auth_restore, does nothing. openNDS restores the sessions it saved itself when it starts, with each client's own rates and remaining quotas.
 
 Returns exit code 0 always
 
@@ -464,9 +468,9 @@ Returns the reply to the request from the remote fas and exit code 0 if successf
 preemptivemac
 -------------
 
-    arg1: preemptivemac, parses the preemptivemac list and authenticates clients in that list
+    arg1: preemptivemac, prints the preemptivemac list. openNDS reads the list itself every checkinterval and authenticates the clients in it that have a DHCP lease.
 
-    arg2: optional client mac address to immediately pre-emptively authenticate instead of parsing the list
+    arg2: optional client mac address to authenticate now (with ndsctl auth and the global limits) instead of printing the list
 
 Returns exit code 0 always
 
@@ -494,9 +498,9 @@ Returns a list of meshnode mac addresses. Returns exit code 0 always.
 get_next_preemptive_auth
 ------------------------
 
-    arg1: get_next_preemptive_auth, gets the auth string for the next client to reauthenticate after a restart. Deletes that clients record from the preemptive_auth database.
+    arg1: get_next_preemptive_auth, kept so old scripts do not fail. The pre-emptive auth queue is now kept in the memory of the daemon.
 
-Returns the auth string for the client. Returns exit code 0 always.
+Returns nothing and exit code 1.
 
 ?fas:
 -----

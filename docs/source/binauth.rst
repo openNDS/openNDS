@@ -10,11 +10,13 @@ Overview
 
   By default, the script /usr/lib/opennds/binauth_log.sh is used
 
-  This script manages the authenticated client database.
+  This script writes the binauthlog and authlog logs.
 
-  In turn this database is used by openNDS to re-authenticate clients if a restart occurs.
-  This is automatically achieved by a call to the **auth_restore** library function.
-  After openNDS has restarted, clients that have remaining session time are re-authenticated.
+  openNDS itself saves each authenticated client's session in the file "sessions" in the log directory: the time the session ends, the client's own upload and download rates, the upload and download quota it has left, and its custom string.
+
+  After openNDS has restarted, clients that have remaining session time (at least a minute) are re-authenticated with what they had left, not with the global values. This works whichever binauth script is used.
+
+  The file is written when a client logs in or out, every checkinterval, and when openNDS stops. If the log directory is on a USB stick or other flash (option log_mountpoint), it is written there as often.
 
 Custom Binauth Script
 *********************
@@ -23,7 +25,7 @@ Custom Binauth Script
 
   This custom script can be used to provide additional user defined functionality. A package upgrade replaces files under /usr/lib/opennds, so copy the script to a path outside /usr/lib/opennds, edit the copy and set ``option custombinauth`` to that copy. See :doc:`config_fas`.
 
-  **WARNING:** The default binauth script can be replaced using ``option binauth``, but this will disable the **auth_restore** and other significant functionality.
+  **WARNING:** The default binauth script can be replaced using ``option binauth``, but this will disable the logs, the custom binauth script and other significant functionality.
 
   ``option binauth '/usr/lib/opennds/my_binauth_script.sh'``
 

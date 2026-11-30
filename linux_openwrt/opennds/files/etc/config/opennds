@@ -605,17 +605,19 @@ config opennds 'setup'
 	#
 	# Default: uses /usr/lib/opennds/binauth_log.sh
 	#
-	# By default it manages the authenticated client database.
-	# In turn this database is used by openNDS to reauthenticate clients if a restart occurs.
-	# This is automatically achieved by a call to the auth_restore() library function.
-	# After openNDS has restarted, clients that have remaining session time are reauthenticated.
+	# By default it writes the binauthlog and authlog logs.
+	#
+	# openNDS itself saves each authenticated client's session, with its own rates and the
+	# quotas it has left, in the "sessions" file in the log directory.
+	# After openNDS has restarted, clients that have remaining session time are reauthenticated
+	# with what they had left. This works with any binauth script.
 	#
 	# A custom script is called from the default binauth script.
 	# Set option custombinauth. See CustomBinAuth below.
 	#
 	####
 	# WARNING:
-	# The default binauth script can be replaced, but this will disable the auth_restore functionality.
+	# The default binauth script can be replaced, but its logs and custombinauth are then lost.
 	####
 	#
 	#option binauth '/usr/lib/opennds/my_binauth_script.sh'

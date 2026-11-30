@@ -82,6 +82,8 @@ The "ndsinfo" file
 
 This file contains the runtime values of gatewayname, gatewayaddress, gatewayfqdn and the openNDS version.
 
+It, and the client data files openNDS writes in the same folder, are shell variable assignments to be read with the shell "." command. Each value is in single quotes, for example ``gatewayfqdn='status.client'``, so a value is always data and never shell code.
+
 The "authmonargs" File
 ======================
 
@@ -91,6 +93,8 @@ The "heartbeat" file
 ====================
 
 This file contains the timestamp of the last openNDS heartbeat. The file is re-written at the start of every new checkinterval cycle.
+
+``opennds check_heartbeat`` shows the time since the last heartbeat, with exit code 0 if openNDS is alive.
 
 The Legacy Click and Go Splash Page
 ************************************

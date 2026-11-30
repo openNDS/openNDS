@@ -57,7 +57,6 @@ cp /etc/opennds/fas-aes.php /www/fas/
 # Install dependencies
 opkg update
 opkg install php8-cgi
-opkg install php8-cli
 opkg install php8-mod-openssl
 
 

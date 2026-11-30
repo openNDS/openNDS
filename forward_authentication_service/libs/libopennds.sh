@@ -1816,101 +1816,6 @@ hash_str () {
 	fi
 }
 
-# HMAC-SHA256 of "$2" under key "$1". Sets hmac_hex. Uses sha256sum, which openNDS already requires.
-# Each key byte is read with printf's leading-quote form, which BusyBox and POSIX printf provide.
-hmac_sha256() {
-	keystr="$1"
-	msgstr="$2"
-	keylen=${#keystr}
-	keyhex=""
-	ipadhex=""
-	opadhex=""
-	i=0
-
-	if [ "$keylen" -gt 64 ]; then
-		keystr=$(printf '%s' "$keystr" | sha256sum | awk '{print $1}')
-		keystr=$(printf '%b' "$(printf '%s' "$keystr" | sed 's/../\\x&/g')")
-	fi
-
-	while [ -n "$keystr" ]; do
-		c=${keystr%"${keystr#?}"}
-		keystr=${keystr#?}
-		keyhex="${keyhex}$(printf '%02x' "'${c}")"
-	done
-
-	while [ "${#keyhex}" -lt 128 ]; do
-		keyhex="${keyhex}00"
-	done
-
-	keyhex=${keyhex:0:128}
-
-	while [ "$i" -lt 128 ]; do
-		byte=$((0x${keyhex:$i:2}))
-		ipadhex="${ipadhex}$(printf '%02x' $((byte ^ 0x36)))"
-		opadhex="${opadhex}$(printf '%02x' $((byte ^ 0x5c)))"
-		i=$((i + 2))
-	done
-
-	inner=$(printf '%b%s' "$(printf '%s' "$ipadhex" | sed 's/../\\x&/g')" "$msgstr" | sha256sum | awk '{print $1}')
-	hmac_hex=$(printf '%b' "$(printf '%s%s' "$opadhex" "$inner" | sed 's/../\\x&/g')" | sha256sum | awk '{print $1}')
-}
-
-wget_request () {
-	spider=""
-	checkcert=""
-	payload_enc=""
-
-	do_ndsctl b64encode "$payload"
-
-	payload=$ndsctlout
-	get_key_from_config
-	authmsg=$(printf '%s\n%s\n%s' "$action" "$gatewayhash" "$payload")
-	hmac_sha256 "$key" "$authmsg"
-	payload_enc=$(printf '%s' "$payload" | sed -e 's/%/%25/g' -e 's/+/%2B/g' -e 's/\//%2F/g' -e 's/=/%3D/g' -e 's/ /%20/g' -e 's/&/%26/g' -e 's/?/%3F/g' -e 's/#/%23/g')
-
-	webget
-	retval=$($wret -O - -U "$user_agent" "$url?auth_get=$action&gatewayhash=$gatewayhash&payload=$payload_enc&authmac=$hmac_hex")
-	status=$?
- 
-	if [ $status -ne 0 ]; then
-		# Warning message for status and URL
-		syslogmessage="$wret failed with status $status on FAS URL $url."
-		debugtype="warn"
-		write_to_syslog
-
-		# Debug messages for additional details
-		syslogmessage="Action: $action"
-		debugtype="debug"
-		write_to_syslog
-
-		syslogmessage="Gateway Hash: $gatewayhash"
-		debugtype="debug"
-		write_to_syslog
-
-		syslogmessage="Payload: $payload"
-		debugtype="debug"
-		write_to_syslog
-	fi
-}
-
-send_post_data () {
-	configure_log_location
-	option="fas_secure_enabled"
-	get_option_from_config
-
-	if [ ! -z "$fas_secure_enabled" ] && [ "$fas_secure_enabled" -ge 3 ] && [ -f "$mountpoint/ndscids/authmonargs" ]; then
-		. $mountpoint/ndscids/ndsinfo
-		. $mountpoint/ndscids/authmonargs
-
-		# Only $remoterequest is parsed by eval. The single quoted arguments are expanded as data.
-		returned_data=$(eval "$remoterequest" '"$url"' '"$action"' '"$gatewayhash"' '"$user_agent"' '"$payload"')
-
-		syslogmessage="send_post_data - action [$action], payload [$payload], fas_response [$returned_data]."
-		debugtype="info"
-		write_to_syslog
-	fi
-}
-
 preemptivemac() {
 	# The daemon reads the preemptivemac list itself every checkinterval.
 	# $1 is an optional client mac to authenticate now, with the global limits.
@@ -2885,43 +2790,36 @@ elif [ "$1" = "htmlentitydecode" ]; then
 	fi
 
 elif [ "$1" = "send_to_fas_deauthed" ]; then
-	# Sends deauthed notification to an https fas (called by openNDS when fas_secure_enabled is 3)
-	# $2 contains the deauthentication log. (will be b64encoded by send_post_data)
-	#
-	# The deauthentication log should be of the format:
+	# Sends a deauthed notice to the FAS (FAS levels 3 and 4).
+	# $2 contains the deauthentication log, of the format:
 	# method=[method], clientmac=[clientmac], bytes_incoming=[bytes_incoming],
 	#	bytes_outgoing=[bytes_outgoing], session_start=[session_start],
 	#	session_end=[session_end], token=[token], custom=[custom data as sent to binauth]
 	#
-	# Returns exit code 0 if sent, 1 if failed
+	# openNDS sends these notices itself. This command hands the string to
+	# the daemon, which sends it in the background.
+	# Returns exit code 0 if handed over, 1 if not
 
 	if [ -z "$2" ]; then
 		exit 1
-	else
-		payload="$2"
-		action="deauthed"
-		send_post_data
-		printf "%s" "$returned_data"
-		exit 0
 	fi
+
+	/usr/bin/opennds send_to_fas_deauthed "$2"
+	exit $?
 
 elif [ "$1" = "send_to_fas_custom" ]; then
-	# Sends a custom string to an https fas
-	# $2 contains the string to send. (will be b64encoded by send_post_data)
+	# Sends a custom string to the FAS (FAS levels 3 and 4).
+	# $2 contains the string to send. Its format is up to you.
 	#
-	# The format of the custom string is not defined, so is fully customisable.
-	#
-	# Returns exit code 0 if sent, 1 if failed
+	# The daemon sends it in the background.
+	# Returns exit code 0 if handed over, 1 if not
 
 	if [ -z "$2" ]; then
 		exit 1
-	else
-		payload=$2
-		action="custom"
-		send_post_data
-		printf "%s" "$returned_data"
-		exit 0
 	fi
+
+	/usr/bin/opennds send_to_fas_custom "$2"
+	exit $?
 
 elif [ "$1" = "users_to_router" ]; then
 	# Sets allow or passthrough mode for users_to_router rules.
@@ -3127,23 +3025,6 @@ elif [ "$1" = "hash_str" ]; then
 	strtohash="$2"
 	hash_str
 	printf "%s" "$hashedstr"
-	exit "$status"
-
-elif [ "$1" = "wget_request" ]; then
-
-	if [ -z "$2" ]; then
-		exit 1
-	fi
-
-	url="$2"
-	action="$3"
-	gatewayhash="$4"
-	user_agent="$5"
-	payload="$6"
-
-	wget_request
-
-	printf "%s" "$retval"
 	exit "$status"
 
 elif [ "$1" = "preemptivemac" ]; then

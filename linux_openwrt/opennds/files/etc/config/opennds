@@ -746,6 +746,17 @@ config opennds 'setup'
 	#option faskey '328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689'
 	###########################################################################################
 
+	# Option: faskey_derived
+	# Default: 0
+	#
+	# If set to 1, openNDS does not use faskey itself with the FAS. It uses a key made from faskey for this gateway only.
+	# Run "opennds faskey derive <gateway hash>" on the router to see that key and put it in the FAS script instead of faskey.
+	# The gateway hash is shown by "opennds status".
+	# Then one leaked FAS script key does not give away the keys of other gateways that share the same faskey.
+	#
+	#option faskey_derived '1'
+	###########################################################################################
+
 	# Option: fas_secure_enabled
 	# Default: 1
 
@@ -777,10 +788,7 @@ config opennds 'setup'
 	#
 	# The cipher used is "AES-256-CBC".
 	#
-	# The "php-cli" package and the "php-openssl" module must both be installed for fas_secure level 2 and 3.
-	#
-	# openNDS does not depend on this package and module, but will exit gracefully
-	# if this package and module are not installed when this level is set.
+	# openNDS does the encryption itself. No other package is needed on the router.
 	#
 	# The FAS must use the query string passed initialisation vector and the pre shared fas_key to decrypt the query string.
 	# An example FAS level 2 php script (fas-aes.php) is included in the /etc/opennds directory and also supplied in the source code.
@@ -790,9 +798,11 @@ config opennds 'setup'
 	#
 	# Level 3 is the same as level 2 except the use of https protocol is enforced for FAS.
 	#
-	# In addition, the "authmon" daemon is loaded.
-	# This allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation
-	# to achieve NDS authentication without generating browser security warnings or errors.
+	# In addition, openNDS asks the FAS every few seconds (see nat_traversal_poll_interval) for clients it should let in.
+	# This lets a FAS on the Internet log clients in even when it cannot reach the router directly,
+	# for example behind a firewall or address translation, and without browser security warnings.
+	# HTTPS needs the libustream-mbedtls (or libustream-openssl) and ca-bundle packages, which are in standard OpenWrt images.
+	# The questions and answers are described in the FAS API page of the documentation.
 	# An example FAS level 3 php script (fas-aes-https.php) is included in the /etc/opennds directory and also supplied in the source code.
 
 	# ****If set to "4"****
@@ -803,9 +813,7 @@ config opennds 'setup'
 	#
 	# FAS must return the sha256sum of the concatenation of hid (the hashed original token), and faskey to be used by NDS for client authentication.
 	#
-	# In addition, the "authmon" daemon is loaded.
-	# This allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation
-	# to achieve NDS authentication without generating browser security warnings or errors.
+	# In addition, openNDS asks the FAS for clients to let in, as for level 3.
 	# An example FAS level 4 php script (fas-hid-https.php) is included in the /etc/opennds directory and also supplied in the source code.
 
 	#
@@ -819,7 +827,7 @@ config opennds 'setup'
 	# Sets the polling interval for NAT Traversal in seconds
 	#
 	# Default 5 seconds
-	# Allowed values between 1 and 60 seconds inclusive
+	# Allowed values between 1 and 59 seconds inclusive
 	# Defaults to 5 seconds if set outside this range
 	#
 	# Effective only when option fas_secure_enabled is set to 3 or greater

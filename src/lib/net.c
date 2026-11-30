@@ -260,6 +260,216 @@ int net_iface_addrs(const char *ifname, int family, char *first, size_t first_si
 	return count;
 }
 
+int net_addr_in_prefix(const char *addr, const char *prefix)
+{
+	unsigned char a[16];
+	unsigned char p[16];
+	char net[NET_ADDR_SIZE];
+	const char *slash;
+	char *end;
+	long bits;
+	long max_bits;
+	int family;
+	int i;
+	size_t len;
+
+	if (addr == NULL || prefix == NULL) {
+		return 0;
+	}
+
+	slash = strchr(prefix, '/');
+
+	if (slash == NULL) {
+		return 0;
+	}
+
+	len = (size_t)(slash - prefix);
+
+	if (len == 0 || len >= sizeof(net)) {
+		return 0;
+	}
+
+	memcpy(net, prefix, len);
+	net[len] = '\0';
+
+	if (strchr(net, ':') != NULL) {
+		family = AF_INET6;
+		max_bits = 128;
+	} else {
+		family = AF_INET;
+		max_bits = 32;
+	}
+
+	if (inet_pton(family, net, p) != 1) {
+		return 0;
+	}
+
+	if (inet_pton(family, addr, a) != 1) {
+		return 0;
+	}
+
+	errno = 0;
+	bits = strtol(slash + 1, &end, 10);
+
+	if (errno != 0 || *end != '\0' || slash[1] == '\0' || bits < 0 || bits > max_bits) {
+		return 0;
+	}
+
+	for (i = 0; bits >= 8; i++) {
+
+		if (a[i] != p[i]) {
+			return 0;
+		}
+
+		bits -= 8;
+	}
+
+	if (bits > 0) {
+		unsigned char mask = (unsigned char)(0xff << (8 - bits));
+
+		if ((a[i] & mask) != (p[i] & mask)) {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+/* How good an IPv6 address is for the portal: lower is better */
+static int ip6_rank(const struct in6_addr *addr, const char *text, const char *ula_prefix)
+{
+	// 2000::/3 is global unicast
+	if ((addr->s6_addr[0] & 0xe0) == 0x20) {
+		return 0;
+	}
+
+	// fc00::/7 is ULA
+	if ((addr->s6_addr[0] & 0xfe) == 0xfc) {
+
+		if (ula_prefix != NULL && ula_prefix[0] != '\0' && net_addr_in_prefix(text, ula_prefix)) {
+			return 1;
+		}
+
+		return 2;
+	}
+
+	return 3;
+}
+
+int net_iface_pick_ip6(const char *ifname, const char *ula_prefix, char *out, size_t out_size)
+{
+	struct ifaddrs *ifaddr;
+	struct ifaddrs *ifa;
+	struct sockaddr_in6 *sin6;
+	char text[NET_ADDR_SIZE];
+	int best_rank = 99;
+	int rank;
+	int count = 0;
+
+	if (out_size > 0) {
+		out[0] = '\0';
+	}
+
+	if (getifaddrs(&ifaddr) != 0) {
+		return -1;
+	}
+
+	for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+
+		if (ifa->ifa_addr == NULL || ifa->ifa_name == NULL) {
+			continue;
+		}
+
+		if (ifa->ifa_addr->sa_family != AF_INET6) {
+			continue;
+		}
+
+		if (strcmp(ifa->ifa_name, ifname) != 0) {
+			continue;
+		}
+
+		sin6 = (struct sockaddr_in6 *)ifa->ifa_addr;
+
+		if (IN6_IS_ADDR_LINKLOCAL(&sin6->sin6_addr)) {
+			continue;
+		}
+
+		if (inet_ntop(AF_INET6, &sin6->sin6_addr, text, sizeof(text)) == NULL) {
+			continue;
+		}
+
+		count++;
+		rank = ip6_rank(&sin6->sin6_addr, text, ula_prefix);
+
+		if (rank < best_rank) {
+			best_rank = rank;
+			copy_string(text, out, out_size);
+		}
+	}
+
+	freeifaddrs(ifaddr);
+	return count;
+}
+
+int net_iface_has_addr(const char *ifname, const char *addr)
+{
+	struct ifaddrs *ifaddr;
+	struct ifaddrs *ifa;
+	unsigned char want[16];
+	int family;
+	int found = 0;
+
+	if (addr == NULL) {
+		return 0;
+	}
+
+	if (strchr(addr, ':') != NULL) {
+		family = AF_INET6;
+	} else {
+		family = AF_INET;
+	}
+
+	if (inet_pton(family, addr, want) != 1) {
+		return 0;
+	}
+
+	if (getifaddrs(&ifaddr) != 0) {
+		return -1;
+	}
+
+	for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
+
+		if (ifa->ifa_addr == NULL || ifa->ifa_name == NULL) {
+			continue;
+		}
+
+		if (ifa->ifa_addr->sa_family != family) {
+			continue;
+		}
+
+		if (strcmp(ifa->ifa_name, ifname) != 0) {
+			continue;
+		}
+
+		if (family == AF_INET6) {
+
+			if (memcmp(&((struct sockaddr_in6 *)ifa->ifa_addr)->sin6_addr, want, 16) == 0) {
+				found = 1;
+				break;
+			}
+		} else {
+
+			if (memcmp(&((struct sockaddr_in *)ifa->ifa_addr)->sin_addr, want, 4) == 0) {
+				found = 1;
+				break;
+			}
+		}
+	}
+
+	freeifaddrs(ifaddr);
+	return found;
+}
+
 /* Send one rtnetlink request and pass each reply message to cb.
  * Returns 0 when the reply is complete, or -1 on error.
  */

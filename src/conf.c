@@ -647,11 +647,17 @@ config_init(int argc, char **argv)
 	const char *ipfmt = config.ip6 ? "[%s]:%d" : "%s:%d";
 	safe_asprintf(&config.gw_address, ipfmt, config.gw_ip, config.gw_port);
 
-	// IPv6 clients use the interface's first global (or ULA) IPv6 address
+	// IPv6 clients use the interface's most stable IPv6 address: a global one, or the
+	// router's own ULA (network.globals.ula_prefix) before a ULA another program added
 	if (!config.ip6) {
 		char addr6[NET_ADDR_SIZE];
+		char ula_prefix[NET_ADDR_SIZE + 8] = {0};
 
-		if (net_iface_addrs(config.gw_interface, AF_INET6, addr6, sizeof(addr6)) > 0) {
+		if (cfg_get_option("network", "globals", "ula_prefix", ula_prefix, sizeof(ula_prefix)) != 0) {
+			ula_prefix[0] = '\0';
+		}
+
+		if (net_iface_pick_ip6(config.gw_interface, ula_prefix, addr6, sizeof(addr6)) > 0) {
 			config.gw_ip6 = safe_strdup(addr6);
 			safe_asprintf(&config.gw_host6, "[%s]", addr6);
 			safe_asprintf(&config.gw_address6, "[%s]:%d", addr6, config.gw_port);

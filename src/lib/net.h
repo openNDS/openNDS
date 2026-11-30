@@ -70,6 +70,24 @@ int net_iface_is_wireless(const char *ifname);
  */
 int net_iface_addrs(const char *ifname, int family, char *first, size_t first_size);
 
+/** @brief Is addr (IPv4 or IPv6 text) inside prefix ("fd12:3456:789a::/48" or "10.0.0.0/8")?
+ * Returns 1 if it is, 0 if not or if either cannot be parsed.
+ */
+int net_addr_in_prefix(const char *addr, const char *prefix);
+
+/** @brief Pick the most stable IPv6 address of an interface for the portal.
+ * Link-local addresses are never used. The order is: a global unicast
+ * address (2000::/3), then a ULA inside ula_prefix (the router's own
+ * ULA prefix, network.globals.ula_prefix on OpenWrt; NULL or "" if not
+ * known), then any other ULA, then anything else; the first of a kind
+ * as the kernel lists them. Returns the number of usable addresses
+ * (0 if none, out is then ""), or -1 on error.
+ */
+int net_iface_pick_ip6(const char *ifname, const char *ula_prefix, char *out, size_t out_size);
+
+/** @brief Does the interface have the address addr (any spelling)? Returns 1, 0, or -1 on error. */
+int net_iface_has_addr(const char *ifname, const char *addr);
+
 /** @brief Find a neighbour by IP address (IPv4 or IPv6) or by MAC address.
  * A MAC is looked up in the IPv4 neighbour table first, using the first
  * entry that matches, as ip neigh lists them. If that entry is missing or

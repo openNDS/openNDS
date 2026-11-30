@@ -19,7 +19,11 @@ Done, in these commits on 12.0.0beta:
   address
 
 Differences from the plan below: the gateway IPv6 address is read at
-startup only (the web server is bound to it); the FAS query
+startup only (the web server is bound to it), preferring a global
+address, then the router's own ULA (network.globals.ula_prefix), then
+another ULA; if it goes from the interface, a warning is logged at
+checkinterval (re-binding the IPv6 web server at runtime is not done:
+a restart picks the new address); the FAS query
 gatewayaddress and gatewayurl follow the family the client used.
 The runtime test p12 is in the v12 test environment, not in the tree.
 The section below describes the tree before this work.

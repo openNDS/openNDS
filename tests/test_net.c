@@ -64,6 +64,7 @@ static int ping_logged(const char *line)
 static void test_interfaces(void)
 {
 	char text[NET_ADDR_SIZE];
+	int rc;
 
 	check(net_iface_mac("br-test", text, sizeof(text)) == 0 && strcmp(text, "02:00:00:00:50:01") == 0, "mac of the gateway interface");
 	check(net_iface_mac("nosuch0", text, sizeof(text)) == -1 && text[0] == '\0', "mac of a missing interface");
@@ -84,6 +85,29 @@ static void test_interfaces(void)
 	check(net_iface_addrs("br-test", AF_INET6, text, sizeof(text)) == 1 && strcmp(text, "2001:db8:50::1") == 0,
 		"IPv6: the global address, not the link-local one");
 	check(net_iface_addrs("br-down", AF_INET, text, sizeof(text)) == 0 && text[0] == '\0', "no address");
+
+	check(net_addr_in_prefix("fd12:3456:789a:1::1", "fd12:3456:789a::/48") == 1, "a ULA inside its /48");
+	check(net_addr_in_prefix("fd12:3456:789b::1", "fd12:3456:789a::/48") == 0, "a ULA outside the /48");
+	check(net_addr_in_prefix("fd12:3456:789a::1", "fd12:3456:7880::/41") == 1 && net_addr_in_prefix("fd12:3456:787f::1", "fd12:3456:7880::/41") == 0, "a prefix not on a byte boundary");
+	check(net_addr_in_prefix("10.1.2.3", "10.0.0.0/8") == 1 && net_addr_in_prefix("11.1.2.3", "10.0.0.0/8") == 0, "IPv4 prefixes");
+	check(net_addr_in_prefix("fd12::1", "fd12::") == 0 && net_addr_in_prefix("fd12::1", "fd12::/129") == 0, "a bad prefix is no match");
+
+	// The portal address: a global one first, then the router's own ULA, then another ULA
+	rc = system("ip -6 addr add fd99:1:2:3::1/64 dev br-down nodad && ip -6 addr add fd12:3456:789a:1::1/64 dev br-down nodad");
+	check(rc == 0, "ULAs added to br-down");
+	check(net_iface_pick_ip6("br-down", "fd12:3456:789a::/48", text, sizeof(text)) == 2 && strcmp(text, "fd12:3456:789a:1::1") == 0,
+		"the router's own ULA is picked before another ULA");
+	check(net_iface_pick_ip6("br-down", NULL, text, sizeof(text)) == 2 && strncmp(text, "fd", 2) == 0,
+		"without a ULA prefix a ULA is still picked");
+	rc = system("ip -6 addr add 2001:db8:77::1/64 dev br-down nodad");
+	check(net_iface_pick_ip6("br-down", "fd12:3456:789a::/48", text, sizeof(text)) == 3 && strcmp(text, "2001:db8:77::1") == 0,
+		"a global address is picked first");
+	check(net_iface_has_addr("br-down", "2001:db8:77:0::1") == 1, "the address is on the interface, in any spelling");
+	rc = system("ip -6 addr del 2001:db8:77::1/64 dev br-down");
+	check(net_iface_has_addr("br-down", "2001:db8:77::1") == 0, "a removed address is gone");
+	check(net_iface_pick_ip6("nosuch0", NULL, text, sizeof(text)) == 0 && text[0] == '\0', "no interface, no address");
+	rc = system("ip -6 addr flush dev br-down scope global");
+	check(rc == 0, "br-down addresses removed again");
 }
 
 struct neigh_seen {

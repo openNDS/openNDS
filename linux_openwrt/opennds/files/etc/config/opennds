@@ -149,8 +149,7 @@ config opennds 'setup'
 	# Required when when login_option_enabled is set to '3'
 	#
 	# Note: login_option_enabled '1' and '2' are built in and need no themespec.
-	# /usr/lib/opennds/theme_click-to-continue-basic.sh and theme_user-email-login-basic.sh
-	# are kept as examples for login_option_enabled '3'.
+	# The v11 example themespec scripts are in the openNDS source, in community/themespec/theme_v11_examples.
 	#
 	# Sets the ThemeSpec file path to be used when login_option_enabled '3'
 	#
@@ -186,7 +185,7 @@ config opennds 'setup'
 	#list fas_custom_parameters_list '<param_name2=param_value2>'
 	# etc.
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -225,7 +224,7 @@ config opennds 'setup'
 	#
 	# Numerous fields can be defined in each "input=" line, separated by a semicolon (;).
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -255,7 +254,7 @@ config opennds 'setup'
 	#
 	# "type" can be any recognised image file extension eg jpg, png, ico, etc.
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -284,7 +283,7 @@ config opennds 'setup'
 	#list fas_custom_files_list '<file_name2_[type]=file_url2>'
 	# "type" can be any recognised file extension that can be used to display web content eg txt, htm etc.
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders

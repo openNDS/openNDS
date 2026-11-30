@@ -10,39 +10,22 @@ ThemeSpec Script files are an evolution of the original PreAuth/Login-Option scr
 
 From openNDS version 9 onwards, a library script provides resources for openNDS to use. In addition, a standardised method for including themed specification files is provided. These files are used by the library script to generate the required html for the specified theme and functionality required for the venue.
 
-Pre-installed ThemeSpec script files
-************************************
+Example ThemeSpec script files
+******************************
 
-Four pre-installed ThemeSpec script files are included. These provide a "Click to Continue" and a "Username/Email" sequence of "splash" pages.
+From v12, the click to continue page (``option login_option_enabled '1'``) and the username/email login page (``option login_option_enabled '2'``) are built into openNDS and need no ThemeSpec script (see :doc:`pages`).
 
-The first two of these examples are selected using:
-
-``option login_option_enabled '1'`` (for click to continue - the default)
-
-and
-
-``option login_option_enabled '2'`` (for username/email login)
-
-Mode 1 selects the script file theme_click-to-continue-basic.sh for inclusion.
-
-Mode 2 selects the script file theme_user-email-login-basic.sh for inclusion.
-
-Automated Content Updates
--------------------------
-
-The final two examples enable automated updating of content from remote sources. This is ideal for dynamic serving of venue information, news and advertising. These options are selected using:
+The four ThemeSpec scripts that v11 installed are kept as examples in the openNDS source, in community/themespec/theme_v11_examples. They are not installed. To use one, copy it to the router, make it executable and select it with:
 
 ``option login_option_enabled '3'``
 
-``option themespec_path '/usr/lib/opennds/theme_click-to-continue-custom-placeholders.sh'``
+``option themespec_path '/usr/lib/opennds/theme_click-to-continue-basic.sh'``
 
-for click to continue (with custom content) and
+The examples are:
 
-``option themespec_path '/usr/lib/opennds/theme_user-email-login-custom-placeholders.sh'``
-
-for username-email login (with custom content).
-
-The content to be downloaded is then specified in the configuration. See "ThemeSpec Templates" below.
+* theme_click-to-continue-basic.sh - click to continue.
+* theme_user-email-login-basic.sh - username/email login.
+* theme_click-to-continue-custom-placeholders.sh and theme_user-email-login-custom-placeholders.sh - the same, with automated updating of content from remote sources. This is ideal for dynamic serving of venue information, news and advertising. The content to be downloaded is then specified in the configuration. See "ThemeSpec Templates" below.
 
 libopennds.sh
 *************
@@ -68,7 +51,7 @@ Customisation should be carried out in a related Themespec file.
 ThemeSpec Templates
 *******************
 
-Two additional example Themespec script files are provided. These make full use of custom parameters, custom variables, custom images and custom files to define custom placeholders.
+Two of the example Themespec script files (in community/themespec/theme_v11_examples) make full use of custom parameters, custom variables, custom images and custom files to define custom placeholders.
 
 These are:
  1. theme_click-to-continue-custom-placeholders.sh

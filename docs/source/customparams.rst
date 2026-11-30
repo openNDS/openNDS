@@ -32,7 +32,7 @@ A real example might be:
 
 For a small text strings with spaces, replace each space with %20
 
- The following Working Example applies to the installed ThemeSpec scripts:
+ The following Working Example applies to the example ThemeSpec scripts in community/themespec/theme_v11_examples:
 
   theme_click-to-continue-custom-placeholders
 
@@ -64,7 +64,7 @@ Custom Dynamically Generated Form Fields
 
  Numerous fields can be defined in this single "input=" line, separated by a semicolon (;).
 
- The following Working Example applies to the installed ThemeSpec scripts:
+ The following Working Example applies to the example ThemeSpec scripts in community/themespec/theme_v11_examples:
 
   theme_click-to-continue-custom-placeholders
 
@@ -78,7 +78,7 @@ Custom Images
 *************
 Custom images are defined in the config file and are sent as fixed name/URL pairs to FAS in the encoded/encrypted query string where they can be parsed and used by the FAS, and added by the installer to suit the requirements of the venue.
 
- The following Working Example applies to the installed ThemeSpec scripts:
+ The following Working Example applies to the example ThemeSpec scripts in community/themespec/theme_v11_examples:
 
   theme_click-to-continue-custom-placeholders
 
@@ -86,7 +86,7 @@ Custom images are defined in the config file and are sent as fixed name/URL pair
 
   theme_user-email-login-custom-placeholders
 
-**Note:** These pre-installed ThemeSpec script files will automatically download remote images to volatile storage on the router.
+**Note:** These example ThemeSpec script files will automatically download remote images to volatile storage on the router.
 
 ``list fas_custom_images_list 'logo_png=https://openwrt.org/_media/logo.png'``
 
@@ -101,7 +101,7 @@ Custom Files
 
 Custom files are defined in the config file and are sent as fixed name/URL pairs to FAS in the encoded/encrypted query string where they can be parsed and used by the FAS, and added by the installer to suit the requirements of the venue. (in the same way as custom images)
 
- The following Working Example applies to the installed ThemeSpec scripts:
+ The following Working Example applies to the example ThemeSpec scripts in community/themespec/theme_v11_examples:
 
   theme_click-to-continue-custom-placeholders
 
@@ -109,7 +109,7 @@ Custom files are defined in the config file and are sent as fixed name/URL pairs
 
   theme_user-email-login-custom-placeholders
 
-**Note:** These pre-installed ThemeSpec script files will automatically download remote files to volatile storage on the router.
+**Note:** These example ThemeSpec script files will automatically download remote files to volatile storage on the router.
 
 ``list fas_custom_files_list 'advert1_htm=https://raw.githubusercontent.com/openNDS/openNDS/v9.5.0/resources/bannerpickle.htm'``
 
@@ -143,10 +143,10 @@ eg:
 
 etc.
 
-Configuration for custom parameters in the installed ThemeSpec Files
+Configuration for custom parameters in the example ThemeSpec Files
 --------------------------------------------------------------------
 
-The installed ThemeSpec files are:
+The example ThemeSpec files (community/themespec/theme_v11_examples) are:
 
 theme_click-to-continue-custom-placeholders
 
@@ -206,7 +206,7 @@ This is achieved using a SINGLE line containing the keyword "input", in the form
 
 Numerous fields can be defined in this single "input=" line, separated by a semicolon (;).
 
-Configuration for custom variables in the installed ThemeSpec Files
+Configuration for custom variables in the example ThemeSpec Files
 -------------------------------------------------------------------
 
 theme_click-to-continue-custom-placeholders
@@ -246,7 +246,7 @@ etc.
 
 "type" can be any recognised image file extension eg jpg, png, ico, etc.
 
-Configuration for custom images in the installed ThemeSpec Files
+Configuration for custom images in the example ThemeSpec Files
 ----------------------------------------------------------------
 
 theme_click-to-continue-custom-placeholders
@@ -290,7 +290,7 @@ The file url must begin with http:// https:// or file://
 
 URLs using the file:// protocol must point to a valid mountpoint accessible to openNDS, for example a usb storage device.
 
-Configuration for custom files in the installed ThemeSpec Files
+Configuration for custom files in the example ThemeSpec Files
 ----------------------------------------------------------------
 
 theme_click-to-continue-custom-placeholders

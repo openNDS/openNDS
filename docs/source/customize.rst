@@ -101,38 +101,15 @@ The Legacy Click and Go Splash Page
 Dynamic Splash Pages
 ********************
 
-Default Dynamic Click to Continue
-=================================
+Built-in Pages
+==============
 
-The pre-installed dynamic click to continue page sequence is enabled by default using the ThemeSpec "theme_click-to-continue".
-The configuration default is equivalent to setting:
+From v12, the click to continue page (``option login_option_enabled '1'``, the default) and the name and email login page (``option login_option_enabled '2'``) are built into openNDS. See :doc:`pages`.
 
-``option login_option_enabled '1'``
-
-It generates a Click to Continue page followed by Thankyou and Landing pages.
-
-User clicks on "Continue" are recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
+Each Continue or login is recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
 
 Where [tmpfs_dir] is the operating system "temporary" tmpfs mount point.
 This will be  /tmp /run or /var and is automatically detected.
-
-Details of how the script works are contained in comments in the script theme_click-to-continue-basic.sh
-
-
-Pre-Installed dynamic User/email Login page sequence
-====================================================
-
-The pre-installed dynamic login page is enabled by setting option:
-
-``option login_option_enabled '2'``
-
-It generates a login page asking for username and email address.
-User logins are recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
-
-Where [tmpfs_dir] is the operating system "temporary" tmpfs mount point.
-This will be  /tmp /run or /var and is automatically detected.
-
-Details of how the script works are contained in comments in the script theme_user-email-login-basic.sh
 
 
 Custom Dynamic ThemeSpec Pages
@@ -145,15 +122,9 @@ and option
 
 ``option themespecpath '/path/to/themespec_script'``
 
-Two additional ThemeSpec files are included as examples:
+Four example ThemeSpec scripts from v11 are in the openNDS source, in community/themespec/theme_v11_examples, with instructions for copying them to the router. They are no longer installed.
 
-/usr/lib/opennds/theme_click-to-continue-custom-placeholders.sh
-
-and
-
-/usr/lib/opennds/theme_user-email-login-custom-placeholders.sh
-
-Both these also require custom parameter, variable, image and file lists:
+Two of them, theme_click-to-continue-custom-placeholders.sh and theme_user-email-login-custom-placeholders.sh, also require custom parameter, variable, image and file lists:
 
 ``list fas_custom_parameters_list 'logo_message=openNDS:%20Perfect%20on%20OpenWrt!'``
 

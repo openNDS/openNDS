@@ -305,7 +305,7 @@ Required when when login_option_enabled is set to '3'
 
 Note: login_option_enabled '1' and '2' are built in and need no themespec.
 
-/usr/lib/opennds/theme_click-to-continue-basic.sh and theme_user-email-login-basic.sh are kept as examples for login_option_enabled '3'.
+The v11 example ThemeSpec scripts (theme_click-to-continue-basic.sh, theme_user-email-login-basic.sh and the two custom-placeholders versions) are no longer installed. They are in the openNDS source, in community/themespec/theme_v11_examples, with instructions.
 
 Sets the ThemeSpec file path to be used when login_option_enabled '3'
 

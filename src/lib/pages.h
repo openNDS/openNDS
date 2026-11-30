@@ -183,4 +183,30 @@ int pages_link_ok(const char *url);
  */
 int pages_asset_ok(const char *path);
 
+/** @brief How many visitors' language choices are remembered */
+#define PAGES_LANG_MEMORY 256
+
+/**
+ * @brief The language each recently seen visitor chose, by MAC address
+ *
+ * So a visitor who logs out (or whose session ends) and comes back gets
+ * their language again. When it is full, the entry used longest ago is
+ * replaced. The caller does the locking.
+ */
+struct pages_lang_memory {
+	int count;
+	unsigned long long clock;
+	struct {
+		char mac[32];
+		char code[PAGES_CODE_MAX];
+		unsigned long long used;
+	} entry[PAGES_LANG_MEMORY];
+};
+
+/** @brief Remember code for mac. An empty code forgets it. */
+void pages_lang_memory_set(struct pages_lang_memory *memory, const char *mac, const char *code);
+
+/** @brief The code remembered for mac, copied to out. Returns 1 if there is one, 0 if not (out is ""). */
+int pages_lang_memory_get(struct pages_lang_memory *memory, const char *mac, char *out, size_t out_size);
+
 #endif /* _NDS_PAGES_H_ */

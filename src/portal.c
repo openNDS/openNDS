@@ -69,6 +69,17 @@ void portal_url(char *out, size_t out_size, const char *dir)
 	}
 }
 
+/* The language visitors chose, kept after their client record ends */
+static struct pages_lang_memory lang_memory;
+static pthread_mutex_t lang_memory_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void portal_remembered_language(const char *mac, char *out, size_t out_size)
+{
+	pthread_mutex_lock(&lang_memory_mutex);
+	pages_lang_memory_get(&lang_memory, mac, out, out_size);
+	pthread_mutex_unlock(&lang_memory_mutex);
+}
+
 void portal_remember_language(t_client *client, const char *requested)
 {
 	s_config *config = config_get_config();
@@ -86,6 +97,9 @@ void portal_remember_language(t_client *client, const char *requested)
 		if (strcmp(langs->lang[i].code, requested) == 0) {
 			LOCK_CLIENT_LIST();
 			snprintf(client->lang, sizeof(client->lang), "%s", requested);
+			pthread_mutex_lock(&lang_memory_mutex);
+			pages_lang_memory_set(&lang_memory, client->mac, requested);
+			pthread_mutex_unlock(&lang_memory_mutex);
 			UNLOCK_CLIENT_LIST();
 			debug(LOG_DEBUG, "Client [%s] chose language [%s]", client->mac, requested);
 			break;
@@ -95,7 +109,11 @@ void portal_remember_language(t_client *client, const char *requested)
 	free(langs);
 }
 
-/* The client's language choice, or "". The page builders must not hold the client list lock. */
+/*
+ * The client's language choice, or "". A new client record gets the
+ * language this MAC chose before, so it lasts across a log out and a
+ * new login. The page builders must not hold the client list lock.
+ */
 static void client_lang(t_client *client, char *out, size_t out_size)
 {
 	out[0] = '\0';
@@ -105,6 +123,13 @@ static void client_lang(t_client *client, char *out, size_t out_size)
 	}
 
 	LOCK_CLIENT_LIST();
+
+	if (client->lang[0] == '\0' && client->mac != NULL) {
+		pthread_mutex_lock(&lang_memory_mutex);
+		pages_lang_memory_get(&lang_memory, client->mac, client->lang, sizeof(client->lang));
+		pthread_mutex_unlock(&lang_memory_mutex);
+	}
+
 	snprintf(out, out_size, "%s", client->lang);
 	UNLOCK_CLIENT_LIST();
 }

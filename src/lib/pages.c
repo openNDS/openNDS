@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <sys/stat.h>
@@ -1880,5 +1881,87 @@ int pages_asset_ok(const char *path)
 		return 0;
 	}
 
+	return 1;
+}
+
+/* The entry for mac, or -1 */
+static int lang_memory_find(const struct pages_lang_memory *memory, const char *mac)
+{
+	int i;
+
+	for (i = 0; i < memory->count; i++) {
+		if (strcasecmp(memory->entry[i].mac, mac) == 0) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+void pages_lang_memory_set(struct pages_lang_memory *memory, const char *mac, const char *code)
+{
+	int i;
+	int oldest;
+
+	if (memory == NULL || mac == NULL || mac[0] == '\0' || strlen(mac) >= sizeof(memory->entry[0].mac)) {
+		return;
+	}
+
+	i = lang_memory_find(memory, mac);
+
+	if (code == NULL || code[0] == '\0' || !pages_code_valid(code)) {
+		// Forget it: the last entry takes its place
+		if (i >= 0) {
+			memory->count--;
+			memory->entry[i] = memory->entry[memory->count];
+		}
+
+		return;
+	}
+
+	if (i < 0 && memory->count < PAGES_LANG_MEMORY) {
+		i = memory->count;
+		memory->count++;
+	}
+
+	if (i < 0) {
+		oldest = 0;
+
+		for (i = 1; i < memory->count; i++) {
+			if (memory->entry[i].used < memory->entry[oldest].used) {
+				oldest = i;
+			}
+		}
+
+		i = oldest;
+	}
+
+	memory->clock++;
+	snprintf(memory->entry[i].mac, sizeof(memory->entry[i].mac), "%s", mac);
+	snprintf(memory->entry[i].code, sizeof(memory->entry[i].code), "%s", code);
+	memory->entry[i].used = memory->clock;
+}
+
+int pages_lang_memory_get(struct pages_lang_memory *memory, const char *mac, char *out, size_t out_size)
+{
+	int i;
+
+	if (out_size > 0) {
+		out[0] = '\0';
+	}
+
+	if (memory == NULL || mac == NULL || out_size == 0) {
+		return 0;
+	}
+
+	i = lang_memory_find(memory, mac);
+
+	if (i < 0) {
+		return 0;
+	}
+
+	memory->clock++;
+	memory->entry[i].used = memory->clock;
+	snprintf(out, out_size, "%s", memory->entry[i].code);
 	return 1;
 }

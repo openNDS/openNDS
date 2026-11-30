@@ -36,6 +36,9 @@ char *portal_terms_page(t_client *client, const char *fas);
 /** @brief The status page: time left, data used and Log out */
 char *portal_status_page(t_client *client);
 
+/** @brief The language a MAC address chose before, copied to out, or "" */
+void portal_remembered_language(const char *mac, char *out, size_t out_size);
+
 /** @brief The welcome page, shown once after a built-in login */
 char *portal_welcome_page(t_client *client);
 

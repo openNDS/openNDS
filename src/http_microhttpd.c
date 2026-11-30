@@ -51,6 +51,7 @@
 #include "main.h"
 #include "portal.h"
 #include "lib/pages.h"
+#include "lib/net.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -2388,6 +2389,19 @@ static int send_error(struct MHD_Connection *connection, int error)
 			}
 
 			UNLOCK_CLIENT_LIST();
+
+			// No client record (logged out): the language this device chose before
+			if (lang[0] == '\0') {
+				char neigh_ip[NET_ADDR_SIZE];
+				char neigh_mac[NET_MAC_SIZE];
+
+				neigh_mac[0] = '\0';
+				net_neigh_find(ip, neigh_ip, sizeof(neigh_ip), neigh_mac, sizeof(neigh_mac));
+
+				if (neigh_mac[0] != '\0') {
+					portal_remembered_language(neigh_mac, lang, sizeof(lang));
+				}
+			}
 			debug(LOG_INFO, "Network Authentication Required - built-in page for [%s]", ip);
 			return send_page(connection, portal_511_page(lang), MHD_HTTP_NETWORK_AUTHENTICATION_REQUIRED, NULL);
 		}

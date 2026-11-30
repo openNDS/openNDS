@@ -596,6 +596,39 @@ static void test_branding(void)
 	pages_dict_free(&page.values);
 }
 
+static void test_lang_memory(void)
+{
+	static struct pages_lang_memory memory;
+	char mac[32];
+	char code[PAGES_CODE_MAX];
+	int i;
+
+	memset(&memory, 0, sizeof(memory));
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:01", code, sizeof(code)) == 0 && code[0] == '\0', "lang memory: empty");
+	pages_lang_memory_set(&memory, "02:00:00:00:00:01", "de");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:01", code, sizeof(code)) == 1 && strcmp(code, "de") == 0, "lang memory: remembered");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:01", code, sizeof(code)) == 1, "lang memory: found again");
+	pages_lang_memory_set(&memory, "02:00:00:00:00:01", "fr");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:01", code, sizeof(code)) == 1 && strcmp(code, "fr") == 0 && memory.count == 1, "lang memory: replaced, not added");
+	pages_lang_memory_set(&memory, "02:00:00:00:00:02", "../x");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:02", code, sizeof(code)) == 0, "lang memory: a bad code is not kept");
+	pages_lang_memory_set(&memory, "02:00:00:00:00:01", "");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:01", code, sizeof(code)) == 0 && memory.count == 0, "lang memory: forgotten");
+
+	for (i = 0; i < PAGES_LANG_MEMORY; i++) {
+		snprintf(mac, sizeof(mac), "02:00:00:00:%02x:%02x", i / 256, i % 256);
+		pages_lang_memory_set(&memory, mac, "nl");
+	}
+
+	// Use the first one, so the second is the oldest
+	pages_lang_memory_get(&memory, "02:00:00:00:00:00", code, sizeof(code));
+	pages_lang_memory_set(&memory, "02:00:00:00:99:99", "pl");
+	check(memory.count == PAGES_LANG_MEMORY, "lang memory: full");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:01", code, sizeof(code)) == 0, "lang memory: the oldest is replaced");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:00:00", code, sizeof(code)) == 1, "lang memory: a recently used one is kept");
+	check(pages_lang_memory_get(&memory, "02:00:00:00:99:99", code, sizeof(code)) == 1 && strcmp(code, "pl") == 0, "lang memory: the new one is kept");
+}
+
 static void test_terms_page(void)
 {
 	struct pages_page page;
@@ -633,6 +666,7 @@ int main(void)
 	test_welcome_page();
 	test_link_ok();
 	test_branding();
+	test_lang_memory();
 	test_previews("tests/pages/previews", 0);
 	test_fallback_preview("tests/pages/previews");
 

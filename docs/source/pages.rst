@@ -23,7 +23,7 @@ The pages come in ten languages: English (en), German (de), French (fr), Spanish
 
 * ``option language`` sets the language a visitor sees first. The default is en.
 * ``list languages`` sets which languages are offered. The default is every installed language.
-* A visitor can pick another language from the list at the bottom of each page. This works without JavaScript. The choice is kept while they are connected and ends when they log out.
+* A visitor can pick another language from the list at the bottom of each page. This works without JavaScript. The choice is kept for the device (by its MAC address), so it is still used after the visitor logs out or their session ends and they log in again. openNDS remembers the choice of the last 256 devices until it restarts.
 * If the language you set is not offered, English is used.
 
 Example, a venue in Germany offering German and English::

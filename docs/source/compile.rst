@@ -10,7 +10,7 @@ The libmicrohttpd library (MHD) is a dependency of openNDS so compiling and inst
 
 The nftables (nft) package is also a dependency, so should also be installed as a prerequisite.
 
-The "php cli" and "php openssl" packages are required for fas_secure levels 2 and 3 operation. These may be separate packages or one large package, depending on the Linux distribution. Not required for level 1, level 4 or Themespec operation.
+libuclient and libubox are needed (on OpenWrt they are standard). No php packages are needed on the router for any FAS level.
 
 **First**, create a working directory and "cd" into it.
 

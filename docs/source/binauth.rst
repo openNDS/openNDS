@@ -82,7 +82,7 @@ The method will be set to one of the following values:
  * "**timeout_deauth**" - NDS has deauthenticated the client because the session length duration has been exceeded.
  * "**downquota_deauth**" - NDS has deauthenticated the client because the client's download quota has been exceeded
  * "**upquota_deauth**" - NDS has deauthenticated the client because the client's upload quota has been exceeded
- * "**ndsctl_auth**" - NDS has authorised the client because of an ndsctl command (for example, sent by the NDS AuthMon daemon).
+ * "**ndsctl_auth**" - NDS has authorised the client because of an ndsctl command (for example, a client let in by a FAS at level 3 or 4).
  * "**ndsctl_deauth**" - NDS has deauthenticated the client because of an ndsctl command.
  * "**shutdown_deauth**" - NDS has deauthenticated the client because it received a shutdown command.
 

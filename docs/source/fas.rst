@@ -57,17 +57,15 @@ Security
 
    The cipher used is "AES-256-CBC".
 
-   The "php cli" package and the "php openssl" module must both be installed for fas_secure levels 2 and 3.
-
-   openNDS does not depend on this package and module, but will exit gracefully if this package and module are not installed when this level is set.
+   openNDS does the encryption itself. No other package is needed on the router.
 
    The FAS must use the query string passed initialisation vector and the pre shared fas_key to decrypt the query string. An example FAS level 2 php script (fas-aes.php) is stored in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
 
    **If set to "3"** The FAS is enforced by openNDS to use **https** protocol.
-   Level 3 is the same as level 2 except the use of https protocol is enforced for FAS. In addition, the "authmon" daemon is loaded. This allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation to achieve NDS authentication without generating browser security warnings or errors. An example FAS level 3 php script (fas-aes-https.php) is pre-installed in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
+   Level 3 is the same as level 2 except the use of https protocol is enforced for FAS. In addition, openNDS asks the FAS every few seconds for clients to let in. This lets an Internet FAS log clients in even when it cannot reach the router, for example behind a firewall or address translation, and without browser security warnings. An example FAS level 3 php script (fas-aes-https.php) is pre-installed in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
 
    **If set to "4"** The FAS is enforced by openNDS to use **https** protocol.
-   Level 4 is the same as level 1 except the use of https protocol is enforced for FAS. In addition, the "authmon" daemon is loaded. This allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation to achieve NDS authentication without generating browser security warnings or errors. An example FAS level 4 php script (fas-hid-https.php) is pre-installed in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
+   Level 4 is the same as level 1 except the use of https protocol is enforced for FAS. In addition, openNDS asks the FAS for clients to let in, as for level 3. An example FAS level 4 php script (fas-hid-https.php) is pre-installed in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
 
    **Option faskey has a default value.** It is recommended that this is set to some secret value in the config file and the FAS script set to use a matching value, ie faskey must be pre-shared with FAS.
 
@@ -198,16 +196,16 @@ Authentication Method for fas_secure_enabled levels 0,1 and 2
 The "login_option/Themespec" special case
 +++++++++++++++++++++++++++++++++++++++++
 
-The default "login_option" library, libopennds.sh, is a local script so has access to ndsctl auth method of authentication without needing the authmon daemon so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth.
+The default "login_option" library, libopennds.sh, is a local script so has access to ndsctl auth method of authentication without needing the FAS polling so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth.
 
-Authentication Method for fas_secure_enabled level 3 (Authmon Daemon)
----------------------------------------------------------------------
+Authentication Method for fas_secure_enabled levels 3 and 4
+-----------------------------------------------------------
 
- When fas_secure_enabled level 3 or 4 is used (https protocol), post verification authentication is achieved by the openNDS Authmon daemon.
+ When fas_secure_enabled level 3 or 4 is used (https protocol), openNDS asks the FAS every nat_traversal_poll_interval seconds for clients to let in. (In openNDS 11 a separate script, authmon, did this. It is now part of openNDS.)
 
- Authmon is started by openNDS to facilitate NAT traversal and allow a remote https FAS to communicate with the local openNDS.
+ This lets a remote https FAS log clients in even when it cannot reach the router.
 
- FAS will deposit client authentication variables for the Authmon daemon to use for the authentication process. These variables are as follows:
+ The FAS keeps a list of clients to let in, with these values for each client:
 
  * rhid: The return hashed ID of the client to be authenticated
  * sessionlength: length of session - minutes
@@ -217,7 +215,7 @@ Authentication Method for fas_secure_enabled level 3 (Authmon Daemon)
  * downloadquota: allowed download data quota - kBytes
  * custom: A custom data string that will be sent to BinAuth
 
- Details can be found in the example script fas-aes-https.php
+ Details can be found in the example script fas-aes-https.php and in :doc:`fas_api`, which describes every request and reply.
 
 Be aware that many client CPD processes will **automatically close** the landing page as soon as Internet access is detected.
 
@@ -342,7 +340,7 @@ Http protocol is enforced.
 
 Assuming you have installed your web server of choice, configured it for port 2080 and added PHP support (version 8 or higher) using the package php8-cgi, you can do the following.
 
- * Install the packages php8-cli and php8-mod-openssl
+ * Install the packages php8-cgi and php8-mod-openssl on the FAS server (the router needs no php)
 
  * Create a folder for the FAS script eg: /[server-web-root]/nds/ on the Internet FAS server
 
@@ -370,7 +368,7 @@ Https protocol is enforced.
 
 Assuming you have access to an Internet based https web server you can do the following.
 
- * Install the packages php8-cli and php8-mod-openssl on your NDS router
+ * Nothing extra needs to be installed on your NDS router
 
  * Create a folder for the FAS script eg: /[server-web-root]/nds/ on the Internet FAS server
 
@@ -403,7 +401,7 @@ Http protocol is enforced.
 
 fas-hid.php can be configured to be run locally or remotely in the same basic way as fas-aes.
 
-However it is targeted for use on devices with limited resources as it does not require openNDS to have locally installed php-cli modules.
+It needs no encryption on either side, so it suits FAS servers with few resources.
 
 It uses fas_secure_enabled level 1, but sends a digest of the client token to the remote FAS. The digest is created using faskey, so the client token is not exposed.
 

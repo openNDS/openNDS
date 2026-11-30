@@ -281,7 +281,7 @@ urldecode:
 send_to_fas_deauthed:
 ---------------------
 
-**Note:** openNDS runs this library function itself when a client is deauthenticated and fas_secure_enabled is 3. The default remote FAS script fas-aes-https.php writes the received deauthentication data to a deauth log.
+**Note:** openNDS sends this notice itself when a client is deauthenticated and fas_secure_enabled is 3 or 4. The library function hands the string to openNDS (``opennds send_to_fas_deauthed``), which sends it in the background. The default remote FAS script fas-aes-https.php writes the received deauthentication data to a deauth log.
 
     arg1: send_to_fas_deauthed, Sends deauthed notification to an https fas
         arg2: contains the deauthentication log.
@@ -290,9 +290,9 @@ send_to_fas_deauthed:
 
 ``method=[method], clientmac=[clientmac], bytes_incoming=[bytes_incoming],
 bytes_outgoing=[bytes_outgoing], session_start=[session_start],
-session_end=$6, token=[token], custom=[custom data as sent to binauth]``
+session_end=[session_end], token=[token], custom=[custom data as sent to binauth]``
 
-Returns exit code 0 if sent, 1 if failed
+Returns exit code 0 if handed to openNDS, 1 if not
 
 send_to_fas_custom:
 -------------------
@@ -301,8 +301,9 @@ send_to_fas_custom:
         arg2: contains the string to send
 
     The format of the custom string is not defined, so is fully customisable.
+    The same as ``opennds send_to_fas_custom "string"``. openNDS sends it in the background.
 
-Returns exit code 0 if sent, 1 if failed
+Returns exit code 0 if handed to openNDS, 1 if not
 
 users_to_router:
 ----------------
@@ -436,23 +437,6 @@ hash_str
     arg2: the string to hash
 
 Returns the hashed string and exit code 0 if successful
-
-wget_request
-------------
-
-    arg1: wget_request, send a request to a remote fas url
-
-    arg2: The url we want to send the request to
-
-    arg3: The requested action
-
-    arg4: The gatewayhash of this router
-
-    arg5: The user agent to send to the remote fas
-
-    arg6: The payload to send to the fas
-
-Returns the reply to the request from the remote fas and exit code 0 if successful
 
 preemptivemac
 -------------

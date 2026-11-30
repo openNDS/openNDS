@@ -32,7 +32,7 @@ Integer values only.
 
 Note: upload means to the Internet, download means from the Internet
 
-**Quotas for individual clients** will override configured global values and are set either by BinAuth or the Authmon Daemon (fas_secure_enable level 3) - see example BinAuth script (binauth_log.sh) and example FAS script (fas-aes-https.php).
+**Quotas for individual clients** will override configured global values and are set either by BinAuth or by a FAS at levels 3 and 4 - see example BinAuth script (binauth_log.sh) and example FAS script (fas-aes-https.php).
 
 Fair Usage Policy Throttle Rate
 -------------------------------
@@ -95,11 +95,11 @@ Note: upload means to the Internet, download means from the Internet
 
 Data Rate Quotas for Individual Clients
 =======================================
-**Data Rate Quotas for individual clients** will override configured global values and are set by ThemeSpec, BinAuth or the Authmon Daemon.
+**Data Rate Quotas for individual clients** will override configured global values and are set by ThemeSpec, BinAuth or a FAS at levels 3 and 4.
 
 FAS Levels 3 and 4
 ------------------
-FAS levels 3 and 4 use the Authmon daemon to set quota values determined by the FAS. The example scripts fas-hid-https.php and fas-aes-https.php show how to implement this.
+At FAS levels 3 and 4 the FAS can set quota values for each client in its list of clients to let in. The example scripts fas-hid-https.php and fas-aes-https.php show how to implement this.
 
 FAS level 0, 1 and 2
 --------------------
@@ -169,7 +169,7 @@ Values are in kb/s.
 
 If set to 0, there is no limit.
 
-Quotas and rates can also be set by FAS via Authmon Daemon, ThemeSpec scripts, BinAuth, and ndsctl auth. Values set by these methods, will override values set in the config file.
+Quotas and rates can also be set by a FAS at levels 3 and 4, ThemeSpec scripts, BinAuth, and ndsctl auth. Values set by these methods, will override values set in the config file.
 
 Rates:
 
@@ -311,7 +311,7 @@ Disable Rate Quotas
 
 All rate limits can be globally disabled by setting this option to 0 (zero).
 
-Example: Disable all rate quotas for all clients, overriding settings made in FAS via Authmon Daemon, ThemeSpec scripts, BinAuth, and ndsctl auth:
+Example: Disable all rate quotas for all clients, overriding settings made by a FAS at levels 3 and 4, ThemeSpec scripts, BinAuth, and ndsctl auth:
 
 ``option ratecheckwindow '0'``
 

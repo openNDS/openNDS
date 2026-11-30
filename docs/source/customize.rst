@@ -84,11 +84,6 @@ This file contains the runtime values of gatewayname, gatewayaddress, gatewayfqd
 
 It, and the client data files openNDS writes in the same folder, are shell variable assignments to be read with the shell "." command. Each value is in single quotes, for example ``gatewayfqdn='status.client'``, so a value is always data and never shell code.
 
-The "authmonargs" File
-======================
-
-This file contains the runtime values of the url of the remote FAS server, the gateway hash of the current instance of openNDS, and the phpcli command name on the openNDS system.
-
 The "heartbeat" file
 ====================
 

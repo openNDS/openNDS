@@ -74,6 +74,7 @@ Contents:
 
    binauth
    fas
+   fas_api
    libraries
    clientstatus
 

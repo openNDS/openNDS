@@ -216,7 +216,7 @@ Level set to "2"
 
 	* The cipher used is "AES-256-CBC".
 
-	* The "php-cli" package and the "php-openssl" module must both be installed for fas_secure level 2 and 3. openNDS does not depend on this package and module, but will exit gracefully not installed when this level is set.
+	* openNDS does the encryption itself. No other package is needed on the router.
 
 	* The FAS must use the query string passed initialisation vector and the pre shared fas_key to decrypt the query string.
 
@@ -228,7 +228,7 @@ Level set to "3"
 
 	* Level 3 is the same as level 2 except the use of https protocol is enforced for FAS.
 
-	* In addition, the "authmon" daemon is loaded.
+	* In addition, openNDS asks the FAS every nat_traversal_poll_interval seconds for clients to let in.
 
 	* Level 3 allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation to achieve NDS authentication without generating browser security warnings or errors.
 
@@ -247,13 +247,13 @@ nat_traversal_poll_interval - NAT Traversal Poll Interval
 
 Sets the polling interval for NAT Traversal in seconds
 
-Default 10 seconds
+Default 5 seconds
 
-Allowed values between 1 and 60 seconds inclusive
+Allowed values between 1 and 59 seconds inclusive
 
-Defaults to 10 seconds if set outside this range
+Defaults to 5 seconds if set outside this range
 
-Effective only when option fas_secure_enabled is set to 3
+Effective only when option fas_secure_enabled is set to 3 or 4
 
 Example:
 

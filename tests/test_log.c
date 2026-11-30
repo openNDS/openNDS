@@ -172,6 +172,24 @@ int main(void)
 	make_proc_entry(proc, "450", "/usr/bin/opennds\0", 17);
 	check(log_daemon_pid(proc) == 450, "the lowest daemon pid is taken");
 
+	// pid file: the daemon's own record wins, if that process exists
+	{
+		char tag[32];
+		int flags = 0;
+
+		check(log_pid_file_write(dir, 777) == 0, "the pid file is written");
+		check(log_daemon_pid_find(proc, dir) == 450, "a pid file for a process that is gone is ignored");
+		make_proc_entry(proc, "777", "/lib/ld-musl-x86_64.so.1\0/tmp/opennds\0-f\0", 41);
+		check(log_daemon_pid_find(proc, dir) == 777, "the pid file names the daemon, however it was started");
+		check(log_pid_file_remove(dir) == 0, "the pid file is removed");
+		check(log_pid_file_remove(dir) == 0, "removing it again is fine");
+		check(log_daemon_pid_find(proc, dir) == 450, "without the pid file the daemon is found in proc");
+		log_syslog_tag(777, tag, sizeof(tag), &flags);
+		check(strcmp(tag, "opennds[777]") == 0 && flags == 0, "the tag has the daemon pid");
+		log_syslog_tag(0, tag, sizeof(tag), &flags);
+		check(strcmp(tag, "opennds") == 0 && (flags & LOG_PID), "with no daemon the tag is opennds with LOG_PID, never opennds[]");
+	}
+
 	// write_log
 	{
 		struct log_place place;

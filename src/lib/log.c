@@ -368,6 +368,123 @@ int log_daemon_pid(const char *proc)
 	return (int)found;
 }
 
+static int pid_file_path(const char *tmpfs, char *out, size_t out_size)
+{
+	int n;
+
+	if (tmpfs == NULL || tmpfs[0] == '\0') {
+		return -1;
+	}
+
+	n = snprintf(out, out_size, "%s/%s", tmpfs, LOG_PID_FILE);
+
+	if (n < 0 || (size_t)n >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int log_pid_file_write(const char *tmpfs, int pid)
+{
+	char path[512];
+	char tmp[520];
+	FILE *fp;
+	int n;
+
+	if (pid <= 0 || pid_file_path(tmpfs, path, sizeof(path)) != 0) {
+		return -1;
+	}
+
+	n = snprintf(tmp, sizeof(tmp), "%s.new", path);
+
+	if (n < 0 || (size_t)n >= sizeof(tmp)) {
+		return -1;
+	}
+
+	fp = fopen(tmp, "w");
+
+	if (fp == NULL) {
+		return -1;
+	}
+
+	fprintf(fp, "%d\n", pid);
+
+	if (fclose(fp) != 0) {
+		unlink(tmp);
+		return -1;
+	}
+
+	if (rename(tmp, path) != 0) {
+		unlink(tmp);
+		return -1;
+	}
+
+	return 0;
+}
+
+int log_pid_file_remove(const char *tmpfs)
+{
+	char path[512];
+
+	if (pid_file_path(tmpfs, path, sizeof(path)) != 0) {
+		return -1;
+	}
+
+	if (unlink(path) != 0 && errno != ENOENT) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int log_daemon_pid_find(const char *proc, const char *tmpfs)
+{
+	char path[512];
+	char text[32];
+	char procdir[512];
+	struct stat st;
+	FILE *fp;
+	long pid;
+	char *end;
+	int n;
+
+	if (pid_file_path(tmpfs, path, sizeof(path)) == 0) {
+		fp = fopen(path, "r");
+
+		if (fp != NULL) {
+
+			if (fgets(text, sizeof(text), fp) != NULL) {
+				pid = strtol(text, &end, 10);
+
+				if (pid > 0 && pid != (long)getpid() && (*end == '\n' || *end == '\0')) {
+					n = snprintf(procdir, sizeof(procdir), "%s/%ld", proc, pid);
+
+					if (n > 0 && (size_t)n < sizeof(procdir) && stat(procdir, &st) == 0) {
+						fclose(fp);
+						return (int)pid;
+					}
+				}
+			}
+
+			fclose(fp);
+		}
+	}
+
+	return log_daemon_pid(proc);
+}
+
+void log_syslog_tag(int pid, char *tag, size_t tag_size, int *flags)
+{
+	if (pid > 0) {
+		snprintf(tag, tag_size, "opennds[%d]", pid);
+		return;
+	}
+
+	snprintf(tag, tag_size, "opennds");
+	*flags |= LOG_PID;
+}
+
 /* Is dir a mountpoint in the mount table? The shell used df | grep -w dir. */
 static int is_mountpoint(const char *mounts, const char *dir)
 {

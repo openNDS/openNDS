@@ -59,6 +59,27 @@ int log_type_priority(const char *type);
  */
 int log_daemon_pid(const char *proc);
 
+/* The daemon writes its pid here, under the tmpfs mountpoint, while it runs */
+#define LOG_PID_FILE "opennds.pid"
+
+/** @brief Write pid to <tmpfs>/opennds.pid. Returns 0, or -1 on error. */
+int log_pid_file_write(const char *tmpfs, int pid);
+
+/** @brief Remove <tmpfs>/opennds.pid. Returns 0 (also if it was not there), or -1 on error. */
+int log_pid_file_remove(const char *tmpfs);
+
+/** @brief The pid of the running daemon: from <tmpfs>/opennds.pid if that process
+ * exists in proc and is not this one, otherwise found as log_daemon_pid() does. 0 if none.
+ */
+int log_daemon_pid_find(const char *proc, const char *tmpfs);
+
+/** @brief The syslog tag for scripts and commands: "opennds[<daemon pid>]" if pid > 0.
+ *
+ * With no daemon, the tag is "opennds" and *flags gets LOG_PID, so syslog
+ * shows the pid of the process that logs. tag needs 32 bytes.
+ */
+void log_syslog_tag(int pid, char *tag, size_t tag_size, int *flags);
+
 /* log_write results */
 #define LOG_WRITE_DONE 0
 #define LOG_WRITE_NOT_MOUNTED 1

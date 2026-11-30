@@ -258,17 +258,13 @@ static void write_log_line(const char *tmpfs, const char *mountpoint, long long 
 {
 	char tag[32];
 	int pid;
+	int flags = 0;
 
-	pid = log_daemon_pid("/proc");
+	pid = log_daemon_pid_find("/proc", tmpfs);
 
 	if (log_type_to_syslog(type)) {
-		if (pid > 0) {
-			snprintf(tag, sizeof(tag), "opennds[%d]", pid);
-		} else {
-			snprintf(tag, sizeof(tag), "opennds[]");
-		}
-
-		openlog(tag, 0, LOG_DAEMON);
+		log_syslog_tag(pid, tag, sizeof(tag), &flags);
+		openlog(tag, flags, LOG_DAEMON);
 		syslog(log_type_priority(type), "%s", text);
 		closelog();
 	}
@@ -490,16 +486,11 @@ static int command_write_log(int argc, char **argv)
 
 	if (problem != NULL) {
 		char tag[32];
+		int flags = LOG_PERROR;
 
-		pid = log_daemon_pid("/proc");
-
-		if (pid > 0) {
-			snprintf(tag, sizeof(tag), "opennds[%d]", pid);
-		} else {
-			snprintf(tag, sizeof(tag), "opennds[]");
-		}
-
-		openlog(tag, LOG_PERROR, LOG_DAEMON);
+		pid = log_daemon_pid_find("/proc", tmpfs);
+		log_syslog_tag(pid, tag, sizeof(tag), &flags);
+		openlog(tag, flags, LOG_DAEMON);
 		syslog(LOG_ERR, "%s", problem);
 		closelog();
 	}

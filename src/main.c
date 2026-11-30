@@ -65,6 +65,7 @@
 #include "lib/dns.h"
 #include "lib/faskey.h"
 #include "lib/fetch.h"
+#include "lib/log.h"
 #include "conf.h"
 #include "main.h"
 #include "commandline.h"
@@ -314,6 +315,10 @@ termination_handler(int s)
 	// No heartbeat now, so a new openNDS can start at once
 	if (config->tmpfsmountpoint != NULL && session_heartbeat_remove(config->tmpfsmountpoint) != 0) {
 		debug(LOG_ERR, "Unable to remove the heartbeat");
+	}
+
+	if (config->tmpfsmountpoint != NULL) {
+		log_pid_file_remove(config->tmpfsmountpoint);
 	}
 
 	debug(LOG_NOTICE, "Exiting...");
@@ -793,6 +798,11 @@ setup_from_config(void)
 
 	// Create the ndsinfo database
 	write_ndsinfo();
+
+	// Scripts and commands log with the daemon's pid in their syslog tag
+	if (log_pid_file_write(config->tmpfsmountpoint, (int)getpid()) != 0) {
+		debug(LOG_WARNING, "Unable to write %s/%s", config->tmpfsmountpoint, LOG_PID_FILE);
+	}
 
 	// Test for Y2.038K bug
 

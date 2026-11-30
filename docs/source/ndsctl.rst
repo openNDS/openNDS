@@ -1,7 +1,7 @@
 Using ndsctl
 ############
 
-openNDS includes ndsctl, a separate utility application. Some command line options:
+In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibility wrapper for it, so existing scripts keep working: ``ndsctl <command>`` runs the same code as ``opennds <command>``. ``opennds help`` (or ``ndsctl help``) lists every command, including the newer ones such as ``opennds faskey`` (see :doc:`fas_api`) and ``opennds enrol`` (see :doc:`enrol`). Some command line options:
 
 * To print to stdout the status of the openNDS daemon:
 
@@ -47,5 +47,5 @@ openNDS includes ndsctl, a separate utility application. Some command line optio
   All other levels are undefined and will result in debug level 3 being set.
 
 
-For details, run ndsctl -h. (Note that the effect of ndsctl commands does not persist across openNDS restarts.)
+For details, run ``opennds help``. (Note that the effect of ndsctl commands does not persist across openNDS restarts.)
 

@@ -196,7 +196,7 @@ Authentication Method for fas_secure_enabled levels 0,1 and 2
 The "login_option/Themespec" special case
 +++++++++++++++++++++++++++++++++++++++++
 
-The default "login_option" library, libopennds.sh, is a local script so has access to ndsctl auth method of authentication without needing the FAS polling so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth.
+A ThemeSpec (login_option 3), run by the legacy helper libopennds.sh, is a local script so has access to the ndsctl auth method of authentication without needing the FAS polling so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth.
 
 Authentication Method for fas_secure_enabled levels 3 and 4
 -----------------------------------------------------------

@@ -716,6 +716,25 @@ IPv6 together.
     per client named counters and limits shared by both families, the
     portal on the gateway IPv6 address and the IPv6 redirect.
 
+- **Phase 10 (cleanup): done** (Nov 30 2026, not yet router-tested).
+  - The daemon runs libopennds.sh only for login_option 3; it must
+    exist only then. is_nodog is a C check; the custom FAS list checks
+    (echo | awk through popen) are codec_pair_ok(); startdaemon and
+    stopdaemon are gone.
+  - libopennds.sh is the legacy helper: the dropped subcommands (and
+    set_key, which piped the key into a shell) fail with a message; the
+    themespec functions are thin calls to the opennds command, and
+    get_option_from_config/get_list_from_config no longer eval values.
+  - ndscfg is the shim (get_client_interface -> opennds clientif, the
+    rest through the helper); ndsctl was already the wrapper (cli.c).
+  - Migration: runtime test p13 starts from a v11 style config (mode 3
+    themespec, fast_client_scan, custom parameters) and logs a client
+    in through the themespec, with busybox ash.
+  - Left: the remaining internal subcommands of the helper (gatewayroute,
+    clientaddress, dhcpcheck, mhdcheck and so on) still work as v11
+    scripts and were not ported; the vector generators in tests/vectors
+    read the v11 functions and need the v11 libopennds.sh to rerun.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name

@@ -5,8 +5,10 @@
 # WARNING - shebang "sh" is for compatiblity with busybox ash (eg on OpenWrt)
 # This is changed to "bash" automatically by Makefile for generic Linux
 
-# This is a wrapper for calling OpenNDS libraries
-# Mostly calls to libopennds.sh, but others also
+# ndscfg: kept in openNDS v12 as a compatibility shim.
+# get_client_interface runs "opennds clientif". Everything else goes to the
+# legacy helper libopennds.sh, whose subcommands are mostly thin calls to the
+# opennds command; the subcommands removed in v12 fail there with a message.
 
 # A pipe may supply arguments when none were given on the command line.
 # Read it only then. /dev/null is not a pipe, so a daemon call keeps its

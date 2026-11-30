@@ -106,6 +106,13 @@ static void test_neighbours(void)
 		"an unknown address");
 	check(net_neigh_find("2001:db8:50::10", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
 		&& strcmp(mac, "02:00:00:00:00:10") == 0, "neighbour by IPv6 address");
+	check(net_neigh_find("02:00:00:00:00:10", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
+		&& strcmp(ip, "192.168.50.10") == 0, "by mac, the IPv4 address comes first");
+	check(net_neigh_find("02:00:00:00:00:60", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_UP
+		&& strcmp(ip, "2001:db8:50::60") == 0 && strcmp(mac, "02:00:00:00:00:60") == 0,
+		"by mac, a client with IPv6 only gets its global address");
+	check(net_neigh_find("02:00:00:00:00:61", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_NONE && ip[0] == '\0',
+		"by mac, a link-local address alone is not used");
 	check(net_neigh_find("", ip, sizeof(ip), mac, sizeof(mac)) == NET_NEIGH_NONE, "an empty key");
 
 	check(net_neigh_state(AF_INET, "10.0.0.1", "wan0") == NET_NEIGH_UP, "gateway state on its device");

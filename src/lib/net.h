@@ -71,9 +71,10 @@ int net_iface_is_wireless(const char *ifname);
 int net_iface_addrs(const char *ifname, int family, char *first, size_t first_size);
 
 /** @brief Find a neighbour by IP address (IPv4 or IPv6) or by MAC address.
- * A MAC is looked up in the IPv4 neighbour table only, since clients are
- * still IPv4 in the firewall. The first entry that matches is used, as ip
- * neigh lists them.
+ * A MAC is looked up in the IPv4 neighbour table first, using the first
+ * entry that matches, as ip neigh lists them. If that entry is missing or
+ * does not answer, a global (not link-local) IPv6 entry that answers is
+ * used instead, so a client with IPv6 only is found too.
  * ip and mac receive the entry's address and MAC.
  * Returns NET_NEIGH_NONE, NET_NEIGH_UP, NET_NEIGH_DOWN or NET_NEIGH_UNKNOWN, or -1 on error.
  */

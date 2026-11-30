@@ -35,6 +35,11 @@ ip neigh add 192.168.50.10 lladdr 02:00:00:00:00:10 dev br-test nud permanent
 ip neigh add 192.168.50.11 lladdr 02:00:00:00:00:ab dev br-test nud stale
 ip neigh add 192.168.50.12 dev br-test nud failed
 ip neigh add 2001:db8:50::10 lladdr 02:00:00:00:00:10 dev br-test nud reachable
+# A client with IPv6 only: a link-local and a global address
+ip -6 neigh add fe80::60 lladdr 02:00:00:00:00:60 dev br-test nud reachable
+ip -6 neigh add 2001:db8:50::60 lladdr 02:00:00:00:00:60 dev br-test nud stale
+# A client known only by its link-local address
+ip -6 neigh add fe80::61 lladdr 02:00:00:00:00:61 dev br-test nud reachable
 
 # Upstream 1: a veth with its gateway in the neighbour table, IPv4 and IPv6
 ip link add wan0 type veth peer name wan0p

@@ -420,6 +420,7 @@ struct neigh_search {
 	int have_addr;
 	char mac[NET_MAC_SIZE];		// or match this MAC, if not have_addr
 	int ifindex;			// and this interface, if not 0
+	int global_only;		// IPv6 by MAC: skip link-local addresses, and prefer an entry that answers
 	int result;
 	char found_ip[NET_ADDR_SIZE];
 	char found_mac[NET_MAC_SIZE];
@@ -436,6 +437,7 @@ static int neigh_cb(struct nlmsghdr *msg, void *ctx)
 	unsigned char *lladdr = NULL;
 	int lladdr_len = 0;
 	char mac[NET_MAC_SIZE] = "";
+	int state;
 
 	if (msg->nlmsg_type != RTM_NEWNEIGH) {
 		return 0;
@@ -484,6 +486,26 @@ static int neigh_cb(struct nlmsghdr *msg, void *ctx)
 		}
 	}
 
+	if (search->global_only) {
+		// fe80::/10 is link-local
+		if (dst[0] == 0xfe && (dst[1] & 0xc0) == 0x80) {
+			return 0;
+		}
+
+		state = neigh_class(ndm->ndm_state);
+
+		if (state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) {
+			// Keep the first one, but look on for an entry that answers
+			if (search->result == NET_NEIGH_NONE) {
+				search->result = state;
+				inet_ntop(search->family, dst, search->found_ip, sizeof(search->found_ip));
+				copy_string(mac, search->found_mac, sizeof(search->found_mac));
+			}
+
+			return 0;
+		}
+	}
+
 	search->result = neigh_class(ndm->ndm_state);
 	inet_ntop(search->family, dst, search->found_ip, sizeof(search->found_ip));
 	copy_string(mac, search->found_mac, sizeof(search->found_mac));
@@ -514,6 +536,42 @@ static int neigh_dump(struct neigh_search *search)
 	return search->result;
 }
 
+/* A client by MAC: its IPv4 entry first, as v11 did. If that does not
+ * answer, a global IPv6 entry that does is used instead, so a client
+ * with IPv6 only is found too. Otherwise the IPv4 result, if any.
+ */
+static int neigh_find_mac(struct neigh_search *search)
+{
+	struct neigh_search search6;
+	int rc4;
+	int rc6;
+
+	search6 = *search;
+
+	search->family = AF_INET;
+	rc4 = neigh_dump(search);
+
+	if (rc4 == NET_NEIGH_UP || rc4 == NET_NEIGH_UNKNOWN) {
+		return rc4;
+	}
+
+	search6.family = AF_INET6;
+	search6.global_only = 1;
+	rc6 = neigh_dump(&search6);
+
+	if (rc6 == NET_NEIGH_UP || rc6 == NET_NEIGH_UNKNOWN) {
+		*search = search6;
+		return rc6;
+	}
+
+	if (rc4 == NET_NEIGH_NONE && rc6 > NET_NEIGH_NONE) {
+		*search = search6;
+		return rc6;
+	}
+
+	return rc4;
+}
+
 int net_neigh_find(const char *key, char *ip, size_t ip_size, char *mac, size_t mac_size)
 {
 	struct neigh_search search;
@@ -536,15 +594,14 @@ int net_neigh_find(const char *key, char *ip, size_t ip_size, char *mac, size_t 
 
 	if (search.family != 0) {
 		search.have_addr = 1;
+		rc = neigh_dump(&search);
 	} else {
 		if (copy_string(key, search.mac, sizeof(search.mac)) != 0) {
 			return NET_NEIGH_NONE;
 		}
 
-		search.family = AF_INET;
+		rc = neigh_find_mac(&search);
 	}
-
-	rc = neigh_dump(&search);
 
 	if (rc > NET_NEIGH_NONE) {
 		copy_string(search.found_ip, ip, ip_size);

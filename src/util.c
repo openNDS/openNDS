@@ -696,9 +696,10 @@ int get_client_interface(char* clientif, int clientif_len, const char *climac)
 	return 0;
 }
 
-/* As libopennds.sh clientaddress: "<ip> <mac>" of a client in the IPv4
+/* As libopennds.sh clientaddress: "<ip> <mac>" of a client in the
  * neighbour table, found by its ip or mac, or "-" if it is not there or
- * does not answer (INCOMPLETE, PROBE or FAILED). Returns 0, or -1 if out is too small.
+ * does not answer (INCOMPLETE, PROBE or FAILED). By mac, the IPv4 address
+ * comes first; a client with IPv6 only gets its global IPv6 address. Returns 0, or -1 if out is too small.
  */
 int get_client_address(const char *key, char *out, size_t out_size)
 {

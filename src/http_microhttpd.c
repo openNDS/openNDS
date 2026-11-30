@@ -28,6 +28,7 @@
 #include <string.h>
 #include <pthread.h>
 #include <linux/limits.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -43,6 +44,7 @@
 #include "safe.h"
 #include "util.h"
 #include "lib/spawn.h"
+#include "lib/binauth.h"
 #include "lib/codec.h"
 #include "lib/crypto.h"
 
@@ -155,7 +157,8 @@ static int do_binauth(
 	const char *custom;
 	char *custom_enc;
 	char *msg;
-	char *argv = NULL;
+	char *binauth_argv[9];
+	struct binauth_result *result = NULL;
 	const char *user_agent = NULL;
 	char *enc_user_agent;
 	int seconds;
@@ -163,7 +166,7 @@ static int do_binauth(
 	unsigned long long int download_rate;
 	unsigned long long int upload_quota;
 	unsigned long long int download_quota;
-	int rc =1;
+	int rc = 1;
 
 	// Get the client user agent. The callback stores MHD's header pointer.
 	MHD_get_connection_values(connection, MHD_HEADER_KIND, get_user_agent_callback, &user_agent);
@@ -197,27 +200,32 @@ static int do_binauth(
 
 	debug(LOG_DEBUG, "BinAuth: User Agent is [ %s ]", enc_user_agent);
 
-	// Note: username, password and user_agent may contain spaces so argument should be quoted
-	argv = safe_calloc(REDIRECT_URL_ENC_BUF + CUSTOM_ENC);
-	safe_snprintf(argv, REDIRECT_URL_ENC_BUF + CUSTOM_ENC, "%s auth_client '%s' '%s' '%s' '%s' '%s' '%s'",
-		binauth,
-		client->mac,
-		redirect_url_enc_buf,
-		enc_user_agent,
-		client->ip,
-		client->token,
-		custom_enc
-	);
+	// Each value is one argument. Nothing is run through a shell.
+	binauth_argv[0] = (char *)binauth;
+	binauth_argv[1] = "auth_client";
+	binauth_argv[2] = client->mac;
+	binauth_argv[3] = redirect_url_enc_buf;
+	binauth_argv[4] = enc_user_agent;
+	binauth_argv[5] = client->ip;
+	binauth_argv[6] = client->token;
+	binauth_argv[7] = custom_enc;
+	binauth_argv[8] = NULL;
 
-	debug(LOG_DEBUG, "BinAuth argv: %s", argv);
+	debug(LOG_DEBUG, "BinAuth arguments: [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s]",
+		auth_binauth_is_builtin() ? "built in" : binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
+		binauth_argv[4], binauth_argv[5], binauth_argv[6], binauth_argv[7]);
 
-	// ndsctl will deadlock if run within the BinAuth script so lock it
+	// ndsctl will deadlock if run within the BinAuth script or the custom hook so lock it
 	msg = safe_calloc(SMALL_BUF);
 
-	if(ndsctl_lock() == 0) {
-		// execute the script
-		rc = execute_ret_url_encoded(msg, SMALL_BUF, argv);
-		debug(LOG_DEBUG, "BinAuth returned arguments: %s", msg);
+	if (ndsctl_lock() == 0) {
+		if (auth_binauth_is_builtin()) {
+			result = safe_calloc(sizeof(*result));
+			rc = auth_binauth_builtin(7, binauth_argv + 1, result);
+		} else {
+			rc = spawn_capture(binauth_argv, msg, SMALL_BUF, NULL, SPAWN_NO_TIMEOUT);
+			debug(LOG_DEBUG, "BinAuth returned arguments: %s", msg);
+		}
 
 		// unlock ndsctl
 		ndsctl_unlock();
@@ -226,13 +234,32 @@ static int do_binauth(
 	free(custom_enc);
 	free(redirect_url_enc_buf);
 	free(enc_user_agent);
-	free(argv);
-
 
 	if (rc != 0) {
-		debug(LOG_DEBUG, "BinAuth script failed to execute");
+		debug(LOG_DEBUG, "BinAuth refused the client or failed to run");
+		free(result);
 		free(msg);
-		return rc;
+		return 1;
+	}
+
+	if (result != NULL) {
+		// The built-in BinAuth gives the session length in minutes, as sessiontimeout is
+		if (result->sessiontimeout <= 0) {
+			*seconds_ret = 0;
+		} else if (result->sessiontimeout > INT_MAX / 60) {
+			*seconds_ret = (INT_MAX / 60) * 60;
+		} else {
+			*seconds_ret = (int)result->sessiontimeout * 60;
+		}
+
+		*upload_rate_ret = (unsigned long long)MAX(result->upload_rate, 0);
+		*download_rate_ret = (unsigned long long)MAX(result->download_rate, 0);
+		*upload_quota_ret = (unsigned long long)MAX(result->upload_quota, 0);
+		*download_quota_ret = (unsigned long long)MAX(result->download_quota, 0);
+		debug(LOG_DEBUG, "BinAuth returned session length: %d seconds", *seconds_ret);
+		free(result);
+		free(msg);
+		return 0;
 	}
 
 	rc = sscanf(msg, "%d %llu %llu %llu %llu", &seconds, &upload_rate, &download_rate, &upload_quota, &download_quota);

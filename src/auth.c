@@ -58,6 +58,8 @@
 #include "lib/session.h"
 #include "lib/net.h"
 #include "lib/cfg.h"
+#include "lib/binauth.h"
+#include "lib/spawn.h"
 
 #define ENABLE 1
 #define DISABLE 0
@@ -73,6 +75,7 @@ unsigned int authenticated_since_start = 0;
  * are not written again once the clients are logged out for a shutdown.
  */
 static int sessions_ready = 0;
+
 static int sessions_frozen = 0;
 
 /* A file in the log directory */
@@ -387,6 +390,101 @@ client_auth(const struct session_auth *entry)
 	debug(LOG_DEBUG, "Exiting client_auth...");
 }
 
+int auth_binauth_is_builtin(void)
+{
+	s_config *config = config_get_config();
+
+	if (config->binauth == NULL) {
+		return 0;
+	}
+
+	return strcmp(config->binauth, DEFAULT_BINAUTH) == 0;
+}
+
+/* A level 3 FAS is told about each deauth. The message is still sent by
+ * libopennds.sh, in the background, until the FAS code moves into the daemon.
+ */
+static void send_deauth_to_fas(const char *deauth_info)
+{
+	s_config *config = config_get_config();
+	char *argv[4];
+
+	if (config->fas_secure_enabled < 3) {
+		return;
+	}
+
+	argv[0] = "/usr/lib/opennds/libopennds.sh";
+	argv[1] = "send_to_fas_deauthed";
+	argv[2] = (char *)deauth_info;
+	argv[3] = NULL;
+
+	if (spawn_background(argv) != 0) {
+		debug(LOG_ERR, "Unable to send the deauth to the FAS");
+	}
+}
+
+int auth_binauth_builtin(int argc, char *argv[], struct binauth_result *result)
+{
+	s_config *config = config_get_config();
+	struct binauth_context ctx;
+	struct log_place place;
+	char clientif[256];
+	char value[32];
+	long long reauth_interval = 0;
+
+	place.mounts = "/proc/mounts";
+	place.tmpfs = config->tmpfsmountpoint;
+	place.log_mountpoint = config->log_mountpoint;
+	place.max_entries = (long long)config->max_log_entries;
+
+	clientif[0] = '\0';
+
+	if (argc > 1 && argv[1] != NULL && argv[1][0] != '\0') {
+		get_client_interface(clientif, sizeof(clientif), argv[1]);
+	}
+
+	// Read every time, as check_reauth_interval.sh did, so a change needs no restart
+	if (cfg_get_option("opennds", "opennds", "reauth_interval", value, sizeof(value)) == 0) {
+		reauth_interval = strtoll(value, NULL, 10);
+	}
+
+	memset(&ctx, 0, sizeof(ctx));
+	ctx.now = time(NULL);
+	ctx.tmpfs = config->tmpfsmountpoint;
+	ctx.place = &place;
+	ctx.clientif = clientif;
+	ctx.reauth_interval = reauth_interval;
+	ctx.hook = config->custombinauth;
+	ctx.hook_shell = "/bin/sh";
+	ctx.hook_timeout_ms = BINAUTH_HOOK_TIMEOUT_MS;
+	ctx.ndspid = (int)getpid();
+
+	debug(LOG_DEBUG, "binauth action [ %s ]", argc > 0 ? argv[0] : "");
+
+	if (binauth_run(&ctx, argc, argv, result) != 0) {
+		debug(LOG_ERR, "BinAuth: wrong arguments for [ %s ]", argc > 0 ? argv[0] : "");
+		return 1;
+	}
+
+	if (result->reauth_refused) {
+		debug(LOG_NOTICE, "clientmac [%s] attempted login before reauth interval expired", argv[1]);
+	}
+
+	if (result->hook == BINAUTH_HOOK_MISSING) {
+		debug(LOG_ERR, "custom binauth script [ %s ] not found", config->custombinauth);
+	} else if (result->hook == BINAUTH_HOOK_FAILED) {
+		debug(LOG_ERR, "custom binauth script [ %s ] failed: %s", config->custombinauth, spawn_strerror(result->hook_status));
+	}
+
+	debug(LOG_DEBUG, "BinAuth log: %s", result->loginfo);
+
+	if (result->deauth) {
+		send_deauth_to_fas(result->deauth_info);
+	}
+
+	return result->exitlevel;
+}
+
 static int binauth_action(t_client *client, const char *reason, const char *customdata)
 {
 	s_config *config = config_get_config();
@@ -459,7 +557,7 @@ static int binauth_action(t_client *client, const char *reason, const char *cust
 
 		debug(LOG_DEBUG, "BinAuth %s - client session end time: [ %lu ]", reason, sessionend);
 
-		// Run the script directly. system() would interpret custom data as shell.
+		// The built-in BinAuth, or a BinAuth program run directly. system() would interpret custom data as shell.
 		safe_snprintf(incoming, sizeof(incoming), "%llu", client->counters.incoming);
 		safe_snprintf(outgoing, sizeof(outgoing), "%llu", client->counters.outgoing);
 		safe_snprintf(session_start_arg, sizeof(session_start_arg), "%lu", sessionstart);
@@ -477,27 +575,35 @@ static int binauth_action(t_client *client, const char *reason, const char *cust
 		binauth_argv[9] = NULL;
 
 		debug(LOG_DEBUG, "BinAuth arguments: [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s]",
-			binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
+			auth_binauth_is_builtin() ? "built in" : binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
 			binauth_argv[4], binauth_argv[5], binauth_argv[6], binauth_argv[7],
 			binauth_argv[8]);
 
-		rc = posix_spawn(&pid, binauth_argv[0], NULL, NULL, binauth_argv, environ);
+		if (auth_binauth_is_builtin()) {
+			struct binauth_result *result;
 
-		if (rc != 0) {
-			debug(LOG_ERR, "BinAuth posix_spawn failed: %s", strerror(rc));
-			rc = -1;
+			result = safe_calloc(sizeof(*result));
+			rc = auth_binauth_builtin(8, binauth_argv + 1, result);
+			free(result);
 		} else {
-			do {
-				waited = waitpid(pid, &status, 0);
-			} while (waited < 0 && errno == EINTR);
+			rc = posix_spawn(&pid, binauth_argv[0], NULL, NULL, binauth_argv, environ);
 
-			if (waited < 0) {
-				debug(LOG_ERR, "BinAuth waitpid failed: %s", strerror(errno));
+			if (rc != 0) {
+				debug(LOG_ERR, "BinAuth posix_spawn failed: %s", strerror(rc));
 				rc = -1;
-			} else if (WIFEXITED(status)) {
-				rc = WEXITSTATUS(status);
 			} else {
-				rc = status;
+				do {
+					waited = waitpid(pid, &status, 0);
+				} while (waited < 0 && errno == EINTR);
+
+				if (waited < 0) {
+					debug(LOG_ERR, "BinAuth waitpid failed: %s", strerror(errno));
+					rc = -1;
+				} else if (WIFEXITED(status)) {
+					rc = WEXITSTATUS(status);
+				} else {
+					rc = status;
+				}
 			}
 		}
 

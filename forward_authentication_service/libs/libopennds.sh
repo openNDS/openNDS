@@ -3111,7 +3111,7 @@ elif [ "$1" = "htmlentitydecode" ]; then
 	fi
 
 elif [ "$1" = "send_to_fas_deauthed" ]; then
-	# Sends deauthed notification to an https fas (usually called by binauth)
+	# Sends deauthed notification to an https fas (called by openNDS when fas_secure_enabled is 3)
 	# $2 contains the deauthentication log. (will be b64encoded by send_post_data)
 	#
 	# The deauthentication log should be of the format:

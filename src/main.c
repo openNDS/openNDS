@@ -882,7 +882,12 @@ setup_from_config(void)
 	// Report if BinAuth is enabled
 	if (config->binauth) {
 		debug(LOG_NOTICE, "Binauth is Enabled.\n");
-		debug(LOG_INFO, "Binauth Script is %s\n", config->binauth);
+
+		if (auth_binauth_is_builtin()) {
+			debug(LOG_INFO, "Binauth is built in, custom binauth script is %s\n", config->custombinauth);
+		} else {
+			debug(LOG_INFO, "Binauth Script is %s\n", config->binauth);
+		}
 	}
 
 	// Preload remote files defined in themespec

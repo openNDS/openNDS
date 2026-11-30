@@ -47,4 +47,14 @@ void auth_client_deauth_all();
 /** @brief Queue the sessions saved by the last run, so they are restored (auth_restore) */
 void auth_restore_sessions(void);
 
+struct binauth_result;
+
+/** @brief Is BinAuth the built-in one (the default), not a BinAuth program? */
+int auth_binauth_is_builtin(void);
+
+/** @brief Run the built-in BinAuth. argv is the BinAuth arguments, method first.
+ *  Returns 0 to allow or 1 to deny. result gets the numbers.
+ */
+int auth_binauth_builtin(int argc, char *argv[], struct binauth_result *result);
+
 #endif

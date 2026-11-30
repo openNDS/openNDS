@@ -108,10 +108,11 @@ table.
 ### Portal over IPv6
 
 - Gateway IPv6 address: the first global or ULA address of the gateway
-  interface (`net_iface_addrs(gw, AF_INET6)`), read at startup and
-  again when the firewall is rebuilt. No new option. Without one,
-  IPv6 clients are not redirected and their HTTP is rejected, as now,
-  and a notice is logged.
+  interface (`net_iface_addrs(gw, AF_INET6)`), read at startup only
+  (as built: the web server is bound to it, so a new address needs a
+  restart). No new option. Without one, IPv6 clients are not
+  redirected and their HTTP is rejected, as now, and a notice is
+  logged.
 - The web server gets a second MHD daemon on `[gw_ip6]:gw_port` with
   the same callbacks. TLS (when Phase 5 serves HTTPS) does the same.
 - Redirect: `ip6 ... tcp dport 80 dnat ip6 to [gw_ip6]:gw_port` in
@@ -124,7 +125,11 @@ table.
   IPv4 forms and the FQDN as now. Address comparison uses
   `fw_addr_same()`, so any spelling of the address matches.
 - FAS: `clientip` is the address the request came from. The FAS
-  addresses (fas_ip6) are already let through.
+  addresses (fas_ip6) are already let through. As built,
+  `gatewayaddress` (and `gatewayurl` when gatewayfqdn is not a name)
+  are those of the family the client used, and a FAS on this router
+  reached by address (preauth, or fasremoteip = the gateway address)
+  gets a second URL with the IPv6 address for IPv6 clients.
 
 ### MAC lookup
 

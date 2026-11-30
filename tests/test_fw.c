@@ -196,6 +196,30 @@ static void test_setup_text(void)
 		check(fw_apmond_port("1", "3000", 0) == 0, "apmond not enabled at boot gives no rule");
 	}
 
+	// The IPv6 redirect, when the gateway has an IPv6 address
+	setup = sample_setup();
+	setup.gw_ip6 = "2001:db8:50::1";
+	fw_buf_init(&buf);
+	fw_setup_batch(&buf, &setup);
+	check(strstr(buf.data, "add rule inet opennds ndsRDR meta nfproto ipv6 tcp dport 80 counter dnat ip6 to [2001:db8:50::1]:2050\n") != NULL,
+		"IPv6 clients are redirected to the gateway's IPv6 address");
+	check(strstr(buf.data, "add rule inet opennds ndsRDR ip6 daddr 2001:db8:50::1 tcp dport 80 counter redirect to :2050\n") != NULL,
+		"http to the gateway's IPv6 address goes to the portal port");
+	check(before(buf.data, "ndsRDR meta mark & 0x30000 == 0x10000 counter return", "dnat ip6 to"), "authenticated clients are not redirected");
+	fw_buf_free(&buf);
+
+	setup.gw_ip6 = "2001:db8:50::1/64";
+	fw_buf_init(&buf);
+	fw_setup_batch(&buf, &setup);
+	check(strstr(buf.data, "dnat ip6") == NULL, "a prefix is not used as the IPv6 portal address");
+	fw_buf_free(&buf);
+
+	setup = sample_setup();
+	fw_buf_init(&buf);
+	fw_setup_batch(&buf, &setup);
+	check(strstr(buf.data, "dnat ip6") == NULL, "no IPv6 redirect without a gateway IPv6 address");
+	fw_buf_free(&buf);
+
 	// A newline in the interface name must not get into a batch
 	setup.gw_interface = "br-lan\nflush ruleset";
 	fw_buf_init(&buf);
@@ -435,6 +459,7 @@ static void test_real_nft(void)
 	char *listing;
 	int rc;
 
+	setup.gw_ip6 = "2001:db8:50::1";
 	fw_buf_init(&buf);
 	fw_setup_batch(&buf, &setup);
 	rc = fw_buf_run(&buf);
@@ -447,6 +472,7 @@ static void test_real_nft(void)
 	fw_buf_free(&buf);
 	check(fw_table_present() == 1, "the marker chain is there");
 	check(chain_has(FW_CHAIN_REDIRECT, "dnat ip to 192.168.50.1:2050"), "redirect loaded");
+	check(chain_has(FW_CHAIN_REDIRECT, "dnat ip6 to [2001:db8:50::1]:2050"), "IPv6 redirect loaded");
 	check(chain_has(FW_CHAIN_TO_ROUTER, "tcp dport 4443 counter packets 0 bytes 0 accept"), "users_to_router loaded");
 
 	// Loading it again replaces it rather than adding to it

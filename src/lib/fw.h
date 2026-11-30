@@ -166,6 +166,7 @@ int fw_apmond_port(const char *enabled, const char *port, int init_enabled);
 struct fw_setup {
 	const char *gw_interface;
 	const char *gw_ip;		/**< the gateway address */
+	const char *gw_ip6;		/**< with an IPv4 gw_ip: the gateway's IPv6 address for IPv6 clients, or NULL */
 	const char *gw_address;		/**< address:port of the web server, the redirect target */
 	int gw_port;
 	int redirect_gw_fqdn;		/**< 1: http to gw_ip goes to gw_port (gatewayfqdn is not disabled) */

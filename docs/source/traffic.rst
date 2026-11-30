@@ -139,7 +139,9 @@ A client is one device (one MAC address). Its IPv4 address and all its IPv6 addr
 
 IPv6 from preauthenticated clients is rejected, except what the rulesets allow.
 
-The splash page redirect is IPv4 only for now. A client still needs IPv4 to log in.
+The splash page redirect works over IPv6 too, so a client with IPv6 only can log in. When openNDS starts it takes the first global or ULA IPv6 address of the gateway interface (link-local addresses are not used) and runs a second portal web server on it, on the same gatewayport. An http request on port 80 from a preauthenticated IPv6 client is sent to that server. A client that asks over IPv6 is sent to ``http://[<IPv6 address>]:<gatewayport>/``, and one that asks over IPv4 to the IPv4 address, as before. If gatewayfqdn is set to a name (not ``disable`` or ``status.client``), the name is used for both families: openNDS adds an IPv6 (AAAA) entry for it to dnsmasq as well as the IPv4 one.
+
+If the gateway interface has no global or ULA IPv6 address when openNDS starts, openNDS logs that IPv6 clients are not redirected, and a client then needs IPv4 to log in. Restart openNDS after adding an IPv6 address to the interface.
 
 Clients get IPv6 addresses only if the router advertises an IPv6 prefix on the gateway interface. openNDS always allows IPv6 neighbour discovery, router solicitation and DHCPv6 from clients to the router.
 

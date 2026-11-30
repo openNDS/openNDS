@@ -662,6 +662,7 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 {
 	const char *gw = setup->gw_interface;
 	const char *T = FW_TABLE;
+	const char *gw_ip6 = NULL;
 	int gw_family;
 	int bad = 0;
 	char *u2r;
@@ -716,9 +717,18 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	// The portal redirect
 	fw_buf_add(buf, "add rule %s %s iifname \"%s\" counter jump %s\n", T, FW_CHAIN_NAT, gw, FW_CHAIN_REDIRECT);
 
+	if (gw_family == 4 && setup->gw_ip6 != NULL && fw_addr_family(setup->gw_ip6) == 6 && strchr(setup->gw_ip6, '/') == NULL) {
+		gw_ip6 = setup->gw_ip6;
+	}
+
 	if (setup->redirect_gw_fqdn) {
 		fw_buf_add(buf, "add rule %s %s %s daddr %s tcp dport 80 counter redirect to :%d\n",
 			T, FW_CHAIN_REDIRECT, fw_family_word(gw_family), setup->gw_ip, setup->gw_port);
+
+		if (gw_ip6 != NULL) {
+			fw_buf_add(buf, "add rule %s %s ip6 daddr %s tcp dport 80 counter redirect to :%d\n",
+				T, FW_CHAIN_REDIRECT, gw_ip6, setup->gw_port);
+		}
 	}
 
 	fw_buf_add(buf, "add rule %s %s meta mark & 0x%x == 0x%x counter return\n", T, FW_CHAIN_REDIRECT, setup->mark_mask, setup->mark_trusted);
@@ -727,6 +737,11 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 
 	if (gw_family == 4) {
 		fw_buf_add(buf, "add rule %s %s tcp dport 80 counter dnat ip to %s:%d\n", T, FW_CHAIN_REDIRECT, setup->gw_ip, setup->gw_port);
+
+		// IPv6 clients go to the portal at the gateway's IPv6 address
+		if (gw_ip6 != NULL) {
+			fw_buf_add(buf, "add rule %s %s meta nfproto ipv6 tcp dport 80 counter dnat ip6 to [%s]:%d\n", T, FW_CHAIN_REDIRECT, gw_ip6, setup->gw_port);
+		}
 	} else {
 		fw_buf_add(buf, "add rule %s %s tcp dport 80 counter dnat ip6 to [%s]:%d\n", T, FW_CHAIN_REDIRECT, setup->gw_ip, setup->gw_port);
 	}

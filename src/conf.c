@@ -45,6 +45,7 @@
 #include "common.h"
 #include "safe.h"
 #include "debug.h"
+#include "lib/net.h"
 #include "conf.h"
 #include "auth.h"
 #include "util.h"
@@ -567,6 +568,10 @@ config_init(int argc, char **argv)
 	// Parameters kept in config but have no default or config value
 	config.gw_address = NULL;
 	config.gw_ip = NULL;
+	config.gw_ip6 = NULL;
+	config.gw_host6 = NULL;
+	config.gw_address6 = NULL;
+	config.fas_url6 = NULL;
 	config.http_encoded_gw_name = NULL;
 	config.url_encoded_gw_name = NULL;
 	config.fas_url = NULL;
@@ -628,6 +633,20 @@ config_init(int argc, char **argv)
 	// format gw_address accordingly depending on if gw_ip is v4 or v6
 	const char *ipfmt = config.ip6 ? "[%s]:%d" : "%s:%d";
 	safe_asprintf(&config.gw_address, ipfmt, config.gw_ip, config.gw_port);
+
+	// IPv6 clients use the interface's first global (or ULA) IPv6 address
+	if (!config.ip6) {
+		char addr6[NET_ADDR_SIZE];
+
+		if (net_iface_addrs(config.gw_interface, AF_INET6, addr6, sizeof(addr6)) > 0) {
+			config.gw_ip6 = safe_strdup(addr6);
+			safe_asprintf(&config.gw_host6, "[%s]", addr6);
+			safe_asprintf(&config.gw_address6, "[%s]:%d", addr6, config.gw_port);
+			debug(LOG_NOTICE, "Interface %s has IPv6 address %s for IPv6 clients", config.gw_interface, addr6);
+		} else {
+			debug(LOG_NOTICE, "Interface %s has no global IPv6 address: IPv6 clients are not redirected to the portal", config.gw_interface);
+		}
+	}
 
 	config.gw_mac = get_iface_mac(config.gw_interface);
 

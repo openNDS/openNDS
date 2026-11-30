@@ -207,6 +207,11 @@ static void setup_dnsmasq(s_config *config)
 		} else {
 			debug(LOG_ERR, "Client Status Page: could not set the gateway FQDN in the dhcp config");
 		}
+
+		// And an AAAA answer, for IPv6 clients
+		if (config->gw_ip6 != NULL && dns_gateway_fqdn(config->gw_interface, config->gw_ip6, config->gw_fqdn) != 0) {
+			debug(LOG_ERR, "Client Status Page: could not set the gateway FQDN IPv6 address in the dhcp config");
+		}
 	}
 
 	if (strcmp(config->gw_fqdn, "status.client") == 0) {
@@ -387,6 +392,7 @@ setup_from_config(void)
 	char gwhash[66] = {0};
 	char *socket;
 	char *fasurl = NULL;
+	int fas_by_ip = 0;
 	char *preauth_dir = NULL;
 	char *debuglevel = NULL;
 	char libscript[] = "/usr/lib/opennds/libopennds.sh";
@@ -694,14 +700,26 @@ setup_from_config(void)
 				protocol, config->fas_remoteip, config->fas_port, config->fas_path);
 			config->fas_url = safe_strdup(fasurl);
 			debug(LOG_DEBUG, "fasurl (ip) is %s\n", fasurl);
+			fas_by_ip = 1;
 		} else {
 			safe_snprintf(fasurl, SMALL_BUF, "%s://%s:%u%s",
 				protocol, config->fas_remotefqdn, config->fas_port, config->fas_path);
 			config->fas_url = safe_strdup(fasurl);
 			debug(LOG_DEBUG, "fasurl (fqdn) is %s\n", fasurl);
+
+			// status.client is replaced by the gateway IPv4 address, so this is still an address
+			if (strcmp(config->fas_remotefqdn, config->gw_ip) == 0) {
+				fas_by_ip = 1;
+			}
 		}
 
 		free(fasurl);
+
+		// The FAS on this router reached by address: IPv6 clients reach it at the IPv6 address
+		if (fas_by_ip == 1 && config->gw_host6 != NULL && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+			safe_asprintf(&config->fas_url6, "%s://%s:%u%s", protocol, config->gw_host6, config->fas_port, config->fas_path);
+			debug(LOG_DEBUG, "fasurl for IPv6 clients is %s", config->fas_url6);
+		}
 
 		// The FAS gateway hash: SHA-256 of the urlencoded gatewayname, as the FAS examples compute it
 		if (hash_str(gwhash, sizeof(gwhash), config->url_encoded_gw_name) == 0) {

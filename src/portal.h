@@ -23,6 +23,19 @@ void portal_remember_language(t_client *client, const char *requested);
 /** @brief A gateway URL: http://<gatewayaddress>/<dir>/, or http://<gatewayaddress>/ if dir is NULL */
 void portal_url(char *out, size_t out_size, const char *dir);
 
+/** @brief Note the address the request this thread is answering came from, for the functions below */
+void portal_request_from(const char *ip);
+
+/** @brief The web server's address:port for this request: [gw_ip6]:port for an IPv6 client, else gw_address */
+const char *portal_gw_address(void);
+
+/** @brief The gateway host for this request: [gw_ip6] for an IPv6 client, else gw_ip */
+const char *portal_gw_host(void);
+const char *portal_gw_url_host(void);
+
+/** @brief The FAS url for this request: the IPv6 one for an IPv6 client of a FAS on this router, else fas_url */
+const char *portal_fas_url(void);
+
 /* The pages. Each returns the HTML in the client's language, or NULL.
  * The caller frees the result. The caller must not hold the client list lock.
  */

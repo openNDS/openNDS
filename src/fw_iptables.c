@@ -223,6 +223,11 @@ fas_addresses(s_config *config, char *ip4, size_t ip4_size, char *ip6, size_t ip
 
 	if (family == 4) {
 		snprintf(ip4, ip4_size, "%s", addr);
+
+		// The FAS on this router: IPv6 clients reach it at the gateway's IPv6 address
+		if (strcmp(addr, config->gw_ip) == 0 && config->gw_ip6 != NULL) {
+			snprintf(ip6, ip6_size, "%s", config->gw_ip6);
+		}
 	} else if (family == 6) {
 		snprintf(ip6, ip6_size, "%s", addr);
 	}
@@ -369,6 +374,7 @@ fw_build(void)
 	memset(&setup, 0, sizeof(setup));
 	setup.gw_interface = config->gw_interface;
 	setup.gw_ip = config->gw_ip;
+	setup.gw_ip6 = config->gw_ip6;
 	setup.gw_port = config->gw_port;
 	setup.mark_trusted = FW_MARK_TRUSTED;
 	setup.mark_authenticated = FW_MARK_AUTHENTICATED;

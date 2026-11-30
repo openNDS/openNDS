@@ -88,6 +88,9 @@ static int show_pending(struct MHD_Connection *connection, t_client *client);
 
 struct MHD_Daemon * webserver = NULL;
 
+/* The IPv6 web server, on the same port, when the gateway interface has an IPv6 address */
+static struct MHD_Daemon *webserver6 = NULL;
+
 void custom_logger(void *arg, const char *fmt, va_list ap) {
 	char buf[256];
 	vsnprintf(buf, sizeof(buf), fmt, ap);
@@ -103,6 +106,12 @@ void stop_mhd(void) {
         MHD_stop_daemon(webserver);
         webserver = NULL; // Prevent reuse of stale pointer
     }
+
+	if (webserver6) {
+		MHD_quiesce_daemon(webserver6);
+		MHD_stop_daemon(webserver6);
+		webserver6 = NULL;
+	}
 }
 
 void start_mhd(void)
@@ -136,6 +145,28 @@ void start_mhd(void)
 	}
 
 	debug(LOG_INFO, "MHD Handle [%lu]", webserver);
+
+	// The same web server for IPv6 clients, on its own IPv6 only socket and thread
+	if (config->gw_ip6 != NULL) {
+		webserver6 = MHD_start_daemon(
+			MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_EPOLL | MHD_USE_TCP_FASTOPEN | MHD_USE_IPv6,
+			config->gw_port,
+			NULL,
+			NULL,
+			libmicrohttpd_cb,
+			NULL,
+			MHD_OPTION_EXTERNAL_LOGGER, custom_logger, NULL,
+			MHD_OPTION_CONNECTION_LIMIT, (unsigned int) 100,
+			MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int) 10,
+			MHD_OPTION_PER_IP_CONNECTION_LIMIT, (unsigned int) 10,
+			MHD_OPTION_END);
+
+		if (webserver6 == NULL) {
+			debug(LOG_ERR, "Could not create the IPv6 web server: %s. IPv6 clients cannot reach the portal.", strerror(errno));
+		} else {
+			debug(LOG_NOTICE, "Created IPv6 web server on %s", config->gw_address6);
+		}
+	}
 }
 
 
@@ -295,6 +326,7 @@ static int is_foreign_hosts(struct MHD_Connection *connection, const char *host)
 		ip6 = config->gw_ip;
 	} else {
 		ip4 = config->gw_ip;
+		ip6 = config->gw_ip6;
 	}
 
 	if (net_host_is_gateway(host, ip4, ip6, config->gw_port, config->gw_fqdn)) {
@@ -429,6 +461,9 @@ enum MHD_Result libmicrohttpd_cb(
 	if (rc != 0) {
 		return send_error(connection, 503);
 	}
+
+	// The portal addresses in this answer are those of the client's address family
+	portal_request_from(ip);
 
 
 	// check if client ip is on our subnet
@@ -742,7 +777,7 @@ static int authenticated(struct MHD_Connection *connection,
 						t_client *client)
 {
 	s_config *config = config_get_config();
-	const char *host = config->gw_address;
+	const char *host = portal_gw_address();
 	char *redirect_to_us = NULL;
 	char *fasurl;
 	char *query;
@@ -767,7 +802,7 @@ static int authenticated(struct MHD_Connection *connection,
 
 	if (host == NULL) {
 		debug(LOG_ERR, "authenticated: Error getting host");
-		host = config->gw_address;
+		host = portal_gw_address();
 	}
 
 	// Is it an RFC8908 type request? - check Accept: header
@@ -786,11 +821,7 @@ static int authenticated(struct MHD_Connection *connection,
 		originurl_raw = safe_calloc(SMALL_BUF);
 		captive_json = safe_calloc(SMALL_BUF);
 
-		if (strcmp(config->gw_fqdn, "disable") == 0 || strcmp(config->gw_fqdn, "disabled") == 0  || strcmp(config->gw_fqdn, "status.client") == 0) {
-			safe_snprintf(originurl_raw, SMALL_BUF, "http://%s", config->gw_ip);
-		} else {
-			safe_snprintf(originurl_raw, SMALL_BUF, "http://%s", config->gw_fqdn);
-		}
+		safe_snprintf(originurl_raw, SMALL_BUF, "http://%s", portal_gw_url_host());
 
 		safe_snprintf(captive_json, SMALL_BUF,
 			"{ \"captive\": false, \"user-portal-url\": \"%s\", \"venue-info-url\": \"%s\", \"can-extend-session\": false }",
@@ -817,7 +848,7 @@ static int authenticated(struct MHD_Connection *connection,
 	if (check_authdir_match(url, config->denydir)) {
 		debug(LOG_NOTICE, "Deauthentication request - client  [%s]", client->mac);
 		auth_client_deauth(client->id, "client_deauth");
-		debug(LOG_DEBUG, "Post deauth redirection [%s]", config->gw_address);
+		debug(LOG_DEBUG, "Post deauth redirection [%s]", portal_gw_address());
 
 		redirect_to_us = safe_calloc(QUERYMAXLEN);
 
@@ -827,7 +858,7 @@ static int authenticated(struct MHD_Connection *connection,
 			return ret;
 		}
 
-		safe_snprintf(redirect_to_us, QUERYMAXLEN, "http://%s/", config->gw_address);
+		safe_snprintf(redirect_to_us, QUERYMAXLEN, "http://%s/", portal_gw_address());
 
 		ret = send_redirect_temp(connection, client, redirect_to_us);
 		free (redirect_to_us);
@@ -881,7 +912,7 @@ static int authenticated(struct MHD_Connection *connection,
 				QUERYSEPARATOR,
 				config->url_encoded_gw_name,
 				QUERYSEPARATOR,
-				config->gw_address,
+				portal_gw_address(),
 				QUERYSEPARATOR,
 				clientif,
 				QUERYSEPARATOR
@@ -1256,7 +1287,7 @@ static void remember_origin(const char *fas, t_client *client)
 	}
 
 	// The gateway itself is not somewhere to continue to
-	snprintf(gateway, sizeof(gateway), "http://%s", config->gw_ip);
+	snprintf(gateway, sizeof(gateway), "http://%s", portal_gw_host());
 
 	if (strcmp(origin, gateway) == 0) {
 		origin[0] = '\0';
@@ -1504,7 +1535,7 @@ static int send_json(struct MHD_Connection *connection, const char *json)
 static int preauthenticated(struct MHD_Connection *connection, const char *url, t_client *client)
 {
 	s_config *config = config_get_config();
-	const char *host = config->gw_address;
+	const char *host = portal_gw_address();
 	const char *accept = NULL;
 	const char *redirect_url;
 	char *query;
@@ -1526,7 +1557,7 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 
 	if (host == NULL) {
 		debug(LOG_ERR, "preauthenticated: Error getting host");
-		host = config->gw_address;
+		host = portal_gw_address();
 	}
 
 	// check if this is an RFC8910 login request
@@ -1559,11 +1590,7 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 
 		originurl_raw = safe_calloc(REDIRECT_URL);
 
-		if (strcmp(config->gw_fqdn, "disable") == 0 || strcmp(config->gw_fqdn, "disabled") == 0  || strcmp(config->gw_fqdn, "status.client") == 0) {
-			safe_snprintf(originurl_raw, REDIRECT_URL, "http://%s", config->gw_ip);
-		} else {
-			safe_snprintf(originurl_raw, REDIRECT_URL, "http://%s", config->gw_fqdn);
-		}
+		safe_snprintf(originurl_raw, REDIRECT_URL, "http://%s", portal_gw_url_host());
 
 		originurl = safe_calloc(REDIRECT_URL_ENC_BUF);
 		uh_urlencode(originurl, REDIRECT_URL_ENC_BUF, originurl_raw, strlen(originurl_raw));
@@ -1615,7 +1642,7 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 
 	// Did user just access gatewayaddress:gatewayport directly or by redirect
 	if (strcmp(url, "/") == 0) {
-		if (strcmp(host, config->gw_address) == 0 || strcmp(host, config->gw_ip) == 0 || strcmp(host, config->gw_fqdn) == 0) {
+		if (is_foreign_hosts(connection, host) == 0) {
 			if (enrol_waiting()) {
 				return show_pending(connection, client);
 			}
@@ -1728,13 +1755,13 @@ static int encode_and_redirect_to_splashpage(struct MHD_Connection *connection, 
 		// Note: config->fas_path contains a leading / as it is the path from the FAS web root.
 		if (config->fas_secure_enabled == 0) {
 			safe_snprintf(splashpageurl, QUERYMAXLEN, "%s?authaction=http://%s/%s/%s",
-				config->fas_url, config->gw_address, config->authdir, querystr);
+				portal_fas_url(), portal_gw_address(), config->authdir, querystr);
 		} else if (config->fas_secure_enabled >= 1) {
 				safe_snprintf(splashpageurl, QUERYMAXLEN, "%s%s",
-					config->fas_url, querystr);
+					portal_fas_url(), querystr);
 		} else {
 			safe_snprintf(splashpageurl, QUERYMAXLEN, "%s?%s",
-				config->fas_url, querystr);
+				portal_fas_url(), querystr);
 		}
 	}
 
@@ -1861,11 +1888,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 
 	gw_url_raw = safe_calloc(REDIRECT_URL);
 
-	if (strcmp(config->gw_fqdn, "disable") == 0 || strcmp(config->gw_fqdn, "disabled") == 0  || strcmp(config->gw_fqdn, "status.client") == 0) {
-		safe_snprintf(gw_url_raw, REDIRECT_URL, "http://%s", config->gw_ip);
-	} else {
-		safe_snprintf(gw_url_raw, REDIRECT_URL, "http://%s", config->gw_fqdn);
-	}
+	safe_snprintf(gw_url_raw, REDIRECT_URL, "http://%s", portal_gw_url_host());
 
 	gw_url = safe_calloc(REDIRECT_URL_ENC_BUF);
 	uh_urlencode(gw_url, REDIRECT_URL_ENC_BUF, gw_url_raw, strlen(gw_url_raw));
@@ -1908,7 +1931,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 					config->url_encoded_gw_name, QUERYSEPARATOR,
 					gw_url, QUERYSEPARATOR,
 					VERSION, QUERYSEPARATOR,
-					config->gw_address, QUERYSEPARATOR,
+					portal_gw_address(), QUERYSEPARATOR,
 					config->gw_mac, QUERYSEPARATOR,
 					originurl, QUERYSEPARATOR,
 					clientif, QUERYSEPARATOR,
@@ -1965,7 +1988,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 				cid_set(cid, "gatewayname", config->http_encoded_gw_name);
 				cid_set(cid, "gatewayurl", gw_url);
 				cid_set(cid, "version", VERSION);
-				cid_set(cid, "gatewayaddress", config->gw_address);
+				cid_set(cid, "gatewayaddress", portal_gw_address());
 				cid_set(cid, "gatewaymac", config->gw_mac);
 				cid_set(cid, "originurl", originurl);
 				cid_set(cid, "clientif", clientif);
@@ -2009,7 +2032,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 
 		clientif = safe_calloc(STATUS_BUF);
 		get_client_interface(clientif, STATUS_BUF, client->mac);
-		debug(LOG_DEBUG, "clientif: [%s], gatewayaddress: [%s], gatewayurl: [%s]", clientif, config->gw_address, gw_url);
+		debug(LOG_DEBUG, "clientif: [%s], gatewayaddress: [%s], gatewayurl: [%s]", clientif, portal_gw_address(), gw_url);
 		snprintf(querystr, QUERYMAXLEN,
 			"hid=%s%sclientip=%s%sclientmac=%s%sclient_type=%s%scpi_query=%s%sgatewayname=%s%sgatewayurl=%s%sversion=%s%sgatewayaddress=%s%sgatewaymac=%s%sauthdir=%s%soriginurl=%s%sclientif=%s%sthemespec=%s%s%s%s%s%s",
 			client->hid, QUERYSEPARATOR,
@@ -2020,7 +2043,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 			config->url_encoded_gw_name, QUERYSEPARATOR,
 			gw_url, QUERYSEPARATOR,
 			VERSION, QUERYSEPARATOR,
-			config->gw_address, QUERYSEPARATOR,
+			portal_gw_address(), QUERYSEPARATOR,
 			config->gw_mac, QUERYSEPARATOR,
 			config->authdir, QUERYSEPARATOR,
 			originurl, QUERYSEPARATOR,

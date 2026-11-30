@@ -59,14 +59,83 @@ int portal_builtin_status(void)
 	return 0;
 }
 
-void portal_url(char *out, size_t out_size, const char *dir)
+/* 1 while this thread answers a request that came over IPv6 (each web server has its own thread) */
+static __thread int request_ip6;
+
+void portal_request_from(const char *ip)
 {
 	s_config *config = config_get_config();
 
+	request_ip6 = 0;
+
+	if (ip != NULL && strchr(ip, ':') != NULL && config->gw_address6 != NULL) {
+		request_ip6 = 1;
+	}
+}
+
+const char *portal_gw_address(void)
+{
+	s_config *config = config_get_config();
+
+	if (request_ip6) {
+		return config->gw_address6;
+	}
+
+	return config->gw_address;
+}
+
+const char *portal_gw_host(void)
+{
+	s_config *config = config_get_config();
+
+	if (request_ip6) {
+		return config->gw_host6;
+	}
+
+	return config->gw_ip;
+}
+
+/* The host for the gateway URL: the gateway FQDN, or the address of the family of this request */
+const char *portal_gw_url_host(void)
+{
+	s_config *config = config_get_config();
+
+	if (strcmp(config->gw_fqdn, "disable") == 0) {
+		return portal_gw_host();
+	}
+
+	if (strcmp(config->gw_fqdn, "disabled") == 0) {
+		return portal_gw_host();
+	}
+
+	if (strcmp(config->gw_fqdn, "status.client") == 0) {
+		return portal_gw_host();
+	}
+
+	if (strcmp(config->gw_fqdn, config->gw_ip) == 0) {
+		return portal_gw_host();
+	}
+
+	return config->gw_fqdn;
+}
+
+const char *portal_fas_url(void)
+{
+	s_config *config = config_get_config();
+
+	if (request_ip6 && config->fas_url6 != NULL) {
+		return config->fas_url6;
+	}
+
+	return config->fas_url;
+}
+
+void portal_url(char *out, size_t out_size, const char *dir)
+{
 	if (dir == NULL) {
-		snprintf(out, out_size, "http://%s/", config->gw_address);
+		snprintf(out, out_size, "http://%s/", portal_gw_address());
 	} else {
-		snprintf(out, out_size, "http://%s/%s/", config->gw_address, dir);
+		snprintf(out, out_size, "http://%s/%s/", portal_gw_address(), dir);
 	}
 }
 

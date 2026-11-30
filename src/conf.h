@@ -221,6 +221,10 @@ typedef struct {
 	char *gw_iprange;					//@brief IP range on gw_interface we will manage
 	char *gw_ip;						//@brief Internal IP (v4 or v6) for our web server
 	char *gw_address;					//@brief Internal IP with port for our web server
+	char *gw_ip6;						//@brief The gateway interface's IPv6 address for IPv6 clients, or NULL
+	char *gw_host6;						//@brief [gw_ip6], or NULL
+	char *gw_address6;					//@brief [gw_ip6]:port, or NULL
+	char *fas_url6;						//@brief fas_url with [gw_ip6] for IPv6 clients, when the FAS is this router, or NULL
 	char *gw_mac;						//@brief MAC address of the interface we manage
 	char *gw_fqdn;						//@brief FQDN of the client status page
 	char *status_path;					//@brief Path to a custom client status page script, or "" for the built-in page

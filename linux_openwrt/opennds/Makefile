@@ -69,7 +69,8 @@ define Package/opennds-terms-translations
   URL:=https://github.com/openNDS/openNDS
   PKGARCH:=all
   VARIANT:=mbedtls
-  EXTRA_DEPENDS:=opennds
+  # Either variant: opennds-openssl provides opennds with its version
+  EXTRA_DEPENDS:=opennds (>=0)
 endef
 
 define Package/opennds-terms-translations/description

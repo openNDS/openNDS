@@ -521,6 +521,41 @@ IPv6 together.
     SAVE_SESSIONS_EACH_CHECK in src/auth.c, and set_value in
     src/lib/session.c for the quoting (the reader takes both forms).
 
+- **Phase 6 (DNS): done** (Nov 30 2026, not yet router-tested).
+  - src/lib/dns.c does what dnsconfig.sh and the nftset function of
+    libopennds.sh did: the gateway FQDN address entry, DHCP option 114,
+    reverting the dhcp config (not when mesh11sd is installed), and
+    reloading or restarting dnsmasq (/etc/init.d/dnsmasq, argv only).
+    dhcp changes are still pending changes in /tmp/.uci, never
+    committed. dnsconfig.sh, `libopennds.sh nftset`, get_dnsmasq_section
+    and ipset_to_nftset are removed, with the ipset and generic Linux
+    paths.
+  - The walled garden and the block list each have two sets: walledgarden
+    and blocklist for IPv4 (names as v11), walledgarden6 and blocklist6
+    for IPv6, 128 addresses each. The dhcp section nds_<name> names both
+    sets, so dnsmasq-full adds A and AAAA answers. The sets and their
+    rules go to nft as one batch (`nft -f -`).
+  - Without dnsmasq-full nothing is set up for the lists. If either list
+    is set, a warning is logged on the first check and then every 3
+    checkintervals (DNS_WARN_EVERY_CHECKS in src/lib/dns.h). An empty
+    list sets up nothing.
+  - FQDNs may hold only letters, digits, '.', '-', '_' and '*'; ports
+    must be a number from 1 to 65535 or a range. Other entries are
+    ignored and logged.
+  - Only option 114 entries are replaced; v11 removed every
+    dhcp_option_force entry containing "114" (eg 3,192.168.114.1).
+    The dnsmasq section's own ipset list is no longer cleared.
+  - Fixed on the way: at shutdown the client check could authenticate
+    the preemptivemac clients again after they had been deauthenticated
+    (a second preemptive_auth line in binauthlog). It now skips them
+    once a stop has been requested.
+  - Tests: tests/test_dns (dnsmasq-full detection, section and zone
+    lookup, gateway FQDN, option 114, revert, mesh11sd, the nft batch,
+    the dhcp sections, bad entries, nft failure, the config file not
+    changed), and runs of the daemon with and without dnsmasq-full
+    (stub nft, dnsmasq and init script), plus the phase 4 and 5 runs
+    again with the same results.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name
@@ -690,3 +725,13 @@ These go into the v12 documentation rewrite:
    refused client could be let back in after a restart. OK?
 5. Should the undocumented binauth_deprecated option (to run your own
    BinAuth program instead of the built-in one) be kept, or removed?
+
+## Questions on phase 6 (for Rob)
+
+1. Each set holds up to 128 addresses, as in v11 (now 128 for IPv4 and
+   128 for IPv6). Big sites with many servers can fill a set, and then
+   new addresses are not added. Keep 128, or make it bigger (eg 1024)?
+   It is DNS_SET_SIZE in src/lib/dns.h.
+2. The warning about dnsmasq-full is only logged when
+   walledgarden_fqdn_list or blocklist_fqdn_list is set. OK?
+3. The IPv6 sets are called walledgarden6 and blocklist6. OK?

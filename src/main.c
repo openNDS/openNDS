@@ -384,8 +384,6 @@ setup_from_config(void)
 	char mark_padded[16] = {0};
 	char test_hash[CRYPTO_SHA256_HEX_SIZE] = {0};
 	char gwhash[66] = {0};
-	char derived_key[FASKEY_HEX_SIZE] = {0};
-	int preauth_override = 0;
 	char *socket;
 	char *fasurl = NULL;
 	char *preauth_dir = NULL;
@@ -645,7 +643,6 @@ setup_from_config(void)
 		config->fas_path = safe_strdup(preauth_dir);
 		config->fas_secure_enabled = 1;
 		free(preauth_dir);
-		preauth_override = 1;
 	}
 
 	// If FAS is enabled then set it up
@@ -715,19 +712,11 @@ setup_from_config(void)
 			exit(1);
 		}
 
-		// The key the FAS shares: faskey, or with faskey_derived the key derived for this gateway.
-		// A local ThemeSpec always uses faskey itself.
+		// The key the FAS shares
 		config->fas_key_active = config->fas_key;
 
-		if (config->fas_key && config->fas_key_derived == 1 && !preauth_override) {
-			if (faskey_derive(config->fas_key, config->fas_gatewayhash, derived_key) == 0) {
-				config->fas_key_active = safe_strdup(derived_key);
-				crypto_wipe(derived_key, sizeof(derived_key));
-				debug(LOG_NOTICE, "The FAS uses the key derived for this gateway (opennds faskey derive %s)", config->fas_gatewayhash);
-			} else {
-				debug(LOG_ERR, "Unable to derive the FAS key - exiting");
-				exit(1);
-			}
+		if (config->fas_key_derived == 1) {
+			debug(LOG_NOTICE, "option faskey_derived has been removed and is ignored. The FAS uses faskey (with fas_enrol, the key the FAS gave this router).");
 		}
 
 		// Report the FAS FQDN

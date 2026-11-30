@@ -597,14 +597,13 @@ static int confirm_rotate(int argc, char **argv)
 	return 1;
 }
 
-/* opennds faskey show|export <file>|rotate|derive <gatewayhash>
+/* opennds faskey show|export <file>|rotate
  * The key is only ever written to stdout (show, once) or to a new mode 0600 file (export).
  */
 static int command_faskey(int argc, char **argv)
 {
 	char key[FASKEY_MAX_LEN + 1];
 	char newkey[FASKEY_HEX_SIZE];
-	char derived[FASKEY_HEX_SIZE];
 	const char *sub = "";
 	int rc;
 
@@ -639,8 +638,8 @@ static int command_faskey(int argc, char **argv)
 		return 0;
 	}
 
-	if (strcmp(sub, "show") != 0 && strcmp(sub, "export") != 0 && strcmp(sub, "derive") != 0) {
-		fprintf(stderr, "Usage: opennds faskey show|export <file>|rotate [--yes]|derive <gatewayhash>\n");
+	if (strcmp(sub, "show") != 0 && strcmp(sub, "export") != 0) {
+		fprintf(stderr, "Usage: opennds faskey show|export <file>|rotate [--yes]\n");
 		return 1;
 	}
 
@@ -691,31 +690,8 @@ static int command_faskey(int argc, char **argv)
 		return 0;
 	}
 
-	// derive
-	if (argc < 4 || !faskey_valid_gatewayhash(argv[3])) {
-		fprintf(stderr, "Usage: opennds faskey derive <gatewayhash>\n");
-		fprintf(stderr, "gatewayhash is the 64 character sha256 of the url encoded gatewayname, as sent to FAS.\n");
-		crypto_wipe(key, sizeof(key));
-		return 1;
-	}
-
-	if (crypto_init() != 0) {
-		fprintf(stderr, "Unable to initialise the crypto library\n");
-		crypto_wipe(key, sizeof(key));
-		return 1;
-	}
-
-	rc = faskey_derive(key, argv[3], derived);
 	crypto_wipe(key, sizeof(key));
-
-	if (rc != 0) {
-		fprintf(stderr, "Unable to derive the key\n");
-		return 1;
-	}
-
-	printf("%s\n", derived);
-	crypto_wipe(derived, sizeof(derived));
-	return 0;
+	return 1;
 }
 
 /** Run a command such as "opennds status" (v12 item 12).

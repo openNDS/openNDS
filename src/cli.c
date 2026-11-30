@@ -118,8 +118,6 @@ void cli_usage(const char *progname)
 			"  faskey rotate [--yes]\n"
 			"	Generate and store a new FAS key, after asking for confirmation (--yes for scripts).\n"
 			"	Any FAS using the old key stops working until it is given the new key\n\n"
-			"  faskey derive <gatewayhash>\n"
-			"	Print the FAS key derived for one gateway, for a FAS that serves only that gateway\n\n"
 			"  tmpfs\n"
 			"	Print the tmpfs mountpoint\n\n"
 			"  write_to_syslog <message> [emerg|err|warn|notice|info|debug]\n"

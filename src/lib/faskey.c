@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /** @file faskey.c
-    @brief The FAS key: generate, store, show once, export, rotate, derive and sign
+    @brief The FAS key: generate, store, show once, export, rotate and sign
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
@@ -143,50 +143,6 @@ int faskey_clear_shown(const char *marker)
 	}
 
 	return 0;
-}
-
-int faskey_derive(const char *root, const char *gatewayhash, char out[FASKEY_HEX_SIZE])
-{
-	unsigned char ikm[CRYPTO_SHA256_LEN];
-	unsigned char prk[CRYPTO_SHA256_LEN];
-	unsigned char key[FASKEY_BYTES];
-	char info[sizeof(FASKEY_HKDF_INFO) + 64];
-	int n;
-	int rc = -1;
-
-	out[0] = '\0';
-
-	if (root == NULL || root[0] == '\0' || !faskey_valid_gatewayhash(gatewayhash)) {
-		return -1;
-	}
-
-	n = snprintf(info, sizeof(info), "%s%s", FASKEY_HKDF_INFO, gatewayhash);
-
-	if (n < 0 || (size_t)n >= sizeof(info)) {
-		return -1;
-	}
-
-	if (crypto_pbkdf2_sha256(root, strlen(root), FASKEY_PBKDF2_SALT, strlen(FASKEY_PBKDF2_SALT),
-			FASKEY_PBKDF2_ITERATIONS, ikm, sizeof(ikm)) != 0) {
-		goto out;
-	}
-
-	if (crypto_hkdf_extract(FASKEY_HKDF_SALT, strlen(FASKEY_HKDF_SALT), ikm, sizeof(ikm), prk) != 0) {
-		goto out;
-	}
-
-	if (crypto_hkdf_expand(prk, info, (size_t)n, key, sizeof(key)) != 0) {
-		goto out;
-	}
-
-	crypto_hex(key, sizeof(key), out);
-	rc = 0;
-
-out:
-	crypto_wipe(ikm, sizeof(ikm));
-	crypto_wipe(prk, sizeof(prk));
-	crypto_wipe(key, sizeof(key));
-	return rc;
 }
 
 int faskey_sign_v11(const char *key, const char *action, const char *gatewayhash, const char *payload_b64,

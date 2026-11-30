@@ -11,7 +11,6 @@
 #   - Python hmac.
 # rhid = sha256(hid + faskey) is checked against PHP hash("sha256") and the
 # v11 shell (printf "%s" | sha256sum).
-# Derived keys come from Python hashlib (PBKDF2 then HKDF, RFC 5869).
 #
 # Set CODEC_SHELL (e.g. busybox ash) and PATH to run the shell parts with
 # other tools; the default is bash.
@@ -103,31 +102,6 @@ for key in keys:
     assert php_sha256(hid + key) == expect
     assert shell_sha256(hid + key) == expect
     lines.append('\t{"%s", "%s", "%s"},' % (hid, key, expect))
-
-lines.append("\t{NULL, NULL, NULL}\n};")
-
-# Derived per-gateway keys (src/lib/faskey.h)
-def hkdf(salt, ikm, info, n):
-    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
-    okm = b""
-    t = b""
-    i = 1
-    while len(okm) < n:
-        t = hmac.new(prk, t + info + bytes([i]), hashlib.sha256).digest()
-        okm += t
-        i += 1
-    return okm[:n]
-
-def derive(root, gwh):
-    ikm = hashlib.pbkdf2_hmac("sha256", root.encode(), b"opennds/12 faskey pbkdf2", 50000, 32)
-    return hkdf(b"opennds/12 faskey salt", ikm, b"opennds/12 fas " + gwh.encode(), 32).hex()
-
-lines.append("struct derive_vector { const char *root; const char *gatewayhash; const char *key; };")
-lines.append("static const struct derive_vector derive_vectors[] = {")
-
-for key in keys[:3]:
-    for gwh in [gatewayhash, hashlib.sha256(b"other").hexdigest()]:
-        lines.append('\t{"%s", "%s", "%s"},' % (key, gwh, derive(key, gwh)))
 
 lines.append("\t{NULL, NULL, NULL}\n};")
 

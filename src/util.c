@@ -1316,10 +1316,6 @@ ndsctl_status(FILE *fp)
 		if (config->fas_gatewayhash) {
 			fprintf(fp, "FAS gateway hash: %s\n", config->fas_gatewayhash);
 		}
-
-		if (config->fas_key_active != config->fas_key) {
-			fprintf(fp, "FAS key: derived for this gateway (opennds faskey derive)\n");
-		}
 	} else {
 		fprintf(fp, "FAS: Disabled\n");
 	}

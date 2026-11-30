@@ -1945,6 +1945,16 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 		snprintf(querystr, QUERYMAXLEN, "?clientip=%s&gatewayname=%s", client->ip, config->url_encoded_gw_name);
 	}
 
+	// The gateway hash in clear at levels 1 to 4, so a FAS can find the router's key before it decrypts anything
+	if (config->fas_secure_enabled >= 1 && config->fas_gatewayhash != NULL && querystr[0] == '?') {
+		size_t used = strlen(querystr);
+
+		// querystr is ENC_QUERYSTR bytes, as every caller allocates it
+		if (used + strlen("&gatewayhash=") + strlen(config->fas_gatewayhash) < (size_t)ENC_QUERYSTR) {
+			snprintf(querystr + used, (size_t)ENC_QUERYSTR - used, "&gatewayhash=%s", config->fas_gatewayhash);
+		}
+	}
+
 	debug(LOG_DEBUG, "Constructed Query String [%s]", querystr);
 	free(clienttype);
 	free(gw_url);

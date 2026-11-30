@@ -109,18 +109,6 @@ int main(void)
 		check(ok && strcmp(out, rhid_vectors[i].rhid) == 0, what);
 	}
 
-	// Derived per-gateway keys
-	for (i = 0; derive_vectors[i].root != NULL; i++) {
-		ok = faskey_derive(derive_vectors[i].root, derive_vectors[i].gatewayhash, out) == 0;
-		snprintf(what, sizeof(what), "derived key %d matches Python PBKDF2 + HKDF", i);
-		check(ok && strcmp(out, derive_vectors[i].key) == 0, what);
-	}
-
-	check(faskey_derive("", derive_vectors[0].gatewayhash, out) == -1, "derive refuses an empty root key");
-	check(faskey_derive("abc", "ABCDEF", out) == -1, "derive refuses a bad gateway hash");
-	check(faskey_derive("abc", "A5F3A50C3CBEC40AF4A1E1F5EAE18CFEC15A356A1DAA0643138181C32334A25D", out) == -1,
-		"derive refuses an uppercase gateway hash");
-
 	// Generation and validation
 	check(faskey_generate(key1) == 0 && is_lower_hex(key1, 64), "generate gives 64 lowercase hex characters");
 	check(faskey_generate(key2) == 0 && strcmp(key1, key2) != 0, "two generated keys differ");

@@ -244,8 +244,8 @@ typedef struct {
 	char *fas_remoteip;					//@brief IP addess of a remote FAS
 	char *fas_remotefqdn;					//@brief FQDN of a remote FAS
 	char *fas_url;						//@brief URL of a remote FAS
-	int fas_key_derived;					//@brief Give the FAS the per-gateway key derived from faskey
-	char *fas_key_active;					//@brief The key shared with the FAS: faskey, or the derived key
+	int fas_key_derived;					//@brief The removed option faskey_derived, only read to say it is ignored
+	char *fas_key_active;					//@brief The key shared with the FAS
 	char *fas_gatewayhash;					//@brief SHA-256 of the urlencoded gatewayname, as the FAS sees it
 	char *fas_hid;						//@brief Hash provider for FAS
 	char *themespec_path;					//@brief Path to the ThemeSpec file to use for login_option_enabled = 3

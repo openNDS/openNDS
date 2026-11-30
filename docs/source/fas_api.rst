@@ -10,7 +10,7 @@ The shared key
 
 The router and the FAS share a secret, ``option faskey``. On the FAS it is usually called ``$key``.
 
-If ``option faskey_derived '1'`` is set, the router uses a key made from faskey for this gateway only, instead of faskey itself. Run ``opennds faskey derive <gateway hash>`` on the router to see it, and put that value in the FAS instead of faskey. Everything below then uses that key. If one FAS copy leaks, the other gateways that share the same faskey are not exposed.
+The option faskey_derived and the command ``opennds faskey derive`` have been removed. A FAS that wants its own key for each router can give each router its key with FAS enrolment (``option fas_enrol``, see :doc:`fas`).
 
 The gateway hash
 ****************
@@ -36,10 +36,12 @@ Level 1 uses http and level 4 uses https. The url ends in ``?fas=<value>``. The 
 
 ``hid`` is a hash of the client's token. The client token itself is never sent.
 
+At levels 1 to 4 the url also ends in ``&gatewayhash=<gateway hash>``, in clear, so a FAS that serves several routers, each with its own key, can find the right key before it reads or decrypts anything. A FAS with one key for every router can ignore it.
+
 Levels 2 and 3
 ==============
 
-Level 2 uses http and level 3 uses https. The same list of pairs is encrypted, and the url ends in ``?fas=<value>&iv=<iv>``:
+Level 2 uses http and level 3 uses https. The same list of pairs is encrypted, and the url ends in ``?fas=<value>&iv=<iv>&gatewayhash=<gateway hash>``:
 
 * iv is 16 random characters, 0-9 and a-f. The FAS uses these 16 characters, as they are, as the AES initialisation vector.
 * The cipher is AES-256-CBC with PKCS#7 padding. The AES key is the first 32 characters of the shared key (padded with zero bytes if it is shorter).

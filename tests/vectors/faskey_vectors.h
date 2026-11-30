@@ -31,13 +31,3 @@ static const struct rhid_vector rhid_vectors[] = {
 	{"80608efe46d96a497f2965e09587eef12690b4fb67605a65ba29e9edda087c23", "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1", "75922917d036394e6ec1ce27c84fa4d1d5c793449f04125a6a4b2f94fac3c7e7"},
 	{NULL, NULL, NULL}
 };
-struct derive_vector { const char *root; const char *gatewayhash; const char *key; };
-static const struct derive_vector derive_vectors[] = {
-	{"328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689", "a5f3a50c3cbec40af4a1e1f5eae18cfec15a356a1daa0643138181c32334a25d", "1720835c76a661278c27c0bb90f34aa4470a88727cb26afe3ec3fd3757c5abba"},
-	{"328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689", "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa", "fa832495aaac453f2e3f47e05b10d782a2335f7820bbac0cb1d3fae276b352e1"},
-	{"1234567890", "a5f3a50c3cbec40af4a1e1f5eae18cfec15a356a1daa0643138181c32334a25d", "b64eabfc36b923eede6e90818e9284d157c13e7aba41b56f902b9e4fedd6f556"},
-	{"1234567890", "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa", "70f564ec392d8b9513c5cdbf4f21965d261c02e073c5612b8ebdc26e76d57a26"},
-	{"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "a5f3a50c3cbec40af4a1e1f5eae18cfec15a356a1daa0643138181c32334a25d", "6e7793888d442df1a74b405841332311621a860ab01f025e67daf1cb8baf47f7"},
-	{"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa", "19b9d8fac4048cd570e3693b4265c1e93f6d0ca59b7f3a8c5f78e99ae1dec90c"},
-	{NULL, NULL, NULL}
-};

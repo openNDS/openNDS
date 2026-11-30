@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /** @file faskey.h
-    @brief The FAS key: generate, store, show once, export, rotate, derive and sign
+    @brief The FAS key: generate, store, show once, export, rotate and sign
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 
     openNDS generates a strong random FAS key and keeps it in the opennds
@@ -11,10 +11,8 @@
     key itself: rhid = sha256(hid + faskey), and requests are signed with
     HMAC-SHA256(faskey, action "\n" gatewayhash "\n" payload).
 
-    A FAS that only serves one gateway can be given a key derived for that
-    gateway instead, so the root key never leaves the router:
-    PBKDF2-HMAC-SHA256 of the root key, then HKDF-SHA256 bound to the
-    gateway hash (the scheme apmond uses).
+    With FAS enrolment (fas_enrol), the FAS gives the router its key
+    instead, and the router stores it as option faskey.
 */
 
 #ifndef _NDS_FASKEY_H_
@@ -37,12 +35,6 @@
 
 /* The longest key accepted */
 #define FASKEY_MAX_LEN 128
-
-/* Key derivation constants. Changing any of them changes every derived key. */
-#define FASKEY_PBKDF2_SALT "opennds/12 faskey pbkdf2"
-#define FASKEY_PBKDF2_ITERATIONS 50000
-#define FASKEY_HKDF_SALT "opennds/12 faskey salt"
-#define FASKEY_HKDF_INFO "opennds/12 fas "
 
 /** @brief Generate a new key: 32 bytes from getrandom() as lowercase hex. Returns 0 or -1. */
 int faskey_generate(char out[FASKEY_HEX_SIZE]);
@@ -68,14 +60,6 @@ int faskey_clear_shown(const char *marker);
 
 /** @brief Is gatewayhash 64 lowercase hex characters? */
 int faskey_valid_gatewayhash(const char *gatewayhash);
-
-/** @brief The key for one gateway's FAS, as lowercase hex. Returns 0 or -1.
- *
- * ikm = PBKDF2-HMAC-SHA256(root, FASKEY_PBKDF2_SALT, FASKEY_PBKDF2_ITERATIONS, 32)
- * prk = HKDF-Extract(FASKEY_HKDF_SALT, ikm)
- * key = HKDF-Expand(prk, FASKEY_HKDF_INFO gatewayhash, 32)
- */
-int faskey_derive(const char *root, const char *gatewayhash, char out[FASKEY_HEX_SIZE]);
 
 /** @brief The v11 FAS request signature, as the PHP FAS examples check it
  *

@@ -534,7 +534,7 @@ config_init(int argc, char **argv)
 		}
 	}
 
-	// The key shared with a FAS. With faskey_derived, main.c replaces it with the derived key.
+	// The key shared with a FAS
 	config.fas_key_active = config.fas_key;
 
 	// Clean up any old database files and set some needed parameters

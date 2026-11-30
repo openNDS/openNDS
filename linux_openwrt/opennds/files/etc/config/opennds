@@ -740,17 +740,6 @@ config opennds 'setup'
 	#option faskey '328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689'
 	###########################################################################################
 
-	# Option: faskey_derived
-	# Default: 0
-	#
-	# If set to 1, openNDS does not use faskey itself with the FAS. It uses a key made from faskey for this gateway only.
-	# Run "opennds faskey derive <gateway hash>" on the router to see that key and put it in the FAS script instead of faskey.
-	# The gateway hash is shown by "opennds status".
-	# Then one leaked FAS script key does not give away the keys of other gateways that share the same faskey.
-	#
-	#option faskey_derived '1'
-	###########################################################################################
-
 	# Option: fas_secure_enabled
 	# Default: 1
 

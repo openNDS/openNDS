@@ -1,7 +1,11 @@
 # openNDS v12: FAS router enrolment (design)
 
-Status: design, reviewed by Rob on Nov 30 2026 (answers in section 0).
-The router side is being built in v12.
+Status: design, reviewed by Rob on Nov 30 2026 (answers in section 0),
+with clarifications agreed with Webby the same day (HTTP 200 `disabled
+<sig>` and 403 `invalid` for level 3/4 polls, the pairing code not
+shown on the admin page, forgotten routers, `busy` on every action, the
+generation as ":<n>", a shared database for a second FAS, and the ikm
+in the key file). The router side is being built in v12.
 
 This note describes how a router running openNDS gets its FAS key from
 the FAS, with an operator approving each router. The FAS side is written
@@ -139,7 +143,8 @@ the generation added to the HKDF info:
     key = HKDF-Expand(prk, info "opennds/12 fas " + gatewayhash + ":" + generation, 32 bytes)
     router key = key as 64 lowercase hex characters
 
-(The generation is written in decimal, eg `...a25d:1`. The router never
+(The generation is added to the info as ":" and the number in decimal
+with no leading zeros, eg `...a25d:1`, `...a25d:2`. The router never
 works this out: it is given the key. The test vectors in
 tests/vectors/faskey_vectors.h are for the info without the generation,
 which shows that PHP matches the C code; the generation is only extra
@@ -171,6 +176,10 @@ Notes for the FAS:
 - `$ikm` is the same for every router, because it depends only on the
   master key. A FAS can work it out once per request and use it for
   several routers. It is as secret as the master key itself.
+- The FAS may keep `$ikm` in its protected key file next to (or instead
+  of working it out from) the master key, so it does not run PBKDF2 on
+  every request. The file then needs exactly the same protection as the
+  master key (section 10.4).
 - 50000 rounds take about 20 to 50 ms on a server. That is fine for one
   request. A FAS that checks many routers in one request should reuse
   `$ikm`.
@@ -334,6 +343,8 @@ The FAS must check: `enrol` is one of the four words; `gatewayhash` is
 
 Replies are plain text, one line, words separated by single spaces,
 with HTTP 200. Any other HTTP status counts as a failure (section 8).
+Any action may get `busy <seconds>`: the router waits that long and
+then tries the same action again (section 8).
 
 ### 7.1 Step 1: the join request (`request`)
 
@@ -516,7 +527,8 @@ Payload: `request_id=<32 hex>, time=<unix>, `
 
 The FAS works out the router key again, checks the authmac, marks the
 router "working", deletes the wrapped key it kept, and replies `ack`.
-A bad authmac gets `invalid`. The router repeats `confirm` at each poll
+A bad authmac gets `invalid` (unsigned). `busy <seconds>`: wait and
+try again. The router repeats `confirm` at each poll
 interval until it gets `ack` (up to one day), but starts working at
 once: the FAS lets an approved router in from the moment it approves
 it (section 9.2).
@@ -542,7 +554,14 @@ Words:
 
 - `ok`: carry on.
 - `disabled`: the operator has disabled this router.
-- `unknown`: the FAS has no record of this router as working.
+- `unknown`: the FAS has no record of this router as working, for
+  example because the operator deleted ("forgot") it. The FAS keeps the
+  generation of a deleted router (section 9.2), so it can still sign
+  this.
+
+Other replies: `busy <seconds>` (wait and ask again); `invalid`
+(unsigned) when the FAS never had this gateway hash or the authmac is
+wrong.
 
 Because the reply is signed with the router key and includes the
 router's fresh nonce, nobody else can make a router drop its key, and
@@ -571,12 +590,24 @@ disabled router with:
     disabled <sig>
     sig = HMAC-SHA256(router key, "disabled\n" + gatewayhash), lowercase hex
 
-instead of the client list. The FAS also refuses every other poll
-action from it with the same reply. A router that gets a `disabled`
-reply with a correct sig does one `status` request at once (it has a
-fresh nonce, so an old `disabled` reply cannot be replayed to make the
-router drop its key). If that confirms `disabled`, the router acts as
-above. A `disabled` reply with a wrong sig is logged and ignored.
+with HTTP 200, instead of the client list. It does this only when the
+poll's authmac is right for the router's last key. The FAS answers
+every other poll action from it with the same reply. A deleted
+("forgotten") router gets the same signed `disabled`, and then a signed
+`unknown` to its `status` request.
+
+A poll for a gateway hash the FAS never knew, or with a wrong authmac,
+gets HTTP 403 and the text `invalid` (unsigned).
+
+A router that gets a `disabled` reply with a correct sig does one
+`status` request at once (it has a fresh nonce, so an old `disabled`
+reply cannot be replayed to make the router drop its key). If that
+confirms `disabled` or `unknown`, the router acts as above. A
+`disabled` reply with a wrong sig is logged and ignored.
+
+The router never drops its key because of an unsigned reply or an HTTP
+status that is not 2xx (such as 403 `invalid`). Those count only
+towards the 1 hour of refusals above (E7).
 
 ## 8. Retries and backoff
 
@@ -585,12 +616,16 @@ above. A `disabled` reply with a wrong sig is logged and ignored.
   is retried after 10 s, then 20 s, 40 s and so on, up to 10 minutes,
   with up to 20 % random extra so that many routers that start
   together (after a power cut) do not all ask at once.
-- `busy <seconds>`: wait that long (at most 1 hour), then go on.
+- `busy <seconds>`: wait that long (at most 1 hour), then send the same
+  action again. This is not a failure and does not count towards the
+  backoff or the 1 hour of refusals.
 - The first failure is logged as an error, then once an hour while it
   lasts, then "the FAS answered again" when it recovers. This is how
   the FAS thread logs today.
 - A working router never drops its key because of failed `status`
-  checks. Only a signed `disabled` or `unknown` makes it drop the key.
+  checks, unsigned replies or non-2xx HTTP statuses (including 403
+  `invalid`). Only a signed `disabled` or `unknown` from `status`
+  makes it drop the key, apart from the 1 hour of refusals (E7).
 - Timeouts: 10 s per request.
 
 ## 9. On the FAS: storage
@@ -625,7 +660,7 @@ One entry per gateway hash.
 | Field | Notes |
 |---|---|
 | gatewayhash | unique |
-| state | `approved` (key issued, not yet confirmed), `working`, `disabled` |
+| state | `approved` (key issued, not yet confirmed), `working`, `disabled`, `deleted` (forgotten by the operator; only the gateway hash and generation are kept) |
 | generation | starts at 1; the FAS adds 1 each time it approves a new request for this gateway hash after the first (E6) |
 | gatewayname, gatewaymac, hostname, model, version | from the last approved request; version also from `status` |
 | approved_at, approved_by, confirmed_at | |
@@ -637,11 +672,19 @@ when it needs it.
 
 How the FAS uses the state:
 
-- Client logins (all levels) and level 3/4 polls: allowed only for
-  `approved` and `working`. For `disabled` and unknown gateway hashes:
-  refused (the client gets an error page; polls get HTTP 403).
-- `status` replies: `ok` for `approved` and `working`, `disabled` for
-  `disabled`, `unknown` otherwise.
+- Client logins (all levels): allowed only for `approved` and
+  `working`. Otherwise the client gets an error page.
+- Level 3/4 polls: answered as today for `approved` and `working`. For
+  `disabled` and `deleted`, if the authmac is right for the router's
+  last key: HTTP 200 `disabled <sig>` (section 7.6). A gateway hash the
+  FAS never knew, or a wrong authmac: HTTP 403 `invalid` (unsigned).
+- `status` replies (signed): `ok` for `approved` and `working`,
+  `disabled` for `disabled`, `unknown` for `deleted`. A gateway hash
+  the FAS never knew, or a wrong authmac: `invalid` (unsigned), as it
+  has nothing to sign with.
+- Deleting ("forgetting") a router keeps its gateway hash and
+  generation as `deleted`, so it can still be told so with a signature,
+  and a later approval never hands out an old key again.
 - Approving a new request for a gateway hash that is already known
   (eg `disabled`) adds 1 to its generation and puts it back to
   `approved`, so the router gets a fresh key (E6). Its old key no
@@ -702,8 +745,10 @@ Requirements for Webby. HTTPS only.
 
 - **Requests waiting**: for each request the gateway name (decoded for
   reading), MAC, gateway hash (first 12 characters, full on hover),
-  hostname, model, version, source address, when received, when last
-  polled, and the pairing code.
+  hostname, model, version, source address, when received and when last
+  polled. The pairing code is not shown: the operator reads it on the
+  router and types it in, which is what proves the request is from that
+  router.
 - **Warnings** next to a request: another pending request with the same
   gateway hash; the gateway hash is already `working` (someone may be
   pretending to be a working router); the MAC in the name differs from
@@ -737,7 +782,14 @@ Requirements for Webby. HTTPS only.
 ### 10.4 Files on the FAS
 
 - Master key file: outside the web root, mode 0400, owner the FAS user.
+  It may also hold the PBKDF2 ikm (section 4.2).
 - Database: outside the web root.
+- A second FAS server (for load or as a standby) must share the same
+  database as well as the same master key, because the generation of
+  each router, the pending requests and the router states are kept
+  there. Two FAS servers with the same master key but separate
+  databases would hand out different keys and disagree on which routers
+  are disabled.
 - The enrolment script and the admin page read the master key at each
   request and wipe it from memory afterwards (`sodium_memzero`) where
   possible.

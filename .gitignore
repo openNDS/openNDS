@@ -11,3 +11,5 @@
 /tests/test_faskey
 /tests/test_cfg
 /tests/test_pages
+/tests/test_fasapi
+/tests/test_fetch

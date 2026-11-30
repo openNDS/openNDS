@@ -1,0 +1,274 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file fetch.c
+    @brief HTTP and HTTPS requests with libuclient
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+*/
+
+#include <glob.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#include <libubox/uclient.h>
+#include <libubox/uloop.h>
+
+#include "fetch.h"
+
+/* uloop_run_timeout() runs in short slices, so a finished request is seen soon */
+#define FETCH_SLICE_MS 200
+
+struct fetch_state {
+	char *reply;
+	size_t reply_size;
+	size_t used;
+	int done;
+	int failed;
+	char err[96];
+};
+
+static int uloop_ready = 0;
+static int ssl_tried = 0;
+static struct ustream_ssl_ctx *ssl_ctx = NULL;
+static const struct ustream_ssl_ops *ssl_ops = NULL;
+
+static void finish(struct uclient *cl, const char *reason)
+{
+	struct fetch_state *st = cl->priv;
+
+	if (st->done) {
+		return;
+	}
+
+	if (reason != NULL) {
+		st->failed = 1;
+		snprintf(st->err, sizeof(st->err), "%s", reason);
+	}
+
+	st->done = 1;
+	uclient_disconnect(cl);
+	uloop_end();
+}
+
+static void header_done_cb(struct uclient *cl)
+{
+	char reason[32];
+
+	if (cl->status_code < 200 || cl->status_code > 299) {
+		snprintf(reason, sizeof(reason), "HTTP %d", cl->status_code);
+		finish(cl, reason);
+	}
+}
+
+static void data_read_cb(struct uclient *cl)
+{
+	struct fetch_state *st = cl->priv;
+	char scratch[256];
+	char *dest;
+	int room;
+	int len;
+
+	while (1) {
+		room = (int)(st->reply_size - 1 - st->used);
+
+		if (room > 0) {
+			dest = st->reply + st->used;
+		} else {
+			/* The reply is full: read the rest and drop it */
+			dest = scratch;
+			room = sizeof(scratch);
+		}
+
+		len = uclient_read(cl, dest, room);
+
+		if (len <= 0) {
+			return;
+		}
+
+		if (dest != scratch) {
+			st->used += (size_t)len;
+			st->reply[st->used] = '\0';
+		}
+	}
+}
+
+static void data_eof_cb(struct uclient *cl)
+{
+	if (!cl->data_eof) {
+		finish(cl, "the connection closed early");
+		return;
+	}
+
+	finish(cl, NULL);
+}
+
+static void error_cb(struct uclient *cl, int code)
+{
+	if (code == UCLIENT_ERROR_CONNECT) {
+		finish(cl, "connection failed");
+	} else if (code == UCLIENT_ERROR_TIMEDOUT) {
+		finish(cl, "timed out");
+	} else if (code == UCLIENT_ERROR_SSL_INVALID_CERT) {
+		finish(cl, "the server certificate is not trusted (is ca-bundle installed?)");
+	} else if (code == UCLIENT_ERROR_SSL_CN_MISMATCH) {
+		finish(cl, "the server certificate is for another name");
+	} else if (code == UCLIENT_ERROR_MISSING_SSL_CONTEXT) {
+		finish(cl, "HTTPS needs libustream-mbedtls or libustream-openssl");
+	} else {
+		finish(cl, "request failed");
+	}
+}
+
+static const struct uclient_cb callbacks = {
+	.header_done = header_done_cb,
+	.data_read = data_read_cb,
+	.data_eof = data_eof_cb,
+	.error = error_cb,
+};
+
+/* Load libustream-ssl and the certificate authorities, once */
+static void ssl_setup(void)
+{
+	glob_t found;
+	size_t i;
+
+	if (ssl_tried) {
+		return;
+	}
+
+	ssl_tried = 1;
+	ssl_ctx = uclient_new_ssl_context(&ssl_ops);
+
+	if (ssl_ctx == NULL) {
+		return;
+	}
+
+	ssl_ops->context_set_require_validation(ssl_ctx, true);
+	memset(&found, 0, sizeof(found));
+
+	if (glob(FETCH_CA_GLOB, 0, NULL, &found) == 0) {
+		for (i = 0; i < found.gl_pathc; i++) {
+			ssl_ops->context_add_ca_crt_file(ssl_ctx, found.gl_pathv[i]);
+		}
+	}
+
+	globfree(&found);
+}
+
+static long long now_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+
+	return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+int fetch_init(void)
+{
+	if (uloop_ready) {
+		return 0;
+	}
+
+	if (uloop_init() != 0) {
+		return -1;
+	}
+
+	uloop_ready = 1;
+
+	return 0;
+}
+
+int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
+{
+	struct fetch_state st;
+	struct uclient *cl;
+	long long deadline;
+	long long left;
+	int slice;
+
+	memset(&st, 0, sizeof(st));
+	st.reply = reply;
+	st.reply_size = reply_size;
+	reply[0] = '\0';
+	err[0] = '\0';
+
+	if (reply_size < 1) {
+		snprintf(err, err_size, "no room for the reply");
+		return -1;
+	}
+
+	if (fetch_init() != 0) {
+		snprintf(err, err_size, "uloop_init failed");
+		return -1;
+	}
+
+	cl = uclient_new(url, NULL, &callbacks);
+
+	if (cl == NULL) {
+		snprintf(err, err_size, "not a valid URL");
+		return -1;
+	}
+
+	cl->priv = &st;
+	cl->timeout_msecs = timeout_ms;
+
+	if (strncmp(url, "https://", 8) == 0) {
+		ssl_setup();
+
+		if (ssl_ctx == NULL) {
+			uclient_free(cl);
+			snprintf(err, err_size, "HTTPS needs libustream-mbedtls or libustream-openssl");
+			return -1;
+		}
+
+		uclient_http_set_ssl_ctx(cl, ssl_ops, ssl_ctx, true);
+	}
+
+	if (uclient_connect(cl) != 0) {
+		uclient_free(cl);
+		snprintf(err, err_size, "connection failed");
+		return -1;
+	}
+
+	uclient_http_set_request_type(cl, "POST");
+	uclient_http_reset_headers(cl);
+	uclient_http_set_header(cl, "User-Agent", user_agent);
+	uclient_http_set_header(cl, "Content-Type", content_type);
+	uclient_write(cl, body, (int)strlen(body));
+
+	if (uclient_request(cl) != 0) {
+		uclient_free(cl);
+		snprintf(err, err_size, "request failed");
+		return -1;
+	}
+
+	deadline = now_ms() + timeout_ms;
+
+	while (!st.done) {
+		left = deadline - now_ms();
+
+		if (left <= 0) {
+			finish(cl, "timed out");
+			break;
+		}
+
+		slice = FETCH_SLICE_MS;
+
+		if (left < slice) {
+			slice = (int)left;
+		}
+
+		uloop_run_timeout(slice);
+	}
+
+	uclient_free(cl);
+
+	if (st.failed) {
+		snprintf(err, err_size, "%s", st.err);
+		return -1;
+	}
+
+	return 0;
+}

@@ -556,6 +556,52 @@ IPv6 together.
     (stub nft, dnsmasq and init script), plus the phase 4 and 5 runs
     again with the same results.
 
+- **Phase 7 (pages and languages): done** (Nov 30 2026, not yet
+  router-tested).
+  - src/lib/pages.c is a C copy of the design kit's tools/render.py:
+    strings files, escaping, the FSI/PDI marks, the terms markup, the
+    language list and the language choice. tests/test_pages checks it
+    against the kit's previews byte for byte (all 60 and the fallback
+    terms page, with PAGES_PREVIEWS set to the kit's previews folder).
+  - src/portal.c makes the pages: welcome (mode 1, and mode 0 without
+    FAS), login (mode 2), terms of service, a wait page after login, an
+    error page, the status page and the 511 page. themespec1 and
+    themespec2 are gone; mode 3 still runs its themespec as before.
+  - Languages: en de fr es it nl pt pl ar zh-Hans. A no-JS selector on
+    every page; the choice is kept per client (t_client.lang) until the
+    client record goes, eg at log out. Options language (default en)
+    and list languages (default all installed). A configured language
+    that is not offered falls back to en.
+  - Terms of service: /etc/opennds/terms/<code>.txt first, then the
+    shipped terms, then English with a notice. Options terms_operator,
+    terms_email and terms_retention. The core package has en only; the
+    other nine are in the new package opennds-terms-translations.
+  - statuspath defaults to empty, meaning the built-in status and 511
+    pages. The old /usr/lib/opennds/client_params.sh path also means
+    built-in. Any other script runs as before. client_params.sh is not
+    installed any more; it is in community/statuspath.
+  - The fas value in a login link must decode to the asking client's
+    hid, or the 511 page is shown. Logins go to BinAuth as ndsctl_auth,
+    so the custom hook can refuse them (then the error page is shown).
+  - Mode 2 log line: "user-email-login, user=..., email=...,
+    status=authenticated|failed, mac, ip, client_type, ua" in ndslog.
+    Mode 1: "click-to-continue, status=..., ...".
+  - The kit's splash.css replaces the old one; the old one is kept as
+    splash-v11.css and the legacy themespecs point at it. logo.png and
+    favicon.png are new conffiles.
+  - Kit changes: no password field on login.html; status.html shows
+    "No limit" and hides the meter with no quota. Two new strings
+    (status.data_total, status.no_limit) need a native speaker's check
+    in the nine other languages.
+  - Tests: tests/test_pages (unit tests and previews, clean under ASan),
+    and a run of the daemon with a client in its own network namespace:
+    mode 1 welcome, language choice, Arabic, terms, a made-up fas (511
+    in the remembered language), Continue, wait page and its Refresh,
+    status page, log out, 511 page and /login; mode 2 fields, a missing
+    email, a refusal by the custom hook (error page), a login, the
+    status page with no limits; a custom statuspath script for status
+    and 511. The phase 4, 5 and 6 runs again with the same results.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name
@@ -735,3 +781,29 @@ These go into the v12 documentation rewrite:
 2. The warning about dnsmasq-full is only logged when
    walledgarden_fqdn_list or blocklist_fqdn_list is set. OK?
 3. The IPv6 sets are called walledgarden6 and blocklist6. OK?
+
+## Questions on phase 7 (for Rob)
+
+1. The login forms send their answers in the web address (GET), as
+   v11 did, because the built-in web server only takes GET. Fine for
+   now, or should POST be added later?
+2. After a login, a short "please wait" page shows for 2 seconds and
+   then moves to the status page. v11 showed a welcome/advert page
+   instead. OK?
+3. The v11 "advanced" details on the status page (zone, MAC, rates
+   and so on) are gone. The built-in page shows time left, data used
+   and the quota. OK?
+4. Custom images and files (fas_custom_images_list and
+   fas_custom_files_list) are not shown on the built-in pages; only a
+   custom themespec or custom statuspath script shows them. OK?
+5. The language choice ends when the visitor logs out (their record is
+   removed, as in v11). Keep it like that?
+6. The mode 2 field is called "email" in the form (v11 used
+   "emailaddress"). BinAuth still gets "emailaddress=" in its custom
+   value, so hooks are unaffected. OK?
+7. The old click-to-continue and email-login themespec scripts are
+   still installed as examples for mode 3 (about 31 kB before
+   compression).
+   Keep them, or move them to community?
+8. Two new strings ("%1 used" and "No limit") were translated by me
+   and need a native speaker's check.

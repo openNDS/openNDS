@@ -72,6 +72,18 @@ struct pages_status {
 	unsigned long long up_bytes;
 	unsigned long long used_bytes;
 	unsigned long long quota_bytes;
+
+	/* The "More details" summary. It is shown only when ip is set. */
+	char ip[64];				/**< the client's address */
+	char mac[32];				/**< the client's MAC address */
+	long long session_start;		/**< when the client logged in (seconds since 1970), or 0 */
+	long long session_end;			/**< when the session ends, or 0 for no time limit */
+	unsigned long long down_rate_limit;	/**< download speed limit in kbit/s, or 0 for none */
+	unsigned long long up_rate_limit;	/**< upload speed limit in kbit/s, or 0 for none */
+	unsigned long long down_rate_now;	/**< the current download speed in kbit/s */
+	unsigned long long up_rate_now;		/**< the current upload speed in kbit/s */
+	unsigned long long down_quota_bytes;	/**< the download quota, or 0 for none */
+	unsigned long long up_quota_bytes;	/**< the upload quota, or 0 for none */
 };
 
 /** @brief Everything needed to build one page */

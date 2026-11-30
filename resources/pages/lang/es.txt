@@ -85,3 +85,15 @@ welcome.lede=Este dispositivo ya puede usar Internet a través de %1. Su navegad
 welcome.origin=Se dirigía a %1.
 welcome.continue=Continuar
 welcome.details=Detalles de la sesión
+
+# --- Status page details (added for openNDS) ---
+status.details=Más detalles
+status.device=Este dispositivo
+status.since=En línea desde
+status.ends=La sesión termina
+status.speed_limit=Límite de velocidad
+status.speed_now=Velocidad actual
+status.allowance=Datos disponibles
+fmt.device=%1 (MAC %2)
+fmt.updown=Bajada %1, subida %2
+unit.kbps=kbit/s

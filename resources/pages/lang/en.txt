@@ -114,3 +114,16 @@ terms.fallback=A translation of these terms is not installed. The English terms 
 terms.informational=This is an informational translation. If there is any difference, the English version prevails.
 terms.contact_unset=the network operator
 terms.retention_unset=90 days
+
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=More details
+status.device=This device
+status.since=Online since
+status.ends=Session ends
+status.speed_limit=Speed limit
+status.speed_now=Current speed
+status.allowance=Data allowance
+fmt.device=%1 (MAC %2)
+fmt.updown=Down %1, up %2
+unit.kbps=kbit/s

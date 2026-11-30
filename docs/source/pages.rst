@@ -11,7 +11,7 @@ The pages are:
 * **Wait**: shown for two seconds after a successful login. It then moves on to the online page by itself, without JavaScript.
 * **Online**: shown once, after the wait page. It tells the visitor they are online. A Continue button takes them to the web page they first asked for (shown only when that was a plain http or https address), and a second button opens the status page. The template is templates/welcome.html.
 * **Error**: shown if a login is refused, for example by a custom binauth script.
-* **Status**: shows the time and data left, the data used, and a Log out button. Visitors can open it at any time at http://status.client (or the gatewayfqdn you set).
+* **Status**: shows the time and data left, the data used, and a Log out button. Visitors can open it at any time at http://status.client (or the gatewayfqdn you set). A "More details" section, closed until tapped, shows the device's address and MAC, when it logged in, when the session ends, the speed limits, the current speed and the data allowance for download and upload. It needs no JavaScript.
 * **511 (please log in)**: shown to a visitor who is not logged in and asks for the status page or an old login link. Its Continue button starts the login again.
 
 Mode 0 without FAS uses the welcome page, as mode 1 does.

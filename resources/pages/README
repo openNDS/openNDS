@@ -8,7 +8,7 @@ tests/test_pages.c checks that openNDS gives the same pages as the
 kit's previews.
 
 templates/  The pages: splash (click to continue), login, terms,
-            status, wait and error.
+            status, wait, welcome (after login) and error.
 lang/       One strings file per language. English (en.txt) is the
             source; a string missing from another file is shown in
             English.
@@ -27,6 +27,16 @@ Changes from the kit:
 - Two strings were added for that: status.data_total and
   status.no_limit. The translations of these two need a native
   speaker's check.
+- welcome.html is new (not in the kit): the page shown once after a
+  login, with a Continue link to the page the visitor asked for. Its
+  welcome.* strings need a native speaker's check.
+- status.html has {{v:details_html}} after the data caption: the
+  "More details" summary, built by openNDS from the status.details,
+  status.device ... status.allowance, fmt.device, fmt.updown and
+  unit.kbps strings (these need a native speaker's check too). It is
+  empty for the kit's sample values, so the previews still match.
+- splash.css has a [hidden] rule and styles for .btn-row and the
+  details summary (.more, .facts, .fact).
 
 The operator can put their own terms in /etc/opennds/terms/<code>.txt.
 Those are used before the shipped ones.

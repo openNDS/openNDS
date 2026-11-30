@@ -99,3 +99,15 @@ welcome.lede=يمكن لهذا الجهاز الآن استخدام الإنتر
 welcome.origin=كنت متجهًا إلى %1.
 welcome.continue=متابعة
 welcome.details=تفاصيل الجلسة
+
+# --- Status page details (added for openNDS) ---
+status.details=مزيد من التفاصيل
+status.device=هذا الجهاز
+status.since=متصل منذ
+status.ends=تنتهي الجلسة
+status.speed_limit=حد السرعة
+status.speed_now=السرعة الحالية
+status.allowance=حصة البيانات
+fmt.device=%1 (MAC %2)
+fmt.updown=تنزيل %1، رفع %2
+unit.kbps=كيلوبت/ث

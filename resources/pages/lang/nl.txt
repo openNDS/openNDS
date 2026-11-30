@@ -85,3 +85,15 @@ welcome.lede=Dit apparaat kan nu via %1 het internet gebruiken. Uw browser en ap
 welcome.origin=U was op weg naar %1.
 welcome.continue=Doorgaan
 welcome.details=Sessiegegevens
+
+# --- Status page details (added for openNDS) ---
+status.details=Meer details
+status.device=Dit apparaat
+status.since=Online sinds
+status.ends=Sessie eindigt
+status.speed_limit=Snelheidslimiet
+status.speed_now=Huidige snelheid
+status.allowance=Datategoed
+fmt.device=%1 (MAC %2)
+fmt.updown=Download %1, upload %2
+unit.kbps=kbit/s

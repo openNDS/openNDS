@@ -19,6 +19,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include "test_common.h"
 #include "lib/pages.h"
@@ -438,6 +439,44 @@ static void test_status_page(void)
 	free(html);
 }
 
+static void test_status_details(void)
+{
+	struct pages_status status;
+	char *html;
+
+	setenv("TZ", "UTC", 1);
+	tzset();
+	memset(&status, 0, sizeof(status));
+	status.seconds_left = 600;
+	html = build("status", "en", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "<details") == NULL, "details: none without an address");
+	check(html && strstr(html, "meter-caption\">") != NULL && strstr(html, "</p>\n      <form class=\"form\"") != NULL, "details: page unchanged without an address");
+	free(html);
+
+	snprintf(status.ip, sizeof(status.ip), "192.168.1.20");
+	snprintf(status.mac, sizeof(status.mac), "02:00:00:00:00:20");
+	status.session_start = 1764504000;
+	status.session_end = 0;
+	status.down_rate_limit = 2048;
+	status.up_rate_now = 12;
+	status.up_quota_bytes = 300ULL * 1024 * 1024;
+	html = build("status", "en", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "<details class=\"more\">\n        <summary>More details</summary>") != NULL, "details: summary");
+	check(html && strstr(html, "<dt>This device</dt><dd>\xe2\x81\xa8" "192.168.1.20\xe2\x81\xa9 (MAC \xe2\x81\xa8" "02:00:00:00:00:20\xe2\x81\xa9)</dd>") != NULL, "details: address and MAC");
+	check(html && strstr(html, "<dt>Online since</dt><dd>\xe2\x81\xa8" "2025-11-30 12:00\xe2\x81\xa9</dd>") != NULL, "details: login time");
+	check(html && strstr(html, "<dt>Session ends</dt><dd>No limit</dd>") != NULL, "details: no end");
+	check(html && strstr(html, "<dt>Speed limit</dt><dd>Down \xe2\x81\xa8" "2048 kbit/s\xe2\x81\xa9, up No limit</dd>") != NULL, "details: speed limits");
+	check(html && strstr(html, "<dt>Current speed</dt><dd>Down \xe2\x81\xa8" "0 kbit/s\xe2\x81\xa9, up \xe2\x81\xa8" "12 kbit/s\xe2\x81\xa9</dd>") != NULL, "details: current speed");
+	check(html && strstr(html, "<dt>Data allowance</dt><dd>Down No limit, up \xe2\x81\xa8" "300 MB\xe2\x81\xa9</dd>") != NULL, "details: quotas");
+	free(html);
+
+	snprintf(status.mac, sizeof(status.mac), "<b>");
+	html = build("status", "de", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "&lt;b&gt;") != NULL && strstr(html, "<b>") == NULL, "details: values escaped");
+	check(html && strstr(html, "Weitere Details") != NULL, "details: German");
+	free(html);
+}
+
 static void test_hidden_fields(void)
 {
 	char *html;
@@ -534,6 +573,7 @@ int main(void)
 	test_terms_markup();
 	test_languages();
 	test_status_page();
+	test_status_details();
 	test_hidden_fields();
 	test_terms_page();
 	test_welcome_page();

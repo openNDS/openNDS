@@ -35,7 +35,7 @@
       <div class="meter"{{v:meter_hidden}} role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{v:meter_pct}}" aria-label="{{t:status.data_label}}">
         <span class="meter__bar" style="width: {{v:meter_pct}}%"></span>
       </div>
-      <p class="meter-caption">{{v:data_caption}}</p>
+      <p class="meter-caption">{{v:data_caption}}</p>{{v:details_html}}
       <form class="form" method="get" action="{{v:form_action}}">
         <!-- openNDS: hidden logout / FAS fields are inserted here -->
         <button class="btn" type="submit">{{t:status.logout}}</button>

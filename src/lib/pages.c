@@ -19,6 +19,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include "pages.h"
 
@@ -58,6 +59,7 @@ static const char *const BARE_VALUES[] = {
 static const char *const TRUSTED_VALUES[] = {
 	"lang_options",
 	"terms_html",
+	"details_html",
 	NULL
 };
 
@@ -1263,6 +1265,148 @@ static void status_text(struct pages_dict *values, const struct pages_dict *stri
 	}
 }
 
+/* One row of the details list: the label and the value are plain text, escaped here */
+static void details_row(struct buf *b, const struct pages_dict *strings, const char *label_key, const char *value)
+{
+	char *label;
+	char *escaped;
+
+	label = pages_escape(lookup(strings, label_key));
+	escaped = pages_escape(value);
+	buf_add(b, "\n          <div class=\"fact\"><dt>");
+	buf_add(b, label ? label : "");
+	buf_add(b, "</dt><dd>");
+	buf_add(b, escaped ? escaped : "");
+	buf_add(b, "</dd></div>");
+	free(label);
+	free(escaped);
+}
+
+/* A date and time on the router's clock. For 0, the string none_key, or "-". The caller frees the result. */
+static char *details_time(const struct pages_dict *strings, long long when, const char *none_key)
+{
+	char text[64];
+	time_t t;
+	struct tm tm;
+
+	if (when <= 0 && none_key != NULL) {
+		return strdup(lookup(strings, none_key));
+	}
+
+	if (when <= 0) {
+		return strdup("-");
+	}
+
+	t = (time_t)when;
+
+	if (localtime_r(&t, &tm) == NULL || strftime(text, sizeof(text), "%Y-%m-%d %H:%M", &tm) == 0) {
+		return strdup("-");
+	}
+
+	return isolate(text);
+}
+
+/*
+ * "Down x, up y". kind 0: x and y are speeds; kind 1: speed limits, 0 is
+ * "No limit"; kind 2: quotas in bytes, 0 is "No limit". The caller frees the result.
+ */
+static char *details_pair(const struct pages_dict *strings, unsigned long long down, unsigned long long up, int kind)
+{
+	unsigned long long values[2];
+	char number[32];
+	char *one;
+	char *parts[2] = {NULL, NULL};
+	char *args[2];
+	char *text;
+	int i;
+
+	values[0] = down;
+	values[1] = up;
+
+	for (i = 0; i < 2; i++) {
+		// A limit or a quota of 0 means there is none
+		if (kind != 0 && values[i] == 0) {
+			parts[i] = strdup(lookup(strings, "status.no_limit"));
+			continue;
+		}
+
+		if (kind == 2) {
+			snprintf(number, sizeof(number), "%llu", to_mb(values[i]));
+			args[0] = number;
+			args[1] = (char *)lookup(strings, "unit.mb");
+		} else {
+			snprintf(number, sizeof(number), "%llu", values[i]);
+			args[0] = number;
+			args[1] = (char *)lookup(strings, "unit.kbps");
+		}
+
+		one = format_key(strings, "fmt.data", args, 2);
+		parts[i] = isolate(one ? one : "");
+		free(one);
+	}
+
+	args[0] = parts[0] ? parts[0] : (char *)"";
+	args[1] = parts[1] ? parts[1] : (char *)"";
+	text = format_key(strings, "fmt.updown", args, 2);
+	free(parts[0]);
+	free(parts[1]);
+	return text;
+}
+
+/* The "More details" summary for the status page, as markup. Empty when there are no details. */
+static void status_details(struct pages_dict *values, const struct pages_dict *strings, const struct pages_status *status)
+{
+	struct buf b = {0};
+	char *summary;
+	char *text;
+	char *args[2];
+	char *html;
+
+	if (status == NULL || status->ip[0] == '\0') {
+		pages_dict_set(values, "details_html", "");
+		return;
+	}
+
+	summary = pages_escape(lookup(strings, "status.details"));
+	buf_add(&b, "\n      <details class=\"more\">\n        <summary>");
+	buf_add(&b, summary ? summary : "");
+	buf_add(&b, "</summary>\n        <dl class=\"facts\">");
+	free(summary);
+
+	args[0] = isolate(status->ip);
+	args[1] = isolate(status->mac);
+	text = format_key(strings, "fmt.device", args, 2);
+	details_row(&b, strings, "status.device", text ? text : "");
+	free(text);
+	free(args[0]);
+	free(args[1]);
+
+	text = details_time(strings, status->session_start, NULL);
+	details_row(&b, strings, "status.since", text ? text : "");
+	free(text);
+
+	text = details_time(strings, status->session_end, "status.no_limit");
+	details_row(&b, strings, "status.ends", text ? text : "");
+	free(text);
+
+	text = details_pair(strings, status->down_rate_limit, status->up_rate_limit, 1);
+	details_row(&b, strings, "status.speed_limit", text ? text : "");
+	free(text);
+
+	text = details_pair(strings, status->down_rate_now, status->up_rate_now, 0);
+	details_row(&b, strings, "status.speed_now", text ? text : "");
+	free(text);
+
+	text = details_pair(strings, status->down_quota_bytes, status->up_quota_bytes, 2);
+	details_row(&b, strings, "status.allowance", text ? text : "");
+	free(text);
+
+	buf_add(&b, "\n        </dl>\n      </details>");
+	html = buf_done(&b);
+	pages_dict_set(values, "details_html", html ? html : "");
+	free(html);
+}
+
 /* Replace each "<!-- openNDS: ... -->" comment with the hidden fields. The caller frees the result. */
 static char *insert_hidden(const char *html, const char *hidden_main, const char *hidden_lang)
 {
@@ -1568,6 +1712,7 @@ char *pages_render_page(struct pages_page *page)
 
 	if (strcmp(page->name, "status") == 0) {
 		status_text(&page->values, &strings);
+		status_details(&page->values, &strings, page->status);
 	}
 
 	if (strcmp(page->name, "terms") == 0) {

@@ -148,6 +148,14 @@ img, svg { max-width: 100%; height: auto; }
 /* 16px input text stops iOS zooming on focus */
 .form { margin: 0; }
 .btn-row { margin: 0 0 .7rem; }
+
+/* openNDS: the "More details" summary on the status page */
+.more { margin: 0 0 1.2rem; font-size: .9rem; }
+.more summary { cursor: pointer; min-height: 44px; line-height: 44px; }
+.facts { margin: .3rem 0 0; }
+.fact { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; padding: .35rem 0; border-top: 1px solid #d6cfbd; }
+.fact dt { font-weight: 600; }
+.fact dd { margin: 0; overflow-wrap: anywhere; }
 .field { margin: 0 0 1rem; }
 
 .field label {

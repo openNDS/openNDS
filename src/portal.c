@@ -291,6 +291,18 @@ static void session_figures(t_client *client, struct pages_status *status)
 	down_quota = client->download_quota * 1024ULL;
 	up_quota = client->upload_quota * 1024ULL;
 
+	// The "More details" summary
+	snprintf(status->ip, sizeof(status->ip), "%s", client->ip ? client->ip : "");
+	snprintf(status->mac, sizeof(status->mac), "%s", client->mac ? client->mac : "");
+	status->session_start = (long long)client->session_start;
+	status->session_end = (long long)client->session_end;
+	status->down_rate_limit = client->download_rate;
+	status->up_rate_limit = client->upload_rate;
+	status->down_rate_now = client->downrate;
+	status->up_rate_now = client->uprate;
+	status->down_quota_bytes = down_quota;
+	status->up_quota_bytes = up_quota;
+
 	UNLOCK_CLIENT_LIST();
 
 	if (down_quota > 0) {

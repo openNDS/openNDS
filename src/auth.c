@@ -974,6 +974,9 @@ fw_refresh_client_list(void)
 		return;
 	}
 
+	// IPv6 addresses the clients use that have made no portal request
+	iptables_fw_learn_ip6();
+
 	for (cp1 = cp2 = client_get_first_client(); NULL != cp1; cp1 = cp2) {
 		cp2 = cp1->next;
 

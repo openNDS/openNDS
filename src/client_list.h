@@ -45,11 +45,25 @@ typedef struct _t_counters {
 	time_t last_updated;				/**< @brief Last update of the counters */
 } t_counters;
 
+/** @brief The most IPv6 addresses kept for one client; when full, the oldest is dropped */
+#define CLIENT_IP6_MAX 8
+
+/** @brief Room for one IPv6 address as text */
+#define CLIENT_IP6_SIZE 46
+
+/** @brief client_note_address: the client's IPv4 address has changed (or it now has one) */
+#define CLIENT_ADDR_IP4_CHANGED 1
+
+/** @brief client_note_address: a new IPv6 address was added */
+#define CLIENT_ADDR_IP6_NEW 2
+
 /** Client node for the connected client linked list.
  */
 typedef struct _t_client {
 	struct _t_client *next;				/**< @brief Pointer to the next client */
-	char *ip;					/**< @brief Client IP address */
+	char *ip;					/**< @brief Client IPv4 address, or its first IPv6 address until it has an IPv4 one */
+	char ip6[CLIENT_IP6_MAX][CLIENT_IP6_SIZE];	/**< @brief The client's global and ULA IPv6 addresses, oldest first */
+	int ip6_count;					/**< @brief How many of ip6 are in use */
 	char *mac;					/**< @brief Client MAC address */
 	char *token;					/**< @brief Client token */
 	char *hid;					/**< @brief Client hid */
@@ -103,8 +117,22 @@ t_client *client_list_add_client(const char mac[], const char ip[]);
 /** @brief Finds a client by its MAC, IP or token */
 t_client *client_list_find_by_any(const char mac[], const char ip[], const char token[]);
 
-/** @brief Finds a client by its MAC and IP */
+/** @brief Finds a client by its MAC (one record per MAC; ip is not used to match) */
 t_client * client_list_find(const char mac[], const char ip[]);
+
+/** @brief Add an IPv6 address to a client (link-local and known ones are left out). Returns 1 if added, 0 if not. */
+int client_add_ip6(t_client *client, const char *ip6);
+
+/** @brief Note an address a request from this client came from
+ *
+ * A new IPv4 address replaces ip (as does the first IPv4 address of a client
+ * known by IPv6 until now); a new IPv6 address is added to ip6.
+ * Returns 0, CLIENT_ADDR_IP4_CHANGED or CLIENT_ADDR_IP6_NEW.
+ */
+int client_note_address(t_client *client, const char *ip);
+
+/** @brief 1 if ip is the client's IPv4 address or one of its IPv6 addresses, however it is written */
+int client_has_address(const t_client *client, const char *ip);
 
 /** @brief Finds a client by its client id */
 t_client * client_list_find_by_id(const unsigned id);

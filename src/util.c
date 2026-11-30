@@ -1390,6 +1390,18 @@ ndsctl_status(FILE *fp)
 
 		fprintf(fp, "  IP: %s MAC: %s\n", client->ip, client->mac);
 
+		if (client->ip6_count > 0) {
+			int i6;
+
+			fprintf(fp, "  IPv6:");
+
+			for (i6 = 0; i6 < client->ip6_count; i6++) {
+				fprintf(fp, " %s", client->ip6[i6]);
+			}
+
+			fprintf(fp, "\n");
+		}
+
 		format_time(client->counters.last_updated, timebuf);
 		format_duration(client->counters.last_updated, now, durationbuf);
 		fprintf(fp, "  Last Activity: %s (%s ago)\n", timebuf, durationbuf);
@@ -1576,6 +1588,7 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 	unsigned long int durationsecs;
 	unsigned long long int download_bytes, upload_bytes;
 	char *clientif;
+	int i6;
 	s_config *config;
 
 	config = config_get_config();
@@ -1596,6 +1609,17 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 
 	fprintf(fp, "  %s\"mac\":\"%s\",\n", indent, client->mac);
 	fprintf(fp, "  %s\"ip\":\"%s\",\n", indent, client->ip);
+	fprintf(fp, "  %s\"ip6\":[", indent);
+
+	for (i6 = 0; i6 < client->ip6_count; i6++) {
+		if (i6 > 0) {
+			fprintf(fp, ",");
+		}
+
+		fprintf(fp, "\"%s\"", client->ip6[i6]);
+	}
+
+	fprintf(fp, "],\n");
 	fprintf(fp, "  %s\"clientif\":\"%s\",\n", indent, clientif);
 	fprintf(fp, "  %s\"session_start\":\"%lld\",\n", indent, (long long) client->session_start);
 

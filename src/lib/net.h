@@ -80,6 +80,16 @@ int net_iface_addrs(const char *ifname, int family, char *first, size_t first_si
  */
 int net_neigh_find(const char *key, char *ip, size_t ip_size, char *mac, size_t mac_size);
 
+/** @brief Called by net_neigh_list for each neighbour entry with a MAC: its address, MAC and NET_NEIGH state */
+typedef void (*net_neigh_cb)(const char *ip, const char *mac, int state, void *ctx);
+
+/** @brief List the neighbour entries of one family (AF_INET or AF_INET6) on ifname
+ * (or on every interface if ifname is NULL or ""). Entries with no MAC are left out,
+ * and so are IPv6 link-local addresses (fe80::/10).
+ * Returns the number of entries passed to cb, or -1 on error.
+ */
+int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx);
+
 /** @brief The state of the neighbour entry for gateway on ifname.
  * Returns NET_NEIGH_NONE, NET_NEIGH_UP, NET_NEIGH_DOWN or NET_NEIGH_UNKNOWN, or -1 on error.
  */

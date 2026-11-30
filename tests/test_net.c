@@ -86,6 +86,48 @@ static void test_interfaces(void)
 	check(net_iface_addrs("br-down", AF_INET, text, sizeof(text)) == 0 && text[0] == '\0', "no address");
 }
 
+struct neigh_seen {
+	int count;
+	int has_60;
+	int has_link_local;
+	int has_wan;
+};
+
+static void neigh_seen_cb(const char *ip, const char *mac, int state, void *ctx)
+{
+	struct neigh_seen *seen = ctx;
+
+	seen->count++;
+
+	if (strcmp(ip, "2001:db8:50::60") == 0 && strcmp(mac, "02:00:00:00:00:60") == 0 && state == NET_NEIGH_UP) {
+		seen->has_60 = 1;
+	}
+
+	if (strncmp(ip, "fe80:", 5) == 0) {
+		seen->has_link_local = 1;
+	}
+
+	if (strcmp(ip, "2001:db8:1::1") == 0) {
+		seen->has_wan = 1;
+	}
+}
+
+static void test_neigh_list(void)
+{
+	struct neigh_seen seen;
+
+	memset(&seen, 0, sizeof(seen));
+	check(net_neigh_list(AF_INET6, "br-test", neigh_seen_cb, &seen) >= 2 && seen.has_60, "IPv6 neighbours listed on br-test");
+	check(seen.has_link_local == 0, "link-local addresses left out");
+	check(seen.has_wan == 0, "entries on other interfaces left out");
+	memset(&seen, 0, sizeof(seen));
+	check(net_neigh_list(AF_INET6, NULL, neigh_seen_cb, &seen) >= 3 && seen.has_wan, "every interface with no ifname");
+	memset(&seen, 0, sizeof(seen));
+	check(net_neigh_list(AF_INET, "br-test", neigh_seen_cb, &seen) >= 2, "IPv4: the entries with a MAC");
+	check(net_neigh_list(AF_INET, "br-nope", neigh_seen_cb, &seen) == -1, "an interface that is not there");
+	check(net_neigh_list(12345, NULL, neigh_seen_cb, &seen) == -1, "a family that is not valid");
+}
+
 static void test_neighbours(void)
 {
 	char ip[NET_ADDR_SIZE];
@@ -302,6 +344,7 @@ int main(void)
 	test_host_check();
 	test_interfaces();
 	test_neighbours();
+	test_neigh_list();
 	test_routes();
 	test_leases();
 	test_resolve();

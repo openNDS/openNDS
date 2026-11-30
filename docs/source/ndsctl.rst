@@ -15,6 +15,8 @@ openNDS includes ndsctl, a separate utility application. Some command line optio
 
     ``/usr/bin/ndsctl json [mac|ip|token|hid]``
 
+    A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it. ``ndsctl status`` shows them on an ``IPv6:`` line.
+
     *Note: clients that are not in the preauthenticated state (ie CPD has not triggered redirection) will not be authenticated unless the configuration option "allow_preemptive_authentication" is enabled.*
 
 * To authenticate client given their IP or MAC address:

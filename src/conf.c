@@ -697,7 +697,12 @@ void log_mountpoint_warn(void)
 int check_ip_format(const char *possibleip)
 {
 	unsigned char buf[sizeof(struct in6_addr)];
-	return inet_pton(AF_INET, possibleip, buf) > 0;
+
+	if (inet_pton(AF_INET, possibleip, buf) > 0) {
+		return 1;
+	}
+
+	return inet_pton(AF_INET6, possibleip, buf) > 0;
 }
 
 // The whole argument must be a MAC. ether_aton() accepts trailing junk.

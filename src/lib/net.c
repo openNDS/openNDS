@@ -572,6 +572,115 @@ static int neigh_find_mac(struct neigh_search *search)
 	return rc4;
 }
 
+/* What a neighbour list passes on */
+struct neigh_list {
+	int family;
+	int ifindex;
+	net_neigh_cb cb;
+	void *ctx;
+	int count;
+};
+
+static int neigh_list_cb(struct nlmsghdr *msg, void *ctx)
+{
+	struct neigh_list *list = ctx;
+	struct ndmsg *ndm;
+	struct rtattr *rta;
+	int len;
+	unsigned char *dst = NULL;
+	int dst_len = 0;
+	unsigned char *lladdr = NULL;
+	int lladdr_len = 0;
+	char mac[NET_MAC_SIZE];
+	char ip[NET_ADDR_SIZE];
+
+	if (msg->nlmsg_type != RTM_NEWNEIGH) {
+		return 0;
+	}
+
+	ndm = NLMSG_DATA(msg);
+
+	if (ndm->ndm_family != list->family) {
+		return 0;
+	}
+
+	if (list->ifindex != 0 && ndm->ndm_ifindex != list->ifindex) {
+		return 0;
+	}
+
+	len = msg->nlmsg_len - NLMSG_LENGTH(sizeof(*ndm));
+
+	for (rta = NEIGH_RTA(ndm); RTA_OK(rta, len); rta = RTA_NEXT(rta, len)) {
+		if (rta->rta_type == NDA_DST) {
+			dst = RTA_DATA(rta);
+			dst_len = RTA_PAYLOAD(rta);
+		}
+
+		if (rta->rta_type == NDA_LLADDR) {
+			lladdr = RTA_DATA(rta);
+			lladdr_len = RTA_PAYLOAD(rta);
+		}
+	}
+
+	if (dst == NULL || dst_len != addr_len(list->family) || lladdr == NULL || lladdr_len != 6) {
+		return 0;
+	}
+
+	// fe80::/10 is link-local
+	if (list->family == AF_INET6 && dst[0] == 0xfe && (dst[1] & 0xc0) == 0x80) {
+		return 0;
+	}
+
+	snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+		lladdr[0], lladdr[1], lladdr[2], lladdr[3], lladdr[4], lladdr[5]);
+
+	if (inet_ntop(list->family, dst, ip, sizeof(ip)) == NULL) {
+		return 0;
+	}
+
+	list->cb(ip, mac, neigh_class(ndm->ndm_state), list->ctx);
+	list->count++;
+	return 0;
+}
+
+int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx)
+{
+	struct neigh_list list;
+	struct {
+		struct nlmsghdr hdr;
+		struct ndmsg ndm;
+	} req;
+
+	if ((family != AF_INET && family != AF_INET6) || cb == NULL) {
+		return -1;
+	}
+
+	memset(&list, 0, sizeof(list));
+	list.family = family;
+	list.cb = cb;
+	list.ctx = ctx;
+
+	if (ifname != NULL && ifname[0] != '\0') {
+		list.ifindex = if_nametoindex(ifname);
+
+		if (list.ifindex == 0) {
+			return -1;
+		}
+	}
+
+	memset(&req, 0, sizeof(req));
+	req.hdr.nlmsg_len = NLMSG_LENGTH(sizeof(struct ndmsg));
+	req.hdr.nlmsg_type = RTM_GETNEIGH;
+	req.hdr.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+	req.ndm.ndm_family = family;
+
+	if (nl_request(&req.hdr, neigh_list_cb, &list) != 0) {
+		return -1;
+	}
+
+	return list.count;
+}
+
 int net_neigh_find(const char *key, char *ip, size_t ip_size, char *mac, size_t mac_size)
 {
 	struct neigh_search search;

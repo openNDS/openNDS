@@ -688,6 +688,8 @@ iptables_fw_flowtable_update(const char *status)
 static void
 client_fw_values(t_client *client, struct fw_client *rules)
 {
+	int i;
+
 	memset(rules, 0, sizeof(*rules));
 	rules->id = client->id;
 	rules->ip = client->ip;
@@ -701,6 +703,12 @@ client_fw_values(t_client *client, struct fw_client *rules)
 	rules->up_burst = client->upload_bucket_size;
 	rules->down_limit = client->inc_packet_limit;
 	rules->down_burst = client->download_bucket_size;
+
+	for (i = 0; i < client->ip6_count && i < FW_CLIENT_IP6_MAX; i++) {
+		rules->ip6[i] = client->ip6[i];
+	}
+
+	rules->ip6_count = i;
 }
 
 /* Replace a client's upload (1) or download (0) rate rules with its limit as it is now */
@@ -912,6 +920,76 @@ iptables_fw_deauthenticate(t_client *client)
 	}
 
 	return rc;
+}
+
+/* A logged in client's request came from a new address (client_note_address gave change).
+ * A new IPv6 address joins its set. A new IPv4 address means new rules: the counters are
+ * read first, so the new rules start from the totals. Called with the client list locked.
+ */
+int
+iptables_fw_client_address(t_client *client, int change, const char *ip)
+{
+	if (change == CLIENT_ADDR_IP6_NEW) {
+		return fw_client_add_ip6(client->id, ip);
+	}
+
+	if (change != CLIENT_ADDR_IP4_CHANGED) {
+		return 0;
+	}
+
+	iptables_fw_counters_update();
+
+	if (fw_client_delete(client->id) < 0) {
+		debug(LOG_ERR, "Could not remove the old rules of client %s", client->mac);
+	}
+
+	return client_rules(client);
+}
+
+/* One neighbour entry on the gateway interface: an IPv6 address of a known client joins it */
+static void
+learn_ip6(const char *ip, const char *mac, int state, void *ctx)
+{
+	t_client *client;
+	int *added = ctx;
+
+	if (state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) {
+		return;
+	}
+
+	client = client_list_find_by_mac(mac);
+
+	if (client == NULL || client->dead) {
+		return;
+	}
+
+	if (client_add_ip6(client, ip) == 0) {
+		return;
+	}
+
+	(*added)++;
+	debug(LOG_DEBUG, "Client %s: IPv6 address %s seen in the neighbour table", mac, ip);
+
+	if (client->fw_connection_state == FW_MARK_AUTHENTICATED || client->fw_connection_state == FW_MARK_AUTH_BLOCKED) {
+		fw_client_add_ip6(client->id, ip);
+	}
+}
+
+/* Learn the clients' IPv6 addresses from one netlink neighbour dump of the gateway
+ * interface, so the status shows addresses that have made no portal request.
+ * Called with the client list locked. Returns the number of addresses added.
+ */
+int
+iptables_fw_learn_ip6(void)
+{
+	s_config *config = config_get_config();
+	int added = 0;
+
+	if (net_neigh_list(AF_INET6, config->gw_interface, learn_ip6, &added) < 0) {
+		debug(LOG_DEBUG, "Could not read the IPv6 neighbour table of %s", config->gw_interface);
+	}
+
+	return added;
 }
 
 // Return 1 if the client has an upload or download rate limit or quota, 0 if not.

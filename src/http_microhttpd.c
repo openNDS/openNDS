@@ -391,6 +391,7 @@ enum MHD_Result libmicrohttpd_cb(
 	const char *dds = "../";
 	const char *mhdstatus = "/mhdstatus";
 	int rc = 0;
+	int change;
 	char *msg;
 	s_config *config;
 
@@ -461,6 +462,11 @@ enum MHD_Result libmicrohttpd_cb(
 
 	if (client) {
 		client->refcount++;
+		change = client_note_address(client, ip);
+
+		if (change != 0 && (client->fw_connection_state == FW_MARK_AUTHENTICATED || client->fw_connection_state == FW_MARK_AUTH_BLOCKED)) {
+			iptables_fw_client_address(client, change, ip);
+		}
 	}
 
 	UNLOCK_CLIENT_LIST();

@@ -32,10 +32,11 @@ enrolment commits.
 
 ### Client record: one per MAC
 
-- `t_client` keeps `ip` (the IPv4 address, or "" if the client has
-  only come over IPv6) and gets `ip6[NDS_IP6_MAX]` with `ip6_count`
-  (NDS_IP6_MAX 8), the global or ULA IPv6 addresses seen for this MAC.
-  Link-local addresses are not stored: they are never forwarded.
+- `t_client` keeps `ip` (the IPv4 address, or the first IPv6 address
+  while the client has not used IPv4, so FAS, binauth and logs always
+  have an address) and gets `ip6[CLIENT_IP6_MAX]` with `ip6_count`
+  (CLIENT_IP6_MAX 8), the global or ULA IPv6 addresses seen for this
+  MAC. Link-local addresses are not stored: they are never forwarded.
 - `client_list_find_by_mac()` is the lookup for a request. A request
   from a new IPv4 address of a known MAC updates `ip` (and the rules,
   if the client is logged in). A request from a new IPv6 address adds

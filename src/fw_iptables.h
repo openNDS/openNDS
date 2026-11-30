@@ -73,6 +73,12 @@ int iptables_upload_ratelimit_enable(t_client *client, int enable);
 /** @brief Enable/Disable Download Rate Limiting of a specific client */
 int iptables_download_ratelimit_enable(t_client *client, int enable);
 
+/** @brief A logged in client's request came from a new address: update its rules (list locked) */
+int iptables_fw_client_address(t_client *client, int change, const char *ip);
+
+/** @brief Learn the clients' IPv6 addresses from the neighbour table (list locked). Returns the number added. */
+int iptables_fw_learn_ip6(void);
+
 /** @brief Stop or allow flowtable offload of a specific client, depending on its rate limits and quotas */
 int iptables_fw_offload_update(t_client *client);
 

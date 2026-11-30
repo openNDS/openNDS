@@ -139,6 +139,8 @@ A client is one device (one MAC address). Its IPv4 address and all its IPv6 addr
 
 IPv6 from preauthenticated clients is rejected, except what the rulesets allow.
 
+The splash page redirect is IPv4 only for now. A client still needs IPv4 to log in.
+
 Clients get IPv6 addresses only if the router advertises an IPv6 prefix on the gateway interface. openNDS always allows IPv6 neighbour discovery, router solicitation and DHCPv6 from clients to the router.
 
 Traffic Shaping

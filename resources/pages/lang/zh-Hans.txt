@@ -77,3 +77,11 @@ terms.fallback=尚未安装这些条款的译文。以下显示英文条款。
 terms.informational=此为参考译文。如有任何不一致，以英文版本为准。
 terms.contact_unset=网络运营商
 terms.retention_unset=90 天
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=欢迎
+welcome.title=您已上线
+welcome.lede=此设备现在可以通过 %1 使用互联网。浏览器和应用可正常使用。
+welcome.origin=您原本要访问 %1。
+welcome.continue=继续
+welcome.details=会话详情

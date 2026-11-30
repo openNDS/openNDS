@@ -79,3 +79,11 @@ terms.fallback=Tłumaczenie tych warunków nie jest zainstalowane. Poniżej wyś
 terms.informational=To tłumaczenie ma charakter informacyjny. W razie różnic obowiązuje wersja angielska.
 terms.contact_unset=operatorem sieci
 terms.retention_unset=90 dni
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Witamy
+welcome.title=Jesteś online
+welcome.lede=To urządzenie może teraz korzystać z Internetu przez %1. Przeglądarka i aplikacje działają jak zwykle.
+welcome.origin=Twój cel: %1.
+welcome.continue=Dalej
+welcome.details=Szczegóły sesji

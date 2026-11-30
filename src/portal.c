@@ -39,6 +39,7 @@ struct portal_page {
 	const char *terms_url;
 	const char *hidden_main;
 	const char *hidden_lang;
+	const char *continue_url;
 	const struct pages_status *status;
 };
 
@@ -164,6 +165,16 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	pages_dict_set(&page.values, "operator_name", config->terms_operator ? config->terms_operator : "");
 	pages_dict_set(&page.values, "contact_email", config->terms_email ? config->terms_email : "");
 	pages_dict_set(&page.values, "data_retention", config->terms_retention ? config->terms_retention : "");
+
+	if (spec->continue_url != NULL && spec->continue_url[0] != '\0') {
+		pages_dict_set(&page.values, "continue_url", spec->continue_url);
+		pages_dict_set(&page.values, "origin_text", spec->continue_url);
+		pages_dict_set(&page.values, "continue_hidden", "");
+	} else {
+		pages_dict_set(&page.values, "continue_url", asset_prefix);
+		pages_dict_set(&page.values, "origin_text", "");
+		pages_dict_set(&page.values, "continue_hidden", " hidden");
+	}
 
 	html = pages_render_page(&page);
 
@@ -322,6 +333,38 @@ char *portal_status_page(t_client *client)
 	spec.status = &status;
 	client_lang(client, lang, sizeof(lang));
 	return build(lang, &spec);
+}
+
+char *portal_welcome_page(t_client *client)
+{
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char status_url[256];
+	char origin[PAGES_LINK_MAX];
+	char *hidden_lang;
+	char *html;
+
+	portal_url(status_url, sizeof(status_url), NULL);
+	client_lang(client, lang, sizeof(lang));
+
+	LOCK_CLIENT_LIST();
+	snprintf(origin, sizeof(origin), "%s", client->origin_url);
+	UNLOCK_CLIENT_LIST();
+
+	// A language change shows the welcome page again
+	hidden_lang = add_hidden(NULL, "welcome", "yes");
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "welcome";
+	spec.form_action = status_url;
+	spec.lang_form_action = status_url;
+	spec.hidden_main = "";
+	spec.hidden_lang = hidden_lang;
+	spec.continue_url = origin;
+
+	html = build(lang, &spec);
+	free(hidden_lang);
+	return html;
 }
 
 char *portal_wait_page(t_client *client)

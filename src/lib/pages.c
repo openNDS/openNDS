@@ -49,6 +49,8 @@ static const char *const BARE_VALUES[] = {
 	"terms_info_class",
 	"terms_dir",
 	"terms_lang",
+	"continue_url",
+	"continue_hidden",
 	NULL
 };
 
@@ -1583,4 +1585,48 @@ char *pages_render_page(struct pages_page *page)
 	result = insert_hidden(html, page->hidden_main, page->hidden_lang);
 	free(html);
 	return result;
+}
+
+int pages_link_ok(const char *url)
+{
+	const char *host;
+	size_t len;
+	size_t i;
+	unsigned char c;
+
+	if (url == NULL) {
+		return 0;
+	}
+
+	if (strncmp(url, "http://", 7) == 0) {
+		host = url + 7;
+	} else if (strncmp(url, "https://", 8) == 0) {
+		host = url + 8;
+	} else {
+		return 0;
+	}
+
+	if (host[0] == '\0' || host[0] == '/') {
+		return 0;
+	}
+
+	len = strlen(url);
+
+	if (len >= PAGES_LINK_MAX) {
+		return 0;
+	}
+
+	for (i = 0; i < len; i++) {
+		c = (unsigned char)url[i];
+
+		if (c <= 0x20 || c == 0x7f) {
+			return 0;
+		}
+
+		if (strchr("\"'<>`\\", c) != NULL) {
+			return 0;
+		}
+	}
+
+	return 1;
 }

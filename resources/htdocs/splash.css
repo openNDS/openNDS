@@ -116,6 +116,9 @@ img, svg { max-width: 100%; height: auto; }
 }
 
 .lede { margin: 0 0 1.2rem; }
+
+/* openNDS: parts of a page switched off with the hidden attribute stay hidden */
+[hidden] { display: none !important; }
 .kicker { margin: 0 0 .25rem; font-size: .7rem; }
 
 /* Wrapper max-height crops unusually tall images; 12rem is enough
@@ -144,6 +147,7 @@ img, svg { max-width: 100%; height: auto; }
 
 /* 16px input text stops iOS zooming on focus */
 .form { margin: 0; }
+.btn-row { margin: 0 0 .7rem; }
 .field { margin: 0 0 1rem; }
 
 .field label {

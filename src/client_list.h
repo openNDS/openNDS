@@ -58,6 +58,7 @@ typedef struct _t_client {
 	char *client_type;				/**< @brief Client type, cpd (cpd_can), rfc8910-cpi (cpi_url) or rfc8908-cpi (cpi_api)  */
 	char *cpi_query;				/**< @brief RFC8910-cpi query string  */
 	char lang[32];					/**< @brief Language chosen on the pages, or "" */
+	char origin_url[512];				/**< @brief Where the client was going before the portal (welcome page link), or "" */
 	unsigned int fw_connection_state;		/**< @brief Client Connection state in the firewall */
 	time_t session_start;				/**< @brief Actual Time the client was authenticated */
 	time_t window_start;				/**< @brief Actual Time the client rate check window begins */

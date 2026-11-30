@@ -450,6 +450,59 @@ static void test_hidden_fields(void)
 	free(html);
 }
 
+static void test_welcome_page(void)
+{
+	struct pages_page page;
+	char *html;
+
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = PAGES;
+	page.name = "welcome";
+	page.code = "en";
+	page.hidden_main = "";
+	page.hidden_lang = "<input type=\"hidden\" name=\"welcome\" value=\"yes\">";
+	pages_dict_set(&page.values, "gateway_name", "Cafe");
+	pages_dict_set(&page.values, "form_action", "http://192.168.1.1:2050/");
+	pages_dict_set(&page.values, "continue_url", "http://example.com/a?b=1&c=2");
+	pages_dict_set(&page.values, "origin_text", "http://example.com/a?b=1&c=2");
+	pages_dict_set(&page.values, "continue_hidden", "");
+	html = pages_render_page(&page);
+	check(html && strstr(html, "<a class=\"btn\" href=\"http://example.com/a?b=1&amp;c=2\">Continue</a>") != NULL, "welcome: continue link escaped");
+	check(html && strstr(html, "on your way to \xe2\x81\xa8http://example.com/a?b=1&amp;c=2\xe2\x81\xa9.") != NULL, "welcome: origin shown isolated");
+	check(html && strstr(html, "<p class=\"btn-row\">") != NULL, "welcome: continue shown");
+	check(html && strstr(html, "name=\"welcome\" value=\"yes\">\n        <label") != NULL, "welcome: language form keeps the welcome page");
+	free(html);
+
+	pages_dict_set(&page.values, "continue_hidden", " hidden");
+	page.code = "de";
+	html = pages_render_page(&page);
+	check(html && strstr(html, "<p class=\"btn-row\" hidden>") != NULL, "welcome: no origin, continue hidden");
+	check(html && strstr(html, "Sitzungsdetails") != NULL, "welcome: German strings");
+	free(html);
+	pages_dict_free(&page.values);
+}
+
+static void test_link_ok(void)
+{
+	char longurl[PAGES_LINK_MAX + 8];
+
+	check(pages_link_ok("http://example.com/") == 1, "link: http");
+	check(pages_link_ok("https://example.com/a?b=1&c=%20") == 1, "link: https with a query");
+	check(pages_link_ok("javascript:alert(1)") == 0, "link: javascript refused");
+	check(pages_link_ok("http://") == 0, "link: no host refused");
+	check(pages_link_ok("http:///x") == 0, "link: empty host refused");
+	check(pages_link_ok("http://a.com/\"onclick=") == 0, "link: quote refused");
+	check(pages_link_ok("http://a.com/<x>") == 0, "link: angle bracket refused");
+	check(pages_link_ok("http://a.com/ x") == 0, "link: space refused");
+	check(pages_link_ok("http://a.com/\nx") == 0, "link: control character refused");
+	check(pages_link_ok(NULL) == 0, "link: NULL refused");
+	memset(longurl, 'a', sizeof(longurl) - 1);
+	longurl[sizeof(longurl) - 1] = '\0';
+	memcpy(longurl, "http://", 7);
+	check(pages_link_ok(longurl) == 0, "link: too long refused");
+}
+
 static void test_terms_page(void)
 {
 	struct pages_page page;
@@ -483,6 +536,8 @@ int main(void)
 	test_status_page();
 	test_hidden_fields();
 	test_terms_page();
+	test_welcome_page();
+	test_link_ok();
 	test_previews("tests/pages/previews", 0);
 	test_fallback_preview("tests/pages/previews");
 

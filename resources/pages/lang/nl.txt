@@ -77,3 +77,11 @@ terms.fallback=Er is geen vertaling van deze voorwaarden geïnstalleerd. Hierond
 terms.informational=Dit is een informatieve vertaling. Bij verschillen prevaleert de Engelse versie.
 terms.contact_unset=de netwerkbeheerder
 terms.retention_unset=90 dagen
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Welkom
+welcome.title=U bent online
+welcome.lede=Dit apparaat kan nu via %1 het internet gebruiken. Uw browser en apps werken zoals gewoonlijk.
+welcome.origin=U was op weg naar %1.
+welcome.continue=Doorgaan
+welcome.details=Sessiegegevens

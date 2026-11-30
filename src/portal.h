@@ -36,6 +36,9 @@ char *portal_terms_page(t_client *client, const char *fas);
 /** @brief The status page: time left, data used and Log out */
 char *portal_status_page(t_client *client);
 
+/** @brief The welcome page, shown once after a built-in login */
+char *portal_welcome_page(t_client *client);
+
 /** @brief The please wait page, shown while the login completes */
 char *portal_wait_page(t_client *client);
 

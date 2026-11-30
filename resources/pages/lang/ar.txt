@@ -91,3 +91,11 @@ terms.fallback=لا تتوفر ترجمة مثبتة لهذه الشروط. تظ
 terms.informational=هذه ترجمة للإطلاع. في حال وجود أي اختلاف، تسود النسخة الإنجليزية.
 terms.contact_unset=مشغّل الشبكة
 terms.retention_unset=90 يومًا
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=مرحبًا
+welcome.title=أنت متصل
+welcome.lede=يمكن لهذا الجهاز الآن استخدام الإنترنت عبر %1. يعمل المتصفح والتطبيقات كالمعتاد.
+welcome.origin=كنت متجهًا إلى %1.
+welcome.continue=متابعة
+welcome.details=تفاصيل الجلسة

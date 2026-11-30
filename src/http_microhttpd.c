@@ -50,6 +50,7 @@
 #include "lib/fasapi.h"
 #include "main.h"
 #include "portal.h"
+#include "lib/pages.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -1145,6 +1146,14 @@ static int send_page(struct MHD_Connection *connection, char *html, unsigned int
  */
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client)
 {
+	const char *welcome;
+
+	welcome = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "welcome");
+
+	if (welcome != NULL && strcmp(welcome, "yes") == 0) {
+		return send_page(connection, portal_welcome_page(client), MHD_HTTP_OK, NULL);
+	}
+
 	return send_page(connection, portal_status_page(client), MHD_HTTP_OK, NULL);
 }
 
@@ -1188,6 +1197,76 @@ static int fas_matches_client(const char *fas, t_client *client)
 
 	free(decoded);
 	return match;
+}
+
+/**
+ * @brief remember_origin - keep the client's originurl from the fas value for the welcome page
+ *
+ * The fas value is base64 of "hid=..., ..., originurl=<url encoded>, ...".
+ * A web address that is not a plain http(s) link, or that only points at
+ * the gateway, is not kept.
+ */
+static void remember_origin(const char *fas, t_client *client)
+{
+	s_config *config = config_get_config();
+	unsigned char *decoded;
+	char *start;
+	char *end;
+	char encoded[PAGES_LINK_MAX * 3];
+	char origin[PAGES_LINK_MAX * 3];
+	char gateway[PAGES_LINK_MAX];
+	size_t decoded_len = 0;
+	size_t len;
+
+	origin[0] = '\0';
+	decoded = safe_calloc(strlen(fas) + 1);
+
+	if (codec_b64decode(fas, decoded, strlen(fas) + 1, &decoded_len) == 0) {
+		start = strstr((char *)decoded, QUERYSEPARATOR "originurl=");
+
+		if (start != NULL) {
+			start += strlen(QUERYSEPARATOR "originurl=");
+			end = strstr(start, QUERYSEPARATOR);
+
+			if (end == NULL) {
+				len = strlen(start);
+			} else {
+				len = (size_t)(end - start);
+			}
+
+			if (len < sizeof(encoded)) {
+				memcpy(encoded, start, len);
+				encoded[len] = '\0';
+
+				if (codec_url_decode(encoded, origin, sizeof(origin)) != 0) {
+					origin[0] = '\0';
+				}
+			}
+		}
+	}
+
+	free(decoded);
+
+	if (!pages_link_ok(origin)) {
+		origin[0] = '\0';
+	}
+
+	// The gateway itself is not somewhere to continue to
+	snprintf(gateway, sizeof(gateway), "http://%s", config->gw_ip);
+
+	if (strcmp(origin, gateway) == 0) {
+		origin[0] = '\0';
+	}
+
+	snprintf(gateway, sizeof(gateway), "http://%s", config->gw_fqdn);
+
+	if (strcmp(origin, gateway) == 0) {
+		origin[0] = '\0';
+	}
+
+	LOCK_CLIENT_LIST();
+	snprintf(client->origin_url, sizeof(client->origin_url), "%s", origin);
+	UNLOCK_CLIENT_LIST();
 }
 
 /* A login form field: present, not too long, and no control characters */
@@ -1312,8 +1391,10 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 		return send_page(connection, portal_error_page(client), MHD_HTTP_OK, NULL);
 	}
 
-	// Please wait, then on to the status page
+	// Please wait, then on to the welcome page
+	remember_origin(fas, client);
 	portal_url(status_url, sizeof(status_url), NULL);
+	strncat(status_url, "?welcome=yes", sizeof(status_url) - strlen(status_url) - 1);
 	return send_page(connection, portal_wait_page(client), MHD_HTTP_OK, status_url);
 }
 

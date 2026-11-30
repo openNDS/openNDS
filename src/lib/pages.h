@@ -146,4 +146,16 @@ const char *pages_choose_language(const struct pages_langs *langs, const char *r
 /** @brief Build a page. The caller frees the result. Returns NULL if the template cannot be read. */
 char *pages_render_page(struct pages_page *page);
 
+/** @brief The longest web address pages_link_ok accepts, including the terminating NUL */
+#define PAGES_LINK_MAX 512
+
+/**
+ * @brief Is url safe to use as a link on a page?
+ *
+ * It must start with http:// or https://, have a host, be shorter than
+ * PAGES_LINK_MAX and hold no spaces, control characters, quotes, angle
+ * brackets or backslashes. Returns 1 if it is, 0 if not.
+ */
+int pages_link_ok(const char *url);
+
 #endif /* _NDS_PAGES_H_ */

@@ -12,4 +12,5 @@
 /tests/test_cfg
 /tests/test_pages
 /tests/test_fasapi
+/tests/test_enrol
 /tests/test_fetch

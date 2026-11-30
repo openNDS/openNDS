@@ -418,7 +418,7 @@ client_list_find_by_token(const char token[])
 		if (strlen(token) > 8) {
 			// hid mode
 			rhidraw = safe_calloc(SMALL_BUF);
-			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", ptr->hid, config->fas_key);
+			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", ptr->hid, config->fas_key_active);
 
 			rhid = safe_calloc(SMALL_BUF);
 			hash_str(rhid, SMALL_BUF, rhidraw);

@@ -63,6 +63,8 @@
 #include "lib/session.h"
 #include "lib/codec.h"
 #include "lib/dns.h"
+#include "lib/faskey.h"
+#include "lib/fetch.h"
 #include "conf.h"
 #include "main.h"
 #include "commandline.h"
@@ -70,6 +72,7 @@
 #include "client_list.h"
 #include "ndsctl_thread.h"
 #include "fw_iptables.h"
+#include "fas.h"
 #include "util.h"
 
 #include <microhttpd.h>
@@ -322,7 +325,6 @@ void
 termination_handler(int s)
 {
 	static pthread_mutex_t sigterm_mutex = PTHREAD_MUTEX_INITIALIZER;
-	char *fasssl = NULL;
 	s_config *config;
 	config = config_get_config();
 
@@ -334,18 +336,6 @@ termination_handler(int s)
 		pthread_exit(NULL);
 	} else {
 		debug(LOG_INFO, "Cleaning up and exiting");
-	}
-
-	// If authmon is running, kill it
-	if (config->fas_secure_enabled == 3 || config->fas_secure_enabled == 4) {
-		debug(LOG_INFO, "Explicitly killing the authmon daemon");
-		safe_asprintf(&fasssl, "kill $(pgrep -f \"usr/lib/opennds/authmon.sh\") > /dev/null 2>&1");
-
-		if (system(fasssl) < 0) {
-			debug(LOG_ERR, "Error returned from system call - Continuing");
-		}
-
-		free(fasssl);
 	}
 
 	// Drop the pending dhcp changes openNDS made, then restart dnsmasq
@@ -362,6 +352,9 @@ termination_handler(int s)
 	}
 
 	auth_client_deauth_all();
+
+	// Send the FAS the deauth notices, then stop the FAS thread
+	fas_stop();
 
 	debug(LOG_INFO, "Flushing firewall rules...");
 	iptables_fw_destroy();
@@ -440,18 +433,15 @@ setup_from_config(void)
 {
 	char protocol[8] = {0};
 	char port[8] = {0};
-	char *msg;
 	char *mark_auth;
 	char mark_hex[16] = {0};
 	char mark_padded[16] = {0};
 	char test_hash[CRYPTO_SHA256_HEX_SIZE] = {0};
 	char gwhash[66] = {0};
-	char authmonpid[16] = {0};
+	char derived_key[FASKEY_HEX_SIZE] = {0};
+	int preauth_override = 0;
 	char *socket;
 	char *fasurl = NULL;
-	char *fasssl = NULL;
-	char *gatewayhash = NULL;
-	char *phpcmd = NULL;
 	char *preauth_dir = NULL;
 	char *debuglevel = NULL;
 	char libscript[] = "/usr/lib/opennds/libopennds.sh";
@@ -709,6 +699,7 @@ setup_from_config(void)
 		config->fas_path = safe_strdup(preauth_dir);
 		config->fas_secure_enabled = 1;
 		free(preauth_dir);
+		preauth_override = 1;
 	}
 
 	// If FAS is enabled then set it up
@@ -744,53 +735,6 @@ setup_from_config(void)
 			exit(1);
 		}
 
-		// FAS secure Level 2 and 3
-		if (config->fas_key && config->fas_secure_enabled >= 2 && config->fas_secure_enabled <= 3) {
-			// PHP cli command can be php or php-cli depending on Linux version.
-			msg = safe_calloc(SMALL_BUF);
-
-			if (execute_ret(msg, SMALL_BUF - 1, "php -v") == 0) {
-				safe_asprintf(&fasssl, "php");
-				debug(LOG_NOTICE, "SSL Provider is active");
-				debug(LOG_DEBUG, "SSL Provider: %s\n", msg);
-				free(msg);
-
-			} else if (execute_ret(msg, SMALL_BUF - 1, "php-cli -v") == 0) {
-				safe_asprintf(&fasssl, "php-cli");
-				debug(LOG_NOTICE, "SSL Provider is active");
-				debug(LOG_DEBUG, "SSL Provider: %s\n", msg);
-				free(msg);
-			} else {
-				debug(LOG_ERR, "PHP packages PHP CLI and PHP OpenSSL are required");
-
-				if (config->fas_secure_enabled == 3) {
-					debug(LOG_ERR, "Package ca-bundle is required for level 3 (https)");
-				}
-
-				free(msg);
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-			config->fas_ssl = safe_strdup(fasssl);
-			free(fasssl);
-			safe_asprintf(&phpcmd,
-				"echo '<?php "
-				"if (!extension_loaded (\"openssl\")) {exit(1);}"
-				" ?>' | %s", config->fas_ssl
-			);
-			msg = safe_calloc(STATUS_BUF);
-
-			if (execute_ret(msg, STATUS_BUF - 1, phpcmd) == 0) {
-				debug(LOG_INFO, "OpenSSL module is loaded\n");
-			} else {
-				debug(LOG_ERR, "OpenSSL PHP module is not loaded");
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-			free(phpcmd);
-			free(msg);
-		}
-
 		// set the protocol used, enforcing https for Level >= 3
 		if (config->fas_secure_enabled >= 3) {
 			snprintf(protocol, sizeof(protocol), "https");
@@ -815,56 +759,29 @@ setup_from_config(void)
 
 		free(fasurl);
 
-		// Check if authmon is running and if it is, kill it
-		safe_asprintf(&fasssl, "kill $(pgrep -f \"usr/lib/opennds/authmon.sh\") > /dev/null 2>&1");
-		if (system(fasssl) < 0) {
-			debug(LOG_ERR, "Error returned from system call - Continuing");
+		// The FAS gateway hash: SHA-256 of the urlencoded gatewayname, as the FAS examples compute it
+		if (hash_str(gwhash, sizeof(gwhash), config->url_encoded_gw_name) == 0) {
+			config->fas_gatewayhash = safe_strdup(gwhash);
+			debug(LOG_DEBUG, "gatewayname digest is: %s\n", gwhash);
+		} else {
+			debug(LOG_ERR, "Error hashing gatewayname");
+			debug(LOG_ERR, "Exiting...");
+			exit(1);
 		}
-		free(fasssl);
 
-		// Start the authmon daemon if configured for Level >= 3
-		if (config->fas_key && config->fas_secure_enabled >= 3) {
+		// The key the FAS shares: faskey, or with faskey_derived the key derived for this gateway.
+		// A local ThemeSpec always uses faskey itself.
+		config->fas_key_active = config->fas_key;
 
-			// Get the sha256 digest of gatewayname
-			if (hash_str(gwhash, sizeof(gwhash), config->url_encoded_gw_name) == 0) {
-				safe_asprintf(&gatewayhash, "%s", gwhash);
-				debug(LOG_DEBUG, "gatewayname digest is: %s\n", gwhash);
+		if (config->fas_key && config->fas_key_derived == 1 && !preauth_override) {
+			if (faskey_derive(config->fas_key, config->fas_gatewayhash, derived_key) == 0) {
+				config->fas_key_active = safe_strdup(derived_key);
+				crypto_wipe(derived_key, sizeof(derived_key));
+				debug(LOG_NOTICE, "The FAS uses the key derived for this gateway (opennds faskey derive %s)", config->fas_gatewayhash);
 			} else {
-				debug(LOG_ERR, "Error hashing gatewayname");
-				debug(LOG_ERR, "Exiting...");
+				debug(LOG_ERR, "Unable to derive the FAS key - exiting");
 				exit(1);
 			}
-
-			// Start authmon in the background
-			safe_asprintf(&fasssl,
-				"/usr/lib/opennds/authmon.sh \"%s\" \"%s\" \"%s\" &",
-				config->fas_url,
-				gatewayhash,
-				config->fas_ssl
-			);
-
-			debug(LOG_DEBUG, "authmon startup command is: %s\n", fasssl);
-
-			if (system(fasssl) != 0) {
-				debug(LOG_ERR, "Error returned from system call - Continuing");
-			}
-			free(fasssl);
-
-			// Check authmon is running
-			safe_asprintf(&fasssl,
-				"pgrep -f \"usr/lib/opennds/authmon.sh\""
-			);
-
-			if (execute_ret_url_encoded(authmonpid, sizeof(authmonpid) - 1, fasssl) == 0) {
-				debug(LOG_INFO, "authmon pid is: %s\n", authmonpid);
-			} else {
-				debug(LOG_ERR, "Error starting authmon daemon");
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-
-			free(fasssl);
-			free(gatewayhash);
 		}
 
 		// Report the FAS FQDN
@@ -980,6 +897,12 @@ main_loop(int argc, char **argv)
 		exit(1);
 	}
 
+	// libuclient (FAS requests) and libubus share uloop. Set it up before any thread starts.
+	if (fetch_init() != 0) {
+		debug(LOG_ERR, "Unable to set up uloop - exiting");
+		exit(1);
+	}
+
 	// Initialize the config
 	config_init(argc, argv);
 
@@ -1006,6 +929,12 @@ main_loop(int argc, char **argv)
 		termination_handler(1);
 	}
 	pthread_detach(tid_client_check);
+
+	// Start the FAS thread (fas_secure_enabled 3 and 4)
+	if (fas_start() != 0) {
+		debug(LOG_ERR, "FATAL: Failed to start the FAS thread - exiting");
+		termination_handler(1);
+	}
 
 	// Start control thread
 	result = pthread_create(&tid, NULL, thread_ndsctl, (void *)(config->ndsctl_sock));

@@ -57,6 +57,9 @@ struct argument {
 	const char *ifno;
 };
 
+/* The longest string send_to_fas_custom and send_to_fas_deauthed take */
+#define FAS_TEXT_MAX 2048
+
 static const struct argument arguments[] = {
 	{"json", NULL, NULL},
 	{"status", NULL, NULL},
@@ -66,6 +69,8 @@ static const struct argument arguments[] = {
 	{"auth", "Client %s authenticated.\n", "Failed to authenticate client %s.\n"},
 	{"trust", "MAC %s trusted.\n", "Failed to trust MAC %s.\n"},
 	{"untrust", "MAC %s untrusted.\n", "Failed to untrust MAC %s.\n"},
+	{"fas_custom", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
+	{"fas_deauthed", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
 	{"b64decode", NULL, NULL},
 	{"b64encode", NULL, NULL},
 	{NULL, NULL, NULL}
@@ -171,6 +176,10 @@ void cli_usage(const char *progname)
 		"	Untrust the given MAC address\n\n"
 		"  debuglevel n\n"
 		"	Set debug level to n (0=silent, 1=Normal, 2=Info, 3=debug)\n\n"
+		"  send_to_fas_custom \"string\"\n"
+		"	Send a string to the FAS (action custom). Needs fas_secure_enabled 3 or 4\n\n"
+		"  send_to_fas_deauthed \"string\"\n"
+		"	Send a deauthentication notice to the FAS (action deauthed). Needs fas_secure_enabled 3 or 4\n\n"
 		"  b64decode \"string_to_decode\"\n"
 		"	Base 64 decode the given string\n\n"
 		"  b64encode \"string_to_encode\"\n"
@@ -372,6 +381,7 @@ static void cli_unlock(int *lockfd)
 int cli_main(const char *progname, int argc, char **argv)
 {
 	const struct argument *arg;
+	const struct argument *fas_arg = NULL;
 	char socket_path[256];
 	int i = 1;
 	int counter;
@@ -434,8 +444,34 @@ int cli_main(const char *progname, int argc, char **argv)
 		return 0;
 	}
 
+	// The FAS commands send their string base64 encoded, so any text gets through the socket
+	if (strcmp(argv[i], "send_to_fas_custom") == 0 || strcmp(argv[i], "send_to_fas_deauthed") == 0) {
+		if (argv[i + 1] == NULL || argv[i + 1][0] == '\0') {
+			return 1;
+		}
+
+		if (strlen(argv[i + 1]) > FAS_TEXT_MAX) {
+			fprintf(stderr, "%s: the string is longer than %d characters\n", progname, FAS_TEXT_MAX);
+			return 1;
+		}
+
+		if (codec_b64encode((const unsigned char *)argv[i + 1], strlen(argv[i + 1]), str_b64, sizeof(str_b64)) != 0) {
+			return 1;
+		}
+
+		if (strcmp(argv[i], "send_to_fas_custom") == 0) {
+			fas_arg = find_argument("fas_custom");
+		} else {
+			fas_arg = find_argument("fas_deauthed");
+		}
+	}
+
 	// Check the command before reading the config
-	arg = find_argument(argv[i]);
+	if (fas_arg != NULL) {
+		arg = fas_arg;
+	} else {
+		arg = find_argument(argv[i]);
+	}
 
 	if (arg == NULL) {
 		fprintf(stderr, "Unknown command: %s\n", argv[i]);
@@ -469,6 +505,12 @@ int cli_main(const char *progname, int argc, char **argv)
 		fprintf(stderr, "Socket path is too long\n");
 		cli_unlock(&lockfd);
 		return 1;
+	}
+
+	if (fas_arg != NULL) {
+		ret = cli_do(progname, socket_path, arg, str_b64);
+		cli_unlock(&lockfd);
+		return ret;
 	}
 
 	// Collect command line arguments then send the command

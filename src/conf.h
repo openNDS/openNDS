@@ -114,7 +114,7 @@
 #define DEFAULT_THEMESPEC_PATH ""
 #define DEFAULT_FAS_REMOTEFQDN "disabled"
 #define DEFAULT_FAS_REMOTEIP "disabled"
-#define DEFAULT_FAS_SSL "wget"
+#define DEFAULT_FASKEY_DERIVED "0"
 
 /* N.B.: default policies here must be ACCEPT, REJECT, or RETURN
  * In the .conf file, they must be allow, block, or passthrough
@@ -243,7 +243,9 @@ typedef struct {
 	char *fas_remoteip;					//@brief IP addess of a remote FAS
 	char *fas_remotefqdn;					//@brief FQDN of a remote FAS
 	char *fas_url;						//@brief URL of a remote FAS
-	char *fas_ssl;						//@brief SSL provider for FAS
+	int fas_key_derived;					//@brief Give the FAS the per-gateway key derived from faskey
+	char *fas_key_active;					//@brief The key shared with the FAS: faskey, or the derived key
+	char *fas_gatewayhash;					//@brief SHA-256 of the urlencoded gatewayname, as the FAS sees it
 	char *fas_hid;						//@brief Hash provider for FAS
 	char *themespec_path;					//@brief Path to the ThemeSpec file to use for login_option_enabled = 3
 	char *tmpfsmountpoint;					//@brief Mountpoint of the tmpfs drive eg /tmp etc.

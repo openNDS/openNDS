@@ -383,7 +383,6 @@ config_init(int argc, char **argv)
 	config.themespec_path = set_option_str("themespec_path", DEFAULT_THEMESPEC_PATH, debug_level);
 	config.fas_remoteip = set_option_str("fasremoteip", DEFAULT_FAS_REMOTEIP, debug_level);
 	config.fas_remotefqdn = set_option_str("fasremotefqdn", DEFAULT_FAS_REMOTEFQDN, debug_level);
-	config.fas_ssl = set_option_str("fas_ssl", DEFAULT_FAS_SSL, debug_level);
 
 	/*
 	********** Integer config parameters **********
@@ -422,6 +421,7 @@ config_init(int argc, char **argv)
 	sscanf(set_option_str("allow_preemptive_authentication", DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION, debug_level), "%u", &config.allow_preemptive_authentication);
 	sscanf(set_option_str("flow_offloading_enable", DEFAULT_FLOW_OFFLOADING_ENABLE, debug_level), "%u", &config.flow_offloading_enable);
 	sscanf(set_option_str("fas_secure_enabled", DEFAULT_FAS_SECURE_ENABLED, debug_level), "%u", &config.fas_secure_enabled);
+	sscanf(set_option_str("faskey_derived", DEFAULT_FASKEY_DERIVED, debug_level), "%u", &config.fas_key_derived);
 	sscanf(set_option_str("remotes_refresh_interval", DEFAULT_REMOTES_REFRESH_INTERVAL, debug_level), "%u", &config.remotes_refresh_interval);
 	sscanf(set_option_str("checkinterval", DEFAULT_CHECKINTERVAL, debug_level), "%u", &config.checkinterval);
 	sscanf(set_option_str("ratecheckwindow", DEFAULT_RATE_CHECK_WINDOW, debug_level), "%u", &config.rate_check_window);
@@ -450,6 +450,8 @@ config_init(int argc, char **argv)
 	config.url_encoded_gw_name = NULL;
 	config.fas_url = NULL;
 	config.fas_hid = NULL;
+	config.fas_key_active = NULL;
+	config.fas_gatewayhash = NULL;
 	config.custom_params = NULL;
 	config.custom_vars = NULL;
 	config.custom_images = NULL;
@@ -545,6 +547,9 @@ config_init(int argc, char **argv)
 			debug(LOG_ERR, "Unable to generate a faskey");
 		}
 	}
+
+	// The key shared with a FAS. With faskey_derived, main.c replaces it with the derived key.
+	config.fas_key_active = config.fas_key;
 
 	// Clean up any old database files and set some needed parameters
 	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));

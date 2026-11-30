@@ -52,6 +52,7 @@
 #include "fw_iptables.h"
 #include "client_list.h"
 #include "util.h"
+#include "fas.h"
 #include "http_microhttpd_utils.h"
 #include "http_microhttpd.h"
 #include "lib/log.h"
@@ -410,25 +411,11 @@ int auth_binauth_is_builtin(void)
 	return strcmp(config->binauth, DEFAULT_BINAUTH) == 0;
 }
 
-/* A level 3 FAS is told about each deauth. The message is still sent by
- * libopennds.sh, in the background, until the FAS code moves into the daemon.
- */
+/* A level 3 or 4 FAS is told about each deauth. The FAS thread sends it. */
 static void send_deauth_to_fas(const char *deauth_info)
 {
-	s_config *config = config_get_config();
-	char *argv[4];
-
-	if (config->fas_secure_enabled < 3) {
-		return;
-	}
-
-	argv[0] = "/usr/lib/opennds/libopennds.sh";
-	argv[1] = "send_to_fas_deauthed";
-	argv[2] = (char *)deauth_info;
-	argv[3] = NULL;
-
-	if (spawn_background(argv) != 0) {
-		debug(LOG_ERR, "Unable to send the deauth to the FAS");
+	if (fas_send_deauthed(deauth_info) != 0) {
+		debug(LOG_DEBUG, "No FAS thread, so the deauth is not sent to a FAS");
 	}
 }
 

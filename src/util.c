@@ -1340,6 +1340,14 @@ ndsctl_status(FILE *fp)
 		fprintf(fp, "FAS: Secure Level %u, URL: %s\n",
 			config->fas_secure_enabled,
 			config->fas_url);
+
+		if (config->fas_gatewayhash) {
+			fprintf(fp, "FAS gateway hash: %s\n", config->fas_gatewayhash);
+		}
+
+		if (config->fas_key_active != config->fas_key) {
+			fprintf(fp, "FAS key: derived for this gateway (opennds faskey derive)\n");
+		}
 	} else {
 		fprintf(fp, "FAS: Disabled\n");
 	}

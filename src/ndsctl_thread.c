@@ -53,6 +53,8 @@
 #include "client_list.h"
 #include "fw_iptables.h"
 #include "main.h"
+#include "fas.h"
+#include "lib/codec.h"
 
 #include "ndsctl_thread.h"
 #include "http_microhttpd_utils.h"
@@ -69,6 +71,7 @@ static void ndsctl_untrust(FILE *fp, char *arg);
 static void ndsctl_auth(FILE *fp, char *arg);
 static void ndsctl_deauth(FILE *fp, char *arg);
 static void ndsctl_debuglevel(FILE *fp, char *arg);
+static void ndsctl_fas(FILE *fp, const char *action, const char *arg);
 
 static int socket_set_non_blocking(int sockfd);
 static int ndsctl_resume_accept(int epoll_fd, int sock);
@@ -417,6 +420,10 @@ ndsctl_handler(int fd)
 		ndsctl_auth(fp, (request + 5));
 	} else if (strncmp(request, "deauth", 6) == 0) {
 		ndsctl_deauth(fp, (request + 7));
+	} else if (strncmp(request, "fas_custom ", 11) == 0) {
+		ndsctl_fas(fp, "custom", (request + 11));
+	} else if (strncmp(request, "fas_deauthed ", 13) == 0) {
+		ndsctl_fas(fp, "deauthed", (request + 13));
 	} else if (strncmp(request, "debuglevel", 10) == 0) {
 		ndsctl_debuglevel(fp, (request + 11));
 	}
@@ -433,8 +440,51 @@ ndsctl_handler(int fd)
 	return ret;
 }
 
+/* A string for the FAS, base64 encoded by the CLI. The FAS thread sends it. */
+static void
+ndsctl_fas(FILE *fp, const char *action, const char *arg)
+{
+	char *text;
+	size_t len = 0;
+	int rc;
+
+	text = safe_calloc(MAX_BUF);
+
+	if (codec_b64decode(arg, (unsigned char *)text, MAX_BUF - 1, &len) != 0 || len == 0) {
+		free(text);
+		fprintf(fp, "No");
+		return;
+	}
+
+	text[len] = '\0';
+
+	if (strcmp(action, "custom") == 0) {
+		rc = fas_send_custom(text);
+	} else {
+		rc = fas_send_deauthed(text);
+	}
+
+	free(text);
+
+	if (rc == 0) {
+		fprintf(fp, "Yes");
+	} else {
+		fprintf(fp, "No");
+	}
+}
+
 static void
 ndsctl_auth(FILE *fp, char *arg)
+{
+	if (ndsctl_auth_request(arg) == 0) {
+		fprintf(fp, "Yes");
+	} else {
+		fprintf(fp, "No");
+	}
+}
+
+int
+ndsctl_auth_request(const char *arg)
 {
 	s_config *config = config_get_config();
 	t_client *client;
@@ -470,8 +520,7 @@ ndsctl_auth(FILE *fp, char *arg)
 
 	if (argbase == NULL) {
 		debug(LOG_ERR, "ndsctl_auth: out of memory");
-		fprintf(fp, "No");
-		return;
+		return -1;
 	}
 
 	argcopy = argbase;
@@ -634,15 +683,10 @@ ndsctl_auth(FILE *fp, char *arg)
 	UNLOCK_CLIENT_LIST();
 
 	free(argbase);
-
-	if (rc == 0) {
-		fprintf(fp, "Yes");
-	} else {
-		fprintf(fp, "No");
-	}
-
 	free(customdata);
 	debug(LOG_DEBUG, "Exiting ndsctl_auth...");
+
+	return rc;
 }
 
 static void

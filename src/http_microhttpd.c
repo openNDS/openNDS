@@ -47,13 +47,12 @@
 #include "lib/binauth.h"
 #include "lib/codec.h"
 #include "lib/crypto.h"
+#include "lib/fasapi.h"
 #include "main.h"
 #include "portal.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
-/* How long php may take to encrypt the FAS query string */
-#define PHP_TIMEOUT_MS 10000
 
 // Max length of a query string QUERYMAXLEN in bytes defined in common.h
 
@@ -603,7 +602,7 @@ static int try_to_authenticate(struct MHD_Connection *connection, t_client *clie
 		if (strlen(tok) > 8) {
 			// hid mode
 			rhidraw = safe_calloc(SMALL_BUF);
-			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", client->hid, config->fas_key);
+			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", client->hid, config->fas_key_active);
 			rhid = safe_calloc(STATUS_BUF);
 			hash_str(rhid, STATUS_BUF, rhidraw);
 			free (rhidraw);
@@ -1787,11 +1786,6 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 	char *msg;
 	char *gw_url_raw;
 	char *gw_url;
-	char *phpcmd;
-	char *key_b64;
-	char *query_b64;
-	char *php_argv[2];
-	int rc;
 	const char *cpi_query;
 	const char *custom_params;
 	const char *custom_vars;
@@ -1980,58 +1974,17 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 			custom_files
 		);
 
-		/* php reads the script on stdin, with no shell. The key and the query
-		 * string go in as base64, so nothing in them is read as shell or PHP
-		 * code, and the key is not on a command line or in the log.
-		 */
-		key_b64 = safe_calloc(QUERYMAXLEN);
-		query_b64 = safe_calloc(QUERYMAXLEN * 2);
-		phpcmd = safe_calloc(QUERYMAXLEN * 3);
+		/* Encrypted as the v11 php-cli call did it, so the PHP FAS examples can read it */
 		msg = safe_calloc(QUERYMAXLEN);
 
-		rc = codec_b64encode((const unsigned char *)config->fas_key, strlen(config->fas_key), key_b64, QUERYMAXLEN);
-
-		if (rc == 0) {
-			rc = codec_b64encode((const unsigned char *)querystr, strlen(querystr), query_b64, QUERYMAXLEN * 2);
-		}
-
-		if (rc != 0) {
+		if (fasapi_encrypt_query(config->fas_key_active, querystr, NULL, msg, QUERYMAXLEN) == 0) {
+			snprintf(querystr, QUERYMAXLEN, "%s", msg);
+		} else {
 			debug(LOG_ERR, "Error encrypting query string - too long");
 			querystr[0] = '\0';
-		} else {
-			safe_snprintf(phpcmd, QUERYMAXLEN * 3,
-				"<?php \n"
-				"$key=base64_decode(\"%s\");\n"
-				"$string=base64_decode(\"%s\");\n"
-				"$cipher=\"aes-256-cbc\";\n"
-
-				"if (in_array($cipher, openssl_get_cipher_methods())) {\n"
-					"$secret_iv = base64_encode(openssl_random_pseudo_bytes(\"8\"));\n"
-					"$iv = substr(openssl_digest($secret_iv, \"sha256\"), 0, 16 );\n"
-					"$string = base64_encode( openssl_encrypt( $string, $cipher, $key, 0, $iv ) );\n"
-					"echo \"?fas=\".$string.\"&iv=\".$iv;\n"
-				"}\n"
-				" ?>\n",
-				key_b64,
-				query_b64
-			);
-
-			php_argv[0] = config->fas_ssl;
-			php_argv[1] = NULL;
-			rc = spawn_pipe(php_argv, phpcmd, msg, QUERYMAXLEN, NULL, PHP_TIMEOUT_MS);
-
-			if (rc != 0) {
-				debug(LOG_ERR, "Error encrypting query string. %s (%s)", msg, spawn_strerror(rc));
-			}
-
-			snprintf(querystr, QUERYMAXLEN, "%s", msg);
 		}
 
-		crypto_wipe(key_b64, QUERYMAXLEN);
-		crypto_wipe(phpcmd, QUERYMAXLEN * 3);
-		free(key_b64);
-		free(query_b64);
-		free(phpcmd);
+		crypto_wipe(msg, QUERYMAXLEN);
 		free(msg);
 		free(clientif);
 

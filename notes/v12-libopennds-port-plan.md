@@ -433,6 +433,60 @@ IPv6 together.
   - Tests: tests/test_net runs in new network and mount namespaces with
     a test network (`TEST_NET=1`, on in tests/run-sdk-tests.sh).
 
+- **Phase 4 (session data and logs): done** (Nov 30 2026, not yet
+  router-tested).
+  - src/lib/log.c: log_write replaces the write_log function. It checks
+    that the log location is a mountpoint before it creates anything,
+    locks the file while it writes, keeps the newest max_log_entries
+    lines and keeps the v11 free space rule. A log name with a `/` is
+    refused. The daemon writes ndslog.log itself; `opennds write_log`
+    is there for scripts, and the library's write_log function calls
+    it.
+  - The daemon's default log_mountpoint is now the tmpfs, as the
+    scripts already had it (it was /tmp in the daemon).
+  - src/lib/session.c: cid files and ndsinfo (write, parse, remove),
+    the heartbeat, get_quotas_by_mac, the preemptivemac list, the
+    pre-emptive queue (in memory), the saved session file, and the MHD
+    and nftables checks of the watchdog.
+  - Cid files and ndsinfo are written in C. Every value is in single
+    quotes, so a value with `$()`, backticks, quotes or a newline stays
+    plain text when a script sources the file. A cid file is removed
+    when its client leaves the list.
+  - Pre-emptive auth: the daemon reads the preemptivemac list every
+    checkinterval and authenticates the clients itself, from an
+    in-memory queue. The preemptive_auth directory of queue files is
+    gone.
+  - auth_restore (the v11 parked item): the daemon keeps
+    `<log location>/sessions`, one line per authenticated client with
+    its session end, its own rates, the quota it has left and its
+    custom string. It is written when a client is authenticated or
+    removed, every checkinterval, and at shutdown before the shutdown
+    deauths. At start, each saved client gets back exactly the time,
+    rates, quota left and custom string it had. A client with less
+    than a minute left, or with a used-up quota, is not restored. If
+    there is no sessions file (the first start after an upgrade), the
+    v11 authlog is used, with the v11 global rates and quotas. Restore
+    no longer depends on binauth_log.sh being the BinAuth script.
+  - Watchdog: the client check thread writes the heartbeat, checks
+    /mhdstatus (4 tries) and the nftables ruleset (4 tries) itself. A
+    missing ruleset still restarts openNDS through
+    /etc/init.d/opennds, in the background. `opennds check_heartbeat`
+    replaces the library function, and the start-up check is in C.
+    The heartbeat file is removed at a clean shutdown, so a restart
+    no longer has to wait for it to go stale.
+  - libopennds.sh: write_log calls the daemon; check_heartbeat calls
+    `opennds check_heartbeat`; auth_restore and get_next_preemptive_auth
+    do nothing; `preemptivemac <mac>` uses `ndsctl auth`. mhdcheck and
+    get_quotas_by_mac are kept for scripts until phase 10.
+  - Tests: tests/test_session (cid files sourced by sh, quotas,
+    preemptivemac, queue, session file, authlog, MHD check against a
+    test server, nft check with a test nft), and write_log in
+    tests/test_log. A run of the daemon in test namespaces checked
+    pre-emptive auth, ndsctl auth with own limits, the sessions file,
+    restore after a restart with per-client values, the authlog
+    fallback, a deauthed client not being saved, the watchdog and the
+    library shims.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name
@@ -566,3 +620,19 @@ These go into the v12 documentation rewrite:
 4. `ndscfg get_client_interface` is kept (it runs `opennds clientif`).
 5. An IPv4 default route on the gateway interface still stops the
    daemon; IPv6 default routes there are ignored.
+
+## Questions on phase 4 (for Rob)
+
+1. A restored client now gets back its own custom string. v11 gave it
+   the custom string "auth_restore" (base64 YXV0aF9yZXN0b3Jl) instead,
+   so a BinAuth script could see that it was a restore. Keep the
+   client's own string (proposed), or go back to "auth_restore"?
+2. The sessions file is rewritten every checkinterval while clients
+   are authenticated. On the tmpfs (the default) that costs nothing.
+   If log_mountpoint is a USB stick or flash, that is a write every
+   checkinterval (15 seconds by default). Is that acceptable, or
+   should it then only be written on auth, deauth and shutdown?
+3. Cid files and ndsinfo now hold every value in single quotes
+   (name='value'), not double quotes, so they are safe to source.
+   Scripts that source them see the same values. Scripts that read
+   them as text with their own parsing would see the new quotes. OK?

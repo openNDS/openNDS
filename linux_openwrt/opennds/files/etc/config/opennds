@@ -29,17 +29,6 @@ config opennds 'setup'
 	#option debuglevel '2'
 	###########################################################################################
 
-	# fwhook_enabled
-	# Firewall Restart hook
-	# Default: 1 (enabled)
-	# It is required for OpenWrt Firewall 4 NFT (OpenWrt 22.03.0 and later)
-	#
-	# Warning: Disabling this option may soft brick your router
-	# This option should always be enabled.
-	#
-	#option fwhook_enabled '1'
-	###########################################################################################
-
 	# ndsctlsocket
 	# The socket name to use for ndsctl socket access, relative to the tmpfs mountpoint.
 	# Any directory/folder specified must exist.

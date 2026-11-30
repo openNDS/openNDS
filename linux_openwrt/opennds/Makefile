@@ -114,8 +114,6 @@ define Package/opennds/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/ndsctl $(1)/usr/bin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/ndscfg $(1)/usr/bin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/linux_openwrt/opennds/files/etc/init.d/opennds $(1)/etc/init.d/
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/linux_openwrt/opennds/files/usr/lib/opennds/restart.sh $(1)/usr/lib/opennds/
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/linux_openwrt/opennds/files/usr/lib/opennds/fw_include.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/binauth/custombinauth.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/libopennds.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/PreAuth/theme_click-to-continue-basic.sh $(1)/usr/lib/opennds/
@@ -145,10 +143,11 @@ endef
 
 define Package/opennds/prerm
 #!/bin/sh
-# Remove the firewall include without committing other staged firewall changes.
+# Remove the openNDS firewall rules, in case the daemon could not.
 if [ -z "$${IPKG_INSTROOT}" ]; then
-	/usr/lib/opennds/fw_include.sh remove
+	/usr/bin/opennds fw_cleanup >/dev/null 2>&1
 fi
+exit 0
 endef
 
 define Package/opennds/conffiles

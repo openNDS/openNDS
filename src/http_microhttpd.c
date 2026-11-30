@@ -280,71 +280,46 @@ static enum MHD_Result counter_iterator(void *cls, enum MHD_ValueKind kind, cons
 
 static int is_foreign_hosts(struct MHD_Connection *connection, const char *host)
 {
-	char our_host[MAX_HOSTPORTLEN];
 	s_config *config = config_get_config();
-	snprintf(our_host, MAX_HOSTPORTLEN, "%s", config->gw_address);
-	debug(LOG_DEBUG, "Our host: %s Requested host: %s", our_host, host);
+	const char *ip4 = NULL;
+	const char *ip6 = NULL;
 
-
-	// we serve all request without a host entry as well we serve all request going to our gw_address
-	if (host == NULL)
+	// A request with no Host header is served
+	if (host == NULL) {
 		return 0;
-
-	if (!strcmp(host, our_host))
-		return 0;
-
-	if (!strcmp(host, config->gw_ip))
-		return 0;
-
-	if (config->gw_fqdn) {
-		if (!strcmp(host, config->gw_fqdn))
-			return 0;
 	}
 
-	// port 80 is special, because the hostname doesn't need a port
-	if (config->gw_port == 80 && !strcmp(host, config->gw_ip))
+	debug(LOG_DEBUG, "Our host: %s Requested host: %s", config->gw_address, host);
+
+	if (strchr(config->gw_ip, ':') != NULL) {
+		ip6 = config->gw_ip;
+	} else {
+		ip4 = config->gw_ip;
+	}
+
+	if (net_host_is_gateway(host, ip4, ip6, config->gw_port, config->gw_fqdn)) {
 		return 0;
+	}
 
 	return 1;
 }
 
-// @brief Get client mac by ip address from neighbor cache
+// @brief Get the client MAC for an IP address from the neighbour table (netlink)
 int
 get_client_mac(char mac[18], const char req_ip[])
 {
-	char line[255] = {0};
-	char ip[64];
-	FILE *stream;
-	int len;
+	char ip[NET_ADDR_SIZE];
+	char found[NET_MAC_SIZE];
+	int state;
 
-	len = strlen(req_ip);
+	state = net_neigh_find(req_ip, ip, sizeof(ip), found, sizeof(found));
 
-	if ((len + 2) > sizeof(ip)) {
+	if (state < 0 || found[0] == '\0') {
 		return -1;
 	}
 
-	// Extend search string by one space
-	memcpy(ip, req_ip, len);
-	ip[len] = ' ';
-	ip[len+1] = '\0';
-
-	stream = popen("ip neigh show", "r");
-	if (!stream) {
-		return -1;
-	}
-
-	while (fgets(line, sizeof(line) - 1, stream) != NULL) {
-		if (0 == strncmp(line, ip, len + 1)) {
-			if (1 == sscanf(line, "%*s %*s %*s %*s %17[A-Fa-f0-9:] ", mac)) {
-				pclose(stream);
-				return 0;
-			}
-		}
-	}
-
-	pclose(stream);
-
-	return -1;
+	snprintf(mac, 18, "%s", found);
+	return 0;
 }
 
 /**

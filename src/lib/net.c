@@ -937,6 +937,120 @@ int net_lease_lookup(const char *files, const char *key, char *out, size_t out_s
 	return 1;
 }
 
+/* 1 if text is the same address as want (of family), however it is written */
+static int addr_text_same(int family, const char *text, const char *want)
+{
+	unsigned char a[16];
+	unsigned char b[16];
+
+	if (want == NULL || want[0] == '\0') {
+		return 0;
+	}
+
+	if (inet_pton(family, text, a) != 1) {
+		return 0;
+	}
+
+	if (inet_pton(family, want, b) != 1) {
+		return 0;
+	}
+
+	if (family == AF_INET) {
+		return memcmp(a, b, 4) == 0;
+	}
+
+	return memcmp(a, b, 16) == 0;
+}
+
+int net_host_is_gateway(const char *host, const char *ip4, const char *ip6, int port, const char *fqdn)
+{
+	char name[NET_ADDR_SIZE + 8];
+	const char *colon;
+	const char *close;
+	size_t len;
+	char *end;
+	long value;
+
+	if (host == NULL || host[0] == '\0') {
+		return 0;
+	}
+
+	if (host[0] == '[') {
+		// [ip6] or [ip6]:port
+		close = strchr(host, ']');
+
+		if (close == NULL) {
+			return 0;
+		}
+
+		len = close - host - 1;
+		colon = close + 1;
+
+		if (colon[0] != '\0' && colon[0] != ':') {
+			return 0;
+		}
+
+		if (colon[0] == '\0') {
+			colon = NULL;
+		}
+
+		if (len == 0 || len >= sizeof(name)) {
+			return 0;
+		}
+
+		memcpy(name, host + 1, len);
+		name[len] = '\0';
+	} else {
+		// fqdn, ip4, or either with :port
+		colon = strchr(host, ':');
+
+		if (colon != NULL && strchr(colon + 1, ':') != NULL) {
+			// An IPv6 address without brackets is not a valid Host
+			return 0;
+		}
+
+		if (colon != NULL) {
+			len = colon - host;
+		} else {
+			len = strlen(host);
+		}
+
+		if (len == 0 || len >= sizeof(name)) {
+			return 0;
+		}
+
+		memcpy(name, host, len);
+		name[len] = '\0';
+	}
+
+	if (colon != NULL) {
+		errno = 0;
+		value = strtol(colon + 1, &end, 10);
+
+		if (colon[1] == '\0' || *end != '\0' || errno != 0) {
+			return 0;
+		}
+
+		if (value != port) {
+			return 0;
+		}
+	}
+
+	if (host[0] == '[') {
+		return addr_text_same(AF_INET6, name, ip6);
+	}
+
+	if (addr_text_same(AF_INET, name, ip4)) {
+		return 1;
+	}
+
+	if (fqdn != NULL && fqdn[0] != '\0' && strcasecmp(name, fqdn) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 int net_resolve(const char *name, int family, char *addr, size_t addr_size)
 {
 	struct addrinfo hints;

@@ -105,6 +105,14 @@ int net_default_routes(int family, struct net_route *routes, int max);
  */
 int net_lease_lookup(const char *files, const char *key, char *out, size_t out_size);
 
+/** @brief Does an HTTP Host header name this gateway?
+ * host matches if it is fqdn (when fqdn is not NULL or ""), ip4, or [ip6],
+ * each alone or followed by ":port". ip4 and ip6 may be NULL or "".
+ * Addresses are compared as addresses, so any spelling of ip6 matches.
+ * Returns 1 if it does, 0 if not.
+ */
+int net_host_is_gateway(const char *host, const char *ip4, const char *ip6, int port, const char *fqdn);
+
 /** @brief Resolve a name to its first address of one family (AF_INET or AF_INET6).
  * Returns 0, or -1 if it does not resolve.
  */

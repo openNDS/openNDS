@@ -270,8 +270,36 @@ static void test_clientif(void)
 	check(clientif_get("br-test", "", out, sizeof(out)) == 0 && strcmp(out, "br-test") == 0, "no mac");
 }
 
+static void test_host_check(void)
+{
+	const char *v4 = "192.168.50.1";
+	const char *v6 = "fd00:50::1";
+
+	check(net_host_is_gateway("192.168.50.1:2050", v4, v6, 2050, "status.client") == 1, "host: ip4:port");
+	check(net_host_is_gateway("192.168.50.1", v4, v6, 2050, "status.client") == 1, "host: ip4 alone");
+	check(net_host_is_gateway("192.168.50.1:2051", v4, v6, 2050, "status.client") == 0, "host: ip4 with another port");
+	check(net_host_is_gateway("192.168.50.10:2050", v4, v6, 2050, "status.client") == 0, "host: another ip4");
+	check(net_host_is_gateway("[fd00:50::1]:2050", v4, v6, 2050, NULL) == 1, "host: [ip6]:port");
+	check(net_host_is_gateway("[fd00:50:0:0::1]", v4, v6, 2050, NULL) == 1, "host: [ip6] written another way");
+	check(net_host_is_gateway("[FD00:50::1]:2050", v4, v6, 2050, NULL) == 1, "host: [ip6] in upper case");
+	check(net_host_is_gateway("[fd00:50::2]:2050", v4, v6, 2050, NULL) == 0, "host: another ip6");
+	check(net_host_is_gateway("fd00:50::1", v4, v6, 2050, NULL) == 0, "host: ip6 without brackets");
+	check(net_host_is_gateway("[fd00:50::1]x", v4, v6, 2050, NULL) == 0, "host: junk after ]");
+	check(net_host_is_gateway("[fd00:50::1", v4, v6, 2050, NULL) == 0, "host: no ]");
+	check(net_host_is_gateway("[fd00:50::1]:", v4, v6, 2050, NULL) == 0, "host: empty port");
+	check(net_host_is_gateway("[fd00:50::1]:2050", v4, NULL, 2050, NULL) == 0, "host: no gateway ip6");
+	check(net_host_is_gateway("[192.168.50.1]:2050", v4, v6, 2050, NULL) == 0, "host: ip4 in brackets");
+	check(net_host_is_gateway("status.client", v4, v6, 2050, "status.client") == 1, "host: fqdn");
+	check(net_host_is_gateway("Status.Client:2050", v4, v6, 2050, "status.client") == 1, "host: fqdn:port, any case");
+	check(net_host_is_gateway("status.client", v4, v6, 2050, "") == 0, "host: no fqdn set");
+	check(net_host_is_gateway("example.com", v4, v6, 2050, "status.client") == 0, "host: another name");
+	check(net_host_is_gateway("192.168.50.1:20x", v4, v6, 2050, NULL) == 0, "host: bad port");
+	check(net_host_is_gateway("", v4, v6, 2050, NULL) == 0, "host: empty");
+}
+
 int main(void)
 {
+	test_host_check();
 	test_interfaces();
 	test_neighbours();
 	test_routes();

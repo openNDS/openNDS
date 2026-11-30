@@ -93,6 +93,7 @@
  * in case we need them
  */
 static pthread_t tid_client_check = 0;
+static pthread_t tid_fw_check = 0;
 
 // Time when opennds started
 time_t started_time = 0;
@@ -237,61 +238,6 @@ static void setup_dnsmasq(s_config *config)
 	// Reload dnsmasq (because we need it to resolve our gateway fqdn) and wait for it
 	if (dns_dnsmasq("reload") == 0) {
 		debug(LOG_INFO, "Dnsmasq reloaded");
-	} else {
-		debug(LOG_ERR, "Dnsmasq reload failed!");
-	}
-}
-
-/* Set up one FQDN set, logging what happened */
-static int setup_fqdn_set(const char *name, const char *verdict, const char *title)
-{
-	struct dns_set_result result;
-	int rc;
-
-	rc = dns_set_setup(name, verdict, &result);
-
-	if (result.invalid[0] != '\0') {
-		debug(LOG_WARNING, "%s: these entries are invalid, please remove them: %s", title, result.invalid);
-	}
-
-	if (rc != 0) {
-		debug(LOG_ERR, "%s: could not set up the nft sets or the dhcp config", title);
-		return 0;
-	}
-
-	if (result.fqdns > 0) {
-		debug(LOG_INFO, "%s: %d FQDN(s), IPv4 set %s and IPv6 set %s6", title, result.fqdns, name, name);
-	}
-
-	return result.fqdns;
-}
-
-/* The walled garden and block list sets. dnsmasq-full fills them; without it nothing is set up
- * and the client check thread logs a warning every DNS_WARN_EVERY_CHECKS checkintervals.
- */
-static void setup_fqdn_sets(void)
-{
-	char *argv[] = {DNS_DNSMASQ_INIT, "reload", NULL};
-	int fqdns = 0;
-
-	// Clean up sections left by an earlier run
-	dns_set_remove("walledgarden");
-	dns_set_remove("blocklist");
-
-	if (!dns_dnsmasq_has_nftset()) {
-		return;
-	}
-
-	fqdns += setup_fqdn_set("walledgarden", "accept", "Walled Garden");
-	fqdns += setup_fqdn_set("blocklist", "reject", "Block List");
-
-	if (fqdns == 0) {
-		return;
-	}
-
-	// Reload dnsmasq again for the sets, but this time in the background
-	if (spawn_background(argv) == 0) {
-		debug(LOG_INFO, "Dnsmasq reloading");
 	} else {
 		debug(LOG_ERR, "Dnsmasq reload failed!");
 	}
@@ -861,7 +807,7 @@ setup_from_config(void)
 	// The users_to_router, preauthenticated_users and authenticated_users rulesets are part of the firewall rules
 
 	// The walled garden and block list sets, filled by dnsmasq-full
-	setup_fqdn_sets();
+	fw_fqdn_sets_setup();
 }
 
 /**@internal
@@ -934,6 +880,14 @@ main_loop(int argc, char **argv)
 	if (fw_users_to_router(1) != 0) {
 		debug(LOG_WARNING, "users_to_router allow failed");
 	}
+
+	// Put back the openNDS table and the users_to_router rule if another program removes them
+	result = pthread_create(&tid_fw_check, NULL, thread_fw_check, NULL);
+	if (result != 0) {
+		debug(LOG_ERR, "FATAL: Failed to create thread_fw_check - exiting");
+		termination_handler(1);
+	}
+	pthread_detach(tid_fw_check);
 
 	result = pthread_join(tid, NULL);
 

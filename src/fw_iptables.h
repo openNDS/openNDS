@@ -51,6 +51,12 @@ int iptables_fw_destroy(void);
 /** @brief Add (allow 1) or remove (allow 0) the users_to_router rule in fw4 */
 int fw_users_to_router(int allow);
 
+/** @brief Set up the walled garden and block list sets, filled by dnsmasq-full */
+void fw_fqdn_sets_setup(void);
+
+/** @brief The thread that puts back the openNDS table and the users_to_router rule if they go */
+void *thread_fw_check(void *arg);
+
 /** @brief Update the flowtable devices from the upstream status */
 void iptables_fw_flowtable_update(const char *status);
 

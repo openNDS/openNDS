@@ -76,6 +76,8 @@ TEST_NET?=0
 # TEST_NFT=1 runs test_fw again in a new network namespace with the real nft of the build host,
 # which loads the rules into the kernel. Needs nft (nftables) on the build host.
 TEST_NFT?=0
+# make would hand TEST_NFT=1 from its command line to every test; only the run below should see it.
+unexport TEST_NFT
 
 tests/test_spawn: tests/test_spawn.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)

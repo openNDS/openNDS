@@ -57,6 +57,12 @@
 
 #define FW_DEVICES_MAX 1024
 
+/* How often the check thread looks for the openNDS table and the
+ * users_to_router rule. Under 10 seconds, so that after another program
+ * has flushed the ruleset the portal is not left open for long.
+ */
+#define FW_CHECK_SECONDS 5
+
 static int client_has_limits(t_client *client);
 static int offload_skip_delete(t_client *client);
 static int ipv6_delete(t_client *client);
@@ -76,6 +82,11 @@ extern pthread_mutex_t config_mutex;
  */
 static pthread_mutex_t fw_mutex = PTHREAD_MUTEX_INITIALIZER;
 static char flow_devices[FW_DEVICES_MAX];
+
+/* 1 once the rules have been removed for good (openNDS is stopping or dormant),
+ * so the check thread does not put them back. Guarded by fw_mutex.
+ */
+static int fw_stopped = 1;
 
 // Return a string representing a connection state
 const char *
@@ -294,6 +305,8 @@ fw_build(void)
 	if (rc != 0) {
 		batch_failed("set up the openNDS ruleset", rc, &buf);
 		flow_devices[0] = '\0';
+	} else {
+		fw_stopped = 0;
 	}
 
 	pthread_mutex_unlock(&fw_mutex);
@@ -392,6 +405,11 @@ int
 iptables_fw_destroy(void)
 {
 	debug(LOG_DEBUG, "Destroying our nftables entries");
+
+	// From now on the check thread must not put the rules back
+	pthread_mutex_lock(&fw_mutex);
+	fw_stopped = 1;
+	pthread_mutex_unlock(&fw_mutex);
 
 	fw_u2r_remove();
 
@@ -977,4 +995,222 @@ iptables_fw_counters_update(void)
 	}
 
 	return 0;
+}
+
+/* Set up one FQDN set, logging what happened */
+static int
+setup_fqdn_set(const char *name, const char *verdict, const char *title)
+{
+	struct dns_set_result result;
+	int rc;
+
+	rc = dns_set_setup(name, verdict, &result);
+
+	if (result.invalid[0] != '\0') {
+		debug(LOG_WARNING, "%s: these entries are invalid, please remove them: %s", title, result.invalid);
+	}
+
+	if (rc != 0) {
+		debug(LOG_ERR, "%s: could not set up the nft sets or the dhcp config", title);
+		return 0;
+	}
+
+	if (result.fqdns > 0) {
+		debug(LOG_INFO, "%s: %d FQDN(s), IPv4 set %s and IPv6 set %s6", title, result.fqdns, name, name);
+	}
+
+	return result.fqdns;
+}
+
+/* The walled garden and block list sets. dnsmasq-full fills them; without it nothing is set up
+ * and the client check thread logs a warning every DNS_WARN_EVERY_CHECKS checkintervals.
+ */
+void
+fw_fqdn_sets_setup(void)
+{
+	char *argv[] = {DNS_DNSMASQ_INIT, "reload", NULL};
+	int fqdns = 0;
+
+	// Clean up sections left by an earlier run
+	dns_set_remove("walledgarden");
+	dns_set_remove("blocklist");
+
+	if (!dns_dnsmasq_has_nftset()) {
+		return;
+	}
+
+	fqdns += setup_fqdn_set("walledgarden", "accept", "Walled Garden");
+	fqdns += setup_fqdn_set("blocklist", "reject", "Block List");
+
+	if (fqdns == 0) {
+		return;
+	}
+
+	// Reload dnsmasq again for the sets, but this time in the background
+	if (spawn_background(argv) == 0) {
+		debug(LOG_INFO, "Dnsmasq reloading");
+	} else {
+		debug(LOG_ERR, "Dnsmasq reload failed!");
+	}
+}
+
+/* Put back the rules of every authenticated client, with the counters and
+ * rate limits it has now. Called with the client list locked.
+ */
+static void
+restore_clients(void)
+{
+	t_client *client;
+	int count = 0;
+
+	for (client = client_get_first_client(); client != NULL; client = client->next) {
+		if (client->fw_connection_state != FW_MARK_AUTHENTICATED && client->fw_connection_state != FW_MARK_AUTH_BLOCKED) {
+			continue;
+		}
+
+		if (client_rules(client) != 0) {
+			continue;
+		}
+
+		if (client->offload_skip == 1) {
+			fw_set_element(1, skip_set(client), client->ip);
+		}
+
+		if (client->ipv6_allowed == 1) {
+			fw_set_element(1, FW_SET_AUTH6, client->mac);
+		}
+
+		count++;
+	}
+
+	debug(LOG_NOTICE, "Firewall rules of %d authenticated client(s) put back", count);
+}
+
+/* The openNDS table has gone: another program flushed the ruleset (for
+ * example a fw4 restart). Build it all again: the ruleset, the walled
+ * garden and block list sets, the users_to_router rule, then the client
+ * rules from the client list. The client list stays locked throughout,
+ * so no client changes state halfway.
+ */
+static void
+fw_rebuild(void)
+{
+	int rc;
+
+	debug(LOG_WARNING, "The openNDS nftables table has gone, removed by another program. Putting it back.");
+
+	LOCK_CLIENT_LIST();
+
+	pthread_mutex_lock(&fw_mutex);
+
+	if (fw_stopped == 1) {
+		pthread_mutex_unlock(&fw_mutex);
+		UNLOCK_CLIENT_LIST();
+		return;
+	}
+
+	pthread_mutex_unlock(&fw_mutex);
+
+	LOCK_CONFIG();
+	rc = fw_build();
+	UNLOCK_CONFIG();
+
+	if (rc == 0) {
+		fw_fqdn_sets_setup();
+		restore_clients();
+	}
+
+	UNLOCK_CLIENT_LIST();
+
+	if (rc != 0) {
+		debug(LOG_ERR, "The openNDS nftables table could not be put back, trying again in %d seconds", FW_CHECK_SECONDS);
+		return;
+	}
+
+	fw_users_to_router(1);
+	debug(LOG_NOTICE, "The openNDS nftables table has been rebuilt");
+}
+
+/* Is the users_to_router rule still in fw4? A fw4 reload replaces fw4's
+ * own table and so removes it. chain caches the fw4 input chain name.
+ */
+static void
+check_users_to_router(char *chain, size_t chain_size)
+{
+	s_config *config = config_get_config();
+	int present;
+
+	if (config->users_to_router_passthrough == 1) {
+		return;
+	}
+
+	present = -1;
+
+	if (chain[0] != '\0') {
+		present = fw_u2r_present(chain);
+	}
+
+	if (present < 0) {
+		// The chain name is not known yet, or fw4 has changed: look it up again
+		if (fw_u2r_chain(config->gw_interface, chain, chain_size) != 0) {
+			chain[0] = '\0';
+			return;
+		}
+
+		present = fw_u2r_present(chain);
+	}
+
+	if (present != 0) {
+		return;
+	}
+
+	pthread_mutex_lock(&fw_mutex);
+
+	if (fw_stopped == 1) {
+		pthread_mutex_unlock(&fw_mutex);
+		return;
+	}
+
+	pthread_mutex_unlock(&fw_mutex);
+
+	debug(LOG_WARNING, "The users_to_router rule has gone from fw4 chain [%s] (fw4 was reloaded). Putting it back.", chain);
+
+	if (fw_u2r_add(chain) != 0) {
+		debug(LOG_ERR, "Unable to put back the users_to_router rule in fw4 chain [%s]", chain);
+	}
+}
+
+/** Launched in its own thread.
+ *  Every FW_CHECK_SECONDS it checks that the openNDS table is there (its
+ *  marker chain) and that the users_to_router rule is in fw4, and puts
+ *  back whatever has gone. fw4 is never stopped, restarted or flushed.
+ */
+void *
+thread_fw_check(void *arg)
+{
+	char chain[64] = "";
+	int stopped;
+
+	(void)arg;
+
+	while (1) {
+		sleep(FW_CHECK_SECONDS);
+
+		pthread_mutex_lock(&fw_mutex);
+		stopped = fw_stopped;
+		pthread_mutex_unlock(&fw_mutex);
+
+		if (stopped == 1) {
+			continue;
+		}
+
+		if (fw_table_present() == 0) {
+			fw_rebuild();
+			continue;
+		}
+
+		check_users_to_router(chain, sizeof(chain));
+	}
+
+	return NULL;
 }

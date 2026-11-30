@@ -199,7 +199,4 @@ int session_authlog_parse(const char *line, char *mac, size_t mac_size, long lon
 /** @brief Does the web server at gw_address ("ip:port" or "[ip6]:port") answer /mhdstatus with OK? 1 if it does, 0 if not */
 int session_mhd_alive(const char *gw_address, int timeout_ms);
 
-/** @brief Is the openNDS nftables ruleset there? 1 if it is, 0 if not */
-int session_nft_alive(void);
-
 #endif /* _NDS_SESSION_H_ */

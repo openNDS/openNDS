@@ -1368,17 +1368,16 @@ fw_refresh_client_list(void)
 	}
 }
 
-/* The watchdog's checks, as libopennds.sh mhdcheck did them: write the
- * heartbeat, then give the web server and the nftables ruleset up to four
- * tries each, a second apart. Returns 1 if the web server must be restarted.
- * If the ruleset has gone, openNDS is restarted.
+/* The watchdog's check, as libopennds.sh mhdcheck did it: write the
+ * heartbeat, then give the web server up to four tries, a second apart.
+ * Returns 1 if the web server must be restarted.
+ * The nftables ruleset is checked by thread_fw_check (fw_iptables.c),
+ * which puts it back if it has gone.
  */
 static int watchdog_check(void)
 {
 	s_config *config = config_get_config();
-	char *restart_argv[] = {"/etc/init.d/opennds", "restart", NULL};
 	int mhd_ok = 0;
-	int nft_ok = 0;
 	int tic;
 
 	if (session_heartbeat_write(config->tmpfsmountpoint, time(NULL)) != 0) {
@@ -1391,23 +1390,6 @@ static int watchdog_check(void)
 		}
 
 		mhd_ok = session_mhd_alive(config->gw_address, 1000);
-	}
-
-	for (tic = 0; tic < 4 && nft_ok == 0; tic++) {
-		if (tic > 0) {
-			sleep(1);
-		}
-
-		nft_ok = session_nft_alive();
-	}
-
-	if (nft_ok == 0) {
-		debug(LOG_EMERG, "The openNDS nftables ruleset is missing or has been removed by another process.");
-		debug(LOG_WARNING, "Restarting....");
-
-		if (spawn_background(restart_argv) != 0) {
-			debug(LOG_ERR, "Unable to start [%s restart]", restart_argv[0]);
-		}
 	}
 
 	if (mhd_ok == 0) {

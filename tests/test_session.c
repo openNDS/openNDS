@@ -313,26 +313,6 @@ int main(void)
 	check(session_mhd_alive("127.0.0.1:1", 1000) == 0, "nothing listening");
 	check(session_mhd_alive("nonsense", 1000) == 0 && session_mhd_alive("[::1", 1000) == 0, "a bad address");
 
-	// nft
-	{
-		char bin[512];
-		char nft[600];
-		char newpath[1200];
-		const char *oldpath = getenv("PATH");
-
-		snprintf(bin, sizeof(bin), "%s/bin", dir);
-		mkdir(bin, 0755);
-		snprintf(nft, sizeof(nft), "%s/nft", bin);
-		write_text(nft, "#!/bin/sh\necho 'table inet nds_filter {'\n");
-		chmod(nft, 0755);
-		snprintf(newpath, sizeof(newpath), "%s:%s", bin, oldpath ? oldpath : "/usr/bin:/bin");
-		setenv("PATH", newpath, 1);
-		check(session_nft_alive() == 1, "the ruleset is there");
-		write_text(nft, "#!/bin/sh\nexit 1\n");
-		check(session_nft_alive() == 0, "the ruleset is missing");
-		setenv("PATH", oldpath ? oldpath : "/usr/bin:/bin", 1);
-	}
-
 	rm_argv[2] = dir;
 
 	if (spawn_run(rm_argv, 10000) != 0) {

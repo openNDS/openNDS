@@ -31,7 +31,6 @@
 #define LINE_SIZE 4096
 
 /* How long nft may take to list the chain */
-#define NFT_TIMEOUT_MS 5000
 
 /* What the web server answers to /mhdstatus */
 #define MHD_OK "<br>OK<br>"
@@ -1693,19 +1692,4 @@ done:
 	close(fd);
 	freeaddrinfo(result);
 	return alive;
-}
-
-int session_nft_alive(void)
-{
-	char *argv[] = {"nft", "list", "chain", "inet", "opennds", "ndsMARK", NULL};
-	char out[256];
-	size_t len = 0;
-
-	spawn_capture(argv, out, sizeof(out), &len, NFT_TIMEOUT_MS);
-
-	if (len > 0) {
-		return 1;
-	}
-
-	return 0;
 }

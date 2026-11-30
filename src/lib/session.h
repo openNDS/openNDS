@@ -1,0 +1,183 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file session.h
+    @brief Client data files, the pre-emptive auth queue, saved sessions, the heartbeat and the watchdog checks
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    These replace the libopennds.sh write, parse, rmcid, get_quotas_by_mac,
+    preemptivemac, get_next_preemptive_auth, auth_restore, check_heartbeat
+    and mhdcheck subcommands.
+
+    Client data (cid) files and ndsinfo are still written for themespecs,
+    BinAuth and other scripts, which read them with the shell "." command.
+    Every value is written in single quotes, so a value is always data
+    and never shell code.
+*/
+
+#ifndef _NDS_SESSION_H_
+#define _NDS_SESSION_H_
+
+#include <stddef.h>
+#include <time.h>
+
+/* The client data directory, under the tmpfs mountpoint */
+#define SESSION_CID_DIR "ndscids"
+
+/* Files in the client data directory that are not client data */
+#define SESSION_NDSINFO "ndsinfo"
+#define SESSION_HEARTBEAT "heartbeat"
+#define SESSION_AUTHMONARGS "authmonargs"
+
+/* The saved sessions, in the log directory next to authlog.log */
+#define SESSION_STORE "sessions"
+
+/* The longest base64 custom string kept for a client */
+#define SESSION_CUSTOM_SIZE 1024
+
+/* A session with less time left than this is not restored */
+#define SESSION_MIN_LEFT 60
+
+/* The most queued pre-emptive authentications */
+#define SESSION_QUEUE_MAX 4096
+
+/* One client to authenticate pre-emptively, by mac
+ *
+ * seconds is the session length; 0 means the sessiontimeout option.
+ * restore is set for a session restored after a restart: its own rates,
+ * quotas and end time are used as they are.
+ */
+struct session_auth {
+	char mac[18];
+	long long seconds;
+	unsigned long long upload_rate;		/* kb/s */
+	unsigned long long download_rate;	/* kb/s */
+	unsigned long long upload_quota;	/* kB, 0 for none */
+	unsigned long long download_quota;	/* kB, 0 for none */
+	char custom[SESSION_CUSTOM_SIZE];	/* base64, may be empty */
+	int restore;
+};
+
+/* One saved session: what a client still has left */
+struct session_record {
+	char mac[18];
+	long long session_end;			/* time the session ends, 0 for no end */
+	unsigned long long upload_rate;
+	unsigned long long download_rate;
+	unsigned long long upload_quota;	/* kB left, 0 for no quota */
+	unsigned long long download_quota;	/* kB left, 0 for no quota */
+	char custom[SESSION_CUSTOM_SIZE];
+};
+
+/* The five numbers BinAuth gives for a client */
+struct session_quotas {
+	long long sessiontimeout;		/* minutes */
+	long long upload_rate;
+	long long download_rate;
+	long long upload_quota;
+	long long download_quota;
+};
+
+/** @brief Is cid usable as a client data file name? Not empty, no '/', not "." or "..". */
+int session_cid_valid(const char *cid);
+
+/** @brief Remove a client data file (rmcid). A missing file is not an error. Returns 0 or -1. */
+int session_cid_remove(const char *tmpfs, const char *cid);
+
+/** @brief Append name='value' to a client data file (write)
+ *
+ * name must be a shell variable name. A ' in value is written as '\''.
+ * Returns 0 or -1.
+ */
+int session_cid_set(const char *tmpfs, const char *cid, const char *name, const char *value);
+
+/** @brief Append each "name=value" of a list to a client data file (parse)
+ *
+ * The list is the custom parameters, variables, images or files string:
+ * items separated by ", ", each value percent-encoded. Each value is
+ * decoded once and written with session_cid_set. Items without a valid
+ * name are skipped. Returns 0 or -1.
+ */
+int session_cid_parse(const char *tmpfs, const char *cid, const char *list);
+
+/** @brief Write the time to the heartbeat file. Returns 0 or -1. */
+int session_heartbeat_write(const char *tmpfs, time_t now);
+
+/** @brief Remove the heartbeat file, when the daemon stops. Returns 0 or -1. */
+int session_heartbeat_remove(const char *tmpfs);
+
+/** @brief Seconds since the last heartbeat, or -1 if there is no heartbeat file */
+long long session_heartbeat_age(const char *tmpfs, time_t now);
+
+/** @brief A client's BinAuth numbers (get_quotas_by_mac)
+ *
+ * From the last client data file that mentions mac, if BinAuth added
+ * binauth_quotas=1 to it; all zero if it did not. With no such file,
+ * from the last shutdown_deauth line for mac in binauthlog, where
+ * anything that is not a number is 0. Returns 0.
+ */
+int session_quotas_by_mac(const char *tmpfs, const char *binauthlog, const char *mac, struct session_quotas *quotas);
+
+/** @brief The method of the last binauthlog line for mac, eg "timeout_deauth"
+ *
+ * Returns 0, or 1 if there is no line for mac (out is then "").
+ */
+int session_last_method(const char *binauthlog, const char *mac, char *out, size_t out_size);
+
+/** @brief Read one preemptivemac list entry
+ *
+ * The entry is "mac=<mac>;sessiontimeout=<minutes>;uploadrate=...;
+ * downloadrate=...;uploadquota=...;downloadquota=...;custom=<text>".
+ * Only mac is needed; missing numbers come from defaults. The custom text
+ * is base64 encoded. Returns 0, or -1 if there is no valid mac.
+ */
+int session_preemptive_parse(const char *entry, const struct session_auth *defaults, struct session_auth *out);
+
+/** @brief Add a pre-emptive authentication to the queue. One entry per mac: a new one replaces the old. Returns 0 or -1. */
+int session_queue_push(const struct session_auth *entry);
+
+/** @brief Take the oldest entry from the queue. Returns 1, or 0 if the queue is empty. */
+int session_queue_pop(struct session_auth *entry);
+
+/** @brief The number of queued entries */
+int session_queue_length(void);
+
+/** @brief Empty the queue */
+void session_queue_clear(void);
+
+/** @brief The quota left after used_bytes, in kB
+ *
+ * Returns 0 with left set (0 when there is no quota), or 1 if the quota
+ * is used up.
+ */
+int session_quota_left(unsigned long long quota, unsigned long long used_bytes, unsigned long long *left);
+
+/** @brief Save the sessions, replacing the file in one step. Returns 0 or -1. */
+int session_store_write(const char *path, const struct session_record *records, int count);
+
+/** @brief Read saved sessions
+ *
+ * *records is set to a malloc'd array (free it), *count to its length.
+ * Bad lines are skipped. Returns 0, 1 if there is no file, -1 on error.
+ */
+int session_store_read(const char *path, struct session_record **records, int *count);
+
+/** @brief Turn a saved session into a queued restore
+ *
+ * Returns 0, or 1 if the session has ended or has less than
+ * SESSION_MIN_LEFT seconds left.
+ */
+int session_record_to_auth(const struct session_record *record, time_t now, struct session_auth *auth);
+
+/** @brief Read a v11 authlog line "<base64 mac without =>=<session end>"
+ *
+ * Returns 0, or -1 if the line is not one.
+ */
+int session_authlog_parse(const char *line, char *mac, size_t mac_size, long long *session_end);
+
+/** @brief Does the web server at gw_address ("ip:port" or "[ip6]:port") answer /mhdstatus with OK? 1 if it does, 0 if not */
+int session_mhd_alive(const char *gw_address, int timeout_ms);
+
+/** @brief Is the openNDS nftables ruleset there? 1 if it is, 0 if not */
+int session_nft_alive(void);
+
+#endif /* _NDS_SESSION_H_ */

@@ -187,7 +187,7 @@ header() {
 		<meta charset=\"utf-8\">
 		<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
 		<link rel=\"shortcut icon\" href=\"$url/$imagepath\" type=\"image/x-icon\">
-		<link rel=\"stylesheet\" type=\"text/css\" href=\"$url/splash.css\">
+		<link rel=\"stylesheet\" type=\"text/css\" href=\"$url/splash-v11.css\">
 		<title>$gatewaynamehtml Client Session Status</title>
 		</head>
 		<body>

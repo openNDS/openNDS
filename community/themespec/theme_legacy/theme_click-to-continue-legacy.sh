@@ -58,8 +58,8 @@ click_to_continue() {
 		sedstr="s|\$authaction|$authaction|"
 		sed -i "$sedstr" "$legacysplash"
 
-		css_rel="\"/splash.css\""
-		css_abs="\"$gatewayurl/splash.css\""
+		css_rel="\"/splash-v11.css\""
+		css_abs="\"$gatewayurl/splash-v11.css\""
 		sedstr="s|$css_rel|$css_abs|"
 		sed -i "$sedstr" "$legacysplash"
 

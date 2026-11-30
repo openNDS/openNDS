@@ -1,0 +1,455 @@
+/* openNDS v12 — splash.css
+ *
+ * Rebrand: (1) edit the :root colours — a literal hex sits before
+ * each var() on key rules so old browsers still render; (2) swap
+ * images/splash.jpg, images/logo.png and images/favicon.png.
+ * No external fonts or assets. Works with JS off, before the
+ * client has Internet access. System fonts only.
+ *
+ * Borders use currentColor (ink) unless noted, so they follow the
+ * text colour after a rebrand.
+ */
+
+:root {
+  --paper: #f2eee3;    /* card, button text */
+  --paper-2: #ebe5d5;  /* page background on wider screens */
+  --input: #fbf9f3;    /* form fields */
+  --ink: #142235;      /* text and borders */
+  --ink-soft: #3b4a5e; /* secondary text */
+  --sea: #1b4f86;      /* links, hover, progress */
+  --accent: #a3226f;   /* focus ring and errors */
+  --shoal: #cfe2ea;    /* shadows, meter track */
+  --ok: #1f7a4d;       /* connected / success */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: #f2eee3;
+  background: var(--paper);
+  color: #142235;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+a { color: #1b4f86; color: var(--sea); }
+
+:focus {
+  outline: 3px solid #a3226f;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+img, svg { max-width: 100%; height: auto; }
+
+/* Full-bleed on phones; bordered card from 600px */
+.wrap {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.2rem 1.5rem;
+}
+
+@media (min-width: 600px) {
+  body {
+    padding: 2rem 1rem;
+    background: #ebe5d5;
+    background: var(--paper-2);
+  }
+  .wrap {
+    padding: 1.75rem;
+    background: #f2eee3;
+    background: var(--paper);
+    border: 1.5px solid;
+    box-shadow: 4px 4px 0 #cfe2ea;
+    box-shadow: 4px 4px 0 var(--shoal);
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin: 0 0 1.1rem;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid;
+}
+
+.logo {
+  display: block;
+  height: 2.5rem;
+  width: auto;
+  max-width: 8rem;
+  flex: none;
+}
+
+.brand__name, .kicker, .field label, .stat dt, .pill, .btn {
+  font-family: Menlo, Consolas, monospace;
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.brand__name { margin: 0; font-size: .72rem; }
+
+.title {
+  margin: 0 0 .35rem;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.lede, .foot, .kicker, .stat dt, .meter-caption {
+  color: #3b4a5e;
+  color: var(--ink-soft);
+}
+
+.lede { margin: 0 0 1.2rem; }
+.kicker { margin: 0 0 .25rem; font-size: .7rem; }
+
+/* Wrapper max-height crops unusually tall images; 12rem is enough
+   for the default 800×450 lockup on a 360px phone, so “captive
+   portal” is not clipped. */
+.hero-wrap {
+  margin: 0 0 1.15rem;
+  max-height: 12rem;
+  overflow: hidden;
+  border: 1.5px solid;
+  background: #f2eee3;
+  background: var(--paper);
+}
+
+.hero {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: center;
+}
+
+@media (min-width: 600px) {
+  .hero-wrap { max-height: 18rem; }
+}
+
+/* 16px input text stops iOS zooming on focus */
+.form { margin: 0; }
+.field { margin: 0 0 1rem; }
+
+.field label {
+  display: block;
+  margin: 0 0 .35rem;
+  font-size: .7rem;
+  color: #142235;
+  color: var(--ink);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: .6rem .7rem;
+  color: #142235;
+  color: var(--ink);
+  background: #fbf9f3;
+  background: var(--input);
+  border: 1.5px solid;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  font: inherit;
+  font-size: 16px;
+}
+
+.input:focus {
+  border-color: #1b4f86;
+  border-color: var(--sea);
+  background: #fff;
+  background: var(--paper);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  min-height: 44px;
+  margin: .15rem 0 1.15rem;
+}
+
+.check input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: .35rem 0 0;
+  flex: none;
+  accent-color: #1b4f86;
+  accent-color: var(--sea);
+}
+
+.btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: .75rem 1.1rem;
+  font-size: .8rem;
+  text-align: center;
+  text-decoration: none;
+  color: #f2eee3;
+  color: var(--paper);
+  background: #142235;
+  background: var(--ink);
+  border: 1.5px solid #142235;
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 #cfe2ea;
+  box-shadow: 3px 3px 0 var(--shoal);
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: #1b4f86;
+  background: var(--sea);
+  border-color: #1b4f86;
+  border-color: var(--sea);
+}
+
+.pill {
+  display: inline-block;
+  margin: 0 0 .7rem;
+  padding: .2rem .5rem;
+  font-size: .68rem;
+  color: #1f7a4d;
+  color: var(--ok);
+  border: 1px solid;
+}
+
+.stats { margin: 0 0 1.2rem; }
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .55rem 0;
+  border-top: 1px solid;
+}
+
+.stat:last-child { border-bottom: 1px solid; }
+.stat dt { margin: 0; font-size: .7rem; }
+.stat dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.meter {
+  height: .65rem;
+  margin: .4rem 0 .2rem;
+  overflow: hidden;
+  background: #cfe2ea;
+  background: var(--shoal);
+  border: 1px solid;
+}
+
+.meter__bar {
+  display: block;
+  height: 100%;
+  background: #1b4f86;
+  background: var(--sea);
+}
+
+.meter-caption { margin: 0 0 1.1rem; font-size: .85rem; }
+.msg { margin: 0 0 1.2rem; }
+
+.msg--error .kicker,
+.msg--error .title { color: #a3226f; color: var(--accent); }
+
+/* Wait meter stays at 40% and is static unless motion is allowed */
+.meter--wait .meter__bar { width: 40%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter--wait .meter__bar {
+    -webkit-animation: wait-pulse 1.2s ease-in-out infinite;
+    animation: wait-pulse 1.2s ease-in-out infinite;
+  }
+  @-webkit-keyframes wait-pulse { 50% { opacity: .35; } }
+  @keyframes wait-pulse { 50% { opacity: .35; } }
+}
+
+/* Terms of service body and notices. Headings stay in the
+   UI font (no uppercase / letter-spacing). */
+.notice {
+  margin: 0 0 1rem;
+  padding: .65rem .8rem;
+  font-size: .9rem;
+  color: #3b4a5e;
+  color: var(--ink-soft);
+  background: #ebe5d5;
+  background: var(--paper-2);
+  border: 1.5px solid;
+}
+.notice--off { display: none; }
+
+.prose { margin: 0 0 1.2rem; }
+.prose h2 {
+  margin: 1.15rem 0 .4rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.prose p { margin: 0 0 .8rem; }
+.prose ul, .prose ol {
+  margin: 0 0 .8rem;
+  padding: 0 0 0 1.25rem;
+  padding-inline-start: 1.25rem;
+}
+.prose li { margin: 0 0 .35rem; }
+[dir=rtl] .prose ul,
+[dir=rtl] .prose ol {
+  padding: 0 1.25rem 0 0;
+}
+
+.foot {
+  margin: 1.35rem 0 0;
+  padding-top: .85rem;
+  border-top: 1px solid;
+  font-size: .85rem;
+}
+
+.foot p { margin: 0; }
+
+
+
+/* Language selector: no-JS GET form. 44px tap targets. Hidden when
+   the generator adds langform--off (only one language installed). */
+.langform {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .55rem;
+  margin: 0 0 .9rem;
+}
+.langform--off { display: none; }
+
+.langform__label {
+  flex: none;
+  font-family: Menlo, Consolas, monospace;
+  font-family: var(--mono);
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.langform__select {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .4rem .55rem;
+  color: #142235;
+  color: var(--ink);
+  background: #fbf9f3;
+  background: var(--input);
+  border: 1.5px solid;
+  border-radius: 0;
+  font: inherit;
+  font-size: 16px;
+}
+
+.langform__go {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: .5rem .85rem;
+  font-family: Menlo, Consolas, monospace;
+  font-family: var(--mono);
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #f2eee3;
+  color: var(--paper);
+  background: #142235;
+  background: var(--ink);
+  border: 1.5px solid #142235;
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 #cfe2ea;
+  box-shadow: 3px 3px 0 var(--shoal);
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.langform__go:hover {
+  background: #1b4f86;
+  background: var(--sea);
+  border-color: #1b4f86;
+  border-color: var(--sea);
+}
+
+/* RTL. Flex rows follow dir=rtl in browsers that honour it.
+   Letter-spacing and uppercase are disabled so Arabic joins stay intact.
+   The card/button offset shadow flips to the left. The meter fills
+   from the start (right). */
+[dir=rtl] .stat dd { text-align: left; }
+[dir=rtl] .meter__bar { margin-left: auto; }
+[dir=rtl] .btn,
+[dir=rtl] .langform__go {
+  box-shadow: -3px 3px 0 #cfe2ea;
+  box-shadow: -3px 3px 0 var(--shoal);
+}
+[dir=rtl] .brand__name,
+[dir=rtl] .kicker,
+[dir=rtl] .field label,
+[dir=rtl] .stat dt,
+[dir=rtl] .pill,
+[dir=rtl] .btn,
+[dir=rtl] .langform__label,
+[dir=rtl] .langform__go {
+  letter-spacing: 0;
+  text-transform: none;
+  font-family: inherit;
+}
+
+/* CJK: letter-spacing and uppercase break Chinese characters */
+:lang(zh) .brand__name,
+:lang(zh) .kicker,
+:lang(zh) .field label,
+:lang(zh) .stat dt,
+:lang(zh) .pill,
+:lang(zh) .btn,
+:lang(zh) .langform__label,
+:lang(zh) .langform__go {
+  letter-spacing: 0;
+  text-transform: none;
+  font-family: inherit;
+}
+@media (min-width: 600px) {
+  [dir=rtl] .wrap {
+    box-shadow: -4px 4px 0 #cfe2ea;
+    box-shadow: -4px 4px 0 var(--shoal);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1c2430;
+    --paper-2: #121820;
+    --input: #161c26;
+    --ink: #e8e4d8;
+    --ink-soft: #a8b0bc;
+    --sea: #8cb8e0;
+    --accent: #e08ab8;
+    --shoal: #2a3848;
+    --ok: #6fbf90;
+  }
+}

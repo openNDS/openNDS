@@ -137,8 +137,12 @@ install:
 	else\
 		cp linux_openwrt/opennds/files/etc/config/opennds $(DESTDIR)/etc/config/; \
 	fi
-	cp resources/splash.css $(DESTDIR)/etc/opennds/htdocs/
-	cp resources/splash.jpg $(DESTDIR)/etc/opennds/htdocs/images/
+	cp resources/htdocs/splash.css resources/htdocs/splash-v11.css $(DESTDIR)/etc/opennds/htdocs/
+	cp resources/htdocs/images/splash.jpg resources/htdocs/images/logo.png resources/htdocs/images/favicon.png $(DESTDIR)/etc/opennds/htdocs/images/
+	mkdir -p $(DESTDIR)/usr/lib/opennds/pages/templates $(DESTDIR)/usr/lib/opennds/pages/lang $(DESTDIR)/usr/lib/opennds/pages/terms
+	cp resources/pages/templates/*.html $(DESTDIR)/usr/lib/opennds/pages/templates/
+	cp resources/pages/lang/*.txt $(DESTDIR)/usr/lib/opennds/pages/lang/
+	cp resources/pages/terms/*.txt $(DESTDIR)/usr/lib/opennds/pages/terms/
 	mkdir -p $(DESTDIR)/etc/systemd/system
 	cp resources/opennds.service $(DESTDIR)/etc/systemd/system/
 	mkdir -p $(DESTDIR)/usr/lib/opennds
@@ -160,8 +164,6 @@ install:
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/theme_allow_all.sh
 	cp forward_authentication_service/libs/ndscfg $(DESTDIR)/usr/lib/opennds/
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/ndscfg
-	cp forward_authentication_service/libs/client_params.sh $(DESTDIR)/usr/lib/opennds/
-	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/client_params.sh
 	cp forward_authentication_service/libs/authmon.sh $(DESTDIR)/usr/lib/opennds/
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/authmon.sh
 	cp forward_authentication_service/libs/download_resources.sh $(DESTDIR)/usr/lib/opennds/

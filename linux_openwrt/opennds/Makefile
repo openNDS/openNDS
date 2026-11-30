@@ -58,6 +58,25 @@ define Package/opennds-openssl
   CONFLICTS:=nodogsplash
 endef
 
+# The terms of service in the other languages. The main package has English
+# only; without this package, visitors see the English terms with a short
+# notice in their own language. Built with the mbedtls variant (files only).
+define Package/opennds-terms-translations
+  SUBMENU:=Captive Portals
+  SECTION:=net
+  CATEGORY:=Network
+  TITLE:=openNDS terms of service in more languages
+  URL:=https://github.com/openNDS/openNDS
+  PKGARCH:=all
+  VARIANT:=mbedtls
+  EXTRA_DEPENDS:=opennds
+endef
+
+define Package/opennds-terms-translations/description
+  The openNDS terms of service page in German, French, Spanish,
+  Italian, Dutch, Portuguese, Polish, Arabic and Chinese (Simplified).
+endef
+
 define Package/opennds/default/description
   OpenNDS (open Network Demarcation Service).
   A high performance border control gateway.
@@ -104,7 +123,6 @@ define Package/opennds/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/PreAuth/theme_user-email-login-custom-placeholders.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/PreAuth/theme_trusted_only.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/PreAuth/theme_allow_all.sh $(1)/usr/lib/opennds/
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/client_params.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/authmon.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/download_resources.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/post-request.php $(1)/usr/lib/opennds/
@@ -112,8 +130,17 @@ define Package/opennds/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/fas-hid/fas-hid.php $(1)/etc/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/fas-hid/fas-hid-https.php $(1)/etc/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/fas-aes/fas-aes-https.php $(1)/etc/opennds/
-	$(CP) $(PKG_BUILD_DIR)/resources/splash.css $(1)/etc/opennds/htdocs/
-	$(CP) $(PKG_BUILD_DIR)/resources/splash.jpg $(1)/etc/opennds/htdocs/images/
+	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/templates
+	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/lang
+	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/terms
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/pages/templates/*.html $(1)/usr/lib/opennds/pages/templates/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/pages/lang/*.txt $(1)/usr/lib/opennds/pages/lang/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/pages/terms/en.txt $(1)/usr/lib/opennds/pages/terms/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/splash.css $(1)/etc/opennds/htdocs/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/splash-v11.css $(1)/etc/opennds/htdocs/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/images/splash.jpg $(1)/etc/opennds/htdocs/images/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/images/logo.png $(1)/etc/opennds/htdocs/images/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/images/favicon.png $(1)/etc/opennds/htdocs/images/
 
 endef
 
@@ -129,6 +156,14 @@ define Package/opennds/conffiles
 /etc/config/opennds
 /etc/opennds/htdocs/splash.css
 /etc/opennds/htdocs/images/splash.jpg
+/etc/opennds/htdocs/images/logo.png
+/etc/opennds/htdocs/images/favicon.png
+endef
+
+define Package/opennds-terms-translations/install
+	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/terms
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/pages/terms/*.txt $(1)/usr/lib/opennds/pages/terms/
+	rm -f $(1)/usr/lib/opennds/pages/terms/en.txt
 endef
 
 Package/opennds-openssl/install = $(Package/opennds/install)
@@ -137,3 +172,4 @@ Package/opennds-openssl/conffiles = $(Package/opennds/conffiles)
 
 $(eval $(call BuildPackage,opennds))
 $(eval $(call BuildPackage,opennds-openssl))
+$(eval $(call BuildPackage,opennds-terms-translations))

@@ -22,6 +22,15 @@ export STAGING_DIR
 
 cd "$(dirname "$0")/.."
 
+# The firewall test also loads its rules into the kernel when the build host has nft
+test_nft=0
+
+if unshare -rn env PATH="$PATH:/usr/sbin:/sbin" nft list ruleset > /dev/null 2>&1; then
+	test_nft=1
+else
+	echo "nft cannot be run in a new network namespace: the firewall test only checks the nft text"
+fi
+
 for backend in mbedtls openssl; do
 	echo "=== crypto backend: $backend"
 	make clean > /dev/null
@@ -32,6 +41,7 @@ for backend in mbedtls openssl; do
 		CRYPTO_BACKEND="$backend" \
 		TEST_UCI=1 \
 		TEST_NET=1 \
+		TEST_NFT="$test_nft" \
 		TEST_RUN="$loader --library-path $toolchain/lib:$target/usr/lib"
 done
 

@@ -1,0 +1,246 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file fw.h
+    @brief The openNDS firewall: nftables rules in openNDS's own table
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    All openNDS rules live in one table, "inet opennds", with its own base
+    chains at fixed priorities. Nothing is added to the system firewall
+    (fw4) except the one users_to_router rule, and fw4 is never stopped,
+    restarted or flushed.
+
+    Changes are written as nft batches ("nft -f -") and run through
+    spawn.c, never through a shell. Rules are read back with
+    "nft -a list chain", one chain at a time.
+
+    Addresses can be IPv4 or IPv6. A rule for one address uses "ip" or
+    "ip6" to match its family.
+*/
+
+#ifndef _NDS_FW_H_
+#define _NDS_FW_H_
+
+#include <stddef.h>
+
+/** @brief The nftables family and name of the openNDS table */
+#define FW_TABLE "inet opennds"
+
+/** @brief An empty chain that is only there to be looked for: if it has gone, the table has gone */
+#define FW_CHAIN_MARKER "ndsMARK"
+
+/* Base chains: their hook and priority are fixed in fw.c */
+#define FW_CHAIN_MANGLE_PRE "ndsPRE"	/**< prerouting -150: marks client packets */
+#define FW_CHAIN_MANGLE_FWD "ndsPOST"	/**< forward -150: counts and marks download packets */
+#define FW_CHAIN_NAT "ndsNAT"		/**< nat prerouting -100: the portal redirect */
+#define FW_CHAIN_INPUT "ndsINP"		/**< input -100: users to the router */
+#define FW_CHAIN_FORWARD "ndsFWD"	/**< forward -100: users to the Internet */
+#define FW_CHAIN_INPUT_ALLOW "nds_allow_INP"	/**< input 100: accepts what the openNDS rules let through */
+#define FW_CHAIN_FORWARD_ALLOW "nds_allow_FWD"	/**< forward 100: accepts what the openNDS rules let through */
+
+/* Regular chains */
+#define FW_CHAIN_TRUSTED "ndsTRU"	/**< marks packets from trusted MACs */
+#define FW_CHAIN_OUTGOING "ndsOUT"	/**< one rule per client: marks and counts its upload packets */
+#define FW_CHAIN_INCOMING "ndsINC"	/**< one rule per client: marks and counts its download packets */
+#define FW_CHAIN_DOWNLOAD_RATE "ndsDLR"	/**< two rules per client: the download rate limit */
+#define FW_CHAIN_UPLOAD_RATE "ndsULR"	/**< two rules per client: the upload rate limit */
+#define FW_CHAIN_REDIRECT "ndsRDR"	/**< the portal redirect for packets from the gateway interface */
+#define FW_CHAIN_TO_INTERNET "ndsNET"	/**< packets from the gateway interface to the Internet */
+#define FW_CHAIN_TO_ROUTER "ndsRTR"	/**< packets from the gateway interface to the router */
+#define FW_CHAIN_AUTHENTICATED "ndsAUT"	/**< packets of authenticated clients to the Internet */
+#define FW_CHAIN_FT_INC "nds_ft_INC"	/**< flow offload of download packets */
+#define FW_CHAIN_FT_OUT "nds_ft_OUT"	/**< flow offload of upload packets */
+
+/* Sets and the flowtable */
+#define FW_SET_FT_SKIP "ndsftSKIP"	/**< IPv4 clients with a limit: their flows are not offloaded */
+#define FW_SET_FT_SKIP6 "ndsftSKIP6"	/**< IPv6 clients with a limit: their flows are not offloaded */
+#define FW_SET_AUTH6 "ndsAUTH6"		/**< MACs whose IPv6 packets are marked authenticated */
+#define FW_FLOWTABLE "ndsft"
+
+/** @brief The comment on the users_to_router rule in the fw4 input chain of the gateway interface */
+#define FW_U2R_COMMENT "!opennds: users_to_router"
+
+/** @brief A growing text buffer for an nft batch */
+struct fw_buf {
+	char *data;
+	size_t len;
+	size_t size;
+	int failed;	/**< 1 if memory ran out: the batch must not be run */
+};
+
+void fw_buf_init(struct fw_buf *buf);
+void fw_buf_free(struct fw_buf *buf);
+
+/** @brief Add printf formatted text to the batch */
+void fw_buf_add(struct fw_buf *buf, const char *format, ...) __attribute__((format(printf, 2, 3)));
+
+/** @brief Run a batch with "nft -f -". Returns the nft exit status, or a SPAWN_ERR value. */
+int fw_nft_batch(const char *batch);
+
+/** @brief Run fw_nft_batch on a buffer. Returns -1 if the buffer failed. */
+int fw_buf_run(struct fw_buf *buf);
+
+/** @brief "nft -a list chain <table> <chain>"
+ *
+ * table is FW_TABLE or another table such as "inet fw4".
+ * Returns the listing, which the caller frees, or NULL if the chain does
+ * not exist or nft could not be run.
+ */
+char *fw_list_chain(const char *table, const char *chain);
+
+/** @brief "nft -a -t list table <table>", sets without their elements. Freed by the caller, or NULL. */
+char *fw_list_table(const char *table);
+
+/** @brief 4 for an IPv4 address or prefix (a.b.c.d or a.b.c.d/n), 6 for IPv6, 0 for anything else */
+int fw_addr_family(const char *addr);
+
+/** @brief "ip" for 4, "ip6" for 6 */
+const char *fw_family_word(int family);
+
+/** @brief 1 if two addresses of the same family are the same address, however they are written */
+int fw_addr_same(const char *a, const char *b);
+
+/** @brief 1 if mac is six two-digit hex numbers separated by colons */
+int fw_mac_valid(const char *mac);
+
+/* Rulesets */
+
+/** @brief Turn one ruleset rule into nft rule text
+ *
+ * rule is a value of the users_to_router, preauthenticated_users or
+ * authenticated_users list, for example "allow tcp port 22 to 192.168.8.1":
+ * allow, passthrough or block (anything else is block, as in v11), then
+ * optionally all, tcp or udp; port N (or N-M) with tcp or udp; to or from
+ * an IPv4 or IPv6 address or prefix. The port is always the destination port.
+ * out gets for example "ip daddr 192.168.8.1 tcp dport 22 counter accept".
+ * Returns 0, or -1 if the rule is not valid (it is then left out).
+ */
+int fw_rule_to_nft(const char *rule, char *out, size_t out_size);
+
+/** @brief Add a ruleset's rules to a chain, in the order given
+ *
+ * list is the ruleset as the daemon reads it: urlencoded rules separated
+ * by spaces. Rules that are not valid are left out and counted.
+ * Returns the number of rules left out.
+ */
+int fw_ruleset_add(struct fw_buf *buf, const char *chain, const char *list);
+
+/** @brief What the whole openNDS ruleset needs to know */
+struct fw_setup {
+	const char *gw_interface;
+	const char *gw_ip;		/**< the gateway address */
+	const char *gw_address;		/**< address:port of the web server, the redirect target */
+	int gw_port;
+	int redirect_gw_fqdn;		/**< 1: http to gw_ip goes to gw_port (gatewayfqdn is not disabled) */
+	const char *fas_ip4;		/**< the FAS addresses, or NULL */
+	const char *fas_ip6;
+	int fas_port;			/**< 0 if there is no FAS to let preauthenticated users reach */
+	int fas_local_port;		/**< a FAS port on this router to accept, or 0 */
+	unsigned int mark_trusted;
+	unsigned int mark_authenticated;
+	unsigned int mark_mask;
+	const char *users_to_router;	/**< the rulesets, as for fw_ruleset_add */
+	const char *preauthenticated_users;
+	const char *authenticated_users;
+	const char *flow_devices;	/**< devices for the flowtable, separated by spaces, or NULL for no offload */
+};
+
+/** @brief The users_to_router rules that are always there, in front of the configured ones */
+#define FW_U2R_ESSENTIALS "allow%20udp%20port%2053 allow%20tcp%20port%2053 allow%20udp%20port%2067 allow%20tcp%20port%2022 allow%20tcp%20port%20443"
+
+/** @brief Write the batch that removes any old openNDS table and builds the whole ruleset
+ *
+ * Returns the number of ruleset rules left out as not valid.
+ */
+int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup);
+
+/** @brief Add the flowtable and the offload rules for these devices (separated by spaces) */
+void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace);
+
+/** @brief Delete the openNDS table if there is one. Returns 0, or the nft error. */
+int fw_table_destroy(void);
+
+/** @brief 1 if the openNDS table is there (its marker chain is listed), 0 if not */
+int fw_table_present(void);
+
+/* Clients */
+
+/** @brief What one authenticated client's rules need */
+struct fw_client {
+	const char *ip;
+	const char *mac;
+	unsigned int mark;			/**< the authenticated mark */
+	unsigned long long out_packets;		/**< counters to start from (a rebuilt ruleset) */
+	unsigned long long out_bytes;
+	unsigned long long in_packets;
+	unsigned long long in_bytes;
+	unsigned long long up_limit;		/**< packets a minute, 0 for no limit */
+	unsigned long long up_burst;
+	unsigned long long down_limit;
+	unsigned long long down_burst;
+};
+
+/** @brief Add the rules of one client. Returns -1 if its address or MAC is not valid. */
+int fw_client_batch(struct fw_buf *buf, const struct fw_client *client);
+
+/** @brief Delete every rule in a chain that matches this address (or MAC, for ether rules) as a whole word
+ *
+ * Returns the number of rules deleted, or -1 if the chain could not be read.
+ */
+int fw_delete_matching(const char *chain, const char *addr);
+
+/** @brief Replace a client's "return" rule in a rate chain with one with this limit (0: no limit)
+ *
+ * chain is FW_CHAIN_UPLOAD_RATE (saddr) or FW_CHAIN_DOWNLOAD_RATE (daddr).
+ * The counter keeps the packets and bytes given. Returns 0, or -1.
+ */
+int fw_rate_replace(const char *chain, const char *ip, unsigned long long limit, unsigned long long burst,
+	unsigned long long packets, unsigned long long bytes);
+
+/** @brief Called for each client rule read back: the address and the rule's counters */
+typedef void (*fw_counter_cb)(const char *ip, unsigned long long packets, unsigned long long bytes, void *ctx);
+
+/** @brief Read the counters of the mark rules in FW_CHAIN_OUTGOING (saddr) or FW_CHAIN_INCOMING (daddr)
+ *
+ * Returns the number of rules read, or -1 if the chain could not be read.
+ */
+int fw_counters_read(const char *chain, fw_counter_cb cb, void *ctx);
+
+/** @brief The counters of the rule in chain that jumps to target. Returns 0, or -1 if not found. */
+int fw_jump_counter(const char *chain, const char *target, unsigned long long *packets, unsigned long long *bytes);
+
+/** @brief Add or delete one element of a set. Returns the nft exit status. */
+int fw_set_element(int add, const char *set, const char *element);
+
+/** @brief The rule that marks packets from a trusted MAC */
+int fw_trust_batch(struct fw_buf *buf, const char *mac, unsigned int mark);
+
+/* users_to_router: the one rule openNDS adds to fw4 */
+
+/** @brief Find the fw4 input chain for the gateway interface, eg input_lan
+ *
+ * Returns 0 if found, 1 if fw4 is running but has no input chain for
+ * this interface, -1 if fw4 is not running.
+ */
+int fw_u2r_chain(const char *gw_interface, char *chain, size_t chain_size);
+
+/** @brief 1 if the users_to_router rule is in this fw4 chain, 0 if not, -1 if the chain has gone */
+int fw_u2r_present(const char *chain);
+
+/** @brief Insert the users_to_router rule at the top of this fw4 chain. Returns the nft exit status. */
+int fw_u2r_add(const char *chain);
+
+/** @brief Delete every users_to_router rule from fw4. Returns the number deleted, or -1 if fw4 is not running. */
+int fw_u2r_remove(void);
+
+/** @brief Turn fw4 flow offloading off
+ *
+ * fw4's own flow offloading would move client flows past the openNDS
+ * chains, so they are not counted or limited. If firewall.@defaults[0]
+ * has flow_offloading or flow_offloading_hw set to 1, they are set to 0
+ * and committed on their own (changes other programs have pending for
+ * the firewall config stay pending), then fw4 is reloaded if it is running.
+ * Returns 1 if it was on and has been turned off, 0 if it was off, -1 on error.
+ */
+int fw_fw4_offload_off(void);
+
+#endif /* _NDS_FW_H_ */

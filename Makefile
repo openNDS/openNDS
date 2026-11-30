@@ -34,7 +34,7 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o \
-	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/fetch.o src/lib/crypto.o $(CRYPTO_OBJ)
+	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/fetch.o src/lib/fw.o src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -66,12 +66,16 @@ TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto tests/t
 	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi
 
 ifeq ($(TEST_UCI),1)
-TESTS+=tests/test_cfg tests/test_dns tests/test_fetch
+TESTS+=tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw
 endif
 
 # TEST_NET=1 adds the network test, run in new network and mount namespaces (unshare -rnm)
 # with a test network built by tests/net-setup.sh. Needs iproute2 on the build host.
 TEST_NET?=0
+
+# TEST_NFT=1 runs test_fw again in a new network namespace with the real nft of the build host,
+# which loads the rules into the kernel. Needs nft (nftables) on the build host.
+TEST_NFT?=0
 
 tests/test_spawn: tests/test_spawn.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
@@ -109,6 +113,9 @@ tests/test_cfg: tests/test_cfg.c src/lib/cfg.c src/lib/codec.c src/lib/spawn.c
 tests/test_dns: tests/test_dns.c src/lib/dns.c src/lib/cfg.c src/lib/codec.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luci -lubox
 
+tests/test_fw: tests/test_fw.c src/lib/fw.c src/lib/cfg.c src/lib/codec.c src/lib/spawn.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luci -lubox
+
 tests/test_net: tests/test_net.c src/lib/net.c src/lib/clientif.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -lubus -lblobmsg_json -ljson-c -lubox
 
@@ -123,9 +130,12 @@ test: $(TESTS) $(NET_TEST)
 ifeq ($(TEST_NET),1)
 	unshare -rnm sh tests/net-setup.sh $(TEST_RUN) ./tests/test_net
 endif
+ifeq ($(TEST_NFT),1)
+	unshare -rn env TEST_NFT=1 PATH="$$PATH:/usr/sbin:/sbin" $(TEST_RUN) ./tests/test_fw
+endif
 
 clean:
-	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg tests/test_dns tests/test_fetch tests/test_net
+	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw tests/test_net
 	rm -rf dist
 
 install:

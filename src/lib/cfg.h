@@ -44,6 +44,48 @@ int cfg_get_list(const char *package, const char *type, const char *list, const 
  */
 int cfg_commit_option(const char *package, const char *type, const char *option, const char *value);
 
+/** @brief Find a section by type and an option value
+ *
+ * The name of the first section of type (any type if NULL) whose option is
+ * value, or whose list option holds value. option NULL takes the first
+ * section of the type. Anonymous sections give their internal name
+ * (eg cfg01411c), which the other functions here accept.
+ * Returns 0 if found, 1 if not, -1 on error.
+ */
+int cfg_find_section(const char *package, const char *type, const char *option, const char *value, char *out, size_t out_size);
+
+/** @brief Read a list from a section by name, its values joined with sep
+ *
+ * Returns 0 if the list has values, 1 if it has none (or there is no such section), -1 on error.
+ */
+int cfg_get_section_list(const char *package, const char *section, const char *list, const char *sep, char *out, size_t out_size);
+
+/* Pending changes.
+ *
+ * These change a package the way the uci command does without "uci commit":
+ * the change is saved to the delta directory (/tmp/.uci), the config file is
+ * not touched, and a reboot or cfg_pending_revert drops it. Programs such as
+ * the dnsmasq start script read pending changes.
+ */
+
+/** @brief Create (or keep) a named section of a type. Returns 0 or -1. */
+int cfg_pending_section(const char *package, const char *section, const char *type);
+
+/** @brief Set an option in a named section. Returns 0 or -1. */
+int cfg_pending_option(const char *package, const char *section, const char *option, const char *value);
+
+/** @brief Add a value to a list. Returns 0, 1 if the section does not exist, or -1. */
+int cfg_pending_add_list(const char *package, const char *section, const char *list, const char *value);
+
+/** @brief Remove a value from a list. Returns 0, 1 if the section does not exist, or -1. */
+int cfg_pending_del_list(const char *package, const char *section, const char *list, const char *value);
+
+/** @brief Delete an option, or the whole section if option is NULL. Returns 0, 1 if it does not exist, or -1. */
+int cfg_pending_delete(const char *package, const char *section, const char *option);
+
+/** @brief Drop every pending change to a package, as "uci revert <package>". Returns 0 or -1. */
+int cfg_pending_revert(const char *package);
+
 /** @brief v11 get_option_from_config: an option of the opennds config, urlencoded
  *
  * The value of option in the first opennds section, trailing white space

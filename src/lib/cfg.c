@@ -213,6 +213,342 @@ int cfg_get_list(const char *package, const char *type, const char *list, const 
 	return 0;
 }
 
+/* A section by name, or NULL */
+static struct uci_section *named_section(struct uci_context *ctx, struct uci_package *pkg, const char *name)
+{
+	if (name == NULL || name[0] == '\0') {
+		return NULL;
+	}
+
+	return uci_lookup_section(ctx, pkg, name);
+}
+
+/* Is value the string option, or one of the values of the list option? */
+static int option_has_value(struct uci_option *o, const char *value)
+{
+	struct uci_element *e;
+
+	if (o == NULL) {
+		return 0;
+	}
+
+	if (o->type == UCI_TYPE_STRING) {
+		return strcmp(o->v.string, value) == 0;
+	}
+
+	uci_foreach_element(&o->v.list, e) {
+		if (strcmp(e->name, value) == 0) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+int cfg_find_section(const char *package, const char *type, const char *option, const char *value, char *out, size_t out_size)
+{
+	struct uci_context *ctx;
+	struct uci_package *pkg = NULL;
+	struct uci_section *s;
+	struct uci_element *e;
+	int rc = 1;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+	ctx = open_context(NULL);
+
+	if (ctx == NULL) {
+		return -1;
+	}
+
+	if (uci_load(ctx, package, &pkg) != UCI_OK) {
+		uci_free_context(ctx);
+		return -1;
+	}
+
+	uci_foreach_element(&pkg->sections, e) {
+		s = uci_to_section(e);
+
+		if (type != NULL && strcmp(s->type, type) != 0) {
+			continue;
+		}
+
+		if (option != NULL && !option_has_value(uci_lookup_option(ctx, s, option), value)) {
+			continue;
+		}
+
+		rc = copy_value(s->e.name, out, out_size);
+		break;
+	}
+
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return rc;
+}
+
+int cfg_get_section_list(const char *package, const char *section, const char *list, const char *sep, char *out, size_t out_size)
+{
+	struct uci_context *ctx;
+	struct uci_package *pkg = NULL;
+	struct uci_section *s;
+	struct uci_option *o = NULL;
+	struct uci_element *e;
+	size_t used = 0;
+	int count = 0;
+	int rc = 0;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+	ctx = open_context(NULL);
+
+	if (ctx == NULL) {
+		return -1;
+	}
+
+	if (uci_load(ctx, package, &pkg) != UCI_OK) {
+		uci_free_context(ctx);
+		return -1;
+	}
+
+	s = named_section(ctx, pkg, section);
+
+	if (s != NULL) {
+		o = uci_lookup_option(ctx, s, list);
+	}
+
+	if (o != NULL && o->type == UCI_TYPE_LIST) {
+		uci_foreach_element(&o->v.list, e) {
+			if (append_value(out, out_size, &used, sep, e->name, count == 0) != 0) {
+				rc = -1;
+				break;
+			}
+
+			count++;
+		}
+	}
+
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+
+	if (rc != 0) {
+		out[0] = '\0';
+		return -1;
+	}
+
+	if (count == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
+enum pending_op {
+	PENDING_SET,
+	PENDING_ADD_LIST,
+	PENDING_DEL_LIST,
+	PENDING_DELETE
+};
+
+/* Make one change and save it to the delta directory, as the uci command does without "uci commit".
+ * tuple is "package.section[.option][=value]".
+ * Returns 0, 1 if there was nothing to delete, or -1.
+ */
+static int pending_change(const char *tuple, enum pending_op op)
+{
+	struct uci_context *ctx;
+	struct uci_ptr ptr;
+	char *str;
+	int rc = -1;
+	int done;
+
+	str = strdup(tuple);
+
+	if (str == NULL) {
+		return -1;
+	}
+
+	ctx = open_context(NULL);
+
+	if (ctx == NULL) {
+		free(str);
+		return -1;
+	}
+
+	memset(&ptr, 0, sizeof(ptr));
+
+	if (uci_lookup_ptr(ctx, &ptr, str, true) != UCI_OK || ptr.p == NULL) {
+		uci_free_context(ctx);
+		free(str);
+		return -1;
+	}
+
+	if (op == PENDING_DELETE && !(ptr.flags & UCI_LOOKUP_COMPLETE)) {
+		rc = 1;
+	} else if ((op == PENDING_ADD_LIST || op == PENDING_DEL_LIST) && ptr.s == NULL) {
+		// A list in a section that does not exist: nothing to change
+		rc = 1;
+	} else if (op == PENDING_DEL_LIST && ptr.o == NULL) {
+		// No such list: nothing to remove
+		rc = 1;
+	} else {
+		if (op == PENDING_SET) {
+			done = uci_set(ctx, &ptr);
+		} else if (op == PENDING_ADD_LIST) {
+			done = uci_add_list(ctx, &ptr);
+		} else if (op == PENDING_DEL_LIST) {
+			done = uci_del_list(ctx, &ptr);
+		} else {
+			done = uci_delete(ctx, &ptr);
+		}
+
+		if (done == UCI_OK && uci_save(ctx, ptr.p) == UCI_OK) {
+			rc = 0;
+		}
+	}
+
+	uci_free_context(ctx);
+	free(str);
+	return rc;
+}
+
+/* "package.section[.option][=value]" into a new string, or NULL */
+static char *make_tuple(const char *package, const char *section, const char *option, const char *value)
+{
+	size_t len;
+	char *tuple;
+
+	if (package == NULL || section == NULL || package[0] == '\0' || section[0] == '\0') {
+		return NULL;
+	}
+
+	len = strlen(package) + strlen(section) + 3;
+
+	if (option != NULL) {
+		len += strlen(option) + 1;
+	}
+
+	if (value != NULL) {
+		len += strlen(value) + 1;
+	}
+
+	tuple = malloc(len);
+
+	if (tuple == NULL) {
+		return NULL;
+	}
+
+	snprintf(tuple, len, "%s.%s%s%s%s%s",
+		package,
+		section,
+		option != NULL ? "." : "",
+		option != NULL ? option : "",
+		value != NULL ? "=" : "",
+		value != NULL ? value : ""
+	);
+
+	return tuple;
+}
+
+static int pending(const char *package, const char *section, const char *option, const char *value, enum pending_op op)
+{
+	char *tuple;
+	int rc;
+
+	tuple = make_tuple(package, section, option, value);
+
+	if (tuple == NULL) {
+		return -1;
+	}
+
+	rc = pending_change(tuple, op);
+	free(tuple);
+	return rc;
+}
+
+int cfg_pending_section(const char *package, const char *section, const char *type)
+{
+	if (type == NULL || type[0] == '\0') {
+		return -1;
+	}
+
+	return pending(package, section, NULL, type, PENDING_SET);
+}
+
+int cfg_pending_option(const char *package, const char *section, const char *option, const char *value)
+{
+	if (option == NULL || value == NULL || value[0] == '\0') {
+		return -1;
+	}
+
+	return pending(package, section, option, value, PENDING_SET);
+}
+
+int cfg_pending_add_list(const char *package, const char *section, const char *list, const char *value)
+{
+	if (list == NULL || value == NULL || value[0] == '\0') {
+		return -1;
+	}
+
+	return pending(package, section, list, value, PENDING_ADD_LIST);
+}
+
+int cfg_pending_del_list(const char *package, const char *section, const char *list, const char *value)
+{
+	if (list == NULL || value == NULL || value[0] == '\0') {
+		return -1;
+	}
+
+	return pending(package, section, list, value, PENDING_DEL_LIST);
+}
+
+int cfg_pending_delete(const char *package, const char *section, const char *option)
+{
+	return pending(package, section, option, NULL, PENDING_DELETE);
+}
+
+int cfg_pending_revert(const char *package)
+{
+	struct uci_context *ctx;
+	struct uci_ptr ptr;
+	char *str;
+	int rc = -1;
+
+	if (package == NULL || package[0] == '\0') {
+		return -1;
+	}
+
+	str = strdup(package);
+
+	if (str == NULL) {
+		return -1;
+	}
+
+	ctx = open_context(NULL);
+
+	if (ctx == NULL) {
+		free(str);
+		return -1;
+	}
+
+	memset(&ptr, 0, sizeof(ptr));
+
+	if (uci_lookup_ptr(ctx, &ptr, str, true) == UCI_OK) {
+		if (uci_revert(ctx, &ptr) == UCI_OK) {
+			rc = 0;
+		}
+	}
+
+	uci_free_context(ctx);
+	free(str);
+	return rc;
+}
+
 /* Remove a private delta directory and the files libuci left in it */
 static void remove_savedir(const char *dir)
 {

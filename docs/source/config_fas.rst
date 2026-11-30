@@ -45,11 +45,7 @@ Deauthentication:
 
 	"shutdown_deauth": Client was deauthenticated by openNDS terminating.
 
-A fully functional BinAuth script is pre-installed and provides local logging of client activity.
-
-This is enabled by the following option:
-
-``option binauth '/usr/lib/opennds/binauth_log.sh'``
+BinAuth is built into openNDS and is always on. It writes the binauthlog and authlog logs, checks reauth_interval and runs the custom binauth script.
 
 .. _set-custombinauth:
 
@@ -58,7 +54,7 @@ custombinauth - Custom BinAuth
 
 Default: /usr/lib/opennds/custombinauth.sh
 
-The default BinAuth script calls this custom script so that you can add your own local policy.
+BinAuth runs this custom script so that you can add your own local policy. It can refuse a client or set its session length, rates and quotas. See :doc:`binauth`.
 
 .. warning::
  A package upgrade replaces files under /usr/lib/opennds. Do not edit /usr/lib/opennds/custombinauth.sh in place. Copy it to a path outside /usr/lib/opennds, edit the copy and set custombinauth to that copy.

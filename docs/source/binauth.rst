@@ -8,26 +8,36 @@ Overview
 
 **BinAuth cannot be disabled.**
 
-  By default, the script /usr/lib/opennds/binauth_log.sh is used
-
-  This script writes the binauthlog and authlog logs.
+  BinAuth is built into openNDS. It writes the binauthlog and authlog logs in the log directory, checks reauth_interval, and runs the custom binauth script. The scripts binauth_log.sh and check_reauth_interval.sh are no longer used.
 
   openNDS itself saves each authenticated client's session in the file "sessions" in the log directory: the time the session ends, the client's own upload and download rates, the upload and download quota it has left, and its custom string.
 
-  After openNDS has restarted, clients that have remaining session time (at least a minute) are re-authenticated with what they had left, not with the global values. This works whichever binauth script is used.
+  After openNDS has restarted, clients that have remaining session time (at least a minute) are re-authenticated with what they had left, not with the global values.
 
   The file is written when a client logs in or out, every checkinterval, and when openNDS stops. If the log directory is on a USB stick or other flash (option log_mountpoint), it is written there as often.
+
+  When fas_secure_enabled is 3, each deauthentication is also sent to the FAS.
 
 Custom Binauth Script
 *********************
 
-  The custom binauth script set by ``option custombinauth`` (default **/usr/lib/opennds/custombinauth.sh**) is called by binauth.
+  The custom binauth script set by ``option custombinauth`` (default **/usr/lib/opennds/custombinauth.sh**) is run by BinAuth each time it is called, unless the client has already been refused (for example by reauth_interval).
 
-  This custom script can be used to provide additional user defined functionality. A package upgrade replaces files under /usr/lib/opennds, so copy the script to a path outside /usr/lib/opennds, edit the copy and set ``option custombinauth`` to that copy. See :doc:`config_fas`.
+  A package upgrade replaces files under /usr/lib/opennds, so copy the script to a path outside /usr/lib/opennds, edit the copy and set ``option custombinauth`` to that copy. See :doc:`config_fas`.
 
-  **WARNING:** The default binauth script can be replaced using ``option binauth``, but this will disable the logs, the custom binauth script and other significant functionality.
+  The script is run with /bin/sh in a shell of its own. It gets the BinAuth arguments as $1 and the following arguments, and the variables listed in the template, including those of the client's data file if it has one.
 
-  ``option binauth '/usr/lib/opennds/my_binauth_script.sh'``
+  It can change these variables, and openNDS uses what they hold when the script ends:
+
+   * exitlevel: 0 allows the client, 1 refuses it. "exit 1" also refuses. "exit 0" allows and keeps the values as they were.
+   * sessiontimeout: the session length in minutes, 0 for the default.
+   * upload_rate and download_rate: in kb/s, 0 for the default.
+   * upload_quota and download_quota: in kB, 0 for the default.
+   * loginfo: the line written to binauthlog.
+
+  Anything the script prints is ignored. It may run for up to 60 seconds; after that it is stopped and ignored.
+
+  The functions write_to_syslog and write_log can be used in the script.
 
 The Custom Binauth Variable
 ***************************
@@ -83,13 +93,11 @@ Method auth_client
 The first argument is auth_client and the following arguments are set to:
 
  * arg[2] = client_mac
- * arg[3] = username (deprecated)
- * arg[4] = password (deprecated)
- * arg[5] = url-escaped redir variable (the URL originally requested by the client.
- * arg[6] = url-escaped client user agent string
- * arg[7] = client_ip
- * arg[8] = client_token
- * arg[9] = url-escaped custom variable string
+ * arg[3] = url-escaped redir variable (the URL originally requested by the client)
+ * arg[4] = url-escaped client user agent string
+ * arg[5] = client_ip
+ * arg[6] = client_token
+ * arg[7] = url-escaped custom variable string
 
 Method ndsctl_auth
 ------------------
@@ -113,10 +121,11 @@ When the first argument is other than auth_client or ndsctl_auth, the following 
  * arg[5] = session_start - the session start time
  * arg[6] = session_end - the session end time
  * arg[7] = client_token
+ * arg[8] = custom variable string, as given at authentication
 
 Using the Custom Variable string
 --------------------------------
-Method auth_client - arg[9] and ndsctl_auth - arg[8], contain the url-escaped custom variable string. openNDS extracts this variable from the query string of the http auth_client call from a FAS or ThemeSpec page.
+Method auth_client - arg[7] and the other methods - arg[8], contain the url-escaped custom variable string. openNDS extracts this variable from the query string of the http auth_client call from a FAS or ThemeSpec page.
 
 It is provided for general unspecified use and is url-escaped.
 A typical example of its use is for a level 0, 1, or 2 FAS to communicate special values for individual clients, or groups of clients.

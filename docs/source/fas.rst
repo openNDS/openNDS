@@ -226,11 +226,11 @@ BinAuth Post FAS Processing
 
 From v10.1.0 onwards, BinAuth is enabled at all times. Additional BinAuth functionality can be added with a custom script set by ``option custombinauth`` (default /usr/lib/opennds/custombinauth.sh). A package upgrade replaces files under /usr/lib/opennds, so edit a copy kept outside /usr/lib/opennds and point ``option custombinauth`` at it. See :doc:`config_fas`.
 
-The BinAuth script, binauth_log.sh, is designed to locally log details of each client authentication and receives client data including the token, ipaddress and macaddress. In addition it receives the custom data string sent from FAS.
+BinAuth is built into openNDS. It logs details of each client authentication locally, including the token, ip address and mac address, and the custom data string sent from the FAS.
 
 If option fas_secure_enabled is set to 3, BinAuth sends a deauthentication log to the remote https FAS whenever a client is deauthenticated.
 
-BinAuth maintains a database of authenticated clients that is used by openNDS on startup to re-authenticate any clients that still have a valid session.
+openNDS keeps a file of authenticated clients ("sessions" in the log directory) that it uses on startup to re-authenticate any clients that still have a valid session.
 
 By default this database does not survive a reboot. (see ``option log_mountpoint``)
 

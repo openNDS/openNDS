@@ -603,29 +603,21 @@ config opennds 'setup'
 	#
 	# Cannot be disabled
 	#
-	# Default: uses /usr/lib/opennds/binauth_log.sh
+	# BinAuth is built into openNDS.
 	#
-	# By default it writes the binauthlog and authlog logs.
+	# It writes the binauthlog and authlog logs, checks reauth_interval
+	# and runs the custom binauth script (see CustomBinAuth below).
 	#
 	# openNDS itself saves each authenticated client's session, with its own rates and the
 	# quotas it has left, in the "sessions" file in the log directory.
 	# After openNDS has restarted, clients that have remaining session time are reauthenticated
-	# with what they had left. This works with any binauth script.
-	#
-	# A custom script is called from the default binauth script.
-	# Set option custombinauth. See CustomBinAuth below.
-	#
-	####
-	# WARNING:
-	# The default binauth script can be replaced, but its logs and custombinauth are then lost.
-	####
-	#
-	#option binauth '/usr/lib/opennds/my_binauth_script.sh'
+	# with what they had left.
 	###########################################################################################
 
 	# CustomBinAuth
 	# Default: /usr/lib/opennds/custombinauth.sh
-	# Called by the default binauth script to add local policy.
+	# Run by BinAuth to add local policy: it can refuse a client, or set its
+	# session length, rates and quotas. It runs in its own shell.
 	#
 	# A package upgrade replaces files under /usr/lib/opennds.
 	# Copy this script to a path outside /usr/lib/opennds and set custombinauth to that copy.

@@ -97,6 +97,11 @@ struct pages_page {
 	const struct pages_status *status;	/**< session figures for the status page, or NULL */
 	const char *hidden_main;	/**< hidden fields for the main form, or NULL to keep the comment */
 	const char *hidden_lang;	/**< hidden fields for the language form, or NULL to keep the comment */
+	const char *brand_logo;		/**< the logo: a file under the web root or an http(s) address, or NULL for images/logo.png */
+	const char *brand_banner;	/**< the banner picture, as brand_logo, or NULL for images/splash.jpg */
+	const char *brand_text;		/**< a line of text under the header, or NULL */
+	const char *brand_link;		/**< an http(s) link for the footer, or NULL */
+	const char *brand_link_text;	/**< the text of that link, or NULL for the address itself */
 };
 
 void pages_dict_init(struct pages_dict *dict);
@@ -169,5 +174,13 @@ char *pages_render_page(struct pages_page *page);
  * brackets or backslashes. Returns 1 if it is, 0 if not.
  */
 int pages_link_ok(const char *url);
+
+/**
+ * @brief Is path safe as a file under the web root (for example images/logo.png)?
+ *
+ * Letters, digits, '.', '_', '-' and '/', not starting with '/', no "..",
+ * shorter than PAGES_LINK_MAX. Returns 1 if it is, 0 if not.
+ */
+int pages_asset_ok(const char *path);
 
 #endif /* _NDS_PAGES_H_ */

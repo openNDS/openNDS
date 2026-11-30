@@ -245,6 +245,25 @@ Filled in on the terms of service page. See :doc:`pages`.
 
 ``option terms_retention '30 days'``
 
+.. _set-brand:
+
+brand_logo, brand_banner, brand_text, brand_link, brand_link_text - Branding
+****************************************************************************
+
+Defaults: images/logo.png, images/splash.jpg, no text and no link
+
+The logo, banner picture, a line of text and a footer link of the built-in pages. See :doc:`pages`.
+
+``option brand_logo 'images/cafe-logo.png'``
+
+``option brand_banner 'images/cafe-banner.jpg'``
+
+``option brand_text 'Free Wi-Fi for our customers'``
+
+``option brand_link 'https://cafe.example.com/'``
+
+``option brand_link_text 'Our menu'``
+
 .. _set-pagesdir:
 
 pagesdir - Pages Folder

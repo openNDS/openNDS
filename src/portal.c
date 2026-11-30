@@ -155,6 +155,11 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	page.status = spec->status;
 	page.hidden_main = spec->hidden_main ? spec->hidden_main : "";
 	page.hidden_lang = spec->hidden_lang ? spec->hidden_lang : "";
+	page.brand_logo = config->brand_logo;
+	page.brand_banner = config->brand_banner;
+	page.brand_text = config->brand_text;
+	page.brand_link = config->brand_link;
+	page.brand_link_text = config->brand_link_text;
 
 	portal_url(asset_prefix, sizeof(asset_prefix), NULL);
 	pages_dict_set(&page.values, "gateway_name", config->gw_name ? config->gw_name : "");

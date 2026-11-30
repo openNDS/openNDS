@@ -227,6 +227,11 @@ typedef struct {
 	char *terms_operator;					//@brief Operator name in the terms of service, or "" for the gateway name
 	char *terms_email;					//@brief Contact email in the terms of service, or ""
 	char *terms_retention;					//@brief How long data is kept, in the terms of service, or ""
+	char *brand_logo;					//@brief Logo for the built-in pages: a file under webroot or an http(s) address, or ""
+	char *brand_banner;					//@brief Banner picture for the built-in pages, as brand_logo, or ""
+	char *brand_text;					//@brief A line of text under the header of the built-in pages, or ""
+	char *brand_link;					//@brief An http(s) link in the footer of the built-in pages, or ""
+	char *brand_link_text;					//@brief The text of brand_link, or "" for the address itself
 	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on

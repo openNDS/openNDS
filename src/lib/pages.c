@@ -52,6 +52,8 @@ static const char *const BARE_VALUES[] = {
 	"terms_lang",
 	"continue_url",
 	"continue_hidden",
+	"logo_url",
+	"banner_url",
 	NULL
 };
 
@@ -60,6 +62,8 @@ static const char *const TRUSTED_VALUES[] = {
 	"lang_options",
 	"terms_html",
 	"details_html",
+	"brand_text_html",
+	"brand_link_html",
 	NULL
 };
 
@@ -1407,6 +1411,74 @@ static void status_details(struct pages_dict *values, const struct pages_dict *s
 	free(html);
 }
 
+/* A picture's address: brand (a file under the web root or an http(s) address), or the default file */
+static void brand_picture(struct pages_dict *values, const char *key, const char *brand, const char *fallback)
+{
+	char url[PAGES_LINK_MAX * 2];
+	const char *prefix = value_or_empty(values, "asset_prefix");
+
+	if (brand != NULL && pages_link_ok(brand)) {
+		pages_dict_set(values, key, brand);
+		return;
+	}
+
+	if (brand != NULL && pages_asset_ok(brand)) {
+		snprintf(url, sizeof(url), "%s%s", prefix, brand);
+	} else {
+		snprintf(url, sizeof(url), "%s%s", prefix, fallback);
+	}
+
+	pages_dict_set(values, key, url);
+}
+
+/* logo_url, banner_url, brand_text_html and brand_link_html from the branding options */
+static void brand_values(struct pages_page *page)
+{
+	struct buf b = {0};
+	char *escaped;
+	char *html;
+	const char *text;
+
+	brand_picture(&page->values, "logo_url", page->brand_logo, "images/logo.png");
+	brand_picture(&page->values, "banner_url", page->brand_banner, "images/splash.jpg");
+
+	if (page->brand_text != NULL && page->brand_text[0] != '\0') {
+		escaped = pages_escape(page->brand_text);
+		buf_add(&b, "\n    <p class=\"brand__text\">");
+		buf_add(&b, escaped ? escaped : "");
+		buf_add(&b, "</p>");
+		free(escaped);
+	}
+
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "brand_text_html", html ? html : "");
+	free(html);
+
+	memset(&b, 0, sizeof(b));
+
+	if (page->brand_link != NULL && pages_link_ok(page->brand_link)) {
+		text = page->brand_link;
+
+		if (page->brand_link_text != NULL && page->brand_link_text[0] != '\0') {
+			text = page->brand_link_text;
+		}
+
+		escaped = pages_escape(page->brand_link);
+		buf_add(&b, "\n      <p class=\"brand__link\"><a href=\"");
+		buf_add(&b, escaped ? escaped : "");
+		buf_add(&b, "\">");
+		free(escaped);
+		escaped = pages_escape(text);
+		buf_add(&b, escaped ? escaped : "");
+		buf_add(&b, "</a></p>");
+		free(escaped);
+	}
+
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "brand_link_html", html ? html : "");
+	free(html);
+}
+
 /* Replace each "<!-- openNDS: ... -->" comment with the hidden fields. The caller frees the result. */
 static char *insert_hidden(const char *html, const char *hidden_main, const char *hidden_lang)
 {
@@ -1706,6 +1778,8 @@ char *pages_render_page(struct pages_page *page)
 		pages_dict_set(&page->values, "langform_class", "");
 	}
 
+	brand_values(page);
+
 	if (page->status != NULL) {
 		status_numbers(&page->values, page->status);
 	}
@@ -1771,6 +1845,39 @@ int pages_link_ok(const char *url)
 		if (strchr("\"'<>`\\", c) != NULL) {
 			return 0;
 		}
+	}
+
+	return 1;
+}
+
+int pages_asset_ok(const char *path)
+{
+	size_t len;
+	size_t i;
+	char c;
+
+	if (path == NULL || path[0] == '\0' || path[0] == '/') {
+		return 0;
+	}
+
+	len = strlen(path);
+
+	if (len >= PAGES_LINK_MAX || strstr(path, "..") != NULL) {
+		return 0;
+	}
+
+	for (i = 0; i < len; i++) {
+		c = path[i];
+
+		if (isalnum((unsigned char)c)) {
+			continue;
+		}
+
+		if (c == '.' || c == '_' || c == '-' || c == '/') {
+			continue;
+		}
+
+		return 0;
 	}
 
 	return 1;

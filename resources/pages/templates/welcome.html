@@ -10,12 +10,12 @@
 <body>
   <div class="wrap">
     <header class="brand">
-      <img class="logo" src="{{v:asset_prefix}}images/logo.png" width="200" height="99" alt="{{t:logo.alt}}">
+      <img class="logo" src="{{v:logo_url}}" width="200" height="99" alt="{{t:logo.alt}}">
       <p class="brand__name">{{v:gateway_name}}</p>
-    </header>
+    </header>{{v:brand_text_html}}
     <main>
       <div class="hero-wrap">
-        <img class="hero" src="{{v:asset_prefix}}images/splash.jpg" width="800" height="450" alt="{{t:hero.alt}}">
+        <img class="hero" src="{{v:banner_url}}" width="800" height="450" alt="{{t:hero.alt}}">
       </div>
       <p class="kicker">{{t:welcome.kicker}}</p>
       <h1 class="title">{{t:welcome.title}}</h1>
@@ -37,7 +37,7 @@
         </select>
         <button class="langform__go" type="submit">{{t:ui.language_go}}</button>
       </form>
-      <p>{{t:footer.provided:v:gateway_name}}</p>
+      <p>{{t:footer.provided:v:gateway_name}}</p>{{v:brand_link_html}}
     </footer>
   </div>
 </body>

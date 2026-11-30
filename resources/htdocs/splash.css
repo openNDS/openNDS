@@ -149,6 +149,10 @@ img, svg { max-width: 100%; height: auto; }
 .form { margin: 0; }
 .btn-row { margin: 0 0 .7rem; }
 
+/* openNDS: branding options (brand_text, brand_link) */
+.brand__text { margin: -.4rem 0 1.1rem; font-size: .95rem; }
+.brand__link { margin: .4rem 0 0; }
+
 /* openNDS: the "More details" summary on the status page */
 .more { margin: 0 0 1.2rem; font-size: .9rem; }
 .more summary { cursor: pointer; min-height: 44px; line-height: 44px; }

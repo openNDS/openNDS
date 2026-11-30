@@ -542,6 +542,60 @@ static void test_link_ok(void)
 	check(pages_link_ok(longurl) == 0, "link: too long refused");
 }
 
+static void test_branding(void)
+{
+	struct pages_page page;
+	char *html;
+
+	check(pages_asset_ok("images/cafe-logo.png") == 1, "asset: a file under the web root");
+	check(pages_asset_ok("/etc/passwd") == 0, "asset: absolute path refused");
+	check(pages_asset_ok("images/../../x") == 0, "asset: .. refused");
+	check(pages_asset_ok("images/a b.png") == 0, "asset: space refused");
+	check(pages_asset_ok("images/a\"b.png") == 0, "asset: quote refused");
+	check(pages_asset_ok("") == 0, "asset: empty refused");
+
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = PAGES;
+	page.name = "splash";
+	page.code = "en";
+	pages_dict_set(&page.values, "gateway_name", "Cafe");
+	pages_dict_set(&page.values, "asset_prefix", "http://192.168.1.1:2050/");
+	html = pages_render_page(&page);
+	check(html && strstr(html, "src=\"http://192.168.1.1:2050/images/logo.png\"") != NULL, "brand: default logo");
+	check(html && strstr(html, "src=\"http://192.168.1.1:2050/images/splash.jpg\"") != NULL, "brand: default banner");
+	check(html && strstr(html, "brand__text") == NULL && strstr(html, "brand__link") == NULL, "brand: no text or link by default");
+	free(html);
+
+	page.brand_logo = "images/cafe.png";
+	page.brand_banner = "https://cdn.example.com/banner.jpg";
+	page.brand_text = "Free Wi-Fi & coffee <today>";
+	page.brand_link = "https://cafe.example.com/menu?a=1&b=2";
+	page.brand_link_text = "Our menu";
+	html = pages_render_page(&page);
+	check(html && strstr(html, "src=\"http://192.168.1.1:2050/images/cafe.png\"") != NULL, "brand: logo file");
+	check(html && strstr(html, "src=\"https://cdn.example.com/banner.jpg\"") != NULL, "brand: banner address");
+	check(html && strstr(html, "</header>\n    <p class=\"brand__text\">Free Wi-Fi &amp; coffee &lt;today&gt;</p>") != NULL, "brand: text escaped");
+	check(html && strstr(html, "<p class=\"brand__link\"><a href=\"https://cafe.example.com/menu?a=1&amp;b=2\">Our menu</a></p>") != NULL, "brand: link");
+	free(html);
+
+	page.brand_logo = "../../etc/passwd";
+	page.brand_banner = "javascript:alert(1)";
+	page.brand_link = "javascript:alert(1)";
+	html = pages_render_page(&page);
+	check(html && strstr(html, "src=\"http://192.168.1.1:2050/images/logo.png\"") != NULL, "brand: bad logo gives the default");
+	check(html && strstr(html, "src=\"http://192.168.1.1:2050/images/splash.jpg\"") != NULL, "brand: bad banner gives the default");
+	check(html && strstr(html, "javascript") == NULL, "brand: bad link not shown");
+	free(html);
+
+	page.brand_link = "https://cafe.example.com/";
+	page.brand_link_text = NULL;
+	html = pages_render_page(&page);
+	check(html && strstr(html, ">https://cafe.example.com/</a>") != NULL, "brand: link text defaults to the address");
+	free(html);
+	pages_dict_free(&page.values);
+}
+
 static void test_terms_page(void)
 {
 	struct pages_page page;
@@ -578,6 +632,7 @@ int main(void)
 	test_terms_page();
 	test_welcome_page();
 	test_link_ok();
+	test_branding();
 	test_previews("tests/pages/previews", 0);
 	test_fallback_preview("tests/pages/previews");
 

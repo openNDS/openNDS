@@ -57,6 +57,7 @@
 #include "lib/faskey.h"
 #include "lib/cfg.h"
 #include "lib/dns.h"
+#include "lib/pages.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -144,6 +145,21 @@ char *set_option_str(char *option, const char *default_option, char *debug_level
 }
 
 
+/*
+ * set_option_text - an option shown as it is on the pages (not url encoded,
+ * unlike set_option_str), or the default if it is not set.
+ */
+static char *set_option_text(const char *option, const char *default_option)
+{
+	char msg[SMALL_BUF];
+
+	if (cfg_get_option("opennds", "opennds", option, msg, sizeof(msg)) != 0) {
+		return safe_strdup(default_option);
+	}
+
+	debug(LOG_DEBUG, "option %s is [ %s ]", option, msg);
+	return safe_strdup(msg);
+}
 
 // While dormant, check the configuration every DORMANT_CHECK_INTERVAL seconds
 #define DORMANT_CHECK_INTERVAL 15
@@ -361,9 +377,26 @@ config_init(int argc, char **argv)
 	config.status_path = set_option_str("statuspath", DEFAULT_STATUSPATH, debug_level);
 	config.pages_dir = set_option_str("pagesdir", DEFAULT_PAGESDIR, debug_level);
 	config.language = set_option_str("language", DEFAULT_LANGUAGE, debug_level);
-	config.terms_operator = set_option_str("terms_operator", "", debug_level);
-	config.terms_email = set_option_str("terms_email", "", debug_level);
-	config.terms_retention = set_option_str("terms_retention", "", debug_level);
+	config.terms_operator = set_option_text("terms_operator", "");
+	config.terms_email = set_option_text("terms_email", "");
+	config.terms_retention = set_option_text("terms_retention", "");
+	config.brand_logo = set_option_text("brand_logo", "");
+	config.brand_banner = set_option_text("brand_banner", "");
+	config.brand_text = set_option_text("brand_text", "");
+	config.brand_link = set_option_text("brand_link", "");
+	config.brand_link_text = set_option_text("brand_link_text", "");
+
+	if (config.brand_logo[0] != '\0' && !pages_link_ok(config.brand_logo) && !pages_asset_ok(config.brand_logo)) {
+		debug(LOG_WARNING, "brand_logo [%s] is not a file under webroot or an http(s) address, so the default logo is used", config.brand_logo);
+	}
+
+	if (config.brand_banner[0] != '\0' && !pages_link_ok(config.brand_banner) && !pages_asset_ok(config.brand_banner)) {
+		debug(LOG_WARNING, "brand_banner [%s] is not a file under webroot or an http(s) address, so the default banner is used", config.brand_banner);
+	}
+
+	if (config.brand_link[0] != '\0' && !pages_link_ok(config.brand_link)) {
+		debug(LOG_WARNING, "brand_link [%s] is not an http(s) address, so it is not shown", config.brand_link);
+	}
 	config.gw_interface = set_option_str("gatewayinterface", DEFAULT_GATEWAYINTERFACE, debug_level);
 	config.gw_iprange = set_option_str("gateway_iprange", DEFAULT_GATEWAY_IPRANGE, debug_level);
 	config.fas_key = set_option_str("faskey", DEFAULT_FASKEY, debug_level);

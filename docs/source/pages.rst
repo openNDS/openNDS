@@ -67,7 +67,26 @@ The format of a terms file is simple text:
 Look and pictures
 *****************
 
-The pages use /etc/opennds/htdocs/splash.css, and the pictures images/logo.png and images/favicon.png in the same folder. Replace logo.png and favicon.png with your own; an upgrade keeps them.
+The pages use /etc/opennds/htdocs/splash.css, and the pictures images/logo.png, images/splash.jpg and images/favicon.png in the same folder. Replace them with your own; an upgrade keeps them.
+
+Branding
+--------
+
+These options change the built-in pages without editing any file:
+
+* ``option brand_logo`` - the logo. A file under the web root (/etc/opennds/htdocs), for example ``images/cafe-logo.png``, or an http or https address. Default: images/logo.png.
+* ``option brand_banner`` - the big picture on the welcome, login and online pages, given in the same way. Default: images/splash.jpg.
+* ``option brand_text`` - one line of text under the header of every page.
+* ``option brand_link`` - an http or https link shown in the footer of every page, and ``option brand_link_text`` - its text (default: the address itself).
+
+A picture or link on another server only works before login if that server is in the walled garden (see :doc:`config_access`). A value that is not a plain file name or an http(s) address is not used, and a warning is logged.
+
+Example::
+
+    option brand_logo 'images/cafe-logo.png'
+    option brand_text 'Free Wi-Fi for our customers'
+    option brand_link 'https://cafe.example.com/'
+    option brand_link_text 'Our menu'
 
 The page templates are in /usr/lib/opennds/pages/templates. To use changed templates, copy the whole pages folder somewhere else, change your copy and set ``option pagesdir`` to it. An upgrade does not change your copy, so check it against the new templates after an upgrade.
 

@@ -1,0 +1,79 @@
+# openNDS v12 strings — Español
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=es
+dir=ltr
+name=Español
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal cautivo openNDS
+footer.provided=Acceso Wi-Fi proporcionado por %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 horas %2 minutos
+fmt.time_h=%1 horas
+fmt.time_m=%1 minutos
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Bienvenido
+splash.lede=Está conectado a %1. Pulse Continuar para acceder a Internet.
+splash.continue=Continuar
+
+# --- Sign in / login ---
+login.kicker=Iniciar sesión
+login.title=Conectarse
+login.lede=Introduzca sus datos para acceder a Internet en %1.
+login.username=Usuario
+login.email=Correo electrónico
+login.password=Contraseña
+login.terms_prefix=Acepto los 
+login.terms_link=términos de uso
+login.terms_suffix=.
+login.submit=Iniciar sesión
+login.terms_heading=Términos de uso
+login.terms_body=Este es un texto de ejemplo de los términos de uso. Sustitúyalo por las condiciones del operador, la política de uso razonable y cualquier aviso de privacidad que deba aceptarse antes de conceder el acceso.
+
+# --- Status / CPI ---
+status.kicker=Estado
+status.title=Está en línea
+status.connected=Conectado
+status.lede=Detalles de la sesión de este dispositivo en %1.
+status.time_left=Tiempo restante
+status.downloaded=Descargado
+status.uploaded=Subido
+status.data_label=Datos usados
+status.data_used=%1 de %2 usados (%3%%)
+status.data_total=%1 usados
+status.no_limit=Sin límite
+status.logout=Cerrar sesión
+
+# --- Please wait ---
+wait.kicker=Espere
+wait.title=Conectándole
+wait.lede=%1 está autorizando este dispositivo. Suele tardar unos segundos. No cierre esta página.
+wait.aria=Autorizando, espere
+wait.caption=No cierre esta ventana hasta que esté en línea.
+
+# --- Error ---
+error.kicker=Error
+error.title=Algo ha fallado
+error.lede=%1 no ha podido autorizar este dispositivo. Puede intentarlo de nuevo o pedir ayuda al operador de la red si el problema continúa.
+error.retry=Reintentar
+
+# --- Language selector ---
+ui.language=Idioma
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Términos
+terms.title=Términos de uso
+terms.back=Volver
+terms.fallback=No hay una traducción instalada de estos términos. A continuación se muestran los términos en inglés.
+terms.informational=Esta es una traducción informativa. En caso de diferencia, prevalece la versión en inglés.
+terms.contact_unset=el operador de la red
+terms.retention_unset=90 días

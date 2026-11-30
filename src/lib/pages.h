@@ -1,0 +1,149 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file pages.h
+    @brief Builds the portal pages from the templates and language files
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    This is the C version of the design kit's tools/render.py.
+
+    The pages folder (option pagesdir) holds:
+      templates/<page>.html  the pages, with {{t:...}} and {{v:...}} placeholders
+      lang/<code>.txt        one strings file per language (key=value)
+      terms/<code>.txt       the terms of service, in a small text markup
+
+    {{t:key}} is a translated string from the language file. English is
+    loaded first, so a missing key falls back to English.
+    {{v:name}} is a value filled in at run time (gateway name, paths,
+    numbers). Every value and string is HTML-escaped. Values in body text
+    are also wrapped in Unicode isolate marks (U+2068 ... U+2069), so a
+    Latin name or "247 MB" stays in one piece on a right-to-left page.
+
+    The hidden form fields are not placeholders. They replace the
+    "<!-- openNDS: ... -->" comments in the templates.
+*/
+
+#ifndef _NDS_PAGES_H_
+#define _NDS_PAGES_H_
+
+#include <stddef.h>
+
+/** @brief The installed pages folder */
+#define PAGES_DIR_DEFAULT "/usr/lib/opennds/pages"
+
+/** @brief Terms of service files written by the operator. These win over the shipped ones. */
+#define PAGES_OPERATOR_TERMS_DIR "/etc/opennds/terms"
+
+/** @brief The longest language code, eg "zh-Hans" */
+#define PAGES_CODE_MAX 32
+
+/** @brief The most language files that are offered */
+#define PAGES_LANG_MAX 64
+
+/** @brief A list of key=value pairs */
+struct pages_dict {
+	size_t count;
+	size_t size;
+	char **keys;
+	char **values;
+};
+
+/** @brief One installed language, as shown in the language selector */
+struct pages_lang {
+	char code[PAGES_CODE_MAX];
+	char lang[PAGES_CODE_MAX];
+	char dir[4];
+	char name[128];
+};
+
+/** @brief The installed languages, in the order they are offered */
+struct pages_langs {
+	int count;
+	struct pages_lang lang[PAGES_LANG_MAX];
+};
+
+/** @brief A client's session figures for the status page
+ *
+ * seconds_left is -1 when the session has no time limit.
+ * quota_bytes is 0 when there is no data quota.
+ */
+struct pages_status {
+	long long seconds_left;
+	unsigned long long down_bytes;
+	unsigned long long up_bytes;
+	unsigned long long used_bytes;
+	unsigned long long quota_bytes;
+};
+
+/** @brief Everything needed to build one page */
+struct pages_page {
+	const char *pages_dir;		/**< the pages folder */
+	const char *terms_dir;		/**< the operator's terms folder, or NULL */
+	const char *name;		/**< the template, eg "splash" */
+	const char *code;		/**< the language code */
+	const struct pages_langs *offered;	/**< the languages for the selector */
+	struct pages_dict values;	/**< the run time values, filled in by the caller */
+	const struct pages_status *status;	/**< session figures for the status page, or NULL */
+	const char *hidden_main;	/**< hidden fields for the main form, or NULL to keep the comment */
+	const char *hidden_lang;	/**< hidden fields for the language form, or NULL to keep the comment */
+};
+
+void pages_dict_init(struct pages_dict *dict);
+void pages_dict_free(struct pages_dict *dict);
+
+/** @brief Add a pair, or replace the value of an existing key. Returns 0 or -1. */
+int pages_dict_set(struct pages_dict *dict, const char *key, const char *value);
+
+/** @brief The value for key, or NULL */
+const char *pages_dict_get(const struct pages_dict *dict, const char *key);
+
+/** @brief Is this a valid language code ([A-Za-z0-9][A-Za-z0-9_-]*)? Returns 1 or 0. */
+int pages_code_valid(const char *code);
+
+/** @brief Read a strings file into dict, replacing keys already there. Returns 0, or -1 if it cannot be read. */
+int pages_load_strings(const char *path, struct pages_dict *dict);
+
+/** @brief Load lang/en.txt, then lang/<code>.txt on top. Returns 0, or -1 if neither could be read. */
+int pages_load_language(const char *pages_dir, const char *code, struct pages_dict *strings);
+
+/** @brief HTML-escape & < > " and ' (as Python's html.escape). The caller frees the result. */
+char *pages_escape(const char *text);
+
+/** @brief Fill %1, %2 ... with args and turn %% into %. The caller frees the result. */
+char *pages_format(const char *text, char *const *args, int nargs);
+
+/** @brief Substitute the {{...}} placeholders in source. The caller frees the result. */
+char *pages_render(const char *source, const struct pages_dict *strings, const struct pages_dict *values);
+
+/** @brief Turn HTML-escaped terms text into HTML. The caller frees the result. */
+char *pages_terms_markup(const char *escaped);
+
+/** @brief The terms file for a language
+ *
+ * First match wins: <terms_dir>/<code>.txt, <pages_dir>/terms/<code>.txt,
+ * then <pages_dir>/terms/en.txt with *fallback set to 1.
+ * Returns 0, or -1 if there is no terms file at all.
+ */
+int pages_find_terms(const char *pages_dir, const char *terms_dir, const char *code, char *path, size_t path_size, int *fallback);
+
+/** @brief The installed languages
+ *
+ * allowlist is a space separated list of codes (UCI list languages).
+ * NULL or "" offers every installed language. Returns the number found.
+ */
+int pages_languages(const char *pages_dir, const char *allowlist, struct pages_langs *langs);
+
+/** @brief The <option> list for the language selector. The caller frees the result. */
+char *pages_lang_options(const struct pages_langs *langs, const char *current);
+
+/** @brief Pick the language for a page
+ *
+ * The first offered one of: the visitor's choice (requested), the
+ * remembered choice, the configured default, then en. If none is
+ * offered, the first offered language, or "en" if there are none.
+ */
+const char *pages_choose_language(const struct pages_langs *langs, const char *requested, const char *remembered, const char *configured);
+
+/** @brief Build a page. The caller frees the result. Returns NULL if the template cannot be read. */
+char *pages_render_page(struct pages_page *page);
+
+#endif /* _NDS_PAGES_H_ */

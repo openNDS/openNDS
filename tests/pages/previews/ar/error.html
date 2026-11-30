@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⁨⁨خطأ⁩ — ⁨Example Network⁩⁩</title>
+  <link rel="stylesheet" href="../../splash.css">
+  <link rel="icon" href="../../images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="../../images/logo.png" width="200" height="99" alt="openNDS">
+      <p class="brand__name">⁨Example Network⁩</p>
+    </header>
+    <main>
+      <div class="msg msg--error">
+        <p class="kicker">خطأ</p>
+        <h1 class="title">حدث خطأ ما</h1>
+        <p class="lede">⁨تعذر على شبكة ⁨Example Network⁩ التصريح لهذا الجهاز. يمكنك المحاولة مرة أخرى، أو طلب المساعدة من مشغّل الشبكة إذا استمر ذلك.⁩</p>
+      </div>
+      <p><a class="btn" href="splash.html">حاول مرة أخرى</a></p>
+    </main>
+    <footer class="foot">
+      <form class="langform" method="get" action="error.html">
+        <!-- openNDS: hidden FAS / auth fields must be carried here too, so the session is kept when the language changes -->
+        <label class="langform__label" for="ui-lang">اللغة</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          <option value="en" lang="en" dir="ltr">English</option>
+          <option value="de" lang="de" dir="ltr">Deutsch</option>
+          <option value="fr" lang="fr" dir="ltr">Français</option>
+          <option value="es" lang="es" dir="ltr">Español</option>
+          <option value="it" lang="it" dir="ltr">Italiano</option>
+          <option value="nl" lang="nl" dir="ltr">Nederlands</option>
+          <option value="pt" lang="pt" dir="ltr">Português</option>
+          <option value="pl" lang="pl" dir="ltr">Polski</option>
+          <option value="ar" lang="ar" dir="rtl" selected>العربية</option>
+          <option value="zh-Hans" lang="zh-Hans" dir="ltr">简体中文</option>
+        </select>
+        <button class="langform__go" type="submit">موافق</button>
+      </form>
+      <p>⁨يتم توفير خدمة الواي فاي من قبل ⁨Example Network⁩.⁩</p>
+    </footer>
+  </div>
+</body>
+</html>

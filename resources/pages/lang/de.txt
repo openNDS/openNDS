@@ -1,0 +1,89 @@
+# openNDS v12 strings — Deutsch
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=de
+dir=ltr
+name=Deutsch
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS-Captive-Portal
+# %1 = gateway / network name
+footer.provided=WLAN-Zugang bereitgestellt von %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 Stunden %2 Minuten
+fmt.time_h=%1 Stunden
+fmt.time_m=%1 Minuten
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Willkommen
+# %1 = gateway name
+splash.lede=Sie sind mit %1 verbunden. Drücken Sie auf Weiter, um online zu gehen.
+splash.continue=Weiter
+
+# --- Sign in / login ---
+login.kicker=Anmeldung
+login.title=Online gehen
+# %1 = gateway name
+login.lede=Geben Sie Ihre Daten ein, um im Netz %1 auf das Internet zuzugreifen.
+login.username=Benutzername
+login.email=E-Mail
+login.password=Passwort
+# Linked sentence: prefix + <a>link</a> + suffix. German needs “zu” after the link.
+# Keep the trailing space on the prefix.
+login.terms_prefix=Ich stimme den 
+login.terms_link=Nutzungsbedingungen
+login.terms_suffix= zu.
+login.submit=Anmelden
+login.terms_heading=Nutzungsbedingungen
+login.terms_body=Dies ist ein Platzhaltertext für die Nutzungsbedingungen. Ersetzen Sie ihn durch die Bedingungen des Betreibers, die Fair-Use-Regeln und die Datenschutzerklärung, die vor dem Zugang akzeptiert werden müssen.
+
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Sie sind online
+status.connected=Verbunden
+# %1 = gateway name
+status.lede=Sitzungsdetails für dieses Gerät im Netz %1.
+status.time_left=Verbleibende Zeit
+status.downloaded=Heruntergeladen
+status.uploaded=Hochgeladen
+status.data_label=Datenverbrauch
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 von %2 verbraucht (%3%%)
+status.data_total=%1 verbraucht
+status.no_limit=Unbegrenzt
+status.logout=Abmelden
+
+# --- Please wait ---
+wait.kicker=Bitte warten
+wait.title=Sie werden verbunden
+# %1 = gateway name
+wait.lede=%1 autorisiert dieses Gerät. Das dauert in der Regel nur wenige Sekunden. Lassen Sie diese Seite geöffnet.
+wait.aria=Autorisierung, bitte warten
+wait.caption=Schließen Sie dieses Fenster nicht, bis Sie online sind.
+
+# --- Error ---
+error.kicker=Fehler
+error.title=Etwas ist schiefgelaufen
+# %1 = gateway name
+error.lede=%1 konnte dieses Gerät nicht autorisieren. Sie können es erneut versuchen oder den Netzbetreiber um Hilfe bitten, wenn das Problem weiterhin besteht.
+error.retry=Erneut versuchen
+
+# --- Language selector ---
+ui.language=Sprache
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Bedingungen
+terms.title=Nutzungsbedingungen
+terms.back=Zurück
+terms.fallback=Eine Übersetzung dieser Bedingungen ist nicht installiert. Nachfolgend gelten die englischen Bedingungen.
+terms.informational=Dies ist eine unverbindliche Übersetzung. Bei Abweichungen gilt die englische Fassung.
+terms.contact_unset=den Netzbetreiber
+terms.retention_unset=90 Tage

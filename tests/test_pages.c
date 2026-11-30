@@ -1,0 +1,495 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file test_pages.c
+    @brief Host tests for the page builder (src/lib/pages.c)
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    The pages are built with the design kit's sample values and compared,
+    byte for byte, with the kit's previews in tests/pages/previews (made by
+    the kit's tools/render.py). Set PAGES_PREVIEWS to the kit's previews
+    folder to check every language it has.
+
+    Run from the top of the source tree.
+*/
+
+#define _GNU_SOURCE
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
+
+#include "test_common.h"
+#include "lib/pages.h"
+
+#define PAGES "resources/pages"
+
+static char *read_all(const char *path)
+{
+	FILE *fp;
+	char *data;
+	long size;
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return NULL;
+	}
+
+	fseek(fp, 0, SEEK_END);
+	size = ftell(fp);
+	fseek(fp, 0, SEEK_SET);
+	data = calloc(1, (size_t)size + 1);
+
+	if (data != NULL && fread(data, 1, (size_t)size, fp) != (size_t)size) {
+		free(data);
+		data = NULL;
+	}
+
+	fclose(fp);
+	return data;
+}
+
+static void write_all(const char *path, const char *text)
+{
+	FILE *fp = fopen(path, "w");
+
+	if (fp != NULL) {
+		fputs(text, fp);
+		fclose(fp);
+	}
+}
+
+/* Cut the first copy of cut out of text, in place */
+static void cut_text(char *text, const char *cut)
+{
+	char *at = strstr(text, cut);
+
+	if (at != NULL) {
+		memmove(at, at + strlen(cut), strlen(at + strlen(cut)) + 1);
+	}
+}
+
+/* The kit's sample values, as render.py page_values() sets them */
+static void sample_values(struct pages_page *page, const char *name)
+{
+	char action[64];
+
+	pages_dict_set(&page->values, "gateway_name", "Example Network");
+	pages_dict_set(&page->values, "terms_url", "terms.html");
+	pages_dict_set(&page->values, "operator_name", "Example Network");
+	pages_dict_set(&page->values, "contact_email", "operator@example.com");
+	pages_dict_set(&page->values, "hours", "2");
+	pages_dict_set(&page->values, "minutes", "14");
+	pages_dict_set(&page->values, "data_down_n", "247");
+	pages_dict_set(&page->values, "data_up_n", "31");
+	pages_dict_set(&page->values, "data_used_n", "278");
+	pages_dict_set(&page->values, "data_quota_n", "1");
+	pages_dict_set(&page->values, "data_pct", "28");
+	pages_dict_set(&page->values, "meter_pct", "28");
+	pages_dict_set(&page->values, "asset_prefix", "../../");
+
+	if (strcmp(name, "splash") == 0 || strcmp(name, "login") == 0) {
+		pages_dict_set(&page->values, "form_action", "status.html");
+	} else if (strcmp(name, "terms") == 0) {
+		pages_dict_set(&page->values, "form_action", "login.html");
+	} else {
+		pages_dict_set(&page->values, "form_action", "splash.html");
+	}
+
+	snprintf(action, sizeof(action), "%s.html", name);
+	pages_dict_set(&page->values, "lang_form_action", action);
+}
+
+/* The login template drops the password field, which the gateway does not use */
+static const char PASSWORD_FIELD[] =
+	"        <div class=\"field\">\n"
+	"          <label for=\"password\">Password</label>\n"
+	"          <input class=\"input\" type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>\n"
+	"        </div>\n";
+
+static int compare_page(const char *pages_dir, const char *code, const char *name, const char *preview_path)
+{
+	struct pages_page page;
+	struct pages_langs langs;
+	struct pages_dict strings;
+	char *html;
+	char *expected;
+	char *field;
+	const char *label;
+	int same;
+	size_t i;
+
+	expected = read_all(preview_path);
+
+	if (expected == NULL) {
+		return -1;
+	}
+
+	if (strcmp(name, "login") == 0) {
+		// The label is translated, so cut the field with this language's label
+		pages_dict_init(&strings);
+		pages_load_language(pages_dir, code, &strings);
+		label = pages_dict_get(&strings, "login.password");
+		field = malloc(strlen(PASSWORD_FIELD) + 256);
+		snprintf(field, strlen(PASSWORD_FIELD) + 256,
+			"        <div class=\"field\">\n"
+			"          <label for=\"password\">%s</label>\n"
+			"          <input class=\"input\" type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\" required>\n"
+			"        </div>\n", label ? label : "");
+		cut_text(expected, field);
+		free(field);
+		pages_dict_free(&strings);
+	}
+
+	pages_languages(pages_dir, NULL, &langs);
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = pages_dir;
+	page.terms_dir = NULL;
+	page.name = name;
+	page.code = code;
+	page.offered = &langs;
+	sample_values(&page, name);
+
+	html = pages_render_page(&page);
+	same = html != NULL && strcmp(html, expected) == 0;
+
+	if (!same && html != NULL) {
+		for (i = 0; html[i] != '\0' && html[i] == expected[i]; i++) {
+		}
+
+		printf("     %s/%s differs at byte %zu: [%.60s] expected [%.60s]\n", code, name, i, html + i, expected + i);
+	}
+
+	free(html);
+	free(expected);
+	pages_dict_free(&page.values);
+	return same;
+}
+
+static void test_previews(const char *previews, int all)
+{
+	static const char *const pages[] = {"splash", "login", "terms", "status", "wait", "error", NULL};
+	static const char *const codes[] = {"en", "de", "fr", "es", "it", "nl", "pt", "pl", "ar", "zh-Hans", NULL};
+	char path[512];
+	char what[128];
+	int rc;
+	int i;
+	int j;
+	int compared = 0;
+
+	for (i = 0; codes[i] != NULL; i++) {
+		for (j = 0; pages[j] != NULL; j++) {
+			snprintf(path, sizeof(path), "%s/%s/%s.html", previews, codes[i], pages[j]);
+
+			if (access(path, R_OK) != 0) {
+				if (all) {
+					snprintf(what, sizeof(what), "preview %s/%s.html exists", codes[i], pages[j]);
+					check(0, what);
+				}
+
+				continue;
+			}
+
+			rc = compare_page(PAGES, codes[i], pages[j], path);
+			snprintf(what, sizeof(what), "%s/%s.html is the same as the kit preview", codes[i], pages[j]);
+			check(rc == 1, what);
+			compared++;
+		}
+	}
+
+	snprintf(what, sizeof(what), "compared %d pages with %s", compared, previews);
+	check(compared >= 24, what);
+}
+
+/* Arabic page with English terms, as if terms/ar.txt were not installed */
+static void test_fallback_preview(const char *previews)
+{
+	char dir[] = "/tmp/test_pages_XXXXXX";
+	char path[600];
+	char target[600];
+	char cwd[400];
+	int rc;
+
+	if (mkdtemp(dir) == NULL || getcwd(cwd, sizeof(cwd)) == NULL) {
+		check(0, "temporary pages folder");
+		return;
+	}
+
+	snprintf(path, sizeof(path), "%s/templates", dir);
+	snprintf(target, sizeof(target), "%s/%s/templates", cwd, PAGES);
+	symlink(target, path);
+	snprintf(path, sizeof(path), "%s/lang", dir);
+	snprintf(target, sizeof(target), "%s/%s/lang", cwd, PAGES);
+	symlink(target, path);
+	snprintf(path, sizeof(path), "%s/terms", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/terms/en.txt", dir);
+	snprintf(target, sizeof(target), "%s/%s/terms/en.txt", cwd, PAGES);
+	symlink(target, path);
+
+	snprintf(path, sizeof(path), "%s/fallback/terms.html", previews);
+	rc = compare_page(dir, "ar", "terms", path);
+	check(rc == 1, "Arabic terms page with the English fallback is the same as the kit preview");
+
+	snprintf(path, sizeof(path), "rm -rf %s", dir);
+	rc = system(path);
+	(void)rc;
+}
+
+static void test_escape_and_format(void)
+{
+	char *out;
+	char *args[3] = {"A", "B", "C"};
+
+	out = pages_escape("<a href=\"x\">&'");
+	check(out && strcmp(out, "&lt;a href=&quot;x&quot;&gt;&amp;&#x27;") == 0, "escape");
+	free(out);
+
+	out = pages_format("%1 of %2 used (%3%%)", args, 3);
+	check(out && strcmp(out, "A of B used (C%)") == 0, "format slots and %%");
+	free(out);
+
+	out = pages_format("%2 then %1, %4 stays, 100% and %", args, 2);
+	check(out && strcmp(out, "B then A, %4 stays, 100% and %") == 0, "format leaves a missing slot");
+	free(out);
+}
+
+static void test_render(void)
+{
+	struct pages_dict strings;
+	struct pages_dict values;
+	char *out;
+
+	pages_dict_init(&strings);
+	pages_dict_init(&values);
+	pages_dict_set(&strings, "hello", "Hello %1");
+	pages_dict_set(&strings, "plain", "a<b");
+	pages_dict_set(&values, "name", "Bob & Co");
+	pages_dict_set(&values, "asset_prefix", "/x?a=1&b=2");
+	pages_dict_set(&values, "lang_options", "<option>");
+
+	out = pages_render("{{t:plain}}|{{t:missing.key}}|{{v:nothing}}|{{v:asset_prefix}}|{{v:lang_options}}", &strings, &values);
+	check(out && strcmp(out, "a&lt;b|missing.key||/x?a=1&amp;b=2|<option>") == 0, "render: escape, missing key, bare and trusted values");
+	free(out);
+
+	out = pages_render("{{t:hello:v:name}}", &strings, &values);
+	check(out && strcmp(out, "\xe2\x81\xa8Hello \xe2\x81\xa8" "Bob &amp; Co\xe2\x81\xa9\xe2\x81\xa9") == 0, "render: formatted string is isolated twice");
+	free(out);
+
+	out = pages_render("{{v:name}} {x} {{oops} {{{v:name}}}", &strings, &values);
+	check(out && strcmp(out, "\xe2\x81\xa8" "Bob &amp; Co\xe2\x81\xa9 {x} {{oops} }") == 0, "render: braces that are not placeholders");
+	free(out);
+
+	pages_dict_free(&strings);
+	pages_dict_free(&values);
+}
+
+static void test_load_strings(void)
+{
+	struct pages_dict strings;
+	char path[] = "/tmp/test_pages_strings_XXXXXX";
+	int fd;
+
+	fd = mkstemp(path);
+
+	if (fd < 0) {
+		check(0, "temporary strings file");
+		return;
+	}
+
+	close(fd);
+	write_all(path,
+		"\xef\xbb\xbf# comment\r\n"
+		"   # indented comment\n"
+		"\n"
+		" spaced.key =  value with spaces  \r\n"
+		"Bad.Key=no\n"
+		"no equals sign\n"
+		"multi=one\\ntwo \\\\n three\n"
+		"eq=a=b\n");
+
+	pages_dict_init(&strings);
+	check(pages_load_strings(path, &strings) == 0, "load strings");
+	check(pages_dict_get(&strings, "spaced.key") && strcmp(pages_dict_get(&strings, "spaced.key"), "  value with spaces  ") == 0, "key trimmed, value kept as it is");
+	check(pages_dict_get(&strings, "Bad.Key") == NULL, "upper case key skipped");
+	check(pages_dict_get(&strings, "multi") && strcmp(pages_dict_get(&strings, "multi"), "one\ntwo \\n three") == 0, "\\n and \\\\ unescaped left to right");
+	check(pages_dict_get(&strings, "eq") && strcmp(pages_dict_get(&strings, "eq"), "a=b") == 0, "split at the first =");
+	check(strings.count == 3, "three keys loaded");
+	pages_dict_free(&strings);
+	unlink(path);
+
+	pages_dict_init(&strings);
+	check(pages_load_language(PAGES, "xx", &strings) == 0, "a missing language loads English");
+	check(strcmp(pages_dict_get(&strings, "status.logout"), "Log out") == 0, "missing language: English strings");
+	pages_dict_free(&strings);
+
+	pages_dict_init(&strings);
+	pages_load_language(PAGES, "de", &strings);
+	check(strcmp(pages_dict_get(&strings, "status.logout"), "Abmelden") == 0, "German overlays English");
+	pages_dict_free(&strings);
+}
+
+static void test_terms_markup(void)
+{
+	char *out;
+
+	out = pages_terms_markup(
+		"# comment\n"
+		"First line\n"
+		"joined.\n"
+		"\n"
+		"## Heading\n"
+		"- one\n"
+		"  more\n"
+		"- two\n"
+		"1. first\n"
+		"12. second\n"
+		"3.no\n");
+	check(out && strcmp(out,
+		"<p>First line joined.</p>\n"
+		"<h2>Heading</h2>\n"
+		"<ul>\n<li>one   more</li>\n<li>two</li>\n</ul>\n"
+		"<ol>\n<li>first</li>\n<li>second 3.no</li>\n</ol>\n") == 0, "terms markup");
+	free(out);
+}
+
+static void test_languages(void)
+{
+	struct pages_langs langs;
+	char *options;
+
+	check(pages_languages(PAGES, NULL, &langs) == 10, "ten languages installed");
+	check(strcmp(langs.lang[0].code, "en") == 0 && strcmp(langs.lang[9].code, "zh-Hans") == 0, "language order");
+	check(strcmp(langs.lang[8].dir, "rtl") == 0, "Arabic is right to left");
+
+	check(pages_languages(PAGES, "fr  en de", &langs) == 3, "allow list keeps three");
+	check(strcmp(langs.lang[0].code, "en") == 0 && strcmp(langs.lang[1].code, "de") == 0 && strcmp(langs.lang[2].code, "fr") == 0, "allow list keeps the selector order");
+
+	options = pages_lang_options(&langs, "de");
+	check(options && strstr(options, "<option value=\"de\" lang=\"de\" dir=\"ltr\" selected>Deutsch</option>") != NULL, "selected language option");
+	free(options);
+
+	check(strcmp(pages_choose_language(&langs, "fr", "de", "en"), "fr") == 0, "the visitor's choice wins");
+	check(strcmp(pages_choose_language(&langs, "ar", "de", "en"), "de") == 0, "a choice not offered falls back to the remembered one");
+	check(strcmp(pages_choose_language(&langs, "../x", NULL, "fr"), "fr") == 0, "a bad choice falls back to the default");
+	check(strcmp(pages_choose_language(&langs, NULL, NULL, "pl"), "en") == 0, "a default not offered falls back to en");
+
+	pages_languages(PAGES, "pl", &langs);
+	check(strcmp(pages_choose_language(&langs, NULL, NULL, "fr"), "pl") == 0, "en not offered: the first offered");
+
+	check(pages_code_valid("zh-Hans") && !pages_code_valid("-x") && !pages_code_valid("a/b") && !pages_code_valid(""), "language code check");
+}
+
+static char *build(const char *name, const char *code, const struct pages_status *status, const char *hidden_main, const char *hidden_lang, const char *allow)
+{
+	struct pages_page page;
+	struct pages_langs langs;
+	char *html;
+
+	pages_languages(PAGES, allow, &langs);
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = PAGES;
+	page.name = name;
+	page.code = code;
+	page.offered = &langs;
+	page.status = status;
+	page.hidden_main = hidden_main;
+	page.hidden_lang = hidden_lang;
+	pages_dict_set(&page.values, "gateway_name", "Cafe <Wi-Fi>");
+	html = pages_render_page(&page);
+	pages_dict_free(&page.values);
+	return html;
+}
+
+static void test_status_page(void)
+{
+	struct pages_status status;
+	char *html;
+
+	memset(&status, 0, sizeof(status));
+	status.seconds_left = -1;
+	status.down_bytes = 5ULL * 1024 * 1024;
+	status.used_bytes = 7ULL * 1024 * 1024;
+	html = build("status", "en", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "<dd>\xe2\x81\xa8No limit\xe2\x81\xa9</dd>") != NULL, "no time limit");
+	check(html && strstr(html, "<div class=\"meter\" hidden role=") != NULL, "no quota: meter hidden");
+	check(html && strstr(html, "7 MB\xe2\x81\xa9 used") != NULL, "no quota: amount used");
+	check(html && strstr(html, "Cafe &lt;Wi-Fi&gt;") != NULL, "gateway name escaped");
+	free(html);
+
+	status.seconds_left = 59;
+	status.used_bytes = 278ULL * 1024 * 1024;
+	status.quota_bytes = 1024ULL * 1024 * 1024;
+	html = build("status", "en", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "\xe2\x81\xa8" "1\xe2\x81\xa9 minutes") != NULL, "last minute rounds up");
+	check(html && strstr(html, "width: 27%") != NULL, "quota meter");
+	check(html && strstr(html, "of \xe2\x81\xa8" "1 GB\xe2\x81\xa9 used") != NULL, "quota in GB");
+	free(html);
+
+	status.seconds_left = 3 * 3600;
+	status.quota_bytes = 500ULL * 1024 * 1024;
+	html = build("status", "de", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "\xe2\x81\xa8" "3\xe2\x81\xa9 Stunden") != NULL, "whole hours, in German");
+	check(html && strstr(html, "500 MB") != NULL && strstr(html, "width: 55%") != NULL, "quota in MB, meter capped at 100");
+	free(html);
+}
+
+static void test_hidden_fields(void)
+{
+	char *html;
+
+	html = build("splash", "en", NULL, "<input type=\"hidden\" name=\"fas\" value=\"abc\">", "<input type=\"hidden\" name=\"fas\" value=\"lang\">", "en");
+	check(html && strstr(html, "<!-- openNDS") == NULL, "comments replaced");
+	check(html && strstr(html, "value=\"abc\"><button class=\"btn\"") == NULL && strstr(html, "value=\"abc\">\n        <button class=\"btn\"") != NULL, "main form fields");
+	check(html && strstr(html, "value=\"lang\">\n        <label class=\"langform__label\"") != NULL, "language form fields");
+	check(html && strstr(html, "class=\"langform langform--off\"") != NULL, "one language: selector hidden");
+	free(html);
+}
+
+static void test_terms_page(void)
+{
+	struct pages_page page;
+	char *html;
+
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = PAGES;
+	page.name = "terms";
+	page.code = "fr";
+	pages_dict_set(&page.values, "gateway_name", "Gateway");
+	pages_dict_set(&page.values, "data_retention", "30 jours");
+	html = pages_render_page(&page);
+	check(html && strstr(html, "\xe2\x81\xa8" "Gateway\xe2\x81\xa9") != NULL, "operator defaults to the gateway name");
+	check(html && strstr(html, "30 jours") != NULL, "retention filled in");
+	check(html && strstr(html, "class=\"notice notice--info\"") != NULL, "informational notice shown for fr");
+	check(html && strstr(html, "class=\"notice notice--fallback notice--off\"") != NULL, "no fallback notice for fr");
+	free(html);
+	pages_dict_free(&page.values);
+}
+
+int main(void)
+{
+	const char *previews = getenv("PAGES_PREVIEWS");
+
+	test_escape_and_format();
+	test_render();
+	test_load_strings();
+	test_terms_markup();
+	test_languages();
+	test_status_page();
+	test_hidden_fields();
+	test_terms_page();
+	test_previews("tests/pages/previews", 0);
+	test_fallback_preview("tests/pages/previews");
+
+	if (previews != NULL && previews[0] != '\0') {
+		test_previews(previews, 1);
+		test_fallback_preview(previews);
+	}
+
+	return finish("pages");
+}

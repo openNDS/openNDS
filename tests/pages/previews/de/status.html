@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⁨⁨Status⁩ — ⁨Example Network⁩⁩</title>
+  <link rel="stylesheet" href="../../splash.css">
+  <link rel="icon" href="../../images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="../../images/logo.png" width="200" height="99" alt="openNDS">
+      <p class="brand__name">⁨Example Network⁩</p>
+    </header>
+    <main>
+      <p class="kicker">Status</p>
+      <h1 class="title">Sie sind online</h1>
+      <p class="pill">Verbunden</p>
+      <p class="lede">⁨Sitzungsdetails für dieses Gerät im Netz ⁨Example Network⁩.⁩</p>
+      <dl class="stats">
+        <div class="stat">
+          <dt>Verbleibende Zeit</dt>
+          <dd>⁨⁨2⁩ Stunden ⁨14⁩ Minuten⁩</dd>
+        </div>
+        <div class="stat">
+          <dt>Heruntergeladen</dt>
+          <dd>⁨⁨247⁩ ⁨MB⁩⁩</dd>
+        </div>
+        <div class="stat">
+          <dt>Hochgeladen</dt>
+          <dd>⁨⁨31⁩ ⁨MB⁩⁩</dd>
+        </div>
+      </dl>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="28" aria-label="Datenverbrauch">
+        <span class="meter__bar" style="width: 28%"></span>
+      </div>
+      <p class="meter-caption">⁨⁨278 MB⁩ von ⁨1 GB⁩ verbraucht (⁨28⁩%)⁩</p>
+      <form class="form" method="get" action="splash.html">
+        <!-- openNDS: hidden logout / FAS fields are inserted here -->
+        <button class="btn" type="submit">Abmelden</button>
+      </form>
+    </main>
+    <footer class="foot">
+      <form class="langform" method="get" action="status.html">
+        <!-- openNDS: hidden FAS / auth fields must be carried here too, so the session is kept when the language changes -->
+        <label class="langform__label" for="ui-lang">Sprache</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          <option value="en" lang="en" dir="ltr">English</option>
+          <option value="de" lang="de" dir="ltr" selected>Deutsch</option>
+          <option value="fr" lang="fr" dir="ltr">Français</option>
+          <option value="es" lang="es" dir="ltr">Español</option>
+          <option value="it" lang="it" dir="ltr">Italiano</option>
+          <option value="nl" lang="nl" dir="ltr">Nederlands</option>
+          <option value="pt" lang="pt" dir="ltr">Português</option>
+          <option value="pl" lang="pl" dir="ltr">Polski</option>
+          <option value="ar" lang="ar" dir="rtl">العربية</option>
+          <option value="zh-Hans" lang="zh-Hans" dir="ltr">简体中文</option>
+        </select>
+        <button class="langform__go" type="submit">OK</button>
+      </form>
+      <p>⁨WLAN-Zugang bereitgestellt von ⁨Example Network⁩.⁩</p>
+    </footer>
+  </div>
+</body>
+</html>

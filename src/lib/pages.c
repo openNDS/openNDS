@@ -1,0 +1,1586 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file pages.c
+    @brief Builds the portal pages from the templates and language files
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    This follows the design kit's tools/render.py, so a page built here is
+    byte for byte the same as the kit's preview of it. The one difference
+    is the status page: its time left and data caption are built here
+    (time_left, data_caption and meter_hidden), so a session with no time
+    limit or no data quota can say so.
+*/
+
+#define _GNU_SOURCE
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <sys/stat.h>
+
+#include "pages.h"
+
+/* The biggest template, language or terms file read */
+#define PAGES_FILE_MAX (256 * 1024)
+
+/* The most ':' separated parts in one placeholder */
+#define PAGES_TOKENS_MAX 32
+
+/* Unicode first strong isolate and pop directional isolate, in UTF-8 */
+static const char FSI[] = "\xe2\x81\xa8";
+static const char PDI[] = "\xe2\x81\xa9";
+
+static const char UTF8_BOM[] = "\xef\xbb\xbf";
+
+/* Used in attributes (lang, dir, URLs, CSS widths): escaped but not isolated */
+static const char *const BARE_VALUES[] = {
+	"lang",
+	"dir",
+	"asset_prefix",
+	"form_action",
+	"terms_url",
+	"meter_pct",
+	"meter_hidden",
+	"lang_form_action",
+	"langform_class",
+	"terms_fallback_class",
+	"terms_info_class",
+	"terms_dir",
+	"terms_lang",
+	NULL
+};
+
+/* Already built markup: inserted as it is */
+static const char *const TRUSTED_VALUES[] = {
+	"lang_options",
+	"terms_html",
+	NULL
+};
+
+/* The order of the language selector. Other installed languages follow, sorted by code. */
+static const char *const LANG_ORDER[] = {
+	"en",
+	"de",
+	"fr",
+	"es",
+	"it",
+	"nl",
+	"pt",
+	"pl",
+	"ar",
+	"zh-Hans",
+	NULL
+};
+
+/* Languages whose terms translation has been reviewed: no "informational translation" notice */
+static const char *const TERMS_CANONICAL[] = {
+	"en",
+	"de",
+	NULL
+};
+
+/* A growing string. On a failed allocation, failed is set and the text is dropped. */
+struct buf {
+	char *data;
+	size_t len;
+	size_t size;
+	int failed;
+};
+
+static void buf_add_len(struct buf *b, const char *text, size_t len)
+{
+	size_t need;
+	size_t new_size;
+	char *grown;
+
+	if (b->failed) {
+		return;
+	}
+
+	need = b->len + len + 1;
+
+	if (need > b->size) {
+		new_size = b->size ? b->size : 256;
+
+		while (new_size < need) {
+			new_size *= 2;
+		}
+
+		grown = realloc(b->data, new_size);
+
+		if (grown == NULL) {
+			b->failed = 1;
+			return;
+		}
+
+		b->data = grown;
+		b->size = new_size;
+	}
+
+	memcpy(b->data + b->len, text, len);
+	b->len += len;
+	b->data[b->len] = '\0';
+}
+
+static void buf_add(struct buf *b, const char *text)
+{
+	buf_add_len(b, text, strlen(text));
+}
+
+/* The finished string (never NULL unless an allocation failed). The caller frees it. */
+static char *buf_done(struct buf *b)
+{
+	if (b->failed) {
+		free(b->data);
+		return NULL;
+	}
+
+	if (b->data == NULL) {
+		return strdup("");
+	}
+
+	return b->data;
+}
+
+static int in_list(const char *const *list, const char *name)
+{
+	int i;
+
+	for (i = 0; list[i] != NULL; i++) {
+		if (strcmp(list[i], name) == 0) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+/* Read a whole file. Returns a NUL terminated copy, or NULL. The caller frees it. */
+static char *read_file(const char *path)
+{
+	FILE *fp;
+	struct buf b = {0};
+	char chunk[4096];
+	size_t got;
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return NULL;
+	}
+
+	while ((got = fread(chunk, 1, sizeof(chunk), fp)) > 0) {
+		buf_add_len(&b, chunk, got);
+
+		if (b.len > PAGES_FILE_MAX) {
+			b.failed = 1;
+			break;
+		}
+	}
+
+	fclose(fp);
+	return buf_done(&b);
+}
+
+/* Skip a UTF-8 byte order mark */
+static const char *skip_bom(const char *text)
+{
+	if (strncmp(text, UTF8_BOM, 3) == 0) {
+		return text + 3;
+	}
+
+	return text;
+}
+
+static int is_file(const char *path)
+{
+	struct stat st;
+
+	if (stat(path, &st) != 0) {
+		return 0;
+	}
+
+	return S_ISREG(st.st_mode);
+}
+
+void pages_dict_init(struct pages_dict *dict)
+{
+	memset(dict, 0, sizeof(*dict));
+}
+
+void pages_dict_free(struct pages_dict *dict)
+{
+	size_t i;
+
+	for (i = 0; i < dict->count; i++) {
+		free(dict->keys[i]);
+		free(dict->values[i]);
+	}
+
+	free(dict->keys);
+	free(dict->values);
+	memset(dict, 0, sizeof(*dict));
+}
+
+int pages_dict_set(struct pages_dict *dict, const char *key, const char *value)
+{
+	size_t i;
+	size_t new_size;
+	char *copy;
+	char **keys;
+	char **values;
+
+	copy = strdup(value);
+
+	if (copy == NULL) {
+		return -1;
+	}
+
+	for (i = 0; i < dict->count; i++) {
+		if (strcmp(dict->keys[i], key) == 0) {
+			free(dict->values[i]);
+			dict->values[i] = copy;
+			return 0;
+		}
+	}
+
+	if (dict->count == dict->size) {
+		new_size = dict->size ? dict->size * 2 : 32;
+		keys = realloc(dict->keys, new_size * sizeof(char *));
+
+		if (keys == NULL) {
+			free(copy);
+			return -1;
+		}
+
+		dict->keys = keys;
+		values = realloc(dict->values, new_size * sizeof(char *));
+
+		if (values == NULL) {
+			free(copy);
+			return -1;
+		}
+
+		dict->values = values;
+		dict->size = new_size;
+	}
+
+	dict->keys[dict->count] = strdup(key);
+
+	if (dict->keys[dict->count] == NULL) {
+		free(copy);
+		return -1;
+	}
+
+	dict->values[dict->count] = copy;
+	dict->count++;
+	return 0;
+}
+
+const char *pages_dict_get(const struct pages_dict *dict, const char *key)
+{
+	size_t i;
+
+	for (i = 0; i < dict->count; i++) {
+		if (strcmp(dict->keys[i], key) == 0) {
+			return dict->values[i];
+		}
+	}
+
+	return NULL;
+}
+
+/* A value, or "" if it is missing */
+static const char *value_or_empty(const struct pages_dict *dict, const char *key)
+{
+	const char *value = pages_dict_get(dict, key);
+
+	if (value == NULL) {
+		return "";
+	}
+
+	return value;
+}
+
+int pages_code_valid(const char *code)
+{
+	size_t i;
+
+	if (code == NULL || !isalnum((unsigned char)code[0])) {
+		return 0;
+	}
+
+	for (i = 0; code[i] != '\0'; i++) {
+		if (i >= PAGES_CODE_MAX - 1) {
+			return 0;
+		}
+
+		if (!isalnum((unsigned char)code[i]) && code[i] != '_' && code[i] != '-') {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+/* Keys are [a-z0-9_.]+ */
+static int key_valid(const char *key)
+{
+	size_t i;
+
+	if (key[0] == '\0') {
+		return 0;
+	}
+
+	for (i = 0; key[i] != '\0'; i++) {
+		if (!islower((unsigned char)key[i]) && !isdigit((unsigned char)key[i]) && key[i] != '_' && key[i] != '.') {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+/* Turn \\ into \ and \n into a newline, left to right. The caller frees the result. */
+static char *unescape_value(const char *raw)
+{
+	struct buf b = {0};
+	size_t i = 0;
+
+	while (raw[i] != '\0') {
+		if (raw[i] == '\\' && raw[i + 1] == '\\') {
+			buf_add(&b, "\\");
+			i += 2;
+			continue;
+		}
+
+		if (raw[i] == '\\' && raw[i + 1] == 'n') {
+			buf_add(&b, "\n");
+			i += 2;
+			continue;
+		}
+
+		buf_add_len(&b, raw + i, 1);
+		i++;
+	}
+
+	return buf_done(&b);
+}
+
+/* Read one key=value line. Blank lines, comments and bad lines are skipped. */
+static void load_line(char *line, struct pages_dict *dict)
+{
+	char *stripped = line;
+	char *equals;
+	char *key;
+	char *end;
+	char *value;
+
+	while (*stripped == ' ') {
+		stripped++;
+	}
+
+	if (*stripped == '\0' || *stripped == '#') {
+		return;
+	}
+
+	equals = strchr(line, '=');
+
+	if (equals == NULL) {
+		return;
+	}
+
+	*equals = '\0';
+	key = line;
+
+	while (isspace((unsigned char)*key)) {
+		key++;
+	}
+
+	end = key + strlen(key);
+
+	while (end > key && isspace((unsigned char)end[-1])) {
+		end--;
+	}
+
+	*end = '\0';
+
+	if (!key_valid(key)) {
+		return;
+	}
+
+	// The value is not trimmed: leading and trailing spaces matter
+	value = unescape_value(equals + 1);
+
+	if (value != NULL) {
+		pages_dict_set(dict, key, value);
+		free(value);
+	}
+}
+
+int pages_load_strings(const char *path, struct pages_dict *dict)
+{
+	char *data;
+	char *line;
+	char *next;
+	size_t len;
+
+	data = read_file(path);
+
+	if (data == NULL) {
+		return -1;
+	}
+
+	line = (char *)skip_bom(data);
+
+	while (line != NULL && *line != '\0') {
+		next = strchr(line, '\n');
+
+		if (next != NULL) {
+			*next = '\0';
+			next++;
+		}
+
+		len = strlen(line);
+
+		while (len > 0 && line[len - 1] == '\r') {
+			len--;
+			line[len] = '\0';
+		}
+
+		load_line(line, dict);
+		line = next;
+	}
+
+	free(data);
+	return 0;
+}
+
+int pages_load_language(const char *pages_dir, const char *code, struct pages_dict *strings)
+{
+	char path[512];
+	const char *dir;
+	int loaded = 0;
+
+	snprintf(path, sizeof(path), "%s/lang/en.txt", pages_dir);
+
+	if (pages_load_strings(path, strings) == 0) {
+		loaded = 1;
+	}
+
+	if (strcmp(code, "en") != 0 && pages_code_valid(code)) {
+		snprintf(path, sizeof(path), "%s/lang/%s.txt", pages_dir, code);
+
+		if (pages_load_strings(path, strings) == 0) {
+			loaded = 1;
+		}
+	}
+
+	dir = pages_dict_get(strings, "dir");
+
+	if (dir == NULL || (strcmp(dir, "ltr") != 0 && strcmp(dir, "rtl") != 0)) {
+		pages_dict_set(strings, "dir", "ltr");
+	}
+
+	if (pages_dict_get(strings, "lang") == NULL) {
+		if (islower((unsigned char)code[0]) && islower((unsigned char)code[1])) {
+			pages_dict_set(strings, "lang", code);
+		} else {
+			pages_dict_set(strings, "lang", "en");
+		}
+	}
+
+	if (pages_dict_get(strings, "name") == NULL) {
+		pages_dict_set(strings, "name", code);
+	}
+
+	if (loaded) {
+		return 0;
+	}
+
+	return -1;
+}
+
+char *pages_escape(const char *text)
+{
+	struct buf b = {0};
+	size_t i;
+
+	for (i = 0; text[i] != '\0'; i++) {
+		switch (text[i]) {
+		case '&':
+			buf_add(&b, "&amp;");
+			break;
+		case '<':
+			buf_add(&b, "&lt;");
+			break;
+		case '>':
+			buf_add(&b, "&gt;");
+			break;
+		case '"':
+			buf_add(&b, "&quot;");
+			break;
+		case '\'':
+			buf_add(&b, "&#x27;");
+			break;
+		default:
+			buf_add_len(&b, text + i, 1);
+			break;
+		}
+	}
+
+	return buf_done(&b);
+}
+
+/* Wrap text in isolate marks. The caller frees the result. */
+static char *isolate(const char *text)
+{
+	struct buf b = {0};
+
+	buf_add(&b, FSI);
+	buf_add(&b, text);
+	buf_add(&b, PDI);
+	return buf_done(&b);
+}
+
+/* Escape, then isolate. The caller frees the result. */
+static char *escape_isolate(const char *text)
+{
+	char *escaped;
+	char *result;
+
+	escaped = pages_escape(text);
+
+	if (escaped == NULL) {
+		return NULL;
+	}
+
+	result = isolate(escaped);
+	free(escaped);
+	return result;
+}
+
+char *pages_format(const char *text, char *const *args, int nargs)
+{
+	struct buf b = {0};
+	size_t i = 0;
+	size_t start;
+	long slot;
+
+	while (text[i] != '\0') {
+		if (text[i] != '%') {
+			buf_add_len(&b, text + i, 1);
+			i++;
+			continue;
+		}
+
+		if (text[i + 1] == '%') {
+			buf_add(&b, "%");
+			i += 2;
+			continue;
+		}
+
+		if (!isdigit((unsigned char)text[i + 1])) {
+			buf_add(&b, "%");
+			i++;
+			continue;
+		}
+
+		// %N: N is every digit that follows
+		start = i;
+		i++;
+		slot = 0;
+
+		while (isdigit((unsigned char)text[i])) {
+			if (slot < 100000) {
+				slot = slot * 10 + (text[i] - '0');
+			}
+
+			i++;
+		}
+
+		if (slot >= 1 && slot <= nargs) {
+			buf_add(&b, args[slot - 1]);
+		} else {
+			// No argument for this slot: leave it as it is
+			buf_add_len(&b, text + start, i - start);
+		}
+	}
+
+	return buf_done(&b);
+}
+
+/* A translated string, or the key itself if it is missing */
+static const char *lookup(const struct pages_dict *strings, const char *key)
+{
+	const char *text = pages_dict_get(strings, key);
+
+	if (text == NULL) {
+		return key;
+	}
+
+	return text;
+}
+
+/* Format a translated string with arguments. The caller frees the result. */
+static char *format_key(const struct pages_dict *strings, const char *key, char *const *args, int nargs)
+{
+	return pages_format(lookup(strings, key), args, nargs);
+}
+
+/* Split inner at each ':'. Returns the number of tokens, or -1. The caller frees the tokens. */
+static int split_tokens(const char *inner, char **tokens)
+{
+	int count = 0;
+	const char *start = inner;
+	const char *colon;
+
+	while (count < PAGES_TOKENS_MAX) {
+		colon = strchr(start, ':');
+
+		if (colon == NULL) {
+			tokens[count] = strdup(start);
+		} else {
+			tokens[count] = strndup(start, (size_t)(colon - start));
+		}
+
+		if (tokens[count] == NULL) {
+			break;
+		}
+
+		count++;
+
+		if (colon == NULL) {
+			return count;
+		}
+
+		start = colon + 1;
+	}
+
+	while (count > 0) {
+		count--;
+		free(tokens[count]);
+	}
+
+	return -1;
+}
+
+static void free_tokens(char **tokens, int count)
+{
+	int i;
+
+	for (i = 0; i < count; i++) {
+		free(tokens[i]);
+	}
+}
+
+/* {{v:name}}. The caller frees the result. */
+static char *resolve_value(const char *name, const struct pages_dict *values)
+{
+	const char *value = pages_dict_get(values, name);
+
+	if (value == NULL) {
+		return strdup("");
+	}
+
+	if (in_list(TRUSTED_VALUES, name)) {
+		return strdup(value);
+	}
+
+	if (in_list(BARE_VALUES, name)) {
+		return pages_escape(value);
+	}
+
+	return escape_isolate(value);
+}
+
+/* {{t:key}} and {{t:key:v:name:t:key...}}. The caller frees the result. */
+static char *resolve_text(char **tokens, int count, const struct pages_dict *strings, const struct pages_dict *values)
+{
+	char *args[PAGES_TOKENS_MAX];
+	int nargs = 0;
+	int i = 2;
+	const char *arg;
+	char *text;
+	char *result;
+
+	while (i + 1 < count) {
+		if (strcmp(tokens[i], "v") == 0) {
+			arg = value_or_empty(values, tokens[i + 1]);
+		} else if (strcmp(tokens[i], "t") == 0) {
+			arg = lookup(strings, tokens[i + 1]);
+		} else {
+			break;
+		}
+
+		// Each argument is isolated, then the whole result, so "247 MB" stays together
+		args[nargs] = isolate(arg);
+
+		if (args[nargs] == NULL) {
+			break;
+		}
+
+		nargs++;
+		i += 2;
+	}
+
+	if (nargs == 0) {
+		return pages_escape(lookup(strings, tokens[1]));
+	}
+
+	text = format_key(strings, tokens[1], args, nargs);
+
+	for (i = 0; i < nargs; i++) {
+		free(args[i]);
+	}
+
+	if (text == NULL) {
+		return NULL;
+	}
+
+	result = escape_isolate(text);
+	free(text);
+	return result;
+}
+
+/* One placeholder (the text between {{ and }}). The caller frees the result. */
+static char *resolve_placeholder(const char *inner, const struct pages_dict *strings, const struct pages_dict *values)
+{
+	char *tokens[PAGES_TOKENS_MAX];
+	int count;
+	char *result;
+
+	count = split_tokens(inner, tokens);
+
+	if (count < 0) {
+		return strdup("");
+	}
+
+	if (count < 2 || tokens[0][0] == '\0') {
+		result = strdup("");
+	} else if (strcmp(tokens[0], "v") == 0) {
+		result = resolve_value(tokens[1], values);
+	} else if (strcmp(tokens[0], "t") == 0) {
+		result = resolve_text(tokens, count, strings, values);
+	} else {
+		result = strdup("");
+	}
+
+	free_tokens(tokens, count);
+	return result;
+}
+
+char *pages_render(const char *source, const struct pages_dict *strings, const struct pages_dict *values)
+{
+	struct buf b = {0};
+	size_t i = 0;
+	size_t j;
+	char *inner;
+	char *replacement;
+
+	while (source[i] != '\0') {
+		if (source[i] != '{' || source[i + 1] != '{') {
+			buf_add_len(&b, source + i, 1);
+			i++;
+			continue;
+		}
+
+		// {{ then anything but } then }}
+		j = i + 2;
+
+		while (source[j] != '\0' && source[j] != '}') {
+			j++;
+		}
+
+		if (source[j] != '}' || source[j + 1] != '}') {
+			buf_add_len(&b, source + i, 1);
+			i++;
+			continue;
+		}
+
+		inner = strndup(source + i + 2, j - i - 2);
+
+		if (inner == NULL) {
+			b.failed = 1;
+			break;
+		}
+
+		replacement = resolve_placeholder(inner, strings, values);
+		free(inner);
+
+		if (replacement == NULL) {
+			b.failed = 1;
+			break;
+		}
+
+		buf_add(&b, replacement);
+		free(replacement);
+		i = j + 2;
+	}
+
+	return buf_done(&b);
+}
+
+/* The length of a leading "1. " or "12. ", or 0 */
+static size_t ordered_prefix_len(const char *line)
+{
+	size_t i = 0;
+
+	if (!isdigit((unsigned char)line[0])) {
+		return 0;
+	}
+
+	while (isdigit((unsigned char)line[i])) {
+		i++;
+	}
+
+	if (line[i] == '.' && line[i + 1] == ' ') {
+		return i + 2;
+	}
+
+	return 0;
+}
+
+static int blank_line(const char *line)
+{
+	size_t i;
+
+	for (i = 0; line[i] != '\0'; i++) {
+		if (!isspace((unsigned char)line[i])) {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+enum terms_mode {
+	TERMS_NONE,
+	TERMS_P,
+	TERMS_UL,
+	TERMS_OL
+};
+
+static void terms_close(struct buf *b, enum terms_mode *mode)
+{
+	if (*mode == TERMS_P) {
+		buf_add(b, "</p>\n");
+	} else if (*mode == TERMS_UL) {
+		buf_add(b, "</li>\n</ul>\n");
+	} else if (*mode == TERMS_OL) {
+		buf_add(b, "</li>\n</ol>\n");
+	}
+
+	*mode = TERMS_NONE;
+}
+
+/* A list item: open the list, or start the next item */
+static void terms_item(struct buf *b, enum terms_mode *mode, enum terms_mode list, const char *text)
+{
+	if (*mode != list) {
+		terms_close(b, mode);
+
+		if (list == TERMS_UL) {
+			buf_add(b, "<ul>\n<li>");
+		} else {
+			buf_add(b, "<ol>\n<li>");
+		}
+
+		*mode = list;
+	} else {
+		buf_add(b, "</li>\n<li>");
+	}
+
+	buf_add(b, text);
+}
+
+static void terms_line(struct buf *b, enum terms_mode *mode, const char *line)
+{
+	size_t prefix;
+
+	if (line[0] == '#' && strncmp(line, "## ", 3) != 0) {
+		// A comment
+		return;
+	}
+
+	if (strncmp(line, "## ", 3) == 0) {
+		terms_close(b, mode);
+		buf_add(b, "<h2>");
+		buf_add(b, line + 3);
+		buf_add(b, "</h2>\n");
+		return;
+	}
+
+	if (strncmp(line, "- ", 2) == 0) {
+		terms_item(b, mode, TERMS_UL, line + 2);
+		return;
+	}
+
+	prefix = ordered_prefix_len(line);
+
+	if (prefix > 0) {
+		terms_item(b, mode, TERMS_OL, line + prefix);
+		return;
+	}
+
+	if (blank_line(line)) {
+		terms_close(b, mode);
+		return;
+	}
+
+	if (*mode == TERMS_UL || *mode == TERMS_OL) {
+		// More text for the same list item
+		buf_add(b, " ");
+		buf_add(b, line);
+		return;
+	}
+
+	if (*mode != TERMS_P) {
+		terms_close(b, mode);
+		buf_add(b, "<p>");
+		*mode = TERMS_P;
+		buf_add(b, line);
+	} else {
+		buf_add(b, " ");
+		buf_add(b, line);
+	}
+}
+
+char *pages_terms_markup(const char *escaped)
+{
+	struct buf b = {0};
+	enum terms_mode mode = TERMS_NONE;
+	char *copy;
+	char *line;
+	char *next;
+	size_t len;
+
+	copy = strdup(escaped);
+
+	if (copy == NULL) {
+		return NULL;
+	}
+
+	line = copy;
+
+	while (line != NULL && *line != '\0') {
+		next = strchr(line, '\n');
+
+		if (next != NULL) {
+			*next = '\0';
+			next++;
+		}
+
+		len = strlen(line);
+
+		while (len > 0 && line[len - 1] == '\r') {
+			len--;
+			line[len] = '\0';
+		}
+
+		terms_line(&b, &mode, line);
+		line = next;
+	}
+
+	terms_close(&b, &mode);
+	free(copy);
+	return buf_done(&b);
+}
+
+int pages_find_terms(const char *pages_dir, const char *terms_dir, const char *code, char *path, size_t path_size, int *fallback)
+{
+	*fallback = 0;
+
+	if (pages_code_valid(code)) {
+		if (terms_dir != NULL) {
+			snprintf(path, path_size, "%s/%s.txt", terms_dir, code);
+
+			if (is_file(path)) {
+				return 0;
+			}
+		}
+
+		snprintf(path, path_size, "%s/terms/%s.txt", pages_dir, code);
+
+		if (is_file(path)) {
+			return 0;
+		}
+	}
+
+	*fallback = 1;
+	snprintf(path, path_size, "%s/terms/en.txt", pages_dir);
+
+	if (is_file(path)) {
+		return 0;
+	}
+
+	path[0] = '\0';
+	return -1;
+}
+
+/* Escape the terms file, turn its markup into HTML, then fill in {{v:...}}. The caller frees the result. */
+static char *render_terms_file(const char *path, const struct pages_dict *strings, const struct pages_dict *values)
+{
+	char *data;
+	char *escaped;
+	char *markup;
+	char *result;
+
+	data = read_file(path);
+
+	if (data == NULL) {
+		return NULL;
+	}
+
+	escaped = pages_escape(skip_bom(data));
+	free(data);
+
+	if (escaped == NULL) {
+		return NULL;
+	}
+
+	markup = pages_terms_markup(escaped);
+	free(escaped);
+
+	if (markup == NULL) {
+		return NULL;
+	}
+
+	result = pages_render(markup, strings, values);
+	free(markup);
+	return result;
+}
+
+/* The terms page values: the terms body, its notices, and the UCI fill-ins */
+static void terms_values(struct pages_page *page, const struct pages_dict *strings)
+{
+	struct pages_dict *values = &page->values;
+	struct pages_dict english;
+	const struct pages_dict *fill = strings;
+	char path[512];
+	char en_path[512];
+	char *html = NULL;
+	const char *dir;
+	const char *lang;
+	int fallback;
+	int found;
+
+	pages_dict_init(&english);
+
+	if (value_or_empty(values, "operator_name")[0] == '\0') {
+		pages_dict_set(values, "operator_name", value_or_empty(values, "gateway_name"));
+	}
+
+	found = pages_find_terms(page->pages_dir, page->terms_dir, page->code, path, sizeof(path), &fallback);
+
+	// English terms take the English defaults, so "90 days" is not in another language mid sentence
+	if (fallback) {
+		snprintf(en_path, sizeof(en_path), "%s/lang/en.txt", page->pages_dir);
+
+		if (pages_load_strings(en_path, &english) == 0) {
+			fill = &english;
+		}
+	}
+
+	if (value_or_empty(values, "contact_email")[0] == '\0') {
+		pages_dict_set(values, "contact_email", lookup(fill, "terms.contact_unset"));
+	}
+
+	if (value_or_empty(values, "data_retention")[0] == '\0') {
+		pages_dict_set(values, "data_retention", lookup(fill, "terms.retention_unset"));
+	}
+
+	if (found == 0) {
+		html = render_terms_file(path, strings, values);
+	}
+
+	if (html == NULL) {
+		fallback = 1;
+	}
+
+	pages_dict_set(values, "terms_html", html ? html : "");
+	free(html);
+
+	pages_dict_set(values, "terms_fallback_class", fallback ? "" : " notice--off");
+
+	if (!fallback && !in_list(TERMS_CANONICAL, page->code)) {
+		pages_dict_set(values, "terms_info_class", "");
+	} else {
+		pages_dict_set(values, "terms_info_class", " notice--off");
+	}
+
+	// The terms body can be English on a right to left page
+	if (fallback) {
+		pages_dict_set(values, "terms_dir", "ltr");
+		pages_dict_set(values, "terms_lang", "en");
+	} else {
+		dir = pages_dict_get(strings, "dir");
+		lang = pages_dict_get(strings, "lang");
+		pages_dict_set(values, "terms_dir", dir ? dir : "ltr");
+		pages_dict_set(values, "terms_lang", (lang && lang[0]) ? lang : page->code);
+	}
+
+	pages_dict_free(&english);
+}
+
+/* Bytes as whole megabytes (1024 kB, as the quotas), rounded */
+static unsigned long long to_mb(unsigned long long bytes)
+{
+	return (bytes + 512ULL * 1024ULL) / (1024ULL * 1024ULL);
+}
+
+static void set_number(struct pages_dict *values, const char *key, unsigned long long number)
+{
+	char text[32];
+
+	snprintf(text, sizeof(text), "%llu", number);
+	pages_dict_set(values, key, text);
+}
+
+/* The status page numbers, from the session figures */
+static void status_numbers(struct pages_dict *values, const struct pages_status *status)
+{
+	const unsigned long long gb = 1024ULL * 1024ULL * 1024ULL;
+	unsigned long long minutes_left;
+	unsigned long long pct;
+
+	if (status->seconds_left < 0) {
+		pages_dict_set(values, "time_limit", "none");
+		set_number(values, "hours", 0);
+		set_number(values, "minutes", 0);
+	} else {
+		// Round up, so the last minute shows as 1 minute, not 0
+		minutes_left = ((unsigned long long)status->seconds_left + 59) / 60;
+		pages_dict_set(values, "time_limit", "");
+		set_number(values, "hours", minutes_left / 60);
+		set_number(values, "minutes", minutes_left % 60);
+	}
+
+	set_number(values, "data_down_n", to_mb(status->down_bytes));
+	set_number(values, "data_up_n", to_mb(status->up_bytes));
+	set_number(values, "data_used_n", to_mb(status->used_bytes));
+
+	if (status->quota_bytes == 0) {
+		pages_dict_set(values, "quota", "none");
+		set_number(values, "data_quota_n", 0);
+		set_number(values, "data_pct", 0);
+		set_number(values, "meter_pct", 0);
+		return;
+	}
+
+	pages_dict_set(values, "quota", "");
+
+	if (status->quota_bytes % gb == 0) {
+		set_number(values, "data_quota_n", status->quota_bytes / gb);
+		pages_dict_set(values, "data_quota_unit", "unit.gb");
+	} else {
+		set_number(values, "data_quota_n", to_mb(status->quota_bytes));
+		pages_dict_set(values, "data_quota_unit", "unit.mb");
+	}
+
+	pct = status->used_bytes / (status->quota_bytes / 100 ? status->quota_bytes / 100 : 1);
+
+	if (pct > 100) {
+		pct = 100;
+	}
+
+	set_number(values, "data_pct", pct);
+	set_number(values, "meter_pct", pct);
+}
+
+/* time_left, data_caption and meter_hidden for the status page */
+static void status_text(struct pages_dict *values, const struct pages_dict *strings)
+{
+	char *args[3] = {NULL, NULL, NULL};
+	char *used_fmt;
+	char *quota_fmt;
+	char *text = NULL;
+	const char *quota_unit;
+	long hours;
+	long minutes;
+	int i;
+
+	hours = strtol(value_or_empty(values, "hours"), NULL, 10);
+	minutes = strtol(value_or_empty(values, "minutes"), NULL, 10);
+
+	if (strcmp(value_or_empty(values, "time_limit"), "none") == 0) {
+		text = strdup(lookup(strings, "status.no_limit"));
+	} else if (hours != 0 && minutes != 0) {
+		args[0] = isolate(value_or_empty(values, "hours"));
+		args[1] = isolate(value_or_empty(values, "minutes"));
+		text = format_key(strings, "fmt.time_hm", args, 2);
+	} else if (hours != 0) {
+		args[0] = isolate(value_or_empty(values, "hours"));
+		text = format_key(strings, "fmt.time_h", args, 1);
+	} else {
+		args[0] = isolate(value_or_empty(values, "minutes"));
+		text = format_key(strings, "fmt.time_m", args, 1);
+	}
+
+	pages_dict_set(values, "time_left", text ? text : "");
+	free(text);
+
+	for (i = 0; i < 3; i++) {
+		free(args[i]);
+		args[i] = NULL;
+	}
+
+	args[0] = (char *)value_or_empty(values, "data_used_n");
+	args[1] = (char *)lookup(strings, "unit.mb");
+	used_fmt = format_key(strings, "fmt.data", args, 2);
+
+	quota_unit = pages_dict_get(values, "data_quota_unit");
+	args[0] = (char *)value_or_empty(values, "data_quota_n");
+	args[1] = (char *)lookup(strings, quota_unit ? quota_unit : "unit.gb");
+	quota_fmt = format_key(strings, "fmt.data", args, 2);
+
+	args[0] = isolate(used_fmt ? used_fmt : "");
+	args[1] = isolate(quota_fmt ? quota_fmt : "");
+	args[2] = isolate(value_or_empty(values, "data_pct"));
+
+	if (strcmp(value_or_empty(values, "quota"), "none") == 0) {
+		text = format_key(strings, "status.data_total", args, 1);
+		pages_dict_set(values, "meter_hidden", " hidden");
+	} else {
+		text = format_key(strings, "status.data_used", args, 3);
+		pages_dict_set(values, "meter_hidden", "");
+	}
+
+	pages_dict_set(values, "data_used_fmt", used_fmt ? used_fmt : "");
+	pages_dict_set(values, "data_quota_fmt", quota_fmt ? quota_fmt : "");
+	pages_dict_set(values, "data_caption", text ? text : "");
+
+	free(text);
+	free(used_fmt);
+	free(quota_fmt);
+
+	for (i = 0; i < 3; i++) {
+		free(args[i]);
+	}
+}
+
+/* Replace each "<!-- openNDS: ... -->" comment with the hidden fields. The caller frees the result. */
+static char *insert_hidden(const char *html, const char *hidden_main, const char *hidden_lang)
+{
+	static const char open[] = "<!-- openNDS:";
+	struct buf b = {0};
+	const char *at = html;
+	const char *start;
+	const char *end;
+	const char *hidden;
+	char *comment;
+
+	while ((start = strstr(at, open)) != NULL) {
+		end = strstr(start, "-->");
+
+		if (end == NULL) {
+			break;
+		}
+
+		end += 3;
+		buf_add_len(&b, at, (size_t)(start - at));
+		comment = strndup(start, (size_t)(end - start));
+
+		if (comment == NULL) {
+			b.failed = 1;
+			break;
+		}
+
+		// The language form's comment is the one that mentions the language
+		if (strstr(comment, "language") != NULL) {
+			hidden = hidden_lang;
+		} else {
+			hidden = hidden_main;
+		}
+
+		if (hidden == NULL) {
+			buf_add(&b, comment);
+		} else {
+			buf_add(&b, hidden);
+		}
+
+		free(comment);
+		at = end;
+	}
+
+	buf_add(&b, at);
+	return buf_done(&b);
+}
+
+int pages_languages(const char *pages_dir, const char *allowlist, struct pages_langs *langs)
+{
+	struct pages_langs found;
+	struct pages_dict meta;
+	struct dirent *entry;
+	char path[512];
+	char code[PAGES_CODE_MAX];
+	char padded[512];
+	const char *value;
+	size_t len;
+	int i;
+	int j;
+	DIR *dir;
+
+	memset(langs, 0, sizeof(*langs));
+	memset(&found, 0, sizeof(found));
+	snprintf(path, sizeof(path), "%s/lang", pages_dir);
+	dir = opendir(path);
+
+	if (dir == NULL) {
+		return 0;
+	}
+
+	while ((entry = readdir(dir)) != NULL && found.count < PAGES_LANG_MAX) {
+		len = strlen(entry->d_name);
+
+		if (len <= 4 || len - 4 >= sizeof(code) || strcmp(entry->d_name + len - 4, ".txt") != 0) {
+			continue;
+		}
+
+		memcpy(code, entry->d_name, len - 4);
+		code[len - 4] = '\0';
+
+		if (!pages_code_valid(code)) {
+			continue;
+		}
+
+		// Only this file: the selector shows each language's own lang, dir and name
+		pages_dict_init(&meta);
+		snprintf(path, sizeof(path), "%s/lang/%s.txt", pages_dir, code);
+
+		if (pages_load_strings(path, &meta) != 0) {
+			pages_dict_free(&meta);
+			continue;
+		}
+
+		snprintf(found.lang[found.count].code, PAGES_CODE_MAX, "%s", code);
+		value = pages_dict_get(&meta, "name");
+		snprintf(found.lang[found.count].name, sizeof(found.lang[0].name), "%s", (value && value[0]) ? value : code);
+		value = pages_dict_get(&meta, "lang");
+		snprintf(found.lang[found.count].lang, PAGES_CODE_MAX, "%s", (value && value[0]) ? value : code);
+		value = pages_dict_get(&meta, "dir");
+
+		if (value && strcmp(value, "rtl") == 0) {
+			snprintf(found.lang[found.count].dir, sizeof(found.lang[0].dir), "rtl");
+		} else {
+			snprintf(found.lang[found.count].dir, sizeof(found.lang[0].dir), "ltr");
+		}
+
+		pages_dict_free(&meta);
+		found.count++;
+	}
+
+	closedir(dir);
+
+	// LANG_ORDER first
+	for (i = 0; LANG_ORDER[i] != NULL; i++) {
+		for (j = 0; j < found.count; j++) {
+			if (strcmp(found.lang[j].code, LANG_ORDER[i]) == 0) {
+				langs->lang[langs->count] = found.lang[j];
+				langs->count++;
+			}
+		}
+	}
+
+	// Then the others, sorted by code
+	while (1) {
+		int best = -1;
+
+		for (j = 0; j < found.count; j++) {
+			if (found.lang[j].code[0] == '\0' || in_list(LANG_ORDER, found.lang[j].code)) {
+				continue;
+			}
+
+			if (best < 0 || strcmp(found.lang[j].code, found.lang[best].code) < 0) {
+				best = j;
+			}
+		}
+
+		if (best < 0) {
+			break;
+		}
+
+		langs->lang[langs->count] = found.lang[best];
+		langs->count++;
+		found.lang[best].code[0] = '\0';
+	}
+
+	if (allowlist == NULL || allowlist[0] == '\0') {
+		return langs->count;
+	}
+
+	// Keep only the allowed codes, in the same order
+	snprintf(padded, sizeof(padded), " %s ", allowlist);
+	j = 0;
+
+	for (i = 0; i < langs->count; i++) {
+		char word[PAGES_CODE_MAX + 2];
+
+		snprintf(word, sizeof(word), " %s ", langs->lang[i].code);
+
+		if (strstr(padded, word) != NULL) {
+			langs->lang[j] = langs->lang[i];
+			j++;
+		}
+	}
+
+	langs->count = j;
+	return langs->count;
+}
+
+char *pages_lang_options(const struct pages_langs *langs, const char *current)
+{
+	struct buf b = {0};
+	char *code;
+	char *lang;
+	char *name;
+	int i;
+
+	for (i = 0; i < langs->count; i++) {
+		if (i > 0) {
+			buf_add(&b, "\n          ");
+		}
+
+		code = pages_escape(langs->lang[i].code);
+		lang = pages_escape(langs->lang[i].lang);
+		name = pages_escape(langs->lang[i].name);
+
+		if (code == NULL || lang == NULL || name == NULL) {
+			b.failed = 1;
+		} else {
+			buf_add(&b, "<option value=\"");
+			buf_add(&b, code);
+			buf_add(&b, "\" lang=\"");
+			buf_add(&b, lang);
+			buf_add(&b, "\" dir=\"");
+			buf_add(&b, langs->lang[i].dir);
+			buf_add(&b, "\"");
+
+			if (current != NULL && strcmp(langs->lang[i].code, current) == 0) {
+				buf_add(&b, " selected");
+			}
+
+			buf_add(&b, ">");
+			buf_add(&b, name);
+			buf_add(&b, "</option>");
+		}
+
+		free(code);
+		free(lang);
+		free(name);
+	}
+
+	return buf_done(&b);
+}
+
+static const char *offered_code(const struct pages_langs *langs, const char *code)
+{
+	int i;
+
+	if (code == NULL || code[0] == '\0') {
+		return NULL;
+	}
+
+	for (i = 0; i < langs->count; i++) {
+		if (strcmp(langs->lang[i].code, code) == 0) {
+			return langs->lang[i].code;
+		}
+	}
+
+	return NULL;
+}
+
+const char *pages_choose_language(const struct pages_langs *langs, const char *requested, const char *remembered, const char *configured)
+{
+	const char *code;
+
+	code = offered_code(langs, requested);
+
+	if (code == NULL) {
+		code = offered_code(langs, remembered);
+	}
+
+	if (code == NULL) {
+		code = offered_code(langs, configured);
+	}
+
+	if (code == NULL) {
+		code = offered_code(langs, "en");
+	}
+
+	if (code == NULL && langs->count > 0) {
+		code = langs->lang[0].code;
+	}
+
+	if (code == NULL) {
+		code = "en";
+	}
+
+	return code;
+}
+
+char *pages_render_page(struct pages_page *page)
+{
+	struct pages_dict strings;
+	struct pages_langs none;
+	const struct pages_langs *offered = page->offered;
+	char path[512];
+	char *source;
+	char *options;
+	char *html;
+	char *result;
+
+	if (offered == NULL) {
+		memset(&none, 0, sizeof(none));
+		offered = &none;
+	}
+
+	snprintf(path, sizeof(path), "%s/templates/%s.html", page->pages_dir, page->name);
+	source = read_file(path);
+
+	if (source == NULL) {
+		return NULL;
+	}
+
+	pages_dict_init(&strings);
+	pages_load_language(page->pages_dir, page->code, &strings);
+
+	pages_dict_set(&page->values, "lang", value_or_empty(&strings, "lang"));
+	pages_dict_set(&page->values, "dir", value_or_empty(&strings, "dir"));
+
+	options = pages_lang_options(offered, page->code);
+	pages_dict_set(&page->values, "lang_options", options ? options : "");
+	free(options);
+
+	if (offered->count < 2) {
+		pages_dict_set(&page->values, "langform_class", " langform--off");
+	} else {
+		pages_dict_set(&page->values, "langform_class", "");
+	}
+
+	if (page->status != NULL) {
+		status_numbers(&page->values, page->status);
+	}
+
+	if (strcmp(page->name, "status") == 0) {
+		status_text(&page->values, &strings);
+	}
+
+	if (strcmp(page->name, "terms") == 0) {
+		terms_values(page, &strings);
+	}
+
+	html = pages_render(skip_bom(source), &strings, &page->values);
+	free(source);
+	pages_dict_free(&strings);
+
+	if (html == NULL) {
+		return NULL;
+	}
+
+	result = insert_hidden(html, page->hidden_main, page->hidden_lang);
+	free(html);
+	return result;
+}

@@ -1,0 +1,81 @@
+# openNDS v12 strings — Português
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+# Written in a Brazilian-leaning form; European Portuguese speakers
+# should review wording such as “conectado” / “ligado”.
+lang=pt
+dir=ltr
+name=Português
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal cativo openNDS
+footer.provided=Acesso Wi-Fi fornecido por %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 horas %2 minutos
+fmt.time_h=%1 horas
+fmt.time_m=%1 minutos
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Bem-vindo
+splash.lede=Você está conectado a %1. Toque em Continuar para acessar a Internet.
+splash.continue=Continuar
+
+# --- Sign in / login ---
+login.kicker=Entrar
+login.title=Ficar online
+login.lede=Digite seus dados para acessar a Internet em %1.
+login.username=Nome de usuário
+login.email=E-mail
+login.password=Senha
+login.terms_prefix=Concordo com os 
+login.terms_link=termos de uso
+login.terms_suffix=.
+login.submit=Entrar
+login.terms_heading=Termos de uso
+login.terms_body=Este é um texto de exemplo dos termos de uso. Substitua-o pelas condições do operador, pela política de uso justo e por qualquer aviso de privacidade que deva ser aceito antes da concessão do acesso.
+
+# --- Status / CPI ---
+status.kicker=Estado
+status.title=Você está online
+status.connected=Conectado
+status.lede=Detalhes da sessão deste dispositivo em %1.
+status.time_left=Tempo restante
+status.downloaded=Baixado
+status.uploaded=Enviado
+status.data_label=Dados usados
+status.data_used=%1 de %2 usados (%3%%)
+status.data_total=%1 usados
+status.no_limit=Sem limite
+status.logout=Sair
+
+# --- Please wait ---
+wait.kicker=Aguarde
+wait.title=Conectando você
+wait.lede=%1 está autorizando este dispositivo. Isso geralmente leva alguns segundos. Deixe esta página aberta.
+wait.aria=Autorizando, aguarde
+wait.caption=Não feche esta janela até estar online.
+
+# --- Error ---
+error.kicker=Erro
+error.title=Algo deu errado
+error.lede=%1 não pôde autorizar este dispositivo. Você pode tentar novamente ou pedir ajuda ao operador da rede se o problema continuar.
+error.retry=Tentar novamente
+
+# --- Language selector ---
+ui.language=Idioma
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Termos
+terms.title=Termos de uso
+terms.back=Voltar
+terms.fallback=Não está instalada uma tradução destes termos. Os termos em inglês são mostrados abaixo.
+terms.informational=Esta é uma tradução informativa. Em caso de diferença, prevalece a versão em inglês.
+terms.contact_unset=o operador da rede
+terms.retention_unset=90 dias

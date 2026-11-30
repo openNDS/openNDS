@@ -1,0 +1,79 @@
+# openNDS v12 strings — 简体中文 (Simplified Chinese)
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=zh-Hans
+dir=ltr
+name=简体中文
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS 强制门户
+footer.provided=无线网络由 %1 提供。
+fmt.title=%1 — %2
+fmt.time_hm=%1 小时 %2 分钟
+fmt.time_h=%1 小时
+fmt.time_m=%1 分钟
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=欢迎
+splash.lede=您已连接到 %1。请按“继续”上网。
+splash.continue=继续
+
+# --- Sign in / login ---
+login.kicker=登录
+login.title=上网
+login.lede=请输入您的信息，以通过 %1 访问互联网。
+login.username=用户名
+login.email=电子邮箱
+login.password=密码
+login.terms_prefix=我同意
+login.terms_link=使用条款
+login.terms_suffix=。
+login.submit=登录
+login.terms_heading=使用条款
+login.terms_body=这是用于演示的条款占位文本。请替换为运营商的使用条件、合理使用政策以及在授予访问权限前必须接受的隐私声明。
+
+# --- Status / CPI ---
+status.kicker=状态
+status.title=您已上线
+status.connected=已连接
+status.lede=此设备在 %1 上的会话详情。
+status.time_left=剩余时间
+status.downloaded=已下载
+status.uploaded=已上传
+status.data_label=已用流量
+status.data_used=已使用 %1，共 %2（%3%%）
+status.data_total=已使用 %1
+status.no_limit=无限制
+status.logout=退出
+
+# --- Please wait ---
+wait.kicker=请稍候
+wait.title=正在为您连接
+wait.lede=%1 正在授权此设备。通常只需几秒钟。请不要关闭此页面。
+wait.aria=正在授权，请稍候
+wait.caption=在上线之前请不要关闭此窗口。
+
+# --- Error ---
+error.kicker=错误
+error.title=出了点问题
+error.lede=%1 无法授权此设备。您可以重试；如果仍然出现此问题，请向网络运营商求助。
+error.retry=重试
+
+# --- Language selector ---
+ui.language=语言
+ui.language_go=确定
+
+# --- Terms of service page ---
+terms.kicker=条款
+terms.title=服务条款
+terms.back=返回
+terms.fallback=尚未安装这些条款的译文。以下显示英文条款。
+terms.informational=此为参考译文。如有任何不一致，以英文版本为准。
+terms.contact_unset=网络运营商
+terms.retention_unset=90 天

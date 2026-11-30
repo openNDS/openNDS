@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="{{v:lang}}" dir="{{v:dir}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{t:fmt.title:t:error.kicker:v:gateway_name}}</title>
+  <link rel="stylesheet" href="{{v:asset_prefix}}splash.css">
+  <link rel="icon" href="{{v:asset_prefix}}images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="{{v:asset_prefix}}images/logo.png" width="200" height="99" alt="{{t:logo.alt}}">
+      <p class="brand__name">{{v:gateway_name}}</p>
+    </header>
+    <main>
+      <div class="msg msg--error">
+        <p class="kicker">{{t:error.kicker}}</p>
+        <h1 class="title">{{t:error.title}}</h1>
+        <p class="lede">{{t:error.lede:v:gateway_name}}</p>
+      </div>
+      <p><a class="btn" href="{{v:form_action}}">{{t:error.retry}}</a></p>
+    </main>
+    <footer class="foot">
+      <form class="langform{{v:langform_class}}" method="get" action="{{v:lang_form_action}}">
+        <!-- openNDS: hidden FAS / auth fields must be carried here too, so the session is kept when the language changes -->
+        <label class="langform__label" for="ui-lang">{{t:ui.language}}</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          {{v:lang_options}}
+        </select>
+        <button class="langform__go" type="submit">{{t:ui.language_go}}</button>
+      </form>
+      <p>{{t:footer.provided:v:gateway_name}}</p>
+    </footer>
+  </div>
+</body>
+</html>

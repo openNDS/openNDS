@@ -1,0 +1,79 @@
+# openNDS v12 strings — Nederlands
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=nl
+dir=ltr
+name=Nederlands
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS-captive portal
+footer.provided=Wi-Fi-toegang aangeboden door %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 uur %2 minuten
+fmt.time_h=%1 uur
+fmt.time_m=%1 minuten
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Welkom
+splash.lede=U bent verbonden met %1. Druk op Doorgaan om online te gaan.
+splash.continue=Doorgaan
+
+# --- Sign in / login ---
+login.kicker=Aanmelden
+login.title=Online gaan
+login.lede=Voer uw gegevens in om internet te gebruiken via %1.
+login.username=Gebruikersnaam
+login.email=E-mail
+login.password=Wachtwoord
+login.terms_prefix=Ik ga akkoord met de 
+login.terms_link=gebruiksvoorwaarden
+login.terms_suffix=.
+login.submit=Aanmelden
+login.terms_heading=Gebruiksvoorwaarden
+login.terms_body=Dit is voorbeeldtekst voor de gebruiksvoorwaarden. Vervang deze door de voorwaarden van de aanbieder, het fair-usebeleid en eventuele privacyverklaring die moeten worden geaccepteerd voordat toegang wordt verleend.
+
+# --- Status / CPI ---
+status.kicker=Status
+status.title=U bent online
+status.connected=Verbonden
+status.lede=Sessiegegevens voor dit apparaat op %1.
+status.time_left=Resterende tijd
+status.downloaded=Gedownload
+status.uploaded=Geüpload
+status.data_label=Dataverbruik
+status.data_used=%1 van %2 verbruikt (%3%%)
+status.data_total=%1 verbruikt
+status.no_limit=Onbeperkt
+status.logout=Afmelden
+
+# --- Please wait ---
+wait.kicker=Even geduld
+wait.title=U wordt verbonden
+wait.lede=%1 machtigt dit apparaat. Dit duurt meestal slechts enkele seconden. Laat deze pagina open.
+wait.aria=Bezig met autoriseren, even geduld
+wait.caption=Sluit dit venster niet totdat u online bent.
+
+# --- Error ---
+error.kicker=Fout
+error.title=Er is iets misgegaan
+error.lede=%1 kon dit apparaat niet machtigen. U kunt het opnieuw proberen, of de netwerkbeheerder om hulp vragen als dit blijft gebeuren.
+error.retry=Opnieuw proberen
+
+# --- Language selector ---
+ui.language=Taal
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Voorwaarden
+terms.title=Gebruiksvoorwaarden
+terms.back=Terug
+terms.fallback=Er is geen vertaling van deze voorwaarden geïnstalleerd. Hieronder staan de Engelse voorwaarden.
+terms.informational=Dit is een informatieve vertaling. Bij verschillen prevaleert de Engelse versie.
+terms.contact_unset=de netwerkbeheerder
+terms.retention_unset=90 dagen

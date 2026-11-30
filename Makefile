@@ -34,7 +34,7 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o \
-	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/crypto.o $(CRYPTO_OBJ)
+	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -63,7 +63,7 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 TEST_RUN?=
 TEST_UCI?=0
 TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto tests/test_faskey \
-	tests/test_session tests/test_binauth
+	tests/test_session tests/test_binauth tests/test_pages
 
 ifeq ($(TEST_UCI),1)
 TESTS+=tests/test_cfg tests/test_dns
@@ -87,6 +87,9 @@ tests/test_session: tests/test_session.c src/lib/session.c src/lib/codec.c src/l
 
 tests/test_binauth: tests/test_binauth.c src/lib/binauth.c src/lib/session.c src/lib/log.c src/lib/codec.c src/lib/spawn.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -lpthread
+
+tests/test_pages: tests/test_pages.c src/lib/pages.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
 tests/test_crypto: tests/test_crypto.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)

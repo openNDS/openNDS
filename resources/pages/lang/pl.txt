@@ -1,0 +1,81 @@
+# openNDS v12 strings — Polski
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+# Duration formats use abbreviated units (godz./min) to avoid Polish
+# plural rules, which are more involved than a single pattern.
+lang=pl
+dir=ltr
+name=Polski
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal captive openNDS
+footer.provided=Dostęp Wi-Fi zapewnia %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 godz. %2 min
+fmt.time_h=%1 godz.
+fmt.time_m=%1 min
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Witamy
+splash.lede=Połączono z siecią %1. Naciśnij Kontynuuj, aby przejść do Internetu.
+splash.continue=Kontynuuj
+
+# --- Sign in / login ---
+login.kicker=Logowanie
+login.title=Przejdź online
+login.lede=Wprowadź swoje dane, aby uzyskać dostęp do Internetu w sieci %1.
+login.username=Nazwa użytkownika
+login.email=E-mail
+login.password=Hasło
+login.terms_prefix=Akceptuję 
+login.terms_link=regulamin
+login.terms_suffix=.
+login.submit=Zaloguj się
+login.terms_heading=Regulamin
+login.terms_body=To przykładowy tekst regulaminu. Zastąp go warunkami operatora, zasadami fair use oraz informacją o prywatności, które należy zaakceptować przed uzyskaniem dostępu.
+
+# --- Status / CPI ---
+status.kicker=Status
+status.title=Jesteś online
+status.connected=Połączono
+status.lede=Szczegóły sesji tego urządzenia w sieci %1.
+status.time_left=Pozostały czas
+status.downloaded=Pobrano
+status.uploaded=Wysłano
+status.data_label=Zużyte dane
+status.data_used=Zużyto %1 z %2 (%3%%)
+status.data_total=Zużyto %1
+status.no_limit=Bez limitu
+status.logout=Wyloguj
+
+# --- Please wait ---
+wait.kicker=Proszę czekać
+wait.title=Łączenie
+wait.lede=%1 autoryzuje to urządzenie. Zwykle trwa to kilka sekund. Nie zamykaj tej strony.
+wait.aria=Autoryzacja, proszę czekać
+wait.caption=Nie zamykaj tego okna, dopóki nie będziesz online.
+
+# --- Error ---
+error.kicker=Błąd
+error.title=Coś poszło nie tak
+error.lede=%1 nie mogło autoryzować tego urządzenia. Możesz spróbować ponownie lub poprosić operatora sieci o pomoc, jeśli problem się powtarza.
+error.retry=Spróbuj ponownie
+
+# --- Language selector ---
+ui.language=Język
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Regulamin
+terms.title=Regulamin
+terms.back=Wstecz
+terms.fallback=Tłumaczenie tych warunków nie jest zainstalowane. Poniżej wyświetlany jest regulamin w języku angielskim.
+terms.informational=To tłumaczenie ma charakter informacyjny. W razie różnic obowiązuje wersja angielska.
+terms.contact_unset=operatorem sieci
+terms.retention_unset=90 dni

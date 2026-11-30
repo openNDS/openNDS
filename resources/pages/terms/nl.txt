@@ -1,0 +1,57 @@
+# Machine-assisted translation. Please have a native speaker review.
+# This is an informational translation; the English version prevails.
+# Starting point only, not legal advice.
+
+{{v:operator_name}} biedt deze wifi-dienst aan. Door de dienst te gebruiken, gaat u akkoord met deze voorwaarden.
+
+De aanbieder is verantwoordelijk voor het ervoor zorgen dat deze voorwaarden, en de manier waarop de dienst wordt geëxploiteerd, voldoen aan de wet- en regelgeving die in het eigen land of de eigen regio geldt. Deze standaardtekst is slechts een startpunt. Het is geen juridisch advies.
+
+## Privacy
+
+Om de dienst te kunnen aanbieden, slaan wij op:
+
+- de gegevens die u bij het aanmelden opgeeft, zoals een gebruikersnaam of e-mailadres
+- technische gegevens van uw apparaat die de dienst nodig heeft om te werken, zoals de netwerkadressen
+
+Wij bewaren deze informatie zodat de dienst kan functioneren, voor ondersteuning, en om u en de aanbieder te beschermen. Ze wordt veilig bewaard en niet met derden gedeeld, behalve wanneer de wet dat vereist of wanneer ze nodig is als bewijs van misbruik.
+
+Wij bewaren deze informatie gedurende {{v:data_retention}}. Voor vragen over uw gegevens kunt u contact opnemen met {{v:contact_email}}.
+
+## Aanvaardbaar gebruik
+
+Toegang wordt verleend op voorwaarde dat u de dienst niet misbruikt.
+
+U bent zelf verantwoordelijk voor de beveiliging van uw apparaat en uw gegevens.
+
+U mag de dienst alleen gebruiken om zoals hier bedoeld toegang tot het internet te krijgen. U mag de dienst niet doorverkopen en uw apparaat geen ander netwerkadres toekennen om controles te omzeilen.
+
+U mag niet:
+
+- zoveel capaciteit gebruiken dat anderen geen redelijke dienst meer krijgen
+- proberen de beveiliging te omzeilen, of toegang te krijgen tot systemen of gegevens die u niet mag gebruiken
+- auteursrecht- of andere vermeldingen verwijderen
+- zonder toestemming informatie over andere gebruikers verzamelen
+- zich met valse gegevens aanmelden
+- spam of andere ongewenste berichten versturen
+- malware of andere schadelijke software versturen
+- de dienst gebruiken voor iets onwettigs, lastigvallends, beledigends of frauduleus
+
+De aanbieder mag verkeer blokkeren om de dienst en andere gebruikers te beschermen. Meld het aan {{v:contact_email}} als u kennis krijgt van ongeoorloofd gebruik of een beveiligingsprobleem.
+
+## Geen garantie
+
+De aanbieder heeft geen controle over en is niet verantwoordelijk voor de gegevens, inhoud, diensten of producten die u via deze internetverbinding bereikt.
+
+De dienst wordt geleverd zoals die is. Voor zover de wet dat toestaat, sluit de aanbieder alle garanties uit, inclusief stilzwijgende garanties van verkoopbaarheid, geschiktheid voor een bepaald doel en non-inbreuk.
+
+## Aansprakelijkheid
+
+Voor zover de wet dat toestaat, is de aanbieder niet aansprakelijk voor uw gebruik, misbruik of vertrouwen in de dienst, noch voor handelingen van andere gebruikers (inclusief inbreuk op auteursrecht of andere intellectuele-eigendomsrechten). Aanmeldgegevens en apparaatidentificatoren kunnen worden bewaard en, waar de wet dat toestaat, als bewijs worden gebruikt.
+
+U stemt ermee in de aanbieder te vrijwaren tegen claims van derden die voortvloeien uit uw gebruik van de dienst.
+
+## Wijzigingen
+
+De aanbieder kan de dienst of deze voorwaarden op elk moment wijzigen of beëindigen. Waar dat redelijk is, wordt een kennisgeving gegeven, maar dat is niet altijd mogelijk. Lees deze voorwaarden van tijd tot tijd opnieuw.
+
+De aanbieder kan uw toegang ook op elk moment opschorten of beëindigen. In dat geval eindigt uw recht om de dienst te gebruiken.

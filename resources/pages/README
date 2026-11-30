@@ -1,0 +1,32 @@
+openNDS v12 portal pages
+========================
+
+These files come from Webby's approved v12 design kit. openNDS builds
+the portal pages from them (src/lib/pages.c). The kit's tools/render.py
+is the reference for how the placeholders are filled in, and
+tests/test_pages.c checks that openNDS gives the same pages as the
+kit's previews.
+
+templates/  The pages: splash (click to continue), login, terms,
+            status, wait and error.
+lang/       One strings file per language. English (en.txt) is the
+            source; a string missing from another file is shown in
+            English.
+terms/      The terms of service, one file per language. The main
+            package installs terms/en.txt only. The other languages
+            are in the opennds-terms-translations package.
+
+Changes from the kit:
+
+- login.html has no password field. The built-in login asks for a
+  name and an email address only, as v11 did.
+- status.html shows "No limit" when the session has no time limit,
+  and hides the data meter and shows only the amount used when there
+  is no data quota. It uses {{v:time_left}}, {{v:meter_hidden}} and
+  {{v:data_caption}}, which openNDS fills in.
+- Two strings were added for that: status.data_total and
+  status.no_limit. The translations of these two need a native
+  speaker's check.
+
+The operator can put their own terms in /etc/opennds/terms/<code>.txt.
+Those are used before the shipped ones.

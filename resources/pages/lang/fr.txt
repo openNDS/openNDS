@@ -1,0 +1,79 @@
+# openNDS v12 strings — Français
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=fr
+dir=ltr
+name=Français
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portail captif openNDS
+footer.provided=Accès Wi-Fi fourni par %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 heures %2 minutes
+fmt.time_h=%1 heures
+fmt.time_m=%1 minutes
+fmt.data=%1 %2
+unit.mb=Mo
+unit.gb=Go
+
+# --- Welcome / splash ---
+splash.title=Bienvenue
+splash.lede=Vous êtes connecté à %1. Appuyez sur Continuer pour aller en ligne.
+splash.continue=Continuer
+
+# --- Sign in / login ---
+login.kicker=Connexion
+login.title=Aller en ligne
+login.lede=Saisissez vos informations pour accéder à Internet sur %1.
+login.username=Nom d’utilisateur
+login.email=E-mail
+login.password=Mot de passe
+login.terms_prefix=J’accepte les 
+login.terms_link=conditions d’utilisation
+login.terms_suffix=.
+login.submit=Se connecter
+login.terms_heading=Conditions d’utilisation
+login.terms_body=Ceci est un texte d’exemple pour les conditions d’utilisation. Remplacez-le par les conditions de l’opérateur, la politique d’usage équitable et toute notice de confidentialité devant être acceptée avant l’accès.
+
+# --- Status / CPI ---
+status.kicker=État
+status.title=Vous êtes en ligne
+status.connected=Connecté
+status.lede=Détails de session pour cet appareil sur %1.
+status.time_left=Temps restant
+status.downloaded=Téléchargé
+status.uploaded=Envoyé
+status.data_label=Données utilisées
+status.data_used=%1 sur %2 utilisés (%3%%)
+status.data_total=%1 utilisés
+status.no_limit=Illimité
+status.logout=Se déconnecter
+
+# --- Please wait ---
+wait.kicker=Veuillez patienter
+wait.title=Connexion en cours
+wait.lede=%1 autorise cet appareil. Cela ne prend généralement que quelques secondes. Laissez cette page ouverte.
+wait.aria=Autorisation en cours, veuillez patienter
+wait.caption=Ne fermez pas cette fenêtre tant que vous n’êtes pas en ligne.
+
+# --- Error ---
+error.kicker=Erreur
+error.title=Une erreur s’est produite
+error.lede=%1 n’a pas pu autoriser cet appareil. Vous pouvez réessayer, ou demander de l’aide à l’opérateur du réseau si le problème persiste.
+error.retry=Réessayer
+
+# --- Language selector ---
+ui.language=Langue
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Conditions
+terms.title=Conditions d’utilisation
+terms.back=Retour
+terms.fallback=Une traduction de ces conditions n’est pas installée. Les conditions en anglais sont affichées ci-dessous.
+terms.informational=Ceci est une traduction à titre informatif. En cas de différence, la version anglaise prévaut.
+terms.contact_unset=l’opérateur du réseau
+terms.retention_unset=90 jours

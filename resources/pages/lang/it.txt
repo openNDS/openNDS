@@ -1,0 +1,79 @@
+# openNDS v12 strings — Italiano
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=it
+dir=ltr
+name=Italiano
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portale captive openNDS
+footer.provided=Accesso Wi-Fi fornito da %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 ore %2 minuti
+fmt.time_h=%1 ore
+fmt.time_m=%1 minuti
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Benvenuto
+splash.lede=Sei connesso a %1. Premi Continua per andare online.
+splash.continue=Continua
+
+# --- Sign in / login ---
+login.kicker=Accedi
+login.title=Vai online
+login.lede=Inserisci i tuoi dati per accedere a Internet su %1.
+login.username=Nome utente
+login.email=E-mail
+login.password=Password
+login.terms_prefix=Accetto i 
+login.terms_link=termini di utilizzo
+login.terms_suffix=.
+login.submit=Accedi
+login.terms_heading=Termini di utilizzo
+login.terms_body=Questo è un testo di esempio dei termini di utilizzo. Sostituiscilo con le condizioni dell’operatore, la politica di uso corretto e qualsiasi informativa sulla privacy che deve essere accettata prima dell’accesso.
+
+# --- Status / CPI ---
+status.kicker=Stato
+status.title=Sei online
+status.connected=Connesso
+status.lede=Dettagli della sessione di questo dispositivo su %1.
+status.time_left=Tempo rimasto
+status.downloaded=Scaricati
+status.uploaded=Inviati
+status.data_label=Dati utilizzati
+status.data_used=%1 di %2 utilizzati (%3%%)
+status.data_total=%1 utilizzati
+status.no_limit=Illimitato
+status.logout=Esci
+
+# --- Please wait ---
+wait.kicker=Attendere
+wait.title=Connessione in corso
+wait.lede=%1 sta autorizzando questo dispositivo. Di solito richiede pochi secondi. Lascia questa pagina aperta.
+wait.aria=Autorizzazione in corso, attendere
+wait.caption=Non chiudere questa finestra finché non sei online.
+
+# --- Error ---
+error.kicker=Errore
+error.title=Qualcosa è andato storto
+error.lede=%1 non ha potuto autorizzare questo dispositivo. Puoi riprovare o chiedere aiuto all’operatore di rete se il problema continua.
+error.retry=Riprova
+
+# --- Language selector ---
+ui.language=Lingua
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Termini
+terms.title=Termini di utilizzo
+terms.back=Indietro
+terms.fallback=Non è installata una traduzione di questi termini. Di seguito sono riportati i termini in inglese.
+terms.informational=Questa è una traduzione a scopo informativo. In caso di differenze, prevale la versione in inglese.
+terms.contact_unset=l’operatore della rete
+terms.retention_unset=90 giorni

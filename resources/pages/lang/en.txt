@@ -1,0 +1,107 @@
+# openNDS v12 strings — English (source language)
+#
+# Format (UTF-8, no BOM):
+#   - Lines starting with # are comments.
+#   - Blank lines are ignored.
+#   - Other lines are key=value, split at the first '='.
+#   - Keys are [a-z0-9_.]+ only.
+#   - Values run to the end of the line. Leading and trailing
+#     spaces in a value are significant (needed for terms_prefix).
+#   - Write a newline in a value as the two characters \n.
+#     Write a literal backslash as \\. Write a literal percent as %%.
+#   - %1, %2, ... are ordered slots; the translator may reorder them.
+#   - Values are plain text. The page generator HTML-escapes them.
+#     Do not put HTML markup in a value. For a link, use the
+#     prefix / link / suffix keys (see login.terms_*).
+#
+# Missing keys in other files fall back to this one.
+# Meta: lang (BCP 47), dir (ltr or rtl), name (name of this language).
+
+lang=en
+dir=ltr
+name=English
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS captive portal
+# %1 = gateway / network name
+footer.provided=Wi-Fi access provided by %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 hours %2 minutes
+fmt.time_h=%1 hours
+fmt.time_m=%1 minutes
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=Welcome
+# %1 = gateway name
+splash.lede=You are connected to %1. Press Continue to go online.
+splash.continue=Continue
+
+# --- Sign in / login ---
+login.kicker=Sign in
+login.title=Go online
+# %1 = gateway name
+login.lede=Enter your details to access the Internet on %1.
+login.username=Username
+login.email=Email
+login.password=Password
+# Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
+# on the prefix so the link does not run into the previous word.
+login.terms_prefix=I agree to the 
+login.terms_link=terms of use
+login.terms_suffix=.
+login.submit=Sign in
+login.terms_heading=Terms of use
+login.terms_body=This is placeholder terms text for the mockup. Replace it with the operator’s conditions, fair-use policy and any privacy notice that must be accepted before access is granted.
+
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=You are online
+status.connected=Connected
+# %1 = gateway name
+status.lede=Session details for this device on %1.
+status.time_left=Time left
+status.downloaded=Downloaded
+status.uploaded=Uploaded
+status.data_label=Data used
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 of %2 used (%3%%)
+# Added for openNDS: shown when the session has no data quota (%1 = amount used)
+status.data_total=%1 used
+# Added for openNDS: shown as the time left when the session has no time limit
+status.no_limit=No limit
+status.logout=Log out
+
+# --- Please wait ---
+wait.kicker=Please wait
+wait.title=Connecting you
+# %1 = gateway name
+wait.lede=%1 is authorising this device. This usually takes a few seconds. Leave this page open.
+wait.aria=Authorising, please wait
+wait.caption=Do not close this window until you are online.
+
+# --- Error ---
+error.kicker=Error
+error.title=Something went wrong
+# %1 = gateway name
+error.lede=%1 could not authorise this device. You can try again, or ask the network operator for help if this keeps happening.
+error.retry=Try again
+
+# --- Language selector ---
+ui.language=Language
+ui.language_go=Go
+
+# --- Terms of service page ---
+terms.kicker=Terms
+terms.title=Terms of service
+terms.back=Back
+terms.fallback=A translation of these terms is not installed. The English terms are shown below.
+terms.informational=This is an informational translation. If there is any difference, the English version prevails.
+terms.contact_unset=the network operator
+terms.retention_unset=90 days

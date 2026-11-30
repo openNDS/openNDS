@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⁨⁨تسجيل الدخول⁩ — ⁨Example Network⁩⁩</title>
+  <link rel="stylesheet" href="../../splash.css">
+  <link rel="icon" href="../../images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="../../images/logo.png" width="200" height="99" alt="openNDS">
+      <p class="brand__name">⁨Example Network⁩</p>
+    </header>
+    <main>
+      <p class="kicker">تسجيل الدخول</p>
+      <h1 class="title">الاتصال بالإنترنت</h1>
+      <p class="lede">⁨أدخل بياناتك للوصول إلى الإنترنت عبر شبكة ⁨Example Network⁩.⁩</p>
+      <form class="form" method="get" action="status.html">
+        <!-- openNDS: hidden FAS / auth fields are inserted here -->
+        <div class="field">
+          <label for="username">اسم المستخدم</label>
+          <input class="input" type="text" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="email">البريد الإلكتروني</label>
+          <input class="input" type="email" id="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="password">كلمة المرور</label>
+          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="terms" value="yes" required>
+          <span>أوافق على <a href="terms.html">شروط الاستخدام</a>.</span>
+        </label>
+        <button class="btn" type="submit">تسجيل الدخول</button>
+      </form>
+    </main>
+    <footer class="foot">
+      <form class="langform" method="get" action="login.html">
+        <!-- openNDS: hidden FAS / auth fields must be carried here too, so the session is kept when the language changes -->
+        <label class="langform__label" for="ui-lang">اللغة</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          <option value="en" lang="en" dir="ltr">English</option>
+          <option value="de" lang="de" dir="ltr">Deutsch</option>
+          <option value="fr" lang="fr" dir="ltr">Français</option>
+          <option value="es" lang="es" dir="ltr">Español</option>
+          <option value="it" lang="it" dir="ltr">Italiano</option>
+          <option value="nl" lang="nl" dir="ltr">Nederlands</option>
+          <option value="pt" lang="pt" dir="ltr">Português</option>
+          <option value="pl" lang="pl" dir="ltr">Polski</option>
+          <option value="ar" lang="ar" dir="rtl" selected>العربية</option>
+          <option value="zh-Hans" lang="zh-Hans" dir="ltr">简体中文</option>
+        </select>
+        <button class="langform__go" type="submit">موافق</button>
+      </form>
+      <p>⁨يتم توفير خدمة الواي فاي من قبل ⁨Example Network⁩.⁩</p>
+    </footer>
+  </div>
+</body>
+</html>

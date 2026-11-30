@@ -1,0 +1,93 @@
+# openNDS v12 strings — العربية
+# RTL demo. Please have a native speaker review this file, including
+# plural forms for hours/minutes (the format strings use a simple
+# one-pattern substitution, not full Arabic plural rules).
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=ar
+dir=rtl
+name=العربية
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=بوابة openNDS المقيدة
+# %1 = gateway / network name
+footer.provided=يتم توفير خدمة الواي فاي من قبل %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display.
+# A native speaker should refine these for dual/plural forms.
+fmt.time_hm=%1 ساعة و%2 دقيقة
+fmt.time_h=%1 ساعة
+fmt.time_m=%1 دقيقة
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.mb=MB
+unit.gb=GB
+
+# --- Welcome / splash ---
+splash.title=مرحباً
+# %1 = gateway name
+splash.lede=أنت متصل بشبكة %1. اضغط على متابعة للاتصال بالإنترنت.
+splash.continue=متابعة
+
+# --- Sign in / login ---
+login.kicker=تسجيل الدخول
+login.title=الاتصال بالإنترنت
+# %1 = gateway name
+login.lede=أدخل بياناتك للوصول إلى الإنترنت عبر شبكة %1.
+login.username=اسم المستخدم
+login.email=البريد الإلكتروني
+login.password=كلمة المرور
+# Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
+# on the prefix so the link does not run into the previous word.
+login.terms_prefix=أوافق على 
+login.terms_link=شروط الاستخدام
+login.terms_suffix=.
+login.submit=تسجيل الدخول
+login.terms_heading=شروط الاستخدام
+login.terms_body=هذا نص تجريبي لشروط الاستخدام. استبدله بشروط المشغّل وسياسة الاستخدام العادل وإشعار الخصوصية التي يجب قبولها قبل منح الوصول.
+
+# --- Status / CPI (user portal) ---
+status.kicker=الحالة
+status.title=أنت متصل
+status.connected=متصل
+# %1 = gateway name
+status.lede=تفاصيل الجلسة لهذا الجهاز على شبكة %1.
+status.time_left=الوقت المتبقي
+status.downloaded=التنزيل
+status.uploaded=الرفع
+status.data_label=البيانات المستخدمة
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=تم استخدام %1 من %2 (%3%%)
+status.data_total=تم استخدام %1
+status.no_limit=غير محدود
+status.logout=تسجيل الخروج
+
+# --- Please wait ---
+wait.kicker=يرجى الانتظار
+wait.title=جارٍ توصيلك
+# %1 = gateway name
+wait.lede=تقوم شبكة %1 بالتصريح لهذا الجهاز. عادةً ما يستغرق ذلك بضع ثوانٍ. أبقِ هذه الصفحة مفتوحة.
+wait.aria=جارٍ التصريح، يرجى الانتظار
+wait.caption=لا تغلق هذه النافذة حتى تصبح متصلاً.
+
+# --- Error ---
+error.kicker=خطأ
+error.title=حدث خطأ ما
+# %1 = gateway name
+error.lede=تعذر على شبكة %1 التصريح لهذا الجهاز. يمكنك المحاولة مرة أخرى، أو طلب المساعدة من مشغّل الشبكة إذا استمر ذلك.
+error.retry=حاول مرة أخرى
+
+# --- Language selector ---
+ui.language=اللغة
+ui.language_go=موافق
+
+# --- Terms of service page ---
+terms.kicker=الشروط
+terms.title=شروط الخدمة
+terms.back=رجوع
+terms.fallback=لا تتوفر ترجمة مثبتة لهذه الشروط. تظهر أدناه النسخة الإنجليزية.
+terms.informational=هذه ترجمة للإطلاع. في حال وجود أي اختلاف، تسود النسخة الإنجليزية.
+terms.contact_unset=مشغّل الشبكة
+terms.retention_unset=90 يومًا

@@ -875,7 +875,9 @@ config opennds 'setup'
 	# Autonomous Walled Garden configuration using a list of FQDNs and Ports.
 	#
 	# This has the advantage of discovering all ip addresses used by the Walled Garden sites.
-	# But it does require the dnsmasq-full package (and also the ipset package if dnsmasq does not support nftsets) to be installed
+	# But it does require the dnsmasq-full package to be installed (it replaces dnsmasq).
+	# Both IPv4 and IPv6 addresses of the sites are used.
+	# Without dnsmasq-full this list is not used, and a warning is logged every three checkintervals.
 	#
 	# Configuration is then a simple matter of adding two lists as follows:
 	# 
@@ -935,7 +937,9 @@ config opennds 'setup'
 	# Autonomous Blocklist configuration using a list of FQDNs and Ports.
 	#
 	# This has the advantage of discovering all ip addresses used by the Blocklist sites.
-	# But it does require the dnsmasq-full package (and also the ipset package if dnsmasq does not support nftsets) to be installed
+	# But it does require the dnsmasq-full package to be installed (it replaces dnsmasq).
+	# Both IPv4 and IPv6 addresses of the sites are used.
+	# Without dnsmasq-full this list is not used, and a warning is logged every three checkintervals.
 	#
 	# Configuration is then a simple matter of adding two lists as follows:
 	#

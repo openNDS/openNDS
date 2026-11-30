@@ -360,17 +360,6 @@ replace_client_rule
 
 Returns exit code 0 if successful
 
-nftset
-------
-
-    arg1: nftset, Creates walledgarden nftset
-
-        arg2: is add, insert or delete the rule
-
-        arg3: is the nftset name
-
-Returns exit code 0 if successful
-
 pad_string
 ----------
 

@@ -59,7 +59,9 @@ Autonomous Blocklist configuration using a list of FQDNs and Ports
 
 This has the advantage of discovering all ip addresses used by the Blocklist sites.
 
-But it does require the dnsmasq-full package (and also the ipset package if dnsmasq does not support nftsets) to be installed.
+But it does require the dnsmasq-full package to be installed (it replaces dnsmasq). Both the IPv4 and the IPv6 addresses of the sites are used.
+
+Without dnsmasq-full the list is not used, and openNDS logs a warning every three checkintervals.
 
 Configuration is then a simple matter of adding two lists as follows:
 
@@ -147,15 +149,17 @@ Autonomous Walled Garden configuration is activated using a list of FQDNs and Po
 
 This has the advantage of discovering all ip addresses used by the Walled Garden sites.
 
-But it does require the dnsmasq-full package to be installed and on OpenWrt 22.03.x or earlier the ipset package is also required. This is achieved by running the following commands (on OpenWrt):
+But it does require the dnsmasq-full package to be installed (it replaces dnsmasq). Both the IPv4 and the IPv6 addresses of the sites are used.
 
-``opkg update``
+Without dnsmasq-full the list is not used, and openNDS logs a warning every three checkintervals.
 
-``opkg install ipset`` (OpenWrt version 22.03.x or earlier)
+On OpenWrt 25.12 install it with:
 
-``opkg remove dnsmasq``
+``apk update``
 
-``opkg install dnsmasq-full``
+``apk del dnsmasq``
+
+``apk add dnsmasq-full``
 
 Configuration is then a simple matter of adding two lists as follows:
  
@@ -286,15 +290,16 @@ openNDS supports Autonomous Walled Garden by means of a simple configuration opt
 OpenWrt Walled Garden
 =====================
 
-The additional dependencies are the ipset (OpenWrt 22.03.x and earlier) and dnsmasq-full packages.
-Install these by running the following commands:
+The additional dependency is the dnsmasq-full package, which replaces dnsmasq.
+Install it by running the following commands:
 
 .. code::
 
- opkg update
- opkg install ipset (not required for OpenWrt 23.05.x and onwards)
- opkg remove dnsmasq
- opkg install dnsmasq-full
+ apk update
+ apk del dnsmasq
+ apk add dnsmasq-full
+
+Without dnsmasq-full the Walled Garden list is not used, and openNDS logs a warning every three checkintervals.
 
 Configure as follows:
 
@@ -302,7 +307,7 @@ Configure as follows:
 
  uci add_list opennds.@opennds[0].walledgarden_fqdn_list='<fqdn1> <fqdn2> <fqdn3> [......] <fqdnN>'
 
-where <fqdn1> to <fqdnN> are the fully qualified domain names of the URLs you want to use to populate the ipset.
+where <fqdn1> to <fqdnN> are the fully qualified domain names of the sites to allow. An entry may contain only letters, digits, dots, hyphens, underscores and *; other entries are ignored and logged.
 
 eg. For Facebook use facebook.com and fbcdn.net as fqdn1 and fqdn2
 
@@ -314,40 +319,18 @@ In addition you can limit access to the Walled Garden to a list of IP ports:
 
 Restart openNDS to activate the Walled Garden.
 
+openNDS makes two sets in the nds_filter table, walledgarden for IPv4 addresses and walledgarden6 for IPv6 addresses. dnsmasq adds the addresses it looks up for the listed sites to them (the block list uses blocklist and blocklist6 in the same way). You can see them with ``nft list set inet nds_filter walledgarden`` and ``nft list set inet nds_filter walledgarden6``.
+
 To make these changes permanent (eg survive a reboot), run the command:
 
 .. code::
 
  uci commit opennds
 
-Generic Linux Walled Garden
-===========================
-On most generic Linux platforms the procedure is in principle the same as for OpenWrt.
+Other Linux Systems
+===================
 
-The dnsmmasq-full package is a requirement, but this is generally the default.
-
-You can check the compile time options of dnsmasq with the following command:
-
-.. code::
-
- dnsmasq --version | grep -m1 'Compile time options:' | cut -d: -f2
-
-If the returned string contains "no-nftset" then you will have to upgrade dnsmasq to the full version.
-
-To enable Walled Garden, add the following to the /etc/config/opennds file
-
-.. code::
-
- list walledgarden_port_list '<port1> <port2> <port3> [......] <portN>'
-
-
-In addition you can specify a restricted set of ports for access to the walled garden by adding the line:
-
-.. code::
-
- walledgarden_port_list <port1> <port2> <port3> [......] <portN>
-
-Restart openNDS to activate the Walled Garden.
+openNDS sets up dnsmasq through the OpenWrt dhcp config, so the Autonomous Walled Garden and Block List work on OpenWrt only.
 
 Warning When Port 80 is Enabled
 ===============================

@@ -59,6 +59,7 @@
 #include "lib/net.h"
 #include "lib/cfg.h"
 #include "lib/dns.h"
+#include "main.h"
 #include "lib/binauth.h"
 #include "lib/spawn.h"
 
@@ -1359,11 +1360,14 @@ fw_refresh_client_list(void)
 
 	UNLOCK_CLIENT_LIST();
 
-	// Queue the clients in the preemptivemac list, then authenticate the queue
-	queue_preemptive_macs();
+	// Queue the clients in the preemptivemac list, then authenticate the queue.
+	// Not while openNDS is stopping: the clients have just been deauthenticated.
+	if (!opennds_shutdown_requested()) {
+		queue_preemptive_macs();
 
-	while (session_queue_pop(&entry) == 1) {
-		client_auth(&entry);
+		while (session_queue_pop(&entry) == 1) {
+			client_auth(&entry);
+		}
 	}
 
 	debug(LOG_DEBUG, "done with preemptive_auth checks");

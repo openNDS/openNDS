@@ -28,6 +28,7 @@ struct fetch_state {
 	size_t used;
 	int done;
 	int failed;
+	int status;
 	char err[96];
 };
 
@@ -56,7 +57,10 @@ static void finish(struct uclient *cl, const char *reason)
 
 static void header_done_cb(struct uclient *cl)
 {
+	struct fetch_state *st = cl->priv;
 	char reason[32];
+
+	st->status = cl->status_code;
 
 	if (cl->status_code < 200 || cl->status_code > 299) {
 		snprintf(reason, sizeof(reason), "HTTP %d", cl->status_code);
@@ -243,9 +247,25 @@ int fetch_init(void)
 	return 0;
 }
 
-/* One request. body is NULL for a GET. The reply goes to reply, or to out if out is not NULL. */
+int fetch_add_ca(const char *path)
+{
+	ssl_setup();
+
+	if (ssl_ctx == NULL) {
+		return -1;
+	}
+
+	if (ssl_ops->context_add_ca_crt_file(ssl_ctx, path) != 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+/* One request. body is NULL for a GET. The reply goes to reply, or to out if out is not NULL.
+   status, if not NULL, gets the HTTP status, or 0 if no reply came. */
 static int fetch_request(const char *url, const char *user_agent, const char *content_type, const char *body,
-	char *reply, size_t reply_size, FILE *out, size_t max_bytes, int timeout_ms, char *err, size_t err_size)
+	char *reply, size_t reply_size, FILE *out, size_t max_bytes, int timeout_ms, char *err, size_t err_size, int *status)
 {
 	struct fetch_state st;
 	struct uclient *cl;
@@ -259,6 +279,10 @@ static int fetch_request(const char *url, const char *user_agent, const char *co
 	st.out = out;
 	st.max_bytes = max_bytes;
 	err[0] = '\0';
+
+	if (status != NULL) {
+		*status = 0;
+	}
 
 	if (out == NULL && reply_size < 1) {
 		snprintf(err, err_size, "no room for the reply");
@@ -343,6 +367,10 @@ static int fetch_request(const char *url, const char *user_agent, const char *co
 
 	uclient_free(cl);
 
+	if (status != NULL) {
+		*status = st.status;
+	}
+
 	if (st.failed) {
 		snprintf(err, err_size, "%s", st.err);
 		return -1;
@@ -354,13 +382,25 @@ static int fetch_request(const char *url, const char *user_agent, const char *co
 int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
 {
-	return fetch_request(url, user_agent, content_type, body, reply, reply_size, NULL, 0, timeout_ms, err, err_size);
+	return fetch_request(url, user_agent, content_type, body, reply, reply_size, NULL, 0, timeout_ms, err, err_size, NULL);
+}
+
+int fetch_post_status(const char *url, const char *user_agent, const char *content_type, const char *body,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size, int *status)
+{
+	return fetch_request(url, user_agent, content_type, body, reply, reply_size, NULL, 0, timeout_ms, err, err_size, status);
 }
 
 int fetch_get(const char *url, const char *user_agent,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size)
 {
-	return fetch_request(url, user_agent, NULL, NULL, reply, reply_size, NULL, 0, timeout_ms, err, err_size);
+	return fetch_request(url, user_agent, NULL, NULL, reply, reply_size, NULL, 0, timeout_ms, err, err_size, NULL);
+}
+
+int fetch_get_status(const char *url, const char *user_agent,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size, int *status)
+{
+	return fetch_request(url, user_agent, NULL, NULL, reply, reply_size, NULL, 0, timeout_ms, err, err_size, status);
 }
 
 int fetch_to_file(const char *url, const char *user_agent, const char *path, size_t max_bytes,
@@ -382,7 +422,7 @@ int fetch_to_file(const char *url, const char *user_agent, const char *path, siz
 		return -1;
 	}
 
-	rc = fetch_request(url, user_agent, NULL, NULL, NULL, 0, out, max_bytes, timeout_ms, err, err_size);
+	rc = fetch_request(url, user_agent, NULL, NULL, NULL, 0, out, max_bytes, timeout_ms, err, err_size, NULL);
 
 	if (fclose(out) != 0 && rc == 0) {
 		snprintf(err, err_size, "cannot write %s", part);

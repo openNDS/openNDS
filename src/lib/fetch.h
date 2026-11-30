@@ -50,6 +50,17 @@ int fetch_post(const char *url, const char *user_agent, const char *content_type
 int fetch_get(const char *url, const char *user_agent,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size);
 
+/** @brief fetch_post(), and status gets the HTTP status (0 if no reply came) */
+int fetch_post_status(const char *url, const char *user_agent, const char *content_type, const char *body,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size, int *status);
+
+/** @brief fetch_get(), and status gets the HTTP status (0 if no reply came) */
+int fetch_get_status(const char *url, const char *user_agent,
+	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size, int *status);
+
+/** @brief Trust one more certificate authority (a PEM file), as well as ca-bundle. Returns 0 or -1. */
+int fetch_add_ca(const char *path);
+
 /**
  * @brief GET a URL into a file
  *

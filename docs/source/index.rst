@@ -63,6 +63,7 @@ Contents:
    :caption: Customising the Portal
 
    splash
+   pages
    customize
    customparams
    themespec

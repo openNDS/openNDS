@@ -9,13 +9,11 @@ http://status.client
 
 **If the client is not authenticated**, then this page is also known as the Error511 page, as it serves to the client the "511 Network Authentication Required" html status code and a button is displayed to allow the client to log in.
 
-**If the client is authenticated**, a page is served displaying the Gatewayname and the Network Zone the client device is currently using.
+**If the client is authenticated**, a page is served showing the gateway name, the time left, the data downloaded and uploaded, and the data quota with a meter if there is one. It has a "Log out" button.
 
-Default "Quick Status" and optional "Advanced Status" options can be selected.
+**If the client is not authenticated**, the "Continue" button lets the client log in straight away, without waiting for the client device to notice the portal.
 
-A list of allowed quotas and current usage is displayed along with "Refresh" and "Logout" buttons.
-
-The "Continue" button allows the client to immediately attempt to login without waiting for the client CPD to trigger.
+In v12 openNDS makes these pages itself, in the visitor's language (see :doc:`pages`). The v11 "Advanced Status" details are not shown.
 
 The URL used to access this page can be changed by setting the config option gatewayfqdn.
 
@@ -31,28 +29,18 @@ For best results it is recommended that gatewayfqdn is set to two words separate
  **Warning** - if enabled, services on port 80 of the gateway will no longer be accessible (eg the OpenWrt Luci AdminUI)
 
 
-Custom Files and Images
-***********************
-Custom files and images can be included in the Status Page.
-These can be used to display useful information, advertisements, logos etc..
-By default the standard openNDS logo is displayed, but a venue or company logo can be displayed by simply configuring in the openNDS config.
-
-For example, to display the OpenWrt logo, add the following line to the openNDS config:
-
-``list fas_custom_images_list 'logo_png=https://openwrt.org/_media/logo.png'``
-
-Custom downloaded images are stored in ``/etc/opennds/htdocs/ndsremote/``
-
-and custom files are stored in ``/etc/opennds/htdocs/ndsdata/``
-
-Both image files and data files are refreshed according to the openNDS remotes_refresh_interval option. For example to refresh every 10 minutes, include the config:
-
-``option remotes_refresh_interval '10'``
-
-This means that the remote source can be set up to provide a different file at every refresh interval, particularly useful for providing dynamic news or advertising in a custom status page.
-
 Custom Status Page
 ******************
-The default  client status page is generated dynamically by the script /usr/lib/opennds/client_params.sh
+The default client status and 511 pages are built in.
 
-An alternate Status page script can be used by setting the configuration option "statuspath" in the config file. Ensure the alternate script file is flagged as executable.
+A custom script can make these pages instead. Set the configuration option "statuspath" to the script, and make sure it is flagged as executable::
+
+    option statuspath '/mycustomscripts/custom_client_params.sh'
+
+The script is called with two arguments: ``status`` or ``err511``, and the client IP address. It prints the html page.
+
+The v11 script is in the openNDS source as community/statuspath/client_params.sh, and is a good place to start. It uses the legacy helper /usr/lib/opennds/libopennds.sh, and can show custom files and images (fas_custom_images_list and fas_custom_files_list).
+
+Custom status page scripts are supported in v12 but are deprecated.
+
+Setting statuspath to '/usr/lib/opennds/client_params.sh' (the v11 default) gives the built-in pages, so an old config keeps working.

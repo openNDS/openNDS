@@ -160,29 +160,81 @@ If FAS is configured, FAS is used.
 
 Mode 1
 ======
-Default Dynamic Click to Continue
+Click to Continue (built in)
 
-The pre-installed dynamic login page is enabled by setting option login_option_enabled = '1'
+A welcome page with a Continue button and a link to the terms of service.
 
-It generates a Click to Continue page followed by an info/advertising page.
-
-User clicks on “Continue” are recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
+Each Continue is recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
 
 Mode 2
 ======
-Username/Emailaddress Dynamic Login
+Name and email login (built in)
 
-The pre-installed dynamic login page is enabled by setting option login_option_enabled = '2'
+A page asking for a name and an email address, and agreement to the terms of service.
 
-It generates a login page asking for username and email address followed by an info/advertising page.
+Each login is recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
 
-User logins are recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
+Modes 1 and 2 are made by openNDS itself, in the visitor's language. See :doc:`pages`.
 
 Mode 3
 ======
 Use Theme defined in ThemeSpec path (option themespec_path)
 
-`option login_option_enabled '1'`
+The themespec script is run by the legacy helper /usr/lib/opennds/libopennds.sh. This is deprecated.
+
+``option login_option_enabled '3'``
+
+.. _set-language:
+
+language - Language
+*******************
+
+Default: en
+
+The language a visitor sees first on the portal pages. Installed: en de fr es it nl pt pl ar zh-Hans
+
+A visitor can choose another language at the bottom of each page.
+
+``option language 'de'``
+
+.. _set-languages:
+
+languages - Languages Offered
+*****************************
+
+Default: all installed languages
+
+The languages offered at the bottom of each page. With only one, no choice is shown.
+
+``list languages 'de'``
+
+``list languages 'en'``
+
+.. _set-terms:
+
+terms_operator, terms_email, terms_retention - Terms of Service Details
+***********************************************************************
+
+Defaults: the gateway name, "the network operator" and "90 days" (in the visitor's language)
+
+Filled in on the terms of service page. See :doc:`pages`.
+
+``option terms_operator 'Example Cafe'``
+
+``option terms_email 'wifi@example.com'``
+
+``option terms_retention '30 days'``
+
+.. _set-pagesdir:
+
+pagesdir - Pages Folder
+***********************
+
+Default: /usr/lib/opennds/pages
+
+The folder with the page templates, the language files and the terms of service. Set it only to use your own copy of the pages.
+
+``option pagesdir '/etc/mypages'``
 
 .. _allow-preemptive-authentication:
 
@@ -212,9 +264,9 @@ Default: None
 
 Required when when login_option_enabled is set to '3'
 
-Note: /usr/lib/opennds/theme_click-to-continue-basic.sh is used for login_option_enabled '1'
+Note: login_option_enabled '1' and '2' are built in and need no themespec.
 
-and:  /usr/lib/opennds/theme_user-email-login-basic.sh is used for login_option_enabled '2'
+/usr/lib/opennds/theme_click-to-continue-basic.sh and theme_user-email-login-basic.sh are kept as examples for login_option_enabled '3'.
 
 Sets the ThemeSpec file path to be used when login_option_enabled '3'
 
@@ -426,14 +478,11 @@ Alternate Useful Example:
 statuspath - Status Path
 ************************
 
-Default: /usr/lib/opennds/client_params.sh
+Default: none (the built-in status and 511 pages)
 
-This is the script used to generate the GatewayFQDN client status page.
+A custom script to make the client status page and the 511 (please log in) page. See :doc:`clientstatus`.
 
-Example:
-
-.. warning::
- A package upgrade replaces files under /usr/lib/opennds. Copy this script to a path outside /usr/lib/opennds and set statuspath to that copy. You may then safely edit that copy.
+Custom status page scripts are supported in v12 but are deprecated. Setting statuspath to '/usr/lib/opennds/client_params.sh' (the v11 default) gives the built-in pages.
 
 ``option statuspath '/mycustomscripts/custom_client_params.sh'``
 

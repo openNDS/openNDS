@@ -30,10 +30,12 @@ A Dynamic Web Page served by an independent web server
 
  This has the advantage having the full flexibility of using readily available mainstream web servers, located anywhere, enabling full flexibility in design and implementation of the captive portal functionality, ranging from a self contained system through to a fully integrated multi site system with a common database.
 
-The Pre-Installed ThemeSpec Splash Pages
-****************************************
+The Built-in Splash Pages
+*************************
 
- By default, the Splash pages consist of a simple click to continue dialogue followed by a Welcome or advertising page. A simple config option allows you to select instead a Name/EmailAddress login dialogue.
+ By default, the splash page is a simple welcome page with a Continue button and a link to the venue's terms of service. A simple config option gives instead a page asking for a name and an email address.
+
+ In v12 openNDS makes these pages itself, in the visitor's language. No script is run. See :doc:`pages`.
 
  In many instances, one or other of these simple methods will be all that is required, but the power of FAS, ThemeSpec and BinAuth can be used to create very sophisticated Captive Portal Systems.
 

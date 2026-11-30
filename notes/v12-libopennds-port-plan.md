@@ -602,6 +602,37 @@ IPv6 together.
     status page with no limits; a custom statuspath script for status
     and 511. The phase 4, 5 and 6 runs again with the same results.
 
+- **Phase 8 (FAS): done** (Nov 30 2026, not yet router-tested).
+  - No php-cli, authmon.sh or post-request.php on the router any more.
+    The daemon encrypts the level 2/3 query itself (src/lib/fasapi.c,
+    AES-256-CBC in src/lib/crypto*.c), with the same bytes as the v11
+    php-cli call, so the PHP examples decrypt it unchanged.
+  - src/fas.c is a thread that does what authmon.sh did at levels 3
+    and 4: "clear" at start, then every nat_traversal_poll_interval
+    (default 5, 1 to 59) "view" for the list, up to 4 logins through
+    the ndsctl auth path, and the acknowledgement. Level 3 sends POST
+    forms (as post-request.php), level 4 GET queries (as wget_request);
+    fas-aes-https.php reads $_POST and fas-hid-https.php $_GET.
+  - HTTP and HTTPS go through src/lib/fetch.c on libuclient, already a
+    dependency (libustream-ssl and ca-bundle for https, as v11).
+  - Deauth notices and "opennds send_to_fas_custom|send_to_fas_deauthed"
+    are queued for the thread; on stop the queue is sent for up to about
+    5 s. libopennds.sh send_to_fas_* call the opennds command.
+    hmac_sha256, wget_request and send_post_data are gone.
+  - Opt-in option faskey_derived uses the "opennds faskey derive
+    <gateway hash>" key with the FAS; "opennds status" shows the hash.
+  - New docs page fas_api.rst: the whole FAS exchange, language-neutral.
+  - Tests: tests/test_fasapi (values made by PHP: encryption, the
+    signed bodies, the client list) and tests/test_fetch (a local
+    server: POST, GET, 404, long reply, reply ending at close, short
+    reply, timeout, closed port), both crypto backends. A daemon run
+    with the PHP examples on php -S (box only) and an https front with
+    a test CA: levels 0 to 4 log a client in, the gateway hash, deauthed
+    and custom notices (opennds and libopennds.sh), the derived key, a
+    wrong FAS key (refused), a deauth at shutdown, and a FAS that is
+    down (logged once). The phase 4 to 7 runs again with the same
+    results.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name
@@ -807,3 +838,24 @@ These go into the v12 documentation rewrite:
    Keep them, or move them to community?
 8. Two new strings ("%1 used" and "No limit") were translated by me
    and need a native speaker's check.
+
+## Questions on phase 8 (for Rob)
+
+1. Should faskey_derived be on by default for new installs? It is off,
+   so existing FAS scripts keep working.
+2. Level 4 polls the FAS with GET and level 3 with POST, because that
+   is what v11 really did and what the two https examples read. Keep
+   that, or move both to POST later (the examples would then need to
+   read both)?
+3. openNDS sends POST bodies in chunks (no Content-Length), as
+   libuclient does. php -S, Apache and nginx accept that. Fine?
+4. In the level 2/3 redirect, + / = in the fas value are now written
+   as %2B %2F %3D. v11 left them bare, which can break $_GET in PHP
+   when + becomes a space. The examples work either way. OK?
+5. The libopennds.sh wget_request subcommand is removed (only
+   authmon.sh used it). OK?
+6. send_to_fas_custom now returns as soon as the daemon has queued the
+   string, and prints "Queued for the FAS." instead of the FAS reply.
+   OK?
+7. download_resources.sh (remote images for themespecs) still uses
+   wget/uclient-fetch. Leave it for the cleanup phase?

@@ -12,6 +12,18 @@
 # WARNING - DO NOT delete or rename this file				#
 ########################################################################
 
+# openNDS v12: this is the legacy helper, deprecated and kept for legacy
+# compatibility. It is due to be removed in a later version.
+#
+# openNDS itself no longer runs it, except for login_option 3 (a
+# themespec). Custom themespecs and custom statuspath scripts may use its
+# functions and subcommands; most of them are thin calls to the opennds
+# command. The built-in pages (login_option 1 and 2) do not use it.
+#
+# Removed in v12: startdaemon, stopdaemon, daemon_auth, daemon_deauth,
+# ipt_to_nft, is_nodog, get_meshnode_list, ipv6_routing and set_key.
+# They print an error saying so and exit with code 1.
+
 # Customisation of the sequence of portal pages will normally be done in a corresponding themespec file.
 # This script imports a themespec file for defining the dynamically generated portal sequence presented to the client
 # The themespec file to be imported is defined in the openNDS config file
@@ -27,27 +39,19 @@
 
 # functions:
 
+# A subcommand removed in openNDS v12
+removed_in_v12() {
+	printf "libopennds.sh %s was removed in openNDS v12: %s\n" "$1" "$2" >&2
+	exit 1
+}
+
 # Write debug message to syslog
 # $syslogmessage contains the string to log
 # $debugtype contains the debug level string: debug, info, warn, notice, err, emerg.
 write_to_syslog() {
 
-	if [ ! -z "$syslogmessage" ]; then
-		get_debuglevel
-
-		case $debugtype in
-			"emerg") debugnum=0;;
-			"err") debugnum=0;;
-			"notice") debugnum=1;;
-			"warn") debugnum=1;;
-			"info") debugnum=2;;
-			"debug") debugnum=3;;
-			*) debugnum=1; debugtype="notice";;
-		esac
-
-		if [ "$debuglevel" -ge "$debugnum" ]; then
-			echo -n "libopennds - [$syslogmessage]" | logger -p "daemon.$debugtype" -t "opennds[$ndspid]"
-		fi
+	if [ -n "$syslogmessage" ]; then
+		/usr/bin/opennds write_to_syslog "libopennds - [$syslogmessage]" "$debugtype" > /dev/null
 	fi
 }
 
@@ -405,33 +409,19 @@ parse_variables() {
 }
 
 configure_log_location() {
-	# Generate the Logfile location; use the tmpfs "temporary" directory to prevent flash wear.
-	# Alternately you may choose to manually override the settings generated here.
-	# For example mount a USB storage device and manually set logdir and logname instead of this code
-	#
-	# DEFAULT Location depends upon OS distro in use:
-	tempdir="/tmp /run /var"
+	# The tmpfs mountpoint and the log folder, as openNDS uses them.
+	# You may override logdir and logname afterwards, for example for a USB stick.
+	mountpoint=$(/usr/bin/opennds tmpfs)
 
-	# set default values
-	mountpoint="/tmp"
-	logdir="/tmp/ndslog/"
+	if [ -z "$mountpoint" ]; then
+		mountpoint="/tmp"
+	fi
 
 	if [ -z "$logname" ]; then
 		logname="ndslog.log"
 	fi
 
-	for var in $tempdir; do
-		_mountpoint=$(df | awk -F ' ' '$1=="tmpfs" && $6=="'$var'" {print $6}')
-		if [ "$_mountpoint" = "$var" ]; then
-			mountpoint="$var"
-			logdir="$mountpoint/ndslog/"
-			break
-		fi
-	done
-
-	# Check if config overrides mountpoint for logdir
 	option="log_mountpoint"
-
 	get_option_from_config
 
 	if [ -z "$log_mountpoint" ]; then
@@ -439,9 +429,6 @@ configure_log_location() {
 	fi
 
 	logdir="$log_mountpoint/ndslog/"
-
-	# Get PID For syslog
-	ndspid=$(pgrep -f '/usr/bin/opennds')
 }
 
 check_authenticated() {
@@ -466,93 +453,37 @@ check_authenticated() {
 }
 
 urlencode() {
-	entitylist="
-		s/%/%25/g
-		s/\s/%20/g
-		s/\"/%22/g
-		s/>/%3E/g
-		s/</%3C/g
-		s/'/%27/g
-		s/\`/%60/g
-	"
-	local buffer="$1"
+	urlencoded=""
 
-	for entity in $entitylist; do
-		urlencoded=$(echo "$buffer" | sed "$entity")
-		buffer=$urlencoded
-	done
-
-	urlencoded=$(echo "$buffer" | awk '{ gsub(/\$/, "\\%24"); print }')
+	if [ -n "$1" ]; then
+		urlencoded=$(/usr/bin/opennds urlencode "$1")
+	fi
 }
 
 urldecode() {
-	entitylist="
-		s/%22/\"/g
-		s/%3E/>/g
-		s/%3C/</g
-		s/%27/'/g
-		s/%60/\`/g
-		s/%25/%/g
-	"
-	local buffer="$1"
+	urldecoded=""
 
-	for entity in $entitylist; do
-		urldecoded=$(echo "$buffer" | sed "$entity")
-		buffer=$urldecoded
-	done
-
-	buffer=$(echo "$buffer" | awk '{ gsub(/%24/, "$"); print }')
-	urldecoded=$(echo "$buffer" | awk '{ gsub(/%20/, " "); print }')
+	if [ -n "$1" ]; then
+		urldecoded=$(/usr/bin/opennds urldecode "$1")
+	fi
 }
 
 
 htmlentityencode() {
-	entitylist="
-		s/\"/\&quot;/g
-		s/;/\&#59;/g
-		s/>/\&gt;/g
-		s/</\&lt;/g
-		s/%/\&#37;/g
-		s/'/\&#39;/g
-		s/\`/\&#96;/g
-		s/?/\&#63;/g
-	"
-	local buffer="$1"
+	entityencoded=""
 
-	for entity in $entitylist; do
-		entityencoded=$(echo "$buffer" | sed "$entity")
-		buffer=$entityencoded
-	done
-
-	buffer=$(echo "$buffer" | awk '{ gsub(/\$/, "\\&#36;"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/\//, "\\&#47;"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/\\/, "\\&#92;"); print }')
-	entityencoded="$buffer"
+	if [ -n "$1" ]; then
+		entityencoded=$(/usr/bin/opennds htmlentityencode "$1")
+	fi
 }
 
 
 htmlentitydecode() {
-	entitylist="
-		s/\&quot;/\"/g
-		s/\&#59;/;/g
-		s/\&gt;/>/g
-		s/\&lt;/</g
-		s/\&#37;/%/g
-		s/\&#39;/'/g
-		s/\&#96;/\`/g
-		s/\&#63;/?/g
-	"
-	local buffer="$1"
+	entitydecoded=""
 
-	for entity in $entitylist; do
-		entitydecoded=$(echo "$buffer" | sed "$entity")
-		buffer=$entitydecoded
-	done
-
-	buffer=$(echo "$buffer" | awk '{ gsub(/&#36;/, "\\$"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/&#47;/, "\/"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/&#92;/, "\\"); print }')
-	entitydecoded="$buffer"
+	if [ -n "$1" ]; then
+		entitydecoded=$(/usr/bin/opennds htmlentitydecode "$1")
+	fi
 }
 
 get_client_zone () {
@@ -904,61 +835,36 @@ mhd_get_status() {
 
 
 get_option_from_config() {
+	# Sets param, and a variable named after the option, to the option value, urlencoded
 
-	type uci &> /dev/null
-	uci_status=$?
+	case "$option" in
+		""|[0-9]*|*[!A-Za-z0-9_]*)
+			return 1
+			;;
+	esac
 
-	if [ -z "$option" ]; then
-		return 1
-	fi
-
-	if [ $uci_status -eq 0 ]; then
-		param=$(uci export opennds | grep -w "option" | grep -w "$option" | awk -F"'" 'NF > 1 {printf "%s ", $2}')
-	else
-		param=$(cat /etc/config/opennds | grep -w "option" | grep -w "$option" | awk -F"#" '{printf "%s\n", $1}' | awk -F"'" 'NF > 1 {printf "%s ", $2}')
-	fi
-
-	# remove trailing space character
-	param=$(echo "$param" | sed 's/[[:space:]]*$//')
-
-	# urlencode
-	urlencode "$param"
-	param=$urlencoded
-	eval $option="$param" &>/dev/null
+	param=$(/usr/bin/opennds get_option_from_config "$option")
+	eval "$option=\$param"
 }
 
 
 get_list_from_config() {
+	# Sets param, and a variable named after the list, to the list values:
+	# urlencoded and separated by spaces, or as they are, one per line, if newline is set
 
-	type uci &> /dev/null
-	uci_status=$?
-
-	# get list with urlencoded spaces
-
-	if [ $uci_status -eq 0 ]; then
-		param=$(uci export opennds | grep -w "list" | grep -w "$list" | awk -F"'" 'NF > 1 {print $2}' | awk '{printf "%s*", $0}')
-	else
-		param=$(cat /etc/config/opennds | grep -w "list" | grep -w "$list" | awk -F"#" '{printf "%s\n", $1}' | awk -F"'" 'NF > 1 {print $2}' | awk '{printf "%s*", $0}')
-	fi
-
-	# urlencode the entire list set
-	urlencode "$param"
-	param="$urlencoded"
-
-	# Restore spaces or newlines between list blocks
+	case "$list" in
+		""|[0-9]*|*[!A-Za-z0-9_]*)
+			return 1
+			;;
+	esac
 
 	if [ -z "$newline" ]; then
-		param=$(echo "$param" | sed "s/*/\ /g")
-		# remove trailing space character
-		param=$(echo "$param" | sed 's/[[:space:]]*$//')
+		param=$(/usr/bin/opennds get_list_from_config "$list")
 	else
-		# urldecode
-		urldecode "$param"
-		param="$urldecoded"
-		param=$(echo "$param" | tr "*" "\n")
+		param=$(/usr/bin/opennds get_list_from_config "$list" newline)
 	fi
 
-	eval $list="$param" &>/dev/null
+	eval "$list=\$param"
 }
 
 
@@ -1090,14 +996,6 @@ wait_for_interface () {
 	done
 }
 
-ipt_to_nft () {
-	nftstr=$($cmd $cmdstr)
-	retval=$($nftstr)
-	ret=$?
-	nds_date=$(date)
-	configure_log_location
-	echo "$nds_date: $cmdstr | $nftstr [ $ret ]" >> "$mountpoint/translate"
-}
 
 pad_str () {
 	if [ "$hand" = "right" ]; then
@@ -1152,19 +1050,6 @@ resolve_fqdn() {
 	fi
 }
 
-get_meshnode_list() {
-	type mesh11sd &>/dev/null && meshnode_list=$(mesh11sd stations | grep -w "Station" | awk '{printf "%s ", $2}')
-	local converted_maclist=""
-
-	if [ ! -z "$meshnode_list" ]; then
-		for nodemac in $meshnode_list; do
-			convert_from_la $nodemac
-			converted_maclist="$converted_maclist $mac_from_la"
-		done
-	fi
-
-	meshnode_list="$converted_maclist"
-}
 
 convert_to_la() {
 	local mac_to_convert="$1"
@@ -1777,67 +1662,10 @@ elif [ "$1" = "syslog" ]; then
 
 
 elif [ "$1" = "startdaemon" ]; then
-	# Start a daemon process
-	# $2 contains the b64 encoded daemon startup command
-	do_ndsctl b64decode "$2"
-
-	if [ "$ndsstatus" = "ready" ]; then
-		daemoncmd="$ndsctlout </dev/null &>/dev/null &"
-		shelldetect=$(head -1 "/usr/lib/opennds/libopennds.sh")
-
-		if [ "$shelldetect" = "#!/bin/sh" ]; then
-			shell="/bin/sh"
-		else
-			shell="/bin/bash"
-		fi
-
-		echo "$daemoncmd" | $shell
-
-		#sleep 1
-		daemonpid=$(pgrep -f "$shell $ndsctlout")
-
-		if [ -z "$daemonpid" ]; then
-			syslogmessage="daemon ran to termination"
-			debugtype="debug"
-			write_to_syslog
-		else
-			syslogmessage="daemonpid is [$daemonpid]"
-			debugtype="debug"
-			write_to_syslog
-			printf "%s" "$daemonpid"
-		fi
-
-		exit 0
-	else
-		printf %s "$ndsstatus"
-		exit 1
-	fi
+	removed_in_v12 "startdaemon" "opennds starts its own helpers"
 
 elif [ "$1" = "stopdaemon" ]; then
-	# Stop a daemon process
-	# $2 contains the pid of the daemon to stop
-
-	status=1
-
-	case "$2" in
-		""|*[!0-9]*)
-			status=1
-			;;
-		*)
-			if [ "$2" -ne 0 ]; then
-				kill "$2"
-				status=$?
-			fi
-			;;
-	esac
-
-	if [ "$status" = "0" ]; then
-		printf "%s" "done"
-	else
-		printf "%s" "nack"
-	fi
-
-	exit $status
+	removed_in_v12 "stopdaemon" "opennds stops its own helpers"
 
 elif [ "$1" = "get_interface_by_ip" ]; then
 	# $2 contains the ip to check
@@ -1923,32 +1751,7 @@ elif [ "$1" = "auth" ]; then
 	exit 0
 
 elif [ "$1" = "daemon_auth" ]; then
-	# Initiates a daemon process to auth a client by ip or mac address
-	# Can be called from a binauth script
-	# $2 contains the b64 encoded auth-string which has the format:
-	# mac|ip sessiontimeout uploadrate downloadrate uploadquota downloadquota encoded_customstring
-	# Returns the pid of the daemon_deauth process
-	# The actual client deauth will be reported in the syslog if sucessful
-	# $3 contains the verbosity
-
-	if [ -z "$2" ]; then
-		exit 1
-	else
-
-		b64authstr="$2"
-
-		daemoncmd="/usr/lib/opennds/libopennds.sh auth $b64authstr"
-		do_ndsctl b64encode "$daemoncmd"
-
-		daemon_pid=$(/usr/lib/opennds/libopennds.sh "startdaemon" "$ndsctlout")
-
-		if [ -z "$3" ]; then
-			# return the daemon pid
-			printf "%s" "$daemon_pid"
-		fi
-	fi
-
-	exit 0
+	removed_in_v12 "daemon_auth" "use: opennds auth (or ndsctl auth)"
 
 elif [ "$1" = "deauth" ]; then
 	# Deauths a client by ip or mac address
@@ -1970,26 +1773,7 @@ elif [ "$1" = "deauth" ]; then
 	exit 0
 
 elif [ "$1" = "daemon_deauth" ]; then
-	# Initiates a daemon process to deauth a client by ip or mac address
-	# Can be called from a binauth script
-	# $2 contains the ip or mac address
-	# Returns the pid of the daemon_deauth process
-	# The actual client deauth will be reported in the syslog if sucessful
-
-	if [ -z "$2" ]; then
-		exit 1
-	else
-		clientaddress=$2
-		daemoncmd="/usr/lib/opennds/libopennds.sh deauth $clientaddress"
-		do_ndsctl b64encode "$daemoncmd"
-
-		daemon_pid=$(/usr/lib/opennds/libopennds.sh "startdaemon" "$ndsctlout")
-
-		# return the daemon pid
-		echo "$daemon_pid"
-	fi
-
-	exit 0
+	removed_in_v12 "daemon_deauth" "use: opennds deauth (or ndsctl deauth)"
 
 elif [ "$1" = "urlencode" ]; then
 	# Urlencodes a string
@@ -2076,27 +1860,7 @@ elif [ "$1" = "send_to_fas_custom" ]; then
 	exit $?
 
 elif [ "$1" = "ipt_to_nft" ]; then
-	# Translates ipt to nft and executes
-	# $2 is the command name
-	# $3 is the ipt command string
-	#  Note: The generated nft command recorded in /[log_mountpoint]/translate and is executed
-	#	This funcion is intended only for development work and requires iptables-nft to be installed.
-	#
-
-	if [ -z "$2" ]; then
-		exit 4
-	fi
-
-	if [ -z "$3" ]; then
-		exit 4
-	fi
-
-	cmd=$2
-	cmdstr=$3
-	
-	ipt_to_nft
-
-	exit $ret
+	removed_in_v12 "ipt_to_nft" "openNDS has its own nftables table"
 
 elif [ "$1" = "pad_string" ]; then
 	# Pads a string to a length given by the length of the pad string, with extra characters from the pad string
@@ -2151,18 +1915,7 @@ elif [ "$1" = "configure_log_location" ]; then
 	exit 0
 
 elif [ "$1" = "is_nodog" ]; then
-	# Check if nodogsplash is installed
-	# Returns string nodog_yes and exit code 0 if it is, nodog_no and exit code >0 if it is not
-	type nodogsplash &>/dev/null
-	nodog=$?
-
-	if [ "$nodog" -eq 0 ]; then
-		echo "nodog_yes"
-	else
-		echo "nodog_no"
-	fi
-
-	exit $nodog
+	removed_in_v12 "is_nodog" "openNDS checks for nodogsplash itself"
 
 elif [ "$1" = "generate_key" ]; then
 	# Generate a key
@@ -2173,18 +1926,7 @@ elif [ "$1" = "generate_key" ]; then
 	exit 0
 
 elif [ "$1" = "set_key" ]; then
-	cmd="echo \"	option faskey '$2'\" >> /etc/config/opennds"
-	shelldetect=$(head -1 "/usr/lib/opennds/libopennds.sh")
-
-	if [ "$shelldetect" = "#!/bin/sh" ]; then
-		shell="/bin/sh"
-	else
-		shell="/bin/bash"
-	fi
-
-	echo "$cmd" | $shell
-
-	exit 0
+	removed_in_v12 "set_key" "use: opennds faskey"
 
 elif [ "$1" = "hash_str" ]; then
 
@@ -2226,47 +1968,14 @@ elif [ "$1" = "config_input_fields" ]; then
 	exit 0
 
 elif [ "$1" = "get_meshnode_list" ]; then
-	get_meshnode_list
-	echo "$meshnode_list"
-
-	exit 0
+	removed_in_v12 "get_meshnode_list" "use: opennds clientif <mac>"
 
 elif [ "$1" = "get_next_preemptive_auth" ]; then
 	# The pre-emptive auth queue is kept in the daemon's memory
 	exit 1
 
 elif [ "$1" = "ipv6_routing" ]; then
-
-	is_uci=$(type uci &>/dev/null; echo $?)
-	wan6_save="/tmp/opennds.wan6.proto"
-
-	if [ -z "$2" ] || [ "$is_uci" -gt 0 ]; then
-		# not OpenWrt compatible
-		exit 0
-
-	elif [ "$2" = "block" ]; then
-		# Keep the first saved proto so a second block does not record "none".
-		if [ ! -f "$wan6_save" ]; then
-			wan6_proto=$(uci -q get network.wan6.proto)
-			printf '%s\n' "${wan6_proto:-none}" > "$wan6_save"
-		fi
-
-		uci set network.wan6.proto='none'
-		service network reload
-
-	elif [ "$2" = "allow" ]; then
-		if [ -f "$wan6_save" ]; then
-			wan6_proto=$(cat "$wan6_save")
-			rm -f "$wan6_save"
-
-			if [ -n "$wan6_proto" ]; then
-				uci set network.wan6.proto="$wan6_proto"
-				service network reload
-			fi
-		fi
-	fi
-
-	exit 0
+	removed_in_v12 "ipv6_routing" "openNDS handles IPv6 clients itself"
 
 elif [ "$1" = "get_quotas_by_mac" ]; then
 	clientmac="$2"

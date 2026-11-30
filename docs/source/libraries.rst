@@ -49,7 +49,9 @@ Its output is also sent to FAS in the encrypted query string as the variable "cl
 
 libopennds.sh
 #############
-This utility controls many of the functions required for PreAuth/ThemeSpec scripts.
+In openNDS v12, libopennds.sh is a legacy helper: deprecated, kept for legacy compatibility, and due to be removed in a later version. openNDS runs it only for login_option 3 (a ThemeSpec); the built-in login pages (login_option 1 and 2) do not use it. Custom ThemeSpecs and custom statuspath scripts may still call its functions and the subcommands below. Most of them are thin calls to the ``opennds`` command, which you can use directly instead (``opennds help`` lists its commands).
+
+These subcommands were removed in v12: startdaemon, stopdaemon, daemon_auth and daemon_deauth (use ``opennds auth`` and ``opennds deauth``), ipt_to_nft, is_nodog, get_meshnode_list, ipv6_routing and set_key (use ``opennds faskey``). Each prints an error saying so and exits with code 1.
 
   Usage: libopennds arg1 arg2 ... argN
 
@@ -184,24 +186,6 @@ syslog:
 
     *returns*: "done"
 
-startdaemon:
-------------
-
-    arg1: "startdaemon", Start a daemon process
-
-        arg2: contains the b64 encoded daemon startup command
-
-    *returns*: pid of the daemon and exit code 0 if successful. If unsuccessful or terminated immediately returns "0" or a status information string with code 1
-
-stopdaemon:
------------
-
-    arg1: "stopdaemon", Stop a daemon process
-
-        arg2: contains the pid of the daemon to stop
-
-    *returns*: "done" if sucessful or "nack" with exit code 1 if unsuccessful
-
 get_interface_by_ip:
 --------------------
 
@@ -246,19 +230,6 @@ deauth:
 
 
     *returns*: the status of the deauth request
-
-daemon_deauth:
---------------
-
-    arg1: "daemon_deauth", initiates a daemon process to deauth a client by ip or mac address
-
-        arg2: contains the ip or mac address
-
-    *Can be called from a binauth script*
-
-    *returns* the pid of the daemon_deauth process
-
-    The actual client deauth will be reported in the syslog if successful
 
 urlencode:
 ----------
@@ -358,28 +329,12 @@ configure_log_location
 
 Returns the directory into which log files should be stored and exit code 0 if successful
 
-is_nodog
---------
-
-    arg1: is_nodog, check if nodogsplash is installed
-
-Returns string nodog_yes and exit code 0 if it is, nodog_no and exit code >0 if it is not
-
 generate_key
 ------------
 
     arg1: generate_key, generate a pseudo-random hexadecimal key value
 
 Returns the pseudo-random hexadecimal key value
-
-set_key
--------
-
-    arg1: set_key, adds option faskey to config file
-
-    arg2: the key to set
-
-Returns exit code 0 always
 
 hash_str
 --------
@@ -412,13 +367,6 @@ config_input_fields
     arg1: config_input_fields, configure custom input and hidden (passthrough) fields from fas_custom_variables_list
 
 Returns html code for custom inputs and custom passthrough. Returns exit code 0 always.
-
-get_meshnode_list
------------------
-
-    arg1: get_meshnode_list, get a list of known mesh11sd meshnodes
-
-Returns a list of meshnode mac addresses. Returns exit code 0 always.
 
 get_next_preemptive_auth
 ------------------------

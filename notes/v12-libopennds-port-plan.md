@@ -685,6 +685,33 @@ IPv6 together.
     4 to 8 runs again with the same results. Flowtables cannot be
     loaded into the box kernel, so they are checked as nft text only.
 
+- **Follow-ups to Rob's answers (Nov 30 2026), done:**
+  - Welcome page after a built-in login (welcome.html), with a Continue
+    link to the page first asked for.
+  - "More details" summary on the status page.
+  - Branding options brand_logo, brand_banner, brand_text, brand_link
+    and brand_link_text. The terms_* and brand_* options are read as
+    they are (they were url encoded before).
+  - The language choice is remembered by MAC (last 256 devices, until
+    a restart), so it lasts across a log out and a new login.
+  - The v11 example themespec scripts moved to
+    community/themespec/theme_v11_examples.
+  - libuclient and Content-Length: not possible. libuclient
+    (uclient-http.c, version 2026.06.07) always sends
+    "Transfer-Encoding: chunked" for a request with a body and has no
+    way to send Content-Length instead; adding a Content-Length header
+    by hand would give both, which HTTP/1.1 forbids. POST bodies stay
+    chunked (php -S, Apache and nginx accept them). It would need a
+    change to libuclient itself.
+  - wget_request: already removed in phase 8.
+  - download_resources.sh ported to C: `opennds download [refresh]`
+    (src/lib/remotes.c, fetch_to_file in src/lib/fetch.c).
+  - fast_client_scan removed from the docs and the default config (the
+    daemon never read it in v12).
+  - The firewall check stays one constant (FW_CHECK_SECONDS in fw_iptables.c, 5 s).
+  - IPv6: on hold for Rob's decision (see the IPv6 report). Until then
+    unauthenticated IPv6 web traffic is rejected, as in v11.
+
 ## Interface kept for legacy themespecs and FAS
 
 - **Legacy themespec helper.** It keeps the name

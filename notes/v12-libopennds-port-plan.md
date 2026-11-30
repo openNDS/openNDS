@@ -471,8 +471,9 @@ These go into the v12 documentation rewrite:
   ipv6_routing are removed. The libraries.rst entries for startdaemon,
   stopdaemon and daemon_deauth go with them.
 - **Dropped files.** get_client_interface.sh, post-request.php,
-  fw_include.sh and restart.sh are removed. So is the ndscfg
-  `get_client_interface` command.
+  fw_include.sh and restart.sh are removed. The ndscfg
+  `get_client_interface` command stays and runs `opennds clientif`
+  (decision 4 on phase 3).
 - **libopennds.sh** is described as a deprecated legacy helper for
   custom themespecs and custom statuspath scripts.
 - **statuspath.** Custom status-page scripts are supported for v12 only.
@@ -552,3 +553,16 @@ These go into the v12 documentation rewrite:
 3. A list read one value per line returns values containing quotes as
    they are (the v11 shell aborted on them).
 4. An unreadable config gives the defaults and a logged error.
+
+## Decisions on phase 3 (Rob, Nov 30 2026)
+
+1. clientif keeps the three-part form with apmond: the openNDS
+   interface, the access point's mac and that access point's Wi-Fi
+   interface (or bridge port for a wired client).
+2. Finding a client by mac and resolving fasremotefqdn become
+   dual-stack in phase 9, together with the firewall.
+3. fast_client_scan is removed from the documentation and the default
+   config in phase 10.
+4. `ndscfg get_client_interface` is kept (it runs `opennds clientif`).
+5. An IPv4 default route on the gateway interface still stops the
+   daemon; IPv6 default routes there are ignored.

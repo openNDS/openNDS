@@ -72,7 +72,7 @@
 #define DEFAULT_MAX_PAGE_SIZE "10240"
 #define DEFAULT_FASPORT "443"
 #define DEFAULT_LOGIN_OPTION_ENABLED "1"
-#define DEFAULT_MAX_LOG_ENTRIES "100"
+#define DEFAULT_MAX_LOG_ENTRIES "500"
 #define DEFAULT_USE_OUTDATED_MHD "0"
 #define DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION "1"
 #define DEFAULT_FLOW_OFFLOADING_ENABLE "0"
@@ -250,7 +250,9 @@ typedef struct {
 	char *fas_hid;						//@brief Hash provider for FAS
 	char *themespec_path;					//@brief Path to the ThemeSpec file to use for login_option_enabled = 3
 	char *tmpfsmountpoint;					//@brief Mountpoint of the tmpfs drive eg /tmp etc.
-	char *log_mountpoint;					//@brief Mountpoint of the log drive eg a USB drive mounted at /logs
+	char *log_mountpoint;					//@brief Where logs go: the log_mountpoint option if it passed the checks, otherwise the tmpfs
+	char *log_mountpoint_refused;				//@brief The log_mountpoint option if it was refused, otherwise NULL
+	int log_mountpoint_problem;				//@brief Why it was refused, a LOG_MP value
 	char *webroot;						//@brief Directory containing splash pages, etc.
 	char *authdir;						//@brief Notional relative dir for authentication URL
 	char *denydir;						//@brief Notional relative dir for denial URL
@@ -330,6 +332,9 @@ int set_debuglevel(const char[]);
 	pthread_mutex_unlock(&config_mutex); \
 	debug(LOG_DEBUG, "Config unlocked"); \
 } while (0)
+
+/** @brief If option log_mountpoint was refused, log a warning saying why and where logs go instead */
+void log_mountpoint_warn(void);
 
 #endif // _CONF_H_
 

@@ -102,8 +102,9 @@ Default: router's volatile tmpfs storage eg on OpenWrt '/tmp'
 
 Local logging can be directed to any storage accessible to the router eg USB drive, SSD etc
 
-**WARNING** - you should not use the router's built in flash storage as this would cause
-excessive wear and in a live system will result quite quickly in flash failure making the router useless.
+The openNDS log (see :ref:`opennds-log`), the BinAuth logs, the client log ndslog.log and the saved sessions all go to this place.
+
+The router's built in flash storage cannot be used, as writing logs there would wear it out and in a live system would quite quickly make the router useless. openNDS checks this at startup: the log_mountpoint must be a mountpoint, and must not be on the same storage device as / or /overlay. If it fails the check, openNDS logs a warning at startup and every three checkintervals, and logs go to the tmpfs instead (lost at reboot). A tmpfs or a USB storage device passes the check.
 
 Example:
 
@@ -114,8 +115,8 @@ Example:
 max_log_entries - Maximum number of Local Log Entries
 *****************************************************
 
-Set the maximum number of local log entries to be kept.
-Default 100
+Set the maximum number of local log entries to be kept, in each log file.
+Default 500
 
 Minimum value 0 (no limit)
 
@@ -136,6 +137,29 @@ Non-volatile storage, such as a USB storage device may be defined using the log_
 Example:
 
 ``option max_log_entries '1000'``
+
+.. _opennds-log:
+
+The openNDS Log
+***************
+
+openNDS keeps its own log file, <log_mountpoint>/opennds/opennds_log.log (on OpenWrt by default /tmp/opennds/opennds_log.log), in the same way as mesh11sd and apmond:
+
+ * Messages of type err and notice go to the system log and to the openNDS log.
+ * Messages of type info and debug go to the openNDS log only, so a high debuglevel does not flood the system log.
+ * The same message twice in a row is logged once.
+ * The file is cut, in place, to the last max_log_entries lines.
+ * If free space on the log mountpoint is low, lines are skipped and an error goes to the system log.
+
+To read it:
+
+``opennds read_log``
+
+To read it and then keep printing new lines as they are written (Ctrl-C to stop):
+
+``opennds read_log -f``
+
+Scripts, including the custom binauth script, can write to it with ``opennds write_to_syslog "<message>" [emerg|err|warn|notice|info|debug]``.
 
 .. _login-option:
 

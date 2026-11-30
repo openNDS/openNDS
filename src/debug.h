@@ -39,4 +39,20 @@
 /** @internal */
 void _debug(const char filename[], int line, int level, const char *format, ...);
 
+/** @brief From now on, also write messages to openNDS's own log
+ *
+ * mountpoint is the resolved log mountpoint and tmpfs the tmpfs
+ * mountpoint. Until this is called, every message goes to syslog.
+ * After it, err and notice (and emerg, crit and warn) go to syslog and
+ * the log file, and info and debug go to the log file only.
+ */
+void debug_log_to_file(const char *mountpoint, const char *tmpfs, long long max_entries);
+
+/** @brief Let the next message through even if it is the same as the last one
+ *
+ * The same message twice in a row is normally logged once. Call this
+ * before a warning that is repeated on purpose.
+ */
+void debug_allow_repeat(void);
+
 #endif /* _DEBUG_H_ */

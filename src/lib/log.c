@@ -260,7 +260,7 @@ int log_type_level(const char *type)
 	return -1;
 }
 
-static int type_priority(const char *type)
+int log_type_priority(const char *type)
 {
 	if (strcmp(type, "emerg") == 0) {
 		return LOG_EMERG;
@@ -366,41 +366,6 @@ int log_daemon_pid(const char *proc)
 
 	closedir(dir);
 	return (int)found;
-}
-
-int log_syslog(const char *tmpfs, const char *msg, const char *type)
-{
-	char tag[32];
-	int level;
-	int pid;
-
-	if (msg == NULL || msg[0] == '\0') {
-		return -1;
-	}
-
-	level = log_type_level(type);
-
-	if (level < 0) {
-		level = 1;
-		type = "notice";
-	}
-
-	if (log_get_debuglevel(tmpfs) < level) {
-		return 0;
-	}
-
-	pid = log_daemon_pid("/proc");
-
-	if (pid > 0) {
-		snprintf(tag, sizeof(tag), "opennds[%d]", pid);
-	} else {
-		snprintf(tag, sizeof(tag), "opennds[]");
-	}
-
-	openlog(tag, 0, LOG_DAEMON);
-	syslog(type_priority(type), "libopennds - [%s]", msg);
-	closelog();
-	return 1;
 }
 
 /* Is dir a mountpoint in the mount table? The shell used df | grep -w dir. */
@@ -588,7 +553,7 @@ static void date_prefix(time_t now, char *out, size_t out_size)
 }
 
 /* Is there room for the log? */
-static int has_room(const struct log_place *place, const char *mountpoint, int fd)
+static int has_room_on(const char *tmpfs, const char *mountpoint, int fd)
 {
 	struct statvfs vfs;
 	struct stat st;
@@ -602,7 +567,7 @@ static int has_room(const struct log_place *place, const char *mountpoint, int f
 	// kB free for an ordinary user, as df shows
 	available = ((unsigned long long)vfs.f_bavail * vfs.f_frsize) / 1024;
 
-	if (strcmp(mountpoint, place->tmpfs) != 0) {
+	if (strcmp(mountpoint, tmpfs) != 0) {
 		return available > 10;
 	}
 
@@ -618,6 +583,11 @@ static int has_room(const struct log_place *place, const char *mountpoint, int f
 	}
 
 	return available / filesize >= 10;
+}
+
+static int has_room(const struct log_place *place, const char *mountpoint, int fd)
+{
+	return has_room_on(place->tmpfs, mountpoint, fd);
 }
 
 int log_write(const struct log_place *place, const char *logname, const char *text, int date_inhibit, time_t now)
@@ -820,6 +790,220 @@ int log_remove_key(const struct log_place *place, const char *logname, const cha
 
 	free(kept);
 	free(buf);
+	close(fd);
+	return rc;
+}
+
+int log_mountpoint_check(const char *mounts, const char *dir, const char *root, const char *overlay)
+{
+	struct stat st_dir;
+	struct stat st_other;
+
+	if (dir == NULL || dir[0] == '\0') {
+		return LOG_MP_NOT_MOUNTED;
+	}
+
+	if (!is_mountpoint(mounts, dir)) {
+		return LOG_MP_NOT_MOUNTED;
+	}
+
+	if (stat(dir, &st_dir) != 0) {
+		return LOG_MP_NOT_MOUNTED;
+	}
+
+	if (stat(root, &st_other) == 0 && st_other.st_dev == st_dir.st_dev) {
+		return LOG_MP_ON_FLASH;
+	}
+
+	if (overlay != NULL && stat(overlay, &st_other) == 0 && st_other.st_dev == st_dir.st_dev) {
+		return LOG_MP_ON_FLASH;
+	}
+
+	if (access(dir, W_OK) != 0) {
+		return LOG_MP_NOT_WRITABLE;
+	}
+
+	return LOG_MP_OK;
+}
+
+const char *log_mountpoint_problem(int result)
+{
+	if (result == LOG_MP_NOT_MOUNTED) {
+		return "it is not a mountpoint, so logs could fill the file system it is on";
+	}
+
+	if (result == LOG_MP_ON_FLASH) {
+		return "it is on the router's own flash storage, and writing logs there wears the flash out";
+	}
+
+	if (result == LOG_MP_NOT_WRITABLE) {
+		return "it cannot be written to";
+	}
+
+	return "it is fine";
+}
+
+int log_mountpoint_resolve(const char *mounts, const char *tmpfs, const char *configured, char *out, size_t out_size)
+{
+	int result;
+
+	if (configured == NULL || configured[0] == '\0') {
+		if (copy_string(tmpfs, out, out_size) != 0) {
+			return -1;
+		}
+
+		return LOG_MP_OK;
+	}
+
+	result = log_mountpoint_check(mounts, configured, "/", "/overlay");
+
+	if (result == LOG_MP_OK) {
+		if (copy_string(configured, out, out_size) != 0) {
+			return -1;
+		}
+	} else {
+		if (copy_string(tmpfs, out, out_size) != 0) {
+			return -1;
+		}
+	}
+
+	return result;
+}
+
+int log_main_path(const char *mountpoint, char *out, size_t out_size)
+{
+	int n;
+
+	n = snprintf(out, out_size, "%s/%s/%s", mountpoint, LOG_MAIN_DIR, LOG_MAIN_NAME);
+
+	if (n < 0 || (size_t)n >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int log_type_to_syslog(const char *type)
+{
+	if (type == NULL) {
+		return 1;
+	}
+
+	if (strcmp(type, "info") == 0) {
+		return 0;
+	}
+
+	if (strcmp(type, "debug") == 0) {
+		return 0;
+	}
+
+	return 1;
+}
+
+const char *log_priority_type(int priority)
+{
+	switch (priority) {
+		case LOG_EMERG:
+		case LOG_ALERT:
+			return "emerg";
+		case LOG_CRIT:
+			return "crit";
+		case LOG_ERR:
+			return "err";
+		case LOG_WARNING:
+			return "warn";
+		case LOG_INFO:
+			return "info";
+		case LOG_DEBUG:
+			return "debug";
+		default:
+			return "notice";
+	}
+}
+
+int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entries, int trim,
+	const char *type, int pid, const char *text, time_t now)
+{
+	char logdir[512];
+	char logfile[768];
+	char prefix[96];
+	char head[160];
+	struct stat st;
+	int is_new;
+	int fd;
+	int rc;
+	int n;
+
+	if (mountpoint == NULL || mountpoint[0] == '\0' || text == NULL || text[0] == '\0') {
+		return -1;
+	}
+
+	n = snprintf(logdir, sizeof(logdir), "%s/%s", mountpoint, LOG_MAIN_DIR);
+
+	if (n < 0 || (size_t)n >= sizeof(logdir)) {
+		return -1;
+	}
+
+	if (mkdir(logdir, 0755) != 0 && errno != EEXIST) {
+		return -1;
+	}
+
+	if (log_main_path(mountpoint, logfile, sizeof(logfile)) != 0) {
+		return -1;
+	}
+
+	date_prefix(now, prefix, sizeof(prefix));
+
+	// "date, " becomes "date "
+	n = (int)strlen(prefix);
+
+	if (n >= 2) {
+		prefix[n - 2] = ' ';
+		prefix[n - 1] = '\0';
+	}
+
+	snprintf(head, sizeof(head), "%sdaemon.%s opennds[%d]: ", prefix, type, pid);
+
+	is_new = (stat(logfile, &st) != 0);
+
+	fd = open(logfile, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+
+	if (fd < 0) {
+		return -1;
+	}
+
+	// The daemon and the opennds command can write at the same time
+	if (flock(fd, LOCK_EX) != 0) {
+		close(fd);
+		return -1;
+	}
+
+	rc = 0;
+
+	if (is_new) {
+		if (write_all(fd, prefix, strlen(prefix)) != 0 || write_all(fd, "New log file created\n", 21) != 0) {
+			rc = -1;
+		}
+	}
+
+	if (rc == 0 && trim && max_entries > 0) {
+		rc = cut_lines(fd, max_entries - 1);
+	}
+
+	if (rc == 0 && !has_room_on(tmpfs, mountpoint, fd)) {
+		rc = LOG_WRITE_TOO_BIG;
+	}
+
+	if (rc == 0 && lseek(fd, 0, SEEK_END) < 0) {
+		rc = -1;
+	}
+
+	if (rc == 0) {
+		if (write_all(fd, head, strlen(head)) != 0 || write_all(fd, text, strlen(text)) != 0 || write_all(fd, "\n", 1) != 0) {
+			rc = -1;
+		}
+	}
+
 	close(fd);
 	return rc;
 }

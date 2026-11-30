@@ -48,6 +48,9 @@ int log_get_debuglevel(const char *tmpfs);
  */
 int log_type_level(const char *type);
 
+/** @brief The syslog priority for a debug type: LOG_EMERG, LOG_ERR, LOG_WARNING, LOG_INFO, LOG_DEBUG, otherwise LOG_NOTICE */
+int log_type_priority(const char *type);
+
 /** @brief The pid of the running opennds daemon, or 0 if there is none
  *
  * proc is normally "/proc". The daemon is a process started as
@@ -55,15 +58,6 @@ int log_type_level(const char *type);
  * "opennds <command>" processes, including this one, are not counted.
  */
 int log_daemon_pid(const char *proc);
-
-/** @brief libopennds.sh syslog: log "libopennds - [msg]" if the debug level allows it
- *
- * type is emerg, err, notice, warn, info or debug; anything else is
- * notice. It is logged as daemon.type with the tag "opennds[<daemon pid>]".
- * Returns 1 if the message was logged, 0 if the debug level is too low,
- * -1 if msg is empty.
- */
-int log_syslog(const char *tmpfs, const char *msg, const char *type);
 
 /* log_write results */
 #define LOG_WRITE_DONE 0
@@ -104,5 +98,64 @@ int log_write(const struct log_place *place, const char *logname, const char *te
  * Returns 0, or -1 on error (a bad name or key, or a file that cannot be written).
  */
 int log_remove_key(const struct log_place *place, const char *logname, const char *key);
+
+/* log_mountpoint_check results */
+#define LOG_MP_OK 0
+#define LOG_MP_NOT_MOUNTED 1	/* not a mountpoint, so a log could fill the file system it is on */
+#define LOG_MP_ON_FLASH 2	/* on the same device as / or /overlay: the router's own flash */
+#define LOG_MP_NOT_WRITABLE 3
+
+/** @brief May logs go on dir?
+ *
+ * dir must be a mountpoint in the mount table and must not be on the same
+ * device (st_dev) as root, nor as overlay if overlay exists. root and
+ * overlay are normally "/" and "/overlay" (tests pass their own). A tmpfs
+ * or a USB stick passes; a folder on the router's own flash does not.
+ * Returns one of the LOG_MP values.
+ */
+int log_mountpoint_check(const char *mounts, const char *dir, const char *root, const char *overlay);
+
+/** @brief The text for a log_mountpoint_check result */
+const char *log_mountpoint_problem(int result);
+
+/** @brief Where logs go: the log_mountpoint option if it passes log_mountpoint_check, otherwise the tmpfs
+ *
+ * configured is the option, NULL or "" for the tmpfs. out gets the place.
+ * Returns the log_mountpoint_check result for configured (LOG_MP_OK if it
+ * is empty), or -1 if out is too small.
+ */
+int log_mountpoint_resolve(const char *mounts, const char *tmpfs, const char *configured, char *out, size_t out_size);
+
+/* openNDS's own log file, under the log mountpoint */
+#define LOG_MAIN_DIR "opennds"
+#define LOG_MAIN_NAME "opennds_log.log"
+
+/* The default for max_log_entries */
+#define LOG_DEFAULT_MAX_ENTRIES 500
+
+/** @brief The path of openNDS's own log: "<mountpoint>/opennds/opennds_log.log" */
+int log_main_path(const char *mountpoint, char *out, size_t out_size);
+
+/** @brief Does a message of this type go to the system log as well as to openNDS's own log?
+ *
+ * emerg, crit, err, warn and notice do; info and debug go to openNDS's log only.
+ */
+int log_type_to_syslog(const char *type);
+
+/** @brief The type word (emerg, crit, err, warn, notice, info, debug) for a syslog priority */
+const char *log_priority_type(int priority);
+
+/** @brief Append one line to openNDS's own log
+ *
+ * mountpoint is the resolved log mountpoint (log_mountpoint_resolve) and
+ * tmpfs the tmpfs mountpoint. The line is
+ * "<date> daemon.<type> opennds[<pid>]: <text>". A new file starts with a
+ * "New log file created" line. If trim is set, the file is first cut, in
+ * place, so that with the new line it has at most max_entries lines (0 for
+ * no limit). When free space is low the line is skipped.
+ * Returns LOG_WRITE_DONE, LOG_WRITE_TOO_BIG (skipped), or -1 on error.
+ */
+int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entries, int trim,
+	const char *type, int pid, const char *text, time_t now);
 
 #endif /* _NDS_LOG_H_ */

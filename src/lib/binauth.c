@@ -37,7 +37,7 @@ extern char **environ;
  */
 static const char hook_program[] =
 	"write_to_syslog() {\n"
-	"	/usr/bin/opennds syslog \"$syslogmessage\" \"$debuglevel\" > /dev/null\n"
+	"	/usr/bin/opennds write_to_syslog \"$syslogmessage\" \"$debuglevel\" > /dev/null\n"
 	"}\n"
 	"write_log() {\n"
 	"	/usr/bin/opennds write_log \"$loginfo\" \"$logname\" \"$date_inhibit\" > /dev/null\n"

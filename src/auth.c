@@ -876,6 +876,22 @@ static void queue_preemptive_macs(void)
 	free(list);
 }
 
+/* If option log_mountpoint was refused (it is on the router's flash, or not a mountpoint),
+ * warn every LOG_WARN_EVERY_CHECKS checkintervals. The first warning was at startup.
+ */
+#define LOG_WARN_EVERY_CHECKS 3
+
+static void check_log_mountpoint(void)
+{
+	static unsigned int checks = 0;
+
+	checks++;
+
+	if (checks % LOG_WARN_EVERY_CHECKS == 0) {
+		log_mountpoint_warn();
+	}
+}
+
 /* walledgarden_fqdn_list and blocklist_fqdn_list need dnsmasq-full. Without it they are
  * not used, and this warns on the first check and then every DNS_WARN_EVERY_CHECKS checks.
  */
@@ -885,6 +901,7 @@ static void check_fqdn_lists(void)
 
 	if (checks % DNS_WARN_EVERY_CHECKS == 0) {
 		if (dns_fqdn_lists_configured() && !dns_dnsmasq_has_nftset()) {
+			debug_allow_repeat();
 			debug(LOG_WARNING, "walledgarden_fqdn_list or blocklist_fqdn_list is set, but dnsmasq-full is not installed,"
 				" so these lists are not being used. Install dnsmasq-full (it replaces dnsmasq), then restart openNDS.");
 		}
@@ -920,6 +937,9 @@ fw_refresh_client_list(void)
 
 	// Without dnsmasq-full the FQDN lists cannot be used: say so every few checkintervals
 	check_fqdn_lists();
+
+	// A refused log_mountpoint: say so every few checkintervals
+	check_log_mountpoint();
 
 	if (routercheck > 0) {
 		/* If the refresh interval has expired, refresh the downloaded remote files.

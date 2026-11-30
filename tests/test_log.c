@@ -8,6 +8,7 @@
 #define _GNU_SOURCE
 
 #include <stdio.h>
+#include <syslog.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -152,12 +153,10 @@ int main(void)
 	check(log_type_level("notice") == 1 && log_type_level("warn") == 1, "notice and warn are level 1");
 	check(log_type_level("info") == 2 && log_type_level("debug") == 3, "info is 2 and debug is 3");
 	check(log_type_level("bogus") == -1 && log_type_level(NULL) == -1, "an unknown type is -1");
-	check(log_syslog(dir, "", "err") == -1, "syslog refuses an empty message");
-	log_set_debuglevel(dir, 1);
-	check(log_syslog(dir, "test_log: not logged", "info") == 0, "syslog skips info at debuglevel 1");
-	check(log_syslog(dir, "test_log: not logged", "debug") == 0, "syslog skips debug at debuglevel 1");
-	log_set_debuglevel(dir, 0);
-	check(log_syslog(dir, "test_log: not logged", "bogus") == 0, "an unknown type is notice, skipped at debuglevel 0");
+	check(log_type_to_syslog("err") && log_type_to_syslog("notice") && log_type_to_syslog("warn"), "err, warn and notice go to syslog");
+	check(!log_type_to_syslog("info") && !log_type_to_syslog("debug"), "info and debug go to the log file only");
+	check(strcmp(log_priority_type(LOG_ERR), "err") == 0 && strcmp(log_priority_type(LOG_DEBUG), "debug") == 0, "a priority has its type word");
+	check(log_type_priority("warn") == LOG_WARNING && log_type_priority("bogus") == LOG_NOTICE, "a type has its priority");
 	unlink(path);
 
 	// daemon pid
@@ -230,6 +229,26 @@ int main(void)
 		check(log_write(&place, NULL, "usb", 1, when) == LOG_WRITE_DONE, "write_log writes to a mounted log_mountpoint");
 		snprintf(logfile, sizeof(logfile), "%s/ndslog/ndslog.log", logdir);
 		check(strcmp(read_text(logfile), "usb\n") == 0, "the log is in <log_mountpoint>/ndslog/");
+
+		// the flash check
+		check(log_mountpoint_check(mounts, logdir, "/nonexistent", NULL) == LOG_MP_OK, "a mounted log_mountpoint on another device passes");
+		check(log_mountpoint_check(mounts, logdir, dir, NULL) == LOG_MP_ON_FLASH, "a log_mountpoint on the same device as / is on flash");
+		check(log_mountpoint_check(mounts, logdir, "/nonexistent", dir) == LOG_MP_ON_FLASH, "a log_mountpoint on the same device as /overlay is on flash");
+		snprintf(line, sizeof(line), "tmpfs %s tmpfs rw 0 0\n", dir);
+		write_text(mounts, line);
+		check(log_mountpoint_check(mounts, logdir, "/nonexistent", NULL) == LOG_MP_NOT_MOUNTED, "a folder that is not a mountpoint fails");
+		check(log_mountpoint_resolve(mounts, dir, "", logfile, sizeof(logfile)) == LOG_MP_OK && strcmp(logfile, dir) == 0, "no log_mountpoint means the tmpfs");
+		check(log_mountpoint_resolve(mounts, dir, logdir, logfile, sizeof(logfile)) == LOG_MP_NOT_MOUNTED && strcmp(logfile, dir) == 0, "a refused log_mountpoint falls back to the tmpfs");
+
+		// openNDS's own log
+		check(log_main_write(dir, dir, 3, 1, "notice", 42, "one", when) == LOG_WRITE_DONE, "the openNDS log is written");
+		snprintf(logfile, sizeof(logfile), "%s/opennds/opennds_log.log", dir);
+		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025 New log file created\nSun Nov 30 00:00:00 UTC 2025 daemon.notice opennds[42]: one\n") == 0, "its lines have the date, the type and the pid");
+		log_main_write(dir, dir, 3, 0, "info", 42, "two", when);
+		log_main_write(dir, dir, 3, 0, "info", 42, "three", when);
+		log_main_write(dir, dir, 3, 1, "debug", 42, "four", when);
+		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025 daemon.info opennds[42]: two\nSun Nov 30 00:00:00 UTC 2025 daemon.info opennds[42]: three\nSun Nov 30 00:00:00 UTC 2025 daemon.debug opennds[42]: four\n") == 0, "a trim keeps max_log_entries lines, the new one included");
+		check(log_main_write(dir, dir, 3, 1, "info", 42, "", when) == -1, "an empty line is refused");
 	}
 
 	rm_argv[2] = dir;

@@ -1,10 +1,10 @@
 Debugging openNDS
 #####################
 
-Syslog Logging
-**************
+Logging
+*******
 
-openNDS supports four levels of debugging to syslog.
+openNDS supports four levels of debugging.
 
   * debuglevel 0 : Silent (only LOG_ERR and LOG_EMERG messages will be seen, otherwise there will be no logging.)
   * debuglevel 1 : LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE (this is the default level).
@@ -23,7 +23,7 @@ openNDS supports four levels of debugging to syslog.
   uci commit opennds
   service opennds restart
 
- Debug messages are logged to syslog. You can view messages with the logread command. 
+ Messages of type err and notice go to syslog, where you can view them with the logread command, and to the openNDS log. Messages of type info and debug go to the openNDS log only. Read the openNDS log with ``opennds read_log``, or ``opennds read_log -f`` to keep watching it (see :ref:`opennds-log`).
 
  The default level of logging is 1, and is more appropriate for routine use.
 

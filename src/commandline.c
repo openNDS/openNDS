@@ -228,23 +228,210 @@ static int command_clientif(int argc, char **argv)
 	return 0;
 }
 
-/* opennds syslog <message> [type]: as libopennds.sh syslog, for scripts */
-static int command_syslog(int argc, char **argv)
+/* The log mountpoint and max_log_entries, as the daemon works them out */
+static void log_settings(char *tmpfs, size_t tmpfs_size, char *mountpoint, size_t mountpoint_size, long long *max_entries)
+{
+	char configured[256];
+	char value[32];
+
+	log_tmpfs_mountpoint("/proc/mounts", tmpfs, tmpfs_size);
+
+	if (cfg_get_option("opennds", "opennds", "log_mountpoint", configured, sizeof(configured)) != 0) {
+		configured[0] = '\0';
+	}
+
+	if (log_mountpoint_resolve("/proc/mounts", tmpfs, configured, mountpoint, mountpoint_size) < 0) {
+		snprintf(mountpoint, mountpoint_size, "%s", tmpfs);
+	}
+
+	*max_entries = LOG_DEFAULT_MAX_ENTRIES;
+
+	if (cfg_get_option("opennds", "opennds", "max_log_entries", value, sizeof(value)) == 0 && value[0] != '\0') {
+		*max_entries = atoll(value);
+	}
+}
+
+/* opennds write_to_syslog <message> [emerg|err|warn|notice|info|debug] (and the old name, syslog)
+ * If the debuglevel allows it, err and notice go to the system log and openNDS's own log,
+ * info and debug to openNDS's own log only. Prints "done".
+ */
+static int command_write_to_syslog(int argc, char **argv)
 {
 	char tmpfs[128];
-	const char *type = "";
+	char mountpoint[256];
+	char tag[32];
+	long long max_entries;
+	const char *type = "notice";
+	int level;
+	int pid;
 
 	if (argc < 3 || argv[2][0] == '\0') {
 		return 1;
 	}
 
-	if (argc > 3) {
+	if (argc > 3 && log_type_level(argv[3]) >= 0) {
 		type = argv[3];
 	}
 
-	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
-	log_syslog(tmpfs, argv[2], type);
+	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+	level = log_type_level(type);
+
+	if (log_get_debuglevel(tmpfs) < level) {
+		printf("%s", "done");
+		return 0;
+	}
+
+	pid = log_daemon_pid("/proc");
+
+	if (log_type_to_syslog(type)) {
+		if (pid > 0) {
+			snprintf(tag, sizeof(tag), "opennds[%d]", pid);
+		} else {
+			snprintf(tag, sizeof(tag), "opennds[]");
+		}
+
+		openlog(tag, 0, LOG_DAEMON);
+		syslog(log_type_priority(type), "%s", argv[2]);
+		closelog();
+	}
+
+	if (pid <= 0) {
+		pid = (int)getpid();
+	}
+
+	log_main_write(mountpoint, tmpfs, max_entries, 1, type, pid, argv[2], time(NULL));
 	printf("%s", "done");
+	return 0;
+}
+
+/* Print the log from offset on. Returns the new offset. */
+static long print_from(FILE *fp, long offset)
+{
+	char buf[4096];
+	size_t n;
+
+	if (fseek(fp, offset, SEEK_SET) != 0) {
+		return offset;
+	}
+
+	while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
+		fwrite(buf, 1, n, stdout);
+		offset += (long)n;
+	}
+
+	clearerr(fp);
+	fflush(stdout);
+	return offset;
+}
+
+/* The last line printed so far, so a follow can find its place after the log is cut */
+static void last_line_of(const char *path, char *out, size_t out_size)
+{
+	FILE *fp;
+	char line[2048];
+
+	out[0] = '\0';
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return;
+	}
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		snprintf(out, out_size, "%s", line);
+	}
+
+	fclose(fp);
+}
+
+/* After the log was cut in place: the offset just after the line last printed, or 0 if it has gone */
+static long offset_after(FILE *fp, const char *last)
+{
+	char line[2048];
+	long offset = 0;
+	long found = 0;
+
+	if (fseek(fp, 0, SEEK_SET) != 0) {
+		return 0;
+	}
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		offset = ftell(fp);
+
+		if (strcmp(line, last) == 0) {
+			found = offset;
+		}
+	}
+
+	clearerr(fp);
+	return found;
+}
+
+/* opennds read_log [-f]: print openNDS's own log; with -f, keep printing new lines until stopped */
+static int command_read_log(int argc, char **argv)
+{
+	char tmpfs[128];
+	char mountpoint[256];
+	char path[512];
+	char last[2048];
+	long long max_entries;
+	long offset;
+	struct stat st;
+	FILE *fp;
+	int follow = 0;
+
+	if (argc > 2 && (strcmp(argv[2], "-f") == 0 || strcmp(argv[2], "-F") == 0)) {
+		follow = 1;
+	}
+
+	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+
+	if (log_main_path(mountpoint, path, sizeof(path)) != 0) {
+		return 1;
+	}
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		if (!follow) {
+			fprintf(stderr, "There is no log file at %s yet\n", path);
+			return 1;
+		}
+
+		// Wait for the daemon to make it
+		while (fp == NULL) {
+			sleep(1);
+			fp = fopen(path, "r");
+		}
+	}
+
+	offset = print_from(fp, 0);
+
+	if (!follow) {
+		fclose(fp);
+		return 0;
+	}
+
+	last_line_of(path, last, sizeof(last));
+
+	while (1) {
+		sleep(1);
+
+		if (stat(path, &st) != 0) {
+			continue;
+		}
+
+		if ((long)st.st_size < offset) {
+			// The log was cut in place: carry on after the last line printed
+			offset = offset_after(fp, last);
+		}
+
+		if ((long)st.st_size > offset) {
+			offset = print_from(fp, offset);
+			last_line_of(path, last, sizeof(last));
+		}
+	}
+
 	return 0;
 }
 
@@ -256,7 +443,7 @@ static int command_write_log(int argc, char **argv)
 	struct log_place place;
 	char tmpfs[128];
 	char log_mountpoint[256];
-	char value[32];
+	long long max_entries;
 	const char *logname = NULL;
 	const char *problem = NULL;
 	int date_inhibit = 0;
@@ -275,20 +462,12 @@ static int command_write_log(int argc, char **argv)
 		date_inhibit = 1;
 	}
 
-	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
-
-	if (cfg_get_option("opennds", "opennds", "log_mountpoint", log_mountpoint, sizeof(log_mountpoint)) != 0) {
-		log_mountpoint[0] = '\0';
-	}
+	log_settings(tmpfs, sizeof(tmpfs), log_mountpoint, sizeof(log_mountpoint), &max_entries);
 
 	place.mounts = "/proc/mounts";
 	place.tmpfs = tmpfs;
 	place.log_mountpoint = log_mountpoint;
-	place.max_entries = 100;
-
-	if (cfg_get_option("opennds", "opennds", "max_log_entries", value, sizeof(value)) == 0 && value[0] != '\0') {
-		place.max_entries = atoll(value);
-	}
+	place.max_entries = max_entries;
 
 	rc = log_write(&place, logname, argv[2], date_inhibit, time(NULL));
 
@@ -558,8 +737,12 @@ int run_command(int argc, char **argv)
 		return command_tmpfs();
 	}
 
-	if (strcmp(argv[1], "syslog") == 0) {
-		return command_syslog(argc, argv);
+	if (strcmp(argv[1], "write_to_syslog") == 0 || strcmp(argv[1], "syslog") == 0) {
+		return command_write_to_syslog(argc, argv);
+	}
+
+	if (strcmp(argv[1], "read_log") == 0) {
+		return command_read_log(argc, argv);
 	}
 
 	if (strcmp(argv[1], "clientif") == 0) {

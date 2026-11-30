@@ -29,18 +29,37 @@
 #include <errno.h>
 #include <syslog.h>
 #include <stdarg.h>
+#include <string.h>
 #include <time.h>
 #include <unistd.h>
 #include <signal.h>
+#include <pthread.h>
 
 #include "util.h"
 #include "conf.h"
 #include "debug.h"
+#include "lib/log.h"
 
+/* The longest message kept; longer ones are cut */
+#define DEBUG_MSG_SIZE 2048
+
+static pthread_mutex_t debug_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+/* The last message, so the same message twice in a row is logged once */
+static char last_message[DEBUG_MSG_SIZE];
+
+/* openNDS's own log, once debug_log_to_file has been called */
+static char file_mountpoint[256];
+static char file_tmpfs[128];
+static long long file_max_entries = 0;
+static int file_ready = 0;
+static long long lines_since_trim = 0;
+static int skip_reported = 0;
 
 static int do_log(int level, int debuglevel) {
 	switch (level) {
 		case LOG_EMERG:
+		case LOG_ALERT:
 		case LOG_ERR:
 		case LOG_CRIT:
 			// quiet
@@ -56,8 +75,65 @@ static int do_log(int level, int debuglevel) {
 			// debug
 			return (debuglevel >= 3);
 		default:
-			debug(LOG_ERR, "Unhandled debug level: %d", level);
 			return 1;
+	}
+}
+
+void debug_log_to_file(const char *mountpoint, const char *tmpfs, long long max_entries)
+{
+	pthread_mutex_lock(&debug_mutex);
+	snprintf(file_mountpoint, sizeof(file_mountpoint), "%s", mountpoint);
+	snprintf(file_tmpfs, sizeof(file_tmpfs), "%s", tmpfs);
+	file_max_entries = max_entries;
+	lines_since_trim = 0;
+	file_ready = 1;
+	pthread_mutex_unlock(&debug_mutex);
+}
+
+void debug_allow_repeat(void)
+{
+	pthread_mutex_lock(&debug_mutex);
+	last_message[0] = '\0';
+	pthread_mutex_unlock(&debug_mutex);
+}
+
+/* Cut the log back to max_entries lines on the first write and then every tenth of max_entries lines */
+static int time_to_trim(void)
+{
+	long long every;
+
+	every = file_max_entries / 10;
+
+	if (every < 1) {
+		every = 1;
+	}
+
+	if (lines_since_trim == 0 || lines_since_trim >= every) {
+		lines_since_trim = 1;
+		return 1;
+	}
+
+	lines_since_trim++;
+	return 0;
+}
+
+/* One line: no trailing newline, and any newline inside becomes a space */
+static void one_line(char *msg)
+{
+	size_t len;
+	char *p;
+
+	len = strlen(msg);
+
+	while (len > 0 && (msg[len - 1] == '\n' || msg[len - 1] == '\r')) {
+		msg[len - 1] = '\0';
+		len--;
+	}
+
+	for (p = msg; *p != '\0'; p++) {
+		if (*p == '\n' || *p == '\r') {
+			*p = ' ';
+		}
 	}
 }
 
@@ -68,25 +144,63 @@ _debug(const char filename[], int line, int level, const char *format, ...)
 {
 	va_list vlist;
 	s_config *config;
-	time_t ts;
 	sigset_t block_chld;
 	sigset_t oldset;
+	char msg[DEBUG_MSG_SIZE];
+	const char *type;
+	int rc;
 
-	time(&ts);
+	(void)filename;
+	(void)line;
 
 	config = config_get_config();
 
-	if (do_log(level, config->debuglevel)) {
-		sigemptyset(&block_chld);
-		sigaddset(&block_chld, SIGCHLD);
-		sigprocmask(SIG_BLOCK, &block_chld, &oldset);
-
-		openlog("opennds", LOG_PID, LOG_DAEMON);
-		va_start(vlist, format);
-		vsyslog(level, format, vlist);
-		va_end(vlist);
-		closelog();
-
-		sigprocmask(SIG_SETMASK, &oldset, NULL);
+	if (!do_log(level, config->debuglevel)) {
+		return;
 	}
+
+	va_start(vlist, format);
+	vsnprintf(msg, sizeof(msg), format, vlist);
+	va_end(vlist);
+	one_line(msg);
+
+	if (msg[0] == '\0') {
+		return;
+	}
+
+	type = log_priority_type(level);
+
+	sigemptyset(&block_chld);
+	sigaddset(&block_chld, SIGCHLD);
+	sigprocmask(SIG_BLOCK, &block_chld, &oldset);
+	pthread_mutex_lock(&debug_mutex);
+
+	// The same message again is not logged again
+	if (strcmp(msg, last_message) != 0) {
+		snprintf(last_message, sizeof(last_message), "%s", msg);
+
+		if (!file_ready || log_type_to_syslog(type)) {
+			openlog("opennds", LOG_PID, LOG_DAEMON);
+			syslog(level, "%s", msg);
+			closelog();
+		}
+
+		if (file_ready) {
+			rc = log_main_write(file_mountpoint, file_tmpfs, file_max_entries, time_to_trim(),
+				type, (int)getpid(), msg, time(NULL));
+
+			// Said once, until a line can be written again
+			if (rc == LOG_WRITE_TOO_BIG && !skip_reported) {
+				openlog("opennds", LOG_PID, LOG_DAEMON);
+				syslog(LOG_ERR, "%s", "Not enough free space for the log file, so lines are being skipped. Please archive its contents or reduce max_log_entries");
+				closelog();
+				skip_reported = 1;
+			} else if (rc == LOG_WRITE_DONE) {
+				skip_reported = 0;
+			}
+		}
+	}
+
+	pthread_mutex_unlock(&debug_mutex);
+	sigprocmask(SIG_SETMASK, &oldset, NULL);
 }

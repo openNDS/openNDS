@@ -293,6 +293,7 @@ config_init(int argc, char **argv)
 	FILE *fd;
 	char *lockfile;
 	char tmpfs[128];
+	char logplace[256];
 	char newkey[FASKEY_HEX_SIZE];
 	int setlevel;
 
@@ -544,6 +545,21 @@ config_init(int argc, char **argv)
 	}
 
 	config.tmpfsmountpoint = safe_strdup(tmpfs);
+
+	// Logs never go on the router's own flash, nor on a folder that is not a mountpoint
+	config.log_mountpoint_refused = NULL;
+	config.log_mountpoint_problem = log_mountpoint_resolve("/proc/mounts", tmpfs, config.log_mountpoint, logplace, sizeof(logplace));
+
+	if (config.log_mountpoint_problem > 0) {
+		config.log_mountpoint_refused = config.log_mountpoint;
+	} else if (config.log_mountpoint_problem < 0) {
+		snprintf(logplace, sizeof(logplace), "%s", tmpfs);
+	}
+
+	config.log_mountpoint = safe_strdup(logplace);
+	debug_log_to_file(config.log_mountpoint, config.tmpfsmountpoint, (long long)config.max_log_entries);
+	log_mountpoint_warn();
+
 	lockfile = safe_calloc(STATUS_BUF);
 	safe_snprintf(lockfile, STATUS_BUF, "%s/ndsctl.lock", config.tmpfsmountpoint);
 
@@ -554,6 +570,17 @@ config_init(int argc, char **argv)
 	}
 
 	free (lockfile);
+}
+
+void log_mountpoint_warn(void)
+{
+	if (config.log_mountpoint_refused == NULL) {
+		return;
+	}
+
+	debug_allow_repeat();
+	debug(LOG_ERR, "WARNING! option log_mountpoint [ %s ] cannot be used: %s. Logs are going to [ %s ] instead and will be lost at reboot. Use a USB storage device, or remove the option.",
+		config.log_mountpoint_refused, log_mountpoint_problem(config.log_mountpoint_problem), config.log_mountpoint);
 }
 
 // Parse a string to see if it is valid decimal dotted quad IP V4 format

@@ -214,7 +214,7 @@ get_interface_by_ip:
 write_log:
 ----------
 
-    arg1: "write_log", write a string to the openNDS log
+    arg1: "write_log", write a string to the client log ndslog.log, or another log in the log directory
 
         arg2: contains the string to log
 
@@ -327,11 +327,13 @@ Returns exit code 0 if successful
 write_to_syslog
 ---------------
 
-    arg1: write_to_syslog, write debug message to syslog
+    arg1: write_to_syslog, write a message to the openNDS log, and for emerg, err, warn and notice to the system log as well (see :ref:`opennds-log`)
 
         arg2: contains the string to log
 
         arg3: contains the debug level string: debug, info, warn, notice, err, emerg.
+
+    The message is written by ``opennds write_to_syslog``, which takes the same arguments.
 
 Returns exit code 0 if successful
 

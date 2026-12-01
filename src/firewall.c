@@ -205,7 +205,10 @@ fas_addresses(s_config *config, char *ip4, size_t ip4_size, char *ip6, size_t ip
 	ip4[0] = '\0';
 	ip6[0] = '\0';
 
-	if (config->fas_remotefqdn != NULL && strcmp(config->fas_remotefqdn, "disabled") != 0) {
+	if (config->fas_remotefqdn != NULL && config->gw_fqdn != NULL && strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0) {
+		// The gateway FQDN (the built-in login): this router, not looked up
+		addr = config->gw_ip;
+	} else if (config->fas_remotefqdn != NULL && strcmp(config->fas_remotefqdn, "disabled") != 0) {
 		net_resolve(config->fas_remotefqdn, AF_INET, ip4, ip4_size);
 		net_resolve(config->fas_remotefqdn, AF_INET6, ip6, ip6_size);
 
@@ -246,7 +249,7 @@ setup_gateway(s_config *config, struct fw_setup *setup, char *fas_ip4, char *fas
 	setup->mark_authenticated = FW_MARK_AUTHENTICATED;
 	setup->mark_mask = FW_MARK_MASK;
 
-	if (config->gw_fqdn != NULL && strcmp(config->gw_fqdn, "disable") != 0) {
+	if (config->gw_fqdn != NULL && strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
 		setup->redirect_gw_fqdn = 1;
 	}
 

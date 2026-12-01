@@ -224,6 +224,7 @@ typedef struct {
 	char *gw_ip6;						//@brief The gateway interface's IPv6 address for IPv6 clients, or NULL
 	char *gw_host6;						//@brief [gw_ip6], or NULL
 	char *gw_address6;					//@brief [gw_ip6]:port, or NULL
+	char *fas_url4;						//@brief fas_url with gw_ip, when the FAS is this router by the gateway FQDN, or NULL
 	char *fas_url6;						//@brief fas_url with [gw_ip6] for IPv6 clients, when the FAS is this router, or NULL
 	int gw_ip6_kind;					//@brief The kind of gw_ip6: NET_IP6_GLOBAL, NET_IP6_ROUTER_ULA, NET_IP6_OTHER_ULA or NET_IP6_NONE
 	char *ula_prefix;					//@brief The router's ULA prefix (network.globals.ula_prefix), or ""

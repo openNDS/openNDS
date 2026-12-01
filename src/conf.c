@@ -585,6 +585,7 @@ config_init(int argc, char **argv)
 	config.gw_ip6 = NULL;
 	config.gw_host6 = NULL;
 	config.gw_address6 = NULL;
+	config.fas_url4 = NULL;
 	config.fas_url6 = NULL;
 	config.gw_ip6_kind = NET_IP6_NONE;
 	config.ula_prefix = NULL;

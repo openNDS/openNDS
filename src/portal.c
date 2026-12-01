@@ -30,6 +30,7 @@
 #include "http_microhttpd_utils.h"
 #include "portal.h"
 #include "lib/pages.h"
+#include "lib/net.h"
 
 /* What differs from page to page */
 struct portal_page {
@@ -62,18 +63,55 @@ int portal_builtin_status(void)
 /* 1 while this thread answers a request that came over IPv6 (each web server has its own thread) */
 static __thread int request_ip6;
 
-void portal_request_from(const char *ip)
+/* 1 while this thread answers a request whose links use the gateway FQDN, not an address */
+static __thread int request_by_name;
+
+void portal_request_from(const char *ip, const char *host)
 {
 	s_config *config = config_get_config();
 
 	request_ip6 = 0;
+	request_by_name = 0;
 
 	if (ip != NULL && strchr(ip, ':') != NULL && config->gw_address6 != NULL) {
 		request_ip6 = 1;
 	}
+
+	// The links use the gateway FQDN if dnsmasq answers it (for this family),
+	// unless the client used an address of the gateway
+	if (config->gw_fqdn_dns == NULL) {
+		return;
+	}
+
+	if (request_ip6 && config->gw_ip6 == NULL) {
+		return;
+	}
+
+	// A client that asked for the gateway by one of its addresses keeps using it
+	if (net_host_is_gateway(host, config->gw_ip, config->gw_ip6, config->gw_port, NULL)) {
+		return;
+	}
+
+	request_by_name = 1;
 }
 
 const char *portal_gw_address(void)
+{
+	s_config *config = config_get_config();
+
+	// http://<gateway FQDN>/ reaches the web server: port 80 to the gateway is redirected to gatewayport
+	if (request_by_name) {
+		return config->gw_fqdn;
+	}
+
+	if (request_ip6) {
+		return config->gw_address6;
+	}
+
+	return config->gw_address;
+}
+
+const char *portal_gw_ip_address(void)
 {
 	s_config *config = config_get_config();
 
@@ -100,31 +138,28 @@ const char *portal_gw_url_host(void)
 {
 	s_config *config = config_get_config();
 
-	if (strcmp(config->gw_fqdn, "disable") == 0) {
-		return portal_gw_host();
+	if (request_by_name) {
+		return config->gw_fqdn;
 	}
 
-	if (strcmp(config->gw_fqdn, "disabled") == 0) {
-		return portal_gw_host();
-	}
-
-	if (strcmp(config->gw_fqdn, "status.client") == 0) {
-		return portal_gw_host();
-	}
-
-	if (strcmp(config->gw_fqdn, config->gw_ip) == 0) {
-		return portal_gw_host();
-	}
-
-	return config->gw_fqdn;
+	return portal_gw_host();
 }
 
 const char *portal_fas_url(void)
 {
 	s_config *config = config_get_config();
 
+	// The FAS on this router by the gateway FQDN (the built-in login): its name for a client that used the name
+	if (config->fas_url4 != NULL && request_by_name) {
+		return config->fas_url;
+	}
+
 	if (request_ip6 && config->fas_url6 != NULL) {
 		return config->fas_url6;
+	}
+
+	if (config->fas_url4 != NULL) {
+		return config->fas_url4;
 	}
 
 	return config->fas_url;

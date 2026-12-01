@@ -139,7 +139,7 @@ A client is one device (one MAC address). Its IPv4 address and all its IPv6 addr
 
 IPv6 from preauthenticated clients is rejected, except what the rulesets allow.
 
-The splash page redirect works over IPv6 too, so a client with IPv6 only can log in. openNDS chooses one IPv6 address of the gateway interface, the gateway IPv6 address, and runs a second portal web server for IPv6 clients on the same gatewayport. An http request on port 80 from a preauthenticated IPv6 client is sent to the gateway IPv6 address. A client that asks over IPv6 is sent to ``http://[<IPv6 address>]:<gatewayport>/``, and one that asks over IPv4 to the IPv4 address, as before. If gatewayfqdn is set (it is ``status.client`` by default, and not ``disable``), dnsmasq answers the name with the gateway IPv6 address (AAAA) as well as the IPv4 one.
+The splash page redirect works over IPv6 too, so a client with IPv6 only can log in. openNDS chooses one IPv6 address of the gateway interface, the gateway IPv6 address, and runs a second portal web server for IPv6 clients on the same gatewayport. An http request on port 80 from a preauthenticated IPv6 client is sent to the gateway IPv6 address. If gatewayfqdn is set (it is ``status.client`` by default, and not ``disable``), dnsmasq answers the name with the gateway IPv6 address (AAAA) as well as the IPv4 one, and clients are sent to the portal by that name over both. Otherwise, or for a client that used an address of the gateway, a client that asks over IPv6 is sent to ``http://[<IPv6 address>]:<gatewayport>/``, and one that asks over IPv4 to the IPv4 address.
 
 The address is chosen in this order:
 

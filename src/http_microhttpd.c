@@ -366,12 +366,6 @@ static int is_foreign_hosts(struct MHD_Connection *connection, const char *host)
 		return 0;
 	}
 
-	// The name dnsmasq answers with the gateway address (status.client by default).
-	// gw_fqdn is the gateway address in that case, so it is checked here.
-	if (config->gw_fqdn_dns != NULL && net_host_is_gateway(host, ip4, ip6, config->gw_port, config->gw_fqdn_dns)) {
-		return 0;
-	}
-
 	return 1;
 }
 
@@ -502,7 +496,7 @@ enum MHD_Result libmicrohttpd_cb(
 	}
 
 	// The portal addresses in this answer are those of the client's address family
-	portal_request_from(ip);
+	portal_request_from(ip, MHD_lookup_connection_value(connection, MHD_HEADER_KIND, MHD_HTTP_HEADER_HOST));
 
 
 	// check if client ip is on our subnet
@@ -951,7 +945,7 @@ static int authenticated(struct MHD_Connection *connection,
 				QUERYSEPARATOR,
 				config->url_encoded_gw_name,
 				QUERYSEPARATOR,
-				portal_gw_address(),
+				portal_gw_ip_address(),
 				QUERYSEPARATOR,
 				clientif,
 				QUERYSEPARATOR
@@ -1970,7 +1964,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 					config->url_encoded_gw_name, QUERYSEPARATOR,
 					gw_url, QUERYSEPARATOR,
 					VERSION, QUERYSEPARATOR,
-					portal_gw_address(), QUERYSEPARATOR,
+					portal_gw_ip_address(), QUERYSEPARATOR,
 					config->gw_mac, QUERYSEPARATOR,
 					originurl, QUERYSEPARATOR,
 					clientif, QUERYSEPARATOR,
@@ -2027,7 +2021,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 				cid_set(cid, "gatewayname", config->http_encoded_gw_name);
 				cid_set(cid, "gatewayurl", gw_url);
 				cid_set(cid, "version", VERSION);
-				cid_set(cid, "gatewayaddress", portal_gw_address());
+				cid_set(cid, "gatewayaddress", portal_gw_ip_address());
 				cid_set(cid, "gatewaymac", config->gw_mac);
 				cid_set(cid, "originurl", originurl);
 				cid_set(cid, "clientif", clientif);
@@ -2071,7 +2065,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 
 		clientif = safe_calloc(STATUS_BUF);
 		get_client_interface(clientif, STATUS_BUF, client->mac);
-		debug(LOG_DEBUG, "clientif: [%s], gatewayaddress: [%s], gatewayurl: [%s]", clientif, portal_gw_address(), gw_url);
+		debug(LOG_DEBUG, "clientif: [%s], gatewayaddress: [%s], gatewayurl: [%s]", clientif, portal_gw_ip_address(), gw_url);
 		snprintf(querystr, QUERYMAXLEN,
 			"hid=%s%sclientip=%s%sclientmac=%s%sclient_type=%s%scpi_query=%s%sgatewayname=%s%sgatewayurl=%s%sversion=%s%sgatewayaddress=%s%sgatewaymac=%s%sauthdir=%s%soriginurl=%s%sclientif=%s%sthemespec=%s%s%s%s%s%s",
 			client->hid, QUERYSEPARATOR,
@@ -2082,7 +2076,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 			config->url_encoded_gw_name, QUERYSEPARATOR,
 			gw_url, QUERYSEPARATOR,
 			VERSION, QUERYSEPARATOR,
-			portal_gw_address(), QUERYSEPARATOR,
+			portal_gw_ip_address(), QUERYSEPARATOR,
 			config->gw_mac, QUERYSEPARATOR,
 			config->authdir, QUERYSEPARATOR,
 			originurl, QUERYSEPARATOR,

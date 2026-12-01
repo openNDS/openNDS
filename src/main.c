@@ -219,15 +219,10 @@ static void setup_dnsmasq(s_config *config)
 		}
 	}
 
-	if (strcmp(config->gw_fqdn, "status.client") == 0) {
-		free(config->gw_fqdn);
-		config->gw_fqdn = safe_strdup(config->gw_ip);
-	}
-
 	if (config->dhcp_default_url_enable == 1) {
 		debug(LOG_DEBUG, "Enabling RFC8910 support");
 
-		if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0 && strcmp(config->gw_fqdn, "status.client") != 0) {
+		if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
 			cpid_name = config->gw_fqdn;
 		} else {
 			cpid_name = config->gw_address;
@@ -402,6 +397,7 @@ setup_from_config(void)
 	char *socket;
 	char *fasurl = NULL;
 	int fas_by_ip = 0;
+	int fas_by_name = 0;
 	char *preauth_dir = NULL;
 	char *debuglevel = NULL;
 	char libscript[] = "/usr/lib/opennds/libopennds.sh";
@@ -720,16 +716,25 @@ setup_from_config(void)
 			config->fas_url = safe_strdup(fasurl);
 			debug(LOG_DEBUG, "fasurl (fqdn) is %s\n", fasurl);
 
-			// status.client is replaced by the gateway IPv4 address, so this is still an address
 			if (strcmp(config->fas_remotefqdn, config->gw_ip) == 0) {
 				fas_by_ip = 1;
+			}
+
+			// The FAS on this router by the gateway FQDN (the built-in login): a client that uses an address gets an address
+			if (config->gw_fqdn_dns != NULL
+					&& strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0
+					&& strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+				safe_snprintf(fasurl, SMALL_BUF, "%s://%s:%u%s",
+					protocol, config->gw_ip, config->fas_port, config->fas_path);
+				config->fas_url4 = safe_strdup(fasurl);
+				fas_by_name = 1;
 			}
 		}
 
 		free(fasurl);
 
-		// The FAS on this router reached by address: IPv6 clients reach it at the IPv6 address
-		if (fas_by_ip == 1 && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+		// The FAS on this router: IPv6 clients reach it at the IPv6 address
+		if ((fas_by_ip == 1 || fas_by_name == 1) && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
 			config->fas_local_ip6 = 1;
 			gateway_fas_url6_update(config);
 		}

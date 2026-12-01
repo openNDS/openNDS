@@ -36,7 +36,7 @@ Level 1 uses http and level 4 uses https. The url ends in ``?fas=<value>``. The 
 
 ``hid`` is a hash of the client's token. The client token itself is never sent.
 
-``gatewayaddress`` is the router address the client used: ``192.168.50.1:2050`` for a client that came over IPv4, or ``[2001:db8:50::1]:2050`` for one that came over IPv6. ``gatewayurl`` is the same address without the port, unless gatewayfqdn is set to a name. A FAS that serves both families can therefore see two addresses for one router. ``gatewayhash`` and ``gatewaymac`` are the same for both, so use one of them to identify the router. ``clientip`` is the address the client used, IPv4 or IPv6.
+``gatewayaddress`` is the router address for the client's address family, even when the client came by the gatewayfqdn name: ``192.168.50.1:2050`` for a client that came over IPv4, or ``[2001:db8:50::1]:2050`` for one that came over IPv6. ``gatewayurl`` is ``http://<gatewayfqdn>`` (``http://status.client`` by default) for a client that came by the name, or the address without the port for a client that used an address of the gateway or when gatewayfqdn is disabled. A FAS that serves both families can therefore see two addresses for one router. ``gatewayhash`` and ``gatewaymac`` are the same for both, so use one of them to identify the router. ``clientip`` is the address the client used, IPv4 or IPv6.
 
 At levels 1 to 4 the url also ends in ``&gatewayhash=<gateway hash>``, in clear, so a FAS that serves several routers, each with its own key, can find the right key before it reads or decrypts anything. A FAS with one key for every router can ignore it.
 

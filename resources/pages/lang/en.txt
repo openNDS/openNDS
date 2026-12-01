@@ -34,6 +34,7 @@ fmt.time_h=%1 hours
 fmt.time_m=%1 minutes
 # Data amount: %1 = number, %2 = unit (from unit.*)
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -73,6 +74,9 @@ status.uploaded=Uploaded
 status.data_label=Data used
 # %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
 status.data_used=%1 of %2 used (%3%%)
+
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 of %2
 # Added for openNDS: shown when the session has no data quota (%1 = amount used)
 status.data_total=%1 used
 # Added for openNDS: shown as the time left when the session has no time limit

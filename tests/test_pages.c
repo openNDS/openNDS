@@ -84,11 +84,15 @@ static void sample_values(struct pages_page *page, const char *name)
 	pages_dict_set(&page->values, "hours", "2");
 	pages_dict_set(&page->values, "minutes", "14");
 	pages_dict_set(&page->values, "data_down_n", "247");
+	pages_dict_set(&page->values, "data_down_unit", "unit.mb");
+	pages_dict_set(&page->values, "data_down_quota_n", "1");
+	pages_dict_set(&page->values, "data_down_quota_unit", "unit.gb");
+	pages_dict_set(&page->values, "data_down_pct", "24");
 	pages_dict_set(&page->values, "data_up_n", "31");
-	pages_dict_set(&page->values, "data_used_n", "278");
-	pages_dict_set(&page->values, "data_quota_n", "1");
-	pages_dict_set(&page->values, "data_pct", "28");
-	pages_dict_set(&page->values, "meter_pct", "28");
+	pages_dict_set(&page->values, "data_up_unit", "unit.mb");
+	pages_dict_set(&page->values, "data_up_quota_n", "100");
+	pages_dict_set(&page->values, "data_up_quota_unit", "unit.mb");
+	pages_dict_set(&page->values, "data_up_pct", "31");
 	pages_dict_set(&page->values, "asset_prefix", "../../");
 
 	if (strcmp(name, "splash") == 0 || strcmp(name, "login") == 0) {
@@ -565,28 +569,34 @@ static void test_status_page(void)
 	memset(&status, 0, sizeof(status));
 	status.seconds_left = -1;
 	status.down_bytes = 5ULL * 1024 * 1024;
-	status.used_bytes = 7ULL * 1024 * 1024;
+	status.up_bytes = 200ULL * 1024;
 	html = build("status", "en", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "<dd>\xe2\x81\xa8No limit\xe2\x81\xa9</dd>") != NULL, "no time limit");
-	check(html && strstr(html, "<div class=\"meter\" hidden role=") != NULL, "no quota: meter hidden");
-	check(html && strstr(html, "7 MB\xe2\x81\xa9 used") != NULL, "no quota: amount used");
+	check(html && strstr(html, "stat__meter") == NULL, "no quota: no bar");
+	check(html && strstr(html, "<dt>Downloaded</dt>\n          <dd>\xe2\x81\xa8\xe2\x81\xa8" "5\xe2\x81\xa9 \xe2\x81\xa8MB\xe2\x81\xa9\xe2\x81\xa9</dd>") != NULL, "no quota: downloaded as a number");
+	check(html && strstr(html, "<dt>Uploaded</dt>\n          <dd>\xe2\x81\xa8\xe2\x81\xa8" "200\xe2\x81\xa9 \xe2\x81\xa8KB\xe2\x81\xa9\xe2\x81\xa9</dd>") != NULL, "under 1 MB is shown as KB");
 	check(html && strstr(html, "Cafe &lt;Wi-Fi&gt;") != NULL, "gateway name escaped");
 	free(html);
 
 	status.seconds_left = 59;
-	status.used_bytes = 278ULL * 1024 * 1024;
-	status.quota_bytes = 1024ULL * 1024 * 1024;
+	status.down_bytes = 278ULL * 1024 * 1024;
+	status.down_quota_bytes = 1024ULL * 1024 * 1024;
 	html = build("status", "en", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "\xe2\x81\xa8" "1\xe2\x81\xa9 minutes") != NULL, "last minute rounds up");
-	check(html && strstr(html, "width: 27%") != NULL, "quota meter");
-	check(html && strstr(html, "of \xe2\x81\xa8" "1 GB\xe2\x81\xa9 used") != NULL, "quota in GB");
+	check(html && strstr(html, "stat__meter") != NULL && strstr(html, "width: 27%") != NULL, "download quota is a bar");
+	check(html && strstr(html, "of \xe2\x81\xa8\xe2\x81\xa8" "1\xe2\x81\xa9 \xe2\x81\xa8GB") != NULL, "download quota in GB");
+	check(html && strstr(html, "<dt>Uploaded</dt>\n          <dd>\xe2\x81\xa8\xe2\x81\xa8" "200\xe2\x81\xa9 \xe2\x81\xa8KB\xe2\x81\xa9\xe2\x81\xa9</dd>") != NULL, "upload without a quota stays a number");
 	free(html);
 
 	status.seconds_left = 3 * 3600;
-	status.quota_bytes = 500ULL * 1024 * 1024;
+	status.down_quota_bytes = 500ULL * 1024 * 1024;
+	status.up_bytes = 400ULL * 1024 * 1024;
+	status.up_quota_bytes = 200ULL * 1024 * 1024;
 	html = build("status", "de", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "\xe2\x81\xa8" "3\xe2\x81\xa9 Stunden") != NULL, "whole hours, in German");
-	check(html && strstr(html, "500 MB") != NULL && strstr(html, "width: 55%") != NULL, "quota in MB, meter capped at 100");
+	check(html && strstr(html, "500") != NULL && strstr(html, "width: 55%") != NULL, "download quota in MB");
+	check(html && strstr(html, "width: 100%") != NULL, "upload over the quota is capped at 100%");
+	check(html && strstr(html, "von") != NULL, "German caption uses von");
 	free(html);
 }
 
@@ -601,7 +611,7 @@ static void test_status_details(void)
 	status.seconds_left = 600;
 	html = build("status", "en", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "<details") == NULL, "details: none without an address");
-	check(html && strstr(html, "meter-caption\">") != NULL && strstr(html, "</p>\n      <form class=\"form\"") != NULL, "details: page unchanged without an address");
+	check(html && strstr(html, "</dl>\n      <form class=\"form\"") != NULL, "details: page unchanged without an address");
 	free(html);
 
 	snprintf(status.ip, sizeof(status.ip), "192.168.1.20");

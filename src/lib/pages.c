@@ -6,9 +6,9 @@
 
     This follows the design kit's tools/render.py, so a page built here is
     byte for byte the same as the kit's preview of it. The one difference
-    is the status page: its time left and data caption are built here
-    (time_left, data_caption and meter_hidden), so a session with no time
-    limit or no data quota can say so.
+    is the status page: its time left and the download and upload rows are
+    built here (time_left, data_down and data_up), so a session with no time
+    limit can say so, and a quota for a direction is shown as a bar.
 */
 
 #define _GNU_SOURCE
@@ -66,6 +66,8 @@ static const char *const TRUSTED_VALUES[] = {
 	"details_html",
 	"brand_text_html",
 	"brand_link_html",
+	"data_down",
+	"data_up",
 	NULL
 };
 
@@ -1174,12 +1176,114 @@ static void set_number(struct pages_dict *values, const char *key, unsigned long
 	pages_dict_set(values, key, text);
 }
 
+/* A used amount or a quota: under 1 MB as KB, else MB, or whole GB when use_gb is set */
+static void set_amount(struct pages_dict *values, const char *n_key, const char *unit_key, unsigned long long bytes, int use_gb)
+{
+	const unsigned long long kb = 1024ULL;
+	const unsigned long long mb = 1024ULL * 1024ULL;
+	const unsigned long long gb = 1024ULL * 1024ULL * 1024ULL;
+
+	if (use_gb && bytes >= gb && bytes % gb == 0) {
+		set_number(values, n_key, bytes / gb);
+		pages_dict_set(values, unit_key, "unit.gb");
+	} else if (bytes < mb) {
+		set_number(values, n_key, (bytes + kb / 2) / kb);
+		pages_dict_set(values, unit_key, "unit.kb");
+	} else {
+		set_number(values, n_key, to_mb(bytes));
+		pages_dict_set(values, unit_key, "unit.mb");
+	}
+}
+
+static unsigned long long usage_pct(unsigned long long used, unsigned long long quota)
+{
+	unsigned long long pct;
+
+	if (quota == 0) {
+		return 0;
+	}
+
+	pct = used / (quota / 100 ? quota / 100 : 1);
+
+	if (pct > 100) {
+		pct = 100;
+	}
+
+	return pct;
+}
+
+/* fmt.data of a number and a unit key, each isolated, then the whole. The caller frees the result. */
+static char *data_amount(const struct pages_dict *strings, const char *n, const char *unit_key)
+{
+	char *args[2];
+	char *text;
+	char *result;
+
+	args[0] = isolate(n);
+	args[1] = isolate(lookup(strings, (unit_key && unit_key[0]) ? unit_key : "unit.mb"));
+	text = format_key(strings, "fmt.data", args, 2);
+	free(args[0]);
+	free(args[1]);
+
+	if (text == NULL) {
+		return NULL;
+	}
+
+	result = escape_isolate(text);
+	free(text);
+	return result;
+}
+
+/* Bytes as isolated text (for the details list). The caller frees the result. */
+static char *format_bytes(const struct pages_dict *strings, unsigned long long bytes, int use_gb)
+{
+	char number[32];
+	const char *unit;
+	const unsigned long long kb = 1024ULL;
+	const unsigned long long mb = 1024ULL * 1024ULL;
+	const unsigned long long gb = 1024ULL * 1024ULL * 1024ULL;
+	char *args[2];
+	char *text;
+	char *result;
+
+	if (use_gb && bytes >= gb && bytes % gb == 0) {
+		snprintf(number, sizeof(number), "%llu", bytes / gb);
+		unit = "unit.gb";
+	} else if (bytes < mb) {
+		snprintf(number, sizeof(number), "%llu", (bytes + kb / 2) / kb);
+		unit = "unit.kb";
+	} else {
+		snprintf(number, sizeof(number), "%llu", to_mb(bytes));
+		unit = "unit.mb";
+	}
+
+	args[0] = number;
+	args[1] = (char *)lookup(strings, unit);
+	text = format_key(strings, "fmt.data", args, 2);
+	result = isolate(text ? text : "");
+	free(text);
+	return result;
+}
+
+static void set_number_keys(struct pages_dict *values, const char *quota_key, const char *n_key, const char *unit_key, const char *pct_key, unsigned long long used, unsigned long long quota)
+{
+	if (quota == 0) {
+		pages_dict_set(values, quota_key, "none");
+		set_number(values, n_key, 0);
+		pages_dict_set(values, unit_key, "unit.mb");
+		set_number(values, pct_key, 0);
+		return;
+	}
+
+	pages_dict_set(values, quota_key, "");
+	set_amount(values, n_key, unit_key, quota, 1);
+	set_number(values, pct_key, usage_pct(used, quota));
+}
+
 /* The status page numbers, from the session figures */
 static void status_numbers(struct pages_dict *values, const struct pages_status *status)
 {
-	const unsigned long long gb = 1024ULL * 1024ULL * 1024ULL;
 	unsigned long long minutes_left;
-	unsigned long long pct;
 
 	if (status->seconds_left < 0) {
 		pages_dict_set(values, "time_limit", "none");
@@ -1193,46 +1297,76 @@ static void status_numbers(struct pages_dict *values, const struct pages_status 
 		set_number(values, "minutes", minutes_left % 60);
 	}
 
-	set_number(values, "data_down_n", to_mb(status->down_bytes));
-	set_number(values, "data_up_n", to_mb(status->up_bytes));
-	set_number(values, "data_used_n", to_mb(status->used_bytes));
+	set_amount(values, "data_down_n", "data_down_unit", status->down_bytes, 0);
+	set_amount(values, "data_up_n", "data_up_unit", status->up_bytes, 0);
+	set_number_keys(values, "data_down_quota", "data_down_quota_n", "data_down_quota_unit", "data_down_pct",
+		status->down_bytes, status->down_quota_bytes);
+	set_number_keys(values, "data_up_quota", "data_up_quota_n", "data_up_quota_unit", "data_up_pct",
+		status->up_bytes, status->up_quota_bytes);
+}
 
-	if (status->quota_bytes == 0) {
-		pages_dict_set(values, "quota", "none");
-		set_number(values, "data_quota_n", 0);
-		set_number(values, "data_pct", 0);
-		set_number(values, "meter_pct", 0);
+/* One download or upload row: a plain amount, or a bar and "used of quota" when there is a quota */
+static void status_row(struct pages_dict *values, const struct pages_dict *strings,
+	const char *html_key, const char *label_key,
+	const char *n_key, const char *unit_key,
+	const char *quota_key, const char *quota_n_key, const char *quota_unit_key,
+	const char *pct_key)
+{
+	struct buf b = {0};
+	char *amount;
+	char *quota;
+	char *caption;
+	char *label;
+	char *args[2];
+	char *html;
+	const char *pct;
+	const char *unit;
+
+	unit = pages_dict_get(values, unit_key);
+	amount = data_amount(strings, value_or_empty(values, n_key), unit);
+
+	if (strcmp(value_or_empty(values, quota_key), "none") == 0) {
+		pages_dict_set(values, html_key, amount ? amount : "");
+		free(amount);
 		return;
 	}
 
-	pages_dict_set(values, "quota", "");
+	unit = pages_dict_get(values, quota_unit_key);
+	quota = data_amount(strings, value_or_empty(values, quota_n_key), unit);
+	args[0] = amount ? amount : (char *)"";
+	args[1] = quota ? quota : (char *)"";
+	caption = format_key(strings, "status.data_of", args, 2);
+	pct = value_or_empty(values, pct_key);
 
-	if (status->quota_bytes % gb == 0) {
-		set_number(values, "data_quota_n", status->quota_bytes / gb);
-		pages_dict_set(values, "data_quota_unit", "unit.gb");
-	} else {
-		set_number(values, "data_quota_n", to_mb(status->quota_bytes));
-		pages_dict_set(values, "data_quota_unit", "unit.mb");
+	if (pct[0] == '\0') {
+		pct = "0";
 	}
 
-	pct = status->used_bytes / (status->quota_bytes / 100 ? status->quota_bytes / 100 : 1);
-
-	if (pct > 100) {
-		pct = 100;
-	}
-
-	set_number(values, "data_pct", pct);
-	set_number(values, "meter_pct", pct);
+	label = pages_escape(lookup(strings, label_key));
+	buf_add(&b, "<div class=\"stat__meter\">\n            ");
+	buf_add(&b, "<div class=\"meter\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"");
+	buf_add(&b, pct);
+	buf_add(&b, "\" aria-label=\"");
+	buf_add(&b, label ? label : "");
+	buf_add(&b, "\">\n              <span class=\"meter__bar\" style=\"width: ");
+	buf_add(&b, pct);
+	buf_add(&b, "%\"></span>\n            </div>\n            <p class=\"meter-caption\">");
+	buf_add(&b, caption ? caption : "");
+	buf_add(&b, "</p>\n          </div>");
+	html = buf_done(&b);
+	pages_dict_set(values, html_key, html ? html : "");
+	free(html);
+	free(label);
+	free(caption);
+	free(amount);
+	free(quota);
 }
 
-/* time_left, data_caption and meter_hidden for the status page */
+/* time_left, data_down and data_up for the status page */
 static void status_text(struct pages_dict *values, const struct pages_dict *strings)
 {
-	char *args[3] = {NULL, NULL, NULL};
-	char *used_fmt;
-	char *quota_fmt;
+	char *args[2] = {NULL, NULL};
 	char *text = NULL;
-	const char *quota_unit;
 	long hours;
 	long minutes;
 	int i;
@@ -1257,43 +1391,18 @@ static void status_text(struct pages_dict *values, const struct pages_dict *stri
 	pages_dict_set(values, "time_left", text ? text : "");
 	free(text);
 
-	for (i = 0; i < 3; i++) {
-		free(args[i]);
-		args[i] = NULL;
-	}
-
-	args[0] = (char *)value_or_empty(values, "data_used_n");
-	args[1] = (char *)lookup(strings, "unit.mb");
-	used_fmt = format_key(strings, "fmt.data", args, 2);
-
-	quota_unit = pages_dict_get(values, "data_quota_unit");
-	args[0] = (char *)value_or_empty(values, "data_quota_n");
-	args[1] = (char *)lookup(strings, quota_unit ? quota_unit : "unit.gb");
-	quota_fmt = format_key(strings, "fmt.data", args, 2);
-
-	args[0] = isolate(used_fmt ? used_fmt : "");
-	args[1] = isolate(quota_fmt ? quota_fmt : "");
-	args[2] = isolate(value_or_empty(values, "data_pct"));
-
-	if (strcmp(value_or_empty(values, "quota"), "none") == 0) {
-		text = format_key(strings, "status.data_total", args, 1);
-		pages_dict_set(values, "meter_hidden", " hidden");
-	} else {
-		text = format_key(strings, "status.data_used", args, 3);
-		pages_dict_set(values, "meter_hidden", "");
-	}
-
-	pages_dict_set(values, "data_used_fmt", used_fmt ? used_fmt : "");
-	pages_dict_set(values, "data_quota_fmt", quota_fmt ? quota_fmt : "");
-	pages_dict_set(values, "data_caption", text ? text : "");
-
-	free(text);
-	free(used_fmt);
-	free(quota_fmt);
-
-	for (i = 0; i < 3; i++) {
+	for (i = 0; i < 2; i++) {
 		free(args[i]);
 	}
+
+	status_row(values, strings, "data_down", "status.downloaded",
+		"data_down_n", "data_down_unit",
+		"data_down_quota", "data_down_quota_n", "data_down_quota_unit",
+		"data_down_pct");
+	status_row(values, strings, "data_up", "status.uploaded",
+		"data_up_n", "data_up_unit",
+		"data_up_quota", "data_up_quota_n", "data_up_quota_unit",
+		"data_up_pct");
 }
 
 /* One row of the details list: the label and the value are plain text, escaped here */
@@ -1362,15 +1471,13 @@ static char *details_pair(const struct pages_dict *strings, unsigned long long d
 		}
 
 		if (kind == 2) {
-			snprintf(number, sizeof(number), "%llu", to_mb(values[i]));
-			args[0] = number;
-			args[1] = (char *)lookup(strings, "unit.mb");
-		} else {
-			snprintf(number, sizeof(number), "%llu", values[i]);
-			args[0] = number;
-			args[1] = (char *)lookup(strings, "unit.kbps");
+			parts[i] = format_bytes(strings, values[i], 1);
+			continue;
 		}
 
+		snprintf(number, sizeof(number), "%llu", values[i]);
+		args[0] = number;
+		args[1] = (char *)lookup(strings, "unit.kbps");
 		one = format_key(strings, "fmt.data", args, 2);
 		parts[i] = isolate(one ? one : "");
 		free(one);

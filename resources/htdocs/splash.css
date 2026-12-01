@@ -256,7 +256,7 @@ img, svg { max-width: 100%; height: auto; }
 .stat {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 1rem;
   flex-wrap: wrap;
   padding: .55rem 0;
@@ -264,8 +264,17 @@ img, svg { max-width: 100%; height: auto; }
 }
 
 .stat:last-child { border-bottom: 1px solid; }
-.stat dt { margin: 0; font-size: .7rem; }
-.stat dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.stat dt { margin: 0; font-size: .7rem; flex: 0 0 auto; }
+.stat dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex: 1 1 7rem;
+  min-width: 7rem;
+}
+
+.stat__meter .meter { margin: 0; }
+.stat__meter .meter-caption { margin: .25rem 0 0; font-size: .75rem; }
 
 .meter {
   height: .65rem;
@@ -418,6 +427,7 @@ img, svg { max-width: 100%; height: auto; }
    The card/button offset shadow flips to the left. The meter fills
    from the start (right). */
 [dir=rtl] .stat dd { text-align: left; }
+[dir=rtl] .stat__meter .meter-caption { text-align: left; }
 [dir=rtl] .meter__bar { margin-left: auto; }
 [dir=rtl] .btn,
 [dir=rtl] .langform__go {

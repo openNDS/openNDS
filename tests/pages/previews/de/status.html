@@ -25,17 +25,23 @@
         </div>
         <div class="stat">
           <dt>Heruntergeladen</dt>
-          <dd>⁨⁨247⁩ ⁨MB⁩⁩</dd>
+          <dd><div class="stat__meter">
+            <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="24" aria-label="Heruntergeladen">
+              <span class="meter__bar" style="width: 24%"></span>
+            </div>
+            <p class="meter-caption">⁨⁨247⁩ ⁨MB⁩⁩ von ⁨⁨1⁩ ⁨GB⁩⁩</p>
+          </div></dd>
         </div>
         <div class="stat">
           <dt>Hochgeladen</dt>
-          <dd>⁨⁨31⁩ ⁨MB⁩⁩</dd>
+          <dd><div class="stat__meter">
+            <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="31" aria-label="Hochgeladen">
+              <span class="meter__bar" style="width: 31%"></span>
+            </div>
+            <p class="meter-caption">⁨⁨31⁩ ⁨MB⁩⁩ von ⁨⁨100⁩ ⁨MB⁩⁩</p>
+          </div></dd>
         </div>
       </dl>
-      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="28" aria-label="Datenverbrauch">
-        <span class="meter__bar" style="width: 28%"></span>
-      </div>
-      <p class="meter-caption">⁨⁨278 MB⁩ von ⁨1 GB⁩ verbraucht (⁨28⁩%)⁩</p>
       <form class="form" method="get" action="splash.html">
         <!-- openNDS: hidden logout / FAS fields are inserted here -->
         <button class="btn" type="submit">Abmelden</button>

@@ -18,6 +18,7 @@ fmt.time_h=%1 Stunden
 fmt.time_m=%1 Minuten
 # Data amount: %1 = number, %2 = unit (from unit.*)
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -57,6 +58,8 @@ status.uploaded=Hochgeladen
 status.data_label=Datenverbrauch
 # %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
 status.data_used=%1 von %2 verbraucht (%3%%)
+
+status.data_of=%1 von %2
 status.data_total=%1 verbraucht
 status.no_limit=Unbegrenzt
 status.logout=Abmelden

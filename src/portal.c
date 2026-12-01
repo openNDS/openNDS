@@ -415,8 +415,6 @@ static void session_figures(t_client *client, struct pages_status *status)
 	time_t now = time(NULL);
 	unsigned long long down_quota;
 	unsigned long long up_quota;
-	unsigned long long down_pct = 0;
-	unsigned long long up_pct = 0;
 
 	memset(status, 0, sizeof(*status));
 
@@ -448,25 +446,6 @@ static void session_figures(t_client *client, struct pages_status *status)
 	status->up_quota_bytes = up_quota;
 
 	UNLOCK_CLIENT_LIST();
-
-	if (down_quota > 0) {
-		down_pct = status->down_bytes / (down_quota / 100 ? down_quota / 100 : 1);
-	}
-
-	if (up_quota > 0) {
-		up_pct = status->up_bytes / (up_quota / 100 ? up_quota / 100 : 1);
-	}
-
-	if (down_quota > 0 && (up_quota == 0 || down_pct >= up_pct)) {
-		status->used_bytes = status->down_bytes;
-		status->quota_bytes = down_quota;
-	} else if (up_quota > 0) {
-		status->used_bytes = status->up_bytes;
-		status->quota_bytes = up_quota;
-	} else {
-		status->used_bytes = status->down_bytes + status->up_bytes;
-		status->quota_bytes = 0;
-	}
 }
 
 char *portal_status_page(t_client *client)

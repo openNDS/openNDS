@@ -22,6 +22,7 @@ fmt.time_h=%1 ساعة
 fmt.time_m=%1 دقيقة
 # Data amount: %1 = number, %2 = unit (from unit.*)
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -61,6 +62,8 @@ status.uploaded=الرفع
 status.data_label=البيانات المستخدمة
 # %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
 status.data_used=تم استخدام %1 من %2 (%3%%)
+
+status.data_of=%1 من %2
 status.data_total=تم استخدام %1
 status.no_limit=غير محدود
 status.logout=تسجيل الخروج

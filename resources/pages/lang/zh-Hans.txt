@@ -16,6 +16,7 @@ fmt.time_hm=%1 小时 %2 分钟
 fmt.time_h=%1 小时
 fmt.time_m=%1 分钟
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -49,6 +50,8 @@ status.downloaded=已下载
 status.uploaded=已上传
 status.data_label=已用流量
 status.data_used=已使用 %1，共 %2（%3%%）
+
+status.data_of=%1，共 %2
 status.data_total=已使用 %1
 status.no_limit=无限制
 status.logout=退出

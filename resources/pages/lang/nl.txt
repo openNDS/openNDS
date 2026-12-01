@@ -16,6 +16,7 @@ fmt.time_hm=%1 uur %2 minuten
 fmt.time_h=%1 uur
 fmt.time_m=%1 minuten
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -49,6 +50,8 @@ status.downloaded=Gedownload
 status.uploaded=Geüpload
 status.data_label=Dataverbruik
 status.data_used=%1 van %2 verbruikt (%3%%)
+
+status.data_of=%1 van %2
 status.data_total=%1 verbruikt
 status.no_limit=Onbeperkt
 status.logout=Afmelden

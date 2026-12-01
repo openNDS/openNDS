@@ -18,6 +18,7 @@ fmt.time_hm=%1 horas %2 minutos
 fmt.time_h=%1 horas
 fmt.time_m=%1 minutos
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -51,6 +52,8 @@ status.downloaded=Baixado
 status.uploaded=Enviado
 status.data_label=Dados usados
 status.data_used=%1 de %2 usados (%3%%)
+
+status.data_of=%1 de %2
 status.data_total=%1 usados
 status.no_limit=Sem limite
 status.logout=Sair

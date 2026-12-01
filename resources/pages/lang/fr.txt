@@ -16,6 +16,7 @@ fmt.time_hm=%1 heures %2 minutes
 fmt.time_h=%1 heures
 fmt.time_m=%1 minutes
 fmt.data=%1 %2
+unit.kb=ko
 unit.mb=Mo
 unit.gb=Go
 
@@ -49,6 +50,8 @@ status.downloaded=Téléchargé
 status.uploaded=Envoyé
 status.data_label=Données utilisées
 status.data_used=%1 sur %2 utilisés (%3%%)
+
+status.data_of=%1 sur %2
 status.data_total=%1 utilisés
 status.no_limit=Illimité
 status.logout=Se déconnecter

@@ -18,6 +18,7 @@ fmt.time_hm=%1 godz. %2 min
 fmt.time_h=%1 godz.
 fmt.time_m=%1 min
 fmt.data=%1 %2
+unit.kb=KB
 unit.mb=MB
 unit.gb=GB
 
@@ -51,6 +52,8 @@ status.downloaded=Pobrano
 status.uploaded=Wysłano
 status.data_label=Zużyte dane
 status.data_used=Zużyto %1 z %2 (%3%%)
+
+status.data_of=%1 z %2
 status.data_total=Zużyto %1
 status.no_limit=Bez limitu
 status.logout=Wyloguj

@@ -69,14 +69,12 @@ struct pages_langs {
 /** @brief A client's session figures for the status page
  *
  * seconds_left is -1 when the session has no time limit.
- * quota_bytes is 0 when there is no data quota.
+ * A quota of 0 means there is no quota for that direction.
  */
 struct pages_status {
 	long long seconds_left;
 	unsigned long long down_bytes;
 	unsigned long long up_bytes;
-	unsigned long long used_bytes;
-	unsigned long long quota_bytes;
 
 	/* The "More details" summary. It is shown only when ip is set. */
 	char ip[64];				/**< the client's address */

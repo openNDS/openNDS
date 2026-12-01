@@ -9,7 +9,7 @@ http://status.client
 
 **If the client is not authenticated**, then this page is also known as the Error511 page, as it serves to the client the "511 Network Authentication Required" html status code and a button is displayed to allow the client to log in.
 
-**If the client is authenticated**, a page is served showing the gateway name, the time left, the data downloaded and uploaded, and the data quota with a meter if there is one. It has a "Log out" button.
+**If the client is authenticated**, a page is served showing the gateway name, the time left, and the data downloaded and uploaded. When a direction has a quota, that row shows a bar and the amount used of the allowance, instead of a plain number. Amounts under 1 MB are shown in KB. It has a "Log out" button.
 
 **If the client is not authenticated**, the "Continue" button lets the client log in straight away, without waiting for the client device to notice the portal.
 

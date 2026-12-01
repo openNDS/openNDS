@@ -42,6 +42,7 @@ splash.title=Welcome
 # %1 = gateway name
 splash.lede=You are connected to %1. Press Continue to go online.
 splash.continue=Continue
+splash.terms_link=Terms of service
 
 # --- Sign in / login ---
 login.kicker=Sign in

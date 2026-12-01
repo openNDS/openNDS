@@ -23,6 +23,7 @@ unit.gb=Go
 splash.title=Bienvenue
 splash.lede=Vous êtes connecté à %1. Appuyez sur Continuer pour aller en ligne.
 splash.continue=Continuer
+splash.terms_link=Conditions d’utilisation
 
 # --- Sign in / login ---
 login.kicker=Connexion

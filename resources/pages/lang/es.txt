@@ -23,6 +23,7 @@ unit.gb=GB
 splash.title=Bienvenido
 splash.lede=Está conectado a %1. Pulse Continuar para acceder a Internet.
 splash.continue=Continuar
+splash.terms_link=Términos de uso
 
 # --- Sign in / login ---
 login.kicker=Iniciar sesión

@@ -147,6 +147,7 @@ img, svg { max-width: 100%; height: auto; }
 
 /* 16px input text stops iOS zooming on focus */
 .form { margin: 0; }
+.terms-link { margin: 1rem 0 0; text-align: center; }
 .btn-row { margin: 0 0 .7rem; }
 
 /* openNDS: branding options (brand_text, brand_link) */

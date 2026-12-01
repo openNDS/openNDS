@@ -5,7 +5,7 @@ openNDS v12 makes its own portal pages. No script is run for them.
 
 The pages are:
 
-* **Welcome** (login_option_enabled 1): a Continue button and a link to the terms of service.
+* **Welcome** (login_option_enabled 1): a Continue button and, under it, a link to the terms of service. The template is templates/splash.html.
 * **Login** (login_option_enabled 2): asks for a name and an email address, and for agreement to the terms of service.
 * **Terms of Service**: the venue's terms, with a button back to the welcome or login page.
 * **Wait**: shown for two seconds after a successful login. It then moves on to the online page by itself, without JavaScript.

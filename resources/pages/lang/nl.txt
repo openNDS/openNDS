@@ -23,6 +23,7 @@ unit.gb=GB
 splash.title=Welkom
 splash.lede=U bent verbonden met %1. Druk op Doorgaan om online te gaan.
 splash.continue=Doorgaan
+splash.terms_link=Gebruiksvoorwaarden
 
 # --- Sign in / login ---
 login.kicker=Aanmelden

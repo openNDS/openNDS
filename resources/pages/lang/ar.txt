@@ -30,6 +30,7 @@ splash.title=مرحباً
 # %1 = gateway name
 splash.lede=أنت متصل بشبكة %1. اضغط على متابعة للاتصال بالإنترنت.
 splash.continue=متابعة
+splash.terms_link=شروط الخدمة
 
 # --- Sign in / login ---
 login.kicker=تسجيل الدخول

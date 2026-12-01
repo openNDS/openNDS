@@ -25,6 +25,7 @@ unit.gb=GB
 splash.title=Witamy
 splash.lede=Połączono z siecią %1. Naciśnij Kontynuuj, aby przejść do Internetu.
 splash.continue=Kontynuuj
+splash.terms_link=Regulamin
 
 # --- Sign in / login ---
 login.kicker=Logowanie

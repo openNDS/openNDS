@@ -144,8 +144,10 @@ static void test_setup_text(void)
 	check(before(buf.data, "ndsRTR tcp dport 4443", "ndsRTR counter reject"), "users_to_router ends with reject");
 	check(before(buf.data, "goto ndsAUT", "ndsNET ip daddr 192.168.8.8 tcp dport 80 counter accept"), "authenticated before the preauthenticated rules");
 	check(strstr(buf.data, "ndsNET ip6 daddr 2001:db8:99::/48 counter drop") != NULL, "IPv6 preauthenticated rule");
-	check(before(buf.data, "ndsAUT ip daddr 192.168.0.0/16 counter drop", "ndsAUT counter accept\nadd rule inet opennds ndsAUT counter accept"),
+	check(before(buf.data, "ndsAUT ip daddr 192.168.0.0/16 counter drop", "ndsAUT counter accept\n"),
 		"authenticated rules in the order given");
+	check(strstr(buf.data, "ndsAUT counter accept\nadd rule inet opennds ndsAUT counter accept") == NULL,
+		"no accept after allow all, which it could never reach");
 	check(strstr(buf.data, "nds_ft_INC counter return") != NULL && strstr(buf.data, "flowtable") == NULL, "no flowtable without devices");
 	check(strstr(buf.data, "nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert") != NULL, "IPv6 neighbour discovery reaches the router");
 	check(before(buf.data, "nd-router-advert", "ndsRTR counter reject"), "neighbour discovery is before the reject");
@@ -233,6 +235,22 @@ static void test_setup_text(void)
 	setup.gw_ip = "not an address";
 	fw_buf_init(&buf);
 	check(fw_redirect_batch(&buf, &setup) == -1 && buf.failed == 1, "no redirect batch for a bad gateway address");
+	fw_buf_free(&buf);
+
+	// Does the authenticated ruleset end with allow all?
+	check(fw_ruleset_ends_with_accept("block%20to%20192.168.0.0/16 allow%20all") == 1, "ends with allow all");
+	check(fw_ruleset_ends_with_accept("allow%20all ") == 1, "trailing space");
+	check(fw_ruleset_ends_with_accept("allow%20all block%20tcp%20port%2025") == 0, "allow all not last");
+	check(fw_ruleset_ends_with_accept("allow%20tcp%20port%2080") == 0, "a rule with a port is not everything");
+	check(fw_ruleset_ends_with_accept("allow%20all%20to%2010.0.0.0/8") == 0, "allow all to a network is not everything");
+	check(fw_ruleset_ends_with_accept("") == 0 && fw_ruleset_ends_with_accept(NULL) == 0, "an empty ruleset");
+
+	setup = sample_setup();
+	setup.authenticated_users = "block%20tcp%20port%2025";
+	fw_buf_init(&buf);
+	fw_setup_batch(&buf, &setup);
+	check(strstr(buf.data, "ndsAUT tcp dport 25 counter drop\nadd rule inet opennds ndsAUT counter accept\n") != NULL,
+		"without allow all, what the rules do not match is accepted");
 	fw_buf_free(&buf);
 
 	setup = sample_setup();

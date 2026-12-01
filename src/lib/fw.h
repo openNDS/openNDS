@@ -184,6 +184,11 @@ struct fw_setup {
 	const char *flow_devices;	/**< devices for the flowtable, separated by spaces, or NULL for no offload */
 };
 
+/** @brief Does the ruleset list (urlencoded rules separated by spaces) end with a rule
+ * that accepts everything, such as "allow all"? Returns 1 or 0.
+ */
+int fw_ruleset_ends_with_accept(const char *list);
+
 /** @brief The users_to_router rules that are always there, in front of the configured ones */
 #define FW_U2R_ESSENTIALS "allow%20udp%20port%2053 allow%20tcp%20port%2053 allow%20udp%20port%2067 allow%20tcp%20port%2022 allow%20tcp%20port%20443"
 

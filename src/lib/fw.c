@@ -514,6 +514,57 @@ int fw_ruleset_add(struct fw_buf *buf, const char *chain, const char *list)
 	return bad;
 }
 
+int fw_ruleset_ends_with_accept(const char *list)
+{
+	const char *last;
+	char word[FW_RULE_MAX];
+	char decoded[FW_RULE_MAX];
+	char nft[FW_RULE_MAX];
+	size_t len;
+
+	if (list == NULL) {
+		return 0;
+	}
+
+	len = strlen(list);
+
+	// Trailing spaces are not a rule
+	while (len > 0 && list[len - 1] == ' ') {
+		len--;
+	}
+
+	if (len == 0) {
+		return 0;
+	}
+
+	last = list + len;
+
+	while (last > list && last[-1] != ' ') {
+		last--;
+	}
+
+	if ((size_t)(list + len - last) >= sizeof(word)) {
+		return 0;
+	}
+
+	memcpy(word, last, list + len - last);
+	word[list + len - last] = '\0';
+
+	if (codec_legacy_urldecode(word, decoded, sizeof(decoded)) != 0) {
+		return 0;
+	}
+
+	if (fw_rule_to_nft(decoded, nft, sizeof(nft)) != 0) {
+		return 0;
+	}
+
+	if (strcmp(nft, "counter accept") == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 /* The users_to_router ruleset: the essentials first, then the configured
  * rules that are not one of them (as v11 create_client_ruleset did).
  */
@@ -815,7 +866,11 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add rule %s %s counter jump %s\n", T, FW_CHAIN_AUTHENTICATED, FW_CHAIN_UPLOAD_RATE);
 	fw_buf_add(buf, "add rule %s %s counter jump %s\n", T, FW_CHAIN_AUTHENTICATED, FW_CHAIN_FT_OUT);
 	bad += fw_ruleset_add(buf, FW_CHAIN_AUTHENTICATED, setup->authenticated_users);
-	fw_buf_add(buf, "add rule %s %s counter accept\n", T, FW_CHAIN_AUTHENTICATED);
+
+	// What the ruleset does not match is accepted, unless it already ends with allow all
+	if (!fw_ruleset_ends_with_accept(setup->authenticated_users)) {
+		fw_buf_add(buf, "add rule %s %s counter accept\n", T, FW_CHAIN_AUTHENTICATED);
+	}
 
 	// Flow offload, for clients with no limits
 	if (setup->flow_devices != NULL && setup->flow_devices[0] != '\0') {

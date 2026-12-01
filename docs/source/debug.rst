@@ -60,6 +60,8 @@ Firewall (nftables) Conflicts
 
     ``nft list table inet opennds``
 
+ The names of the chains, sets, counters and limits in that table are listed in :doc:`nft`.
+
 .. note::
  The following tutorial covers the older iptables firewall. openNDS now uses nftables, but the general concepts may still be useful:
 

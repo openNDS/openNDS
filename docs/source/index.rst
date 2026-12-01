@@ -89,6 +89,12 @@ Contents:
 
 .. toctree::
    :maxdepth: 2
+   :caption: Technical
+
+   nft
+
+.. toctree::
+   :maxdepth: 2
    :caption: Project
 
    changelog

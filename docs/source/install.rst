@@ -72,6 +72,21 @@ Installing on OpenWrt
 
     ``opkg remove opennds``
 
+Upgrading from v11 to v12
+*************************
+
+Installing the v12 package (for example ``apk add`` on OpenWrt 25.12) replaces the v11 files while the v11 daemon is still running. Until the new daemon starts, a few seconds later, the old one may log messages like these. They are expected and can be ignored:
+
+* ``libopennds - [The openNDS nftables ruleset is missing or has been removed by another process.]`` (at emerg level), followed by ``libopennds - [Restarting....]``
+* ``sh: /usr/lib/opennds/dnsconfig.sh: not found`` and ``Dnsmasq restart failed!``
+* ``BinAuth posix_spawn failed: No such file or directory``
+
+The old daemon then deauthenticates its clients and exits. When v12 starts, it logs them in again from the authlog with the time left in their sessions (``[n] client(s) queued from the authlog``), so they do not have to log in again.
+
+If /etc/config/opennds had been edited, the package keeps it and puts the new default config beside it as ``/etc/config/opennds.apk-new`` (``opennds-opkg`` with opkg). openNDS does not use that file. Compare it with your config to see the new options, then delete it. v12 runs with a v11 config: options that have gone are ignored (see :doc:`whatsnew`).
+
+The style sheet and images in /etc/opennds/htdocs are replaced by the v12 ones if they had not been edited. The v11 style sheet is kept as ``splash-v11.css``.
+
 Upgrading to v11.2.0 or later
 *****************************
 

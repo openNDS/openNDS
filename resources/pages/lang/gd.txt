@@ -1,0 +1,111 @@
+# openNDS v12 strings — Scottish Gaelic
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=gd
+dir=ltr
+name=Gàidhlig
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Geata-glacaidh openNDS
+# %1 = gateway / network name
+footer.provided=Tha inntrigeadh Wi-Fi air a thoirt seachad le %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 uairean %2 mionaidean
+fmt.time_h=%1 uairean
+fmt.time_m=%1 mionaidean
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Fàilte
+# %1 = gateway name
+splash.lede=Tha thu ceangailte ri %1. Brùth Air adhart gus a dhol air loidhne.
+splash.continue=Air adhart
+splash.terms_link=Teirmichean seirbheise
+# --- Sign in / login ---
+login.kicker=Clàraich a-steach
+login.title=Rach air loidhne
+# %1 = gateway name
+login.lede=Cuir a-steach do dh’fhiosrachadh gus an eadar-lìon a chleachdadh air %1.
+login.username=Ainm-cleachdaiche
+login.email=Post-d
+login.password=Facal-faire
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Tha mi ag aontachadh ris na 
+login.terms_link=teirmichean cleachdaidh
+login.terms_suffix=.
+login.submit=Clàraich a-steach
+login.terms_heading=Teirmichean cleachdaidh
+login.terms_body=Seo teacsa teirmichean sealach airson an dealbhaidh. Cuir na teirmichean aig an ghnìomhaiche, poileasaidh cleachdadh cothromach agus fios preribheachd sam bith a dh’fheumar gabhail ris mus tèid inntrigeadh a thoirt seachad na àite.
+# --- Status / CPI (user portal) ---
+status.kicker=Staid
+status.title=Tha thu air loidhne
+status.connected=Ceangailte
+# %1 = gateway name
+status.lede=Mion-fhiosrachadh seisean an uidheim seo air %1.
+status.time_left=Ùine air fhàgail
+status.downloaded=Air a luchdadh a-nuas
+status.uploaded=Air a luchdadh suas
+status.data_label=Dàta air a chleachdadh
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 de %2 air a chleachdadh (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 de %2
+status.data_total=%1 air a chleachdadh
+status.no_limit=Gun chrìoch
+status.logout=Clàraich a-mach
+status.terms_link=Teirmichean seirbheise
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Fàilte
+welcome.title=Tha thu air loidhne
+welcome.lede=Faodaidh an t-uidheam seo an t-eadar-lìon a chleachdadh tro %1 a-nis. Obraichidh am brabhsair agus na h-aplacaidean agad mar as àbhaist.
+welcome.origin=Bha thu a’ dol gu %1.
+welcome.continue=Air adhart
+welcome.details=Mion-fhiosrachadh an t-seisein
+# --- Please wait ---
+wait.kicker=Fuirich ort
+wait.title=Ga do cheangal
+# %1 = gateway name
+wait.lede=Tha %1 a’ ceadachadh an uidheim seo. Mar as àbhaist, bheir seo beagan dhiog. Fàg an duilleag seo fosgailte.
+wait.aria=Ga cheadachadh, fuirich ort
+wait.caption=Na dùin an uinneag seo gus am bi thu air loidhne.
+# --- Error ---
+error.kicker=Mearachd
+error.title=Chaidh rudeigin ceàrr
+# %1 = gateway name
+error.lede=Cha b’ urrainn do %1 an t-uidheam seo a cheadachadh. Faodaidh tu feuchainn a-rithist, no iarraidh air gnìomhaiche an lìonraidh airson cuideachadh ma tha seo a’ tachairt a-rithist.
+error.retry=Feuch a-rithist
+# --- Language selector ---
+ui.language=Cànan
+ui.language_go=Ceart
+# --- Terms of service page ---
+terms.kicker=Teirmichean
+terms.title=Teirmichean seirbheise
+terms.back=Air ais
+terms.fallback=Chan eil eadar-theangachadh de na teirmichean seo stàlaichte. Tha na teirmichean Beurla ri fhaicinn gu h-ìosal.
+terms.informational=Seo eadar-theangachadh fiosrachail. Ma tha eadar-dhealachadh ann, ’s e an tionndadh Beurla a bhios buadhmhor.
+terms.contact_unset=gnìomhaiche an lìonraidh
+terms.retention_unset=90 latha
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Barrachd fiosrachaidh
+status.device=An t-uidheam seo
+status.since=Air loidhne bho
+status.ends=Crìoch an t-seisein
+status.speed_limit=Crìoch astair
+status.speed_now=An t-astar làithreach
+status.allowance=Cuibhreann dàta
+fmt.device=%1 (MAC %2)
+fmt.updown=A-nuas %1, suas %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Chan eil rèiteachadh a’ gheata deiseil fhathast.
+pending.lede=Ma mhaireas seo, innis do dhuine cunntachail e.
+pending.code=Còd paidhiridh: %1

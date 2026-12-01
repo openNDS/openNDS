@@ -1,0 +1,111 @@
+# openNDS v12 strings — Ukrainian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=uk
+dir=ltr
+name=Українська
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Перехоплювальний портал openNDS
+# %1 = gateway / network name
+footer.provided=Доступ до Wi-Fi надає мережа %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 год %2 хв
+fmt.time_h=%1 год
+fmt.time_m=%1 хв
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=КБ
+unit.mb=МБ
+unit.gb=ГБ
+# --- Welcome / splash ---
+splash.title=Ласкаво просимо
+# %1 = gateway name
+splash.lede=Ви під’єднані до мережі %1. Натисніть «Продовжити», щоб вийти в Інтернет.
+splash.continue=Продовжити
+splash.terms_link=Умови обслуговування
+# --- Sign in / login ---
+login.kicker=Вхід
+login.title=Вихід в Інтернет
+# %1 = gateway name
+login.lede=Введіть свої дані, щоб отримати доступ до Інтернету в мережі %1.
+login.username=Ім’я користувача
+login.email=Ел. пошта
+login.password=Пароль
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Я погоджуюся з 
+login.terms_link=умовами використання
+login.terms_suffix=.
+login.submit=Увійти
+login.terms_heading=Умови використання
+login.terms_body=Це зразок тексту умов для макета. Замініть його умовами оператора, правилами справедливого використання та повідомленням про конфіденційність, з яким потрібно погодитися перед наданням доступу.
+# --- Status / CPI (user portal) ---
+status.kicker=Стан
+status.title=Ви в мережі
+status.connected=Під’єднано
+# %1 = gateway name
+status.lede=Відомості про сеанс цього пристрою в мережі %1.
+status.time_left=Залишилося часу
+status.downloaded=Завантажено
+status.uploaded=Надіслано
+status.data_label=Використано даних
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=Використано %1 з %2 (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 з %2
+status.data_total=Використано %1
+status.no_limit=Без обмеження
+status.logout=Вийти
+status.terms_link=Умови обслуговування
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Ласкаво просимо
+welcome.title=Ви в мережі
+welcome.lede=Цей пристрій тепер може користуватися Інтернетом через мережу %1. Браузер і програми працюють як завжди.
+welcome.origin=Ви збиралися перейти на %1.
+welcome.continue=Продовжити
+welcome.details=Відомості про сеанс
+# --- Please wait ---
+wait.kicker=Зачекайте
+wait.title=Триває під’єднання
+# %1 = gateway name
+wait.lede=Мережа %1 надає доступ цьому пристрою. Зазвичай це триває кілька секунд. Не закривайте цю сторінку.
+wait.aria=Надається доступ, зачекайте
+wait.caption=Не закривайте це вікно, доки не з’явиться доступ до Інтернету.
+# --- Error ---
+error.kicker=Помилка
+error.title=Щось пішло не так
+# %1 = gateway name
+error.lede=Мережа %1 не змогла надати доступ цьому пристрою. Спробуйте ще раз або зверніться до оператора мережі, якщо це повторюється.
+error.retry=Спробувати знову
+# --- Language selector ---
+ui.language=Мова
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Умови
+terms.title=Умови обслуговування
+terms.back=Назад
+terms.fallback=Переклад цих умов не встановлено. Нижче показано англійський текст.
+terms.informational=Це ознайомлювальний переклад. У разі розбіжностей пріоритет має англійська версія.
+terms.contact_unset=оператор мережі
+terms.retention_unset=90 днів
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Більше відомостей
+status.device=Цей пристрій
+status.since=У мережі з
+status.ends=Сеанс закінчується
+status.speed_limit=Обмеження швидкості
+status.speed_now=Поточна швидкість
+status.allowance=Ліміт даних
+fmt.device=%1 (MAC %2)
+fmt.updown=Вхідний %1, вихідний %2
+unit.kbps=кбіт/с
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Налаштування порталу ще не завершено.
+pending.lede=Якщо це триває, повідомте відповідальну особу.
+pending.code=Код сполучення: %1

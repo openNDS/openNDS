@@ -74,8 +74,9 @@ define Package/opennds-terms-translations
 endef
 
 define Package/opennds-terms-translations/description
-  The openNDS terms of service page in German, French, Spanish,
-  Italian, Dutch, Portuguese, Polish, Arabic and Chinese (Simplified).
+  The openNDS terms of service page in the languages other than English
+  (twenty-nine in total, including the original nine and twenty added
+  initial translations).
 endef
 
 define Package/opennds/default/description

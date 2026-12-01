@@ -1,0 +1,111 @@
+# openNDS v12 strings — Japanese
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=ja
+dir=ltr
+name=日本語
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDSキャプティブポータル
+# %1 = gateway / network name
+footer.provided=%1 によるWi-Fiアクセス。
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1時間 %2分
+fmt.time_h=%1時間
+fmt.time_m=%1分
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=ようこそ
+# %1 = gateway name
+splash.lede=%1 に接続しています。インターネットを使うには「続ける」を押してください。
+splash.continue=続ける
+splash.terms_link=利用規約
+# --- Sign in / login ---
+login.kicker=サインイン
+login.title=オンラインになる
+# %1 = gateway name
+login.lede=%1 でインターネットを使うための情報を入力してください。
+login.username=ユーザー名
+login.email=メールアドレス
+login.password=パスワード
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=
+login.terms_link=利用規約
+login.terms_suffix=に同意します。
+login.submit=サインイン
+login.terms_heading=利用規約
+login.terms_body=これはモックアップ用の仮の規約文です。アクセスを認める前に同意が必要な、運営者の条件、フェアユース方針、プライバシーに関する説明に置き換えてください。
+# --- Status / CPI (user portal) ---
+status.kicker=ステータス
+status.title=オンラインです
+status.connected=接続中
+# %1 = gateway name
+status.lede=%1 におけるこの端末のセッション情報です。
+status.time_left=残り時間
+status.downloaded=ダウンロード
+status.uploaded=アップロード
+status.data_label=使用データ量
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%2 中 %1 を使用（%3%%）
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%2 中 %1
+status.data_total=%1 使用
+status.no_limit=制限なし
+status.logout=ログアウト
+status.terms_link=利用規約
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=ようこそ
+welcome.title=オンラインです
+welcome.lede=この端末は %1 経由でインターネットを使えます。ブラウザーとアプリは通常どおり動作します。
+welcome.origin=%1 へ移動しようとしていました。
+welcome.continue=続ける
+welcome.details=セッションの詳細
+# --- Please wait ---
+wait.kicker=お待ちください
+wait.title=接続しています
+# %1 = gateway name
+wait.lede=%1 がこの端末を承認しています。通常は数秒で完了します。このページを開いたままにしてください。
+wait.aria=承認中です。お待ちください
+wait.caption=オンラインになるまで、このウィンドウを閉じないでください。
+# --- Error ---
+error.kicker=エラー
+error.title=問題が発生しました
+# %1 = gateway name
+error.lede=%1 はこの端末を承認できませんでした。もう一度試すか、繰り返す場合はネットワークの運営者に問い合わせてください。
+error.retry=再試行
+# --- Language selector ---
+ui.language=言語
+ui.language_go=変更
+# --- Terms of service page ---
+terms.kicker=規約
+terms.title=利用規約
+terms.back=戻る
+terms.fallback=これらの規約の翻訳はインストールされていません。以下に英語の規約を表示します。
+terms.informational=これは参考用の翻訳です。相違がある場合は、英語版が優先されます。
+terms.contact_unset=ネットワークの運営者
+terms.retention_unset=90日
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=さらに詳しく
+status.device=この端末
+status.since=オンライン開始
+status.ends=セッション終了
+status.speed_limit=速度制限
+status.speed_now=現在の速度
+status.allowance=データ容量
+fmt.device=%1（MAC %2）
+fmt.updown=ダウン %1、アップ %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=ポータルの設定はまだ完了していません。
+pending.lede=この状態が続く場合は、担当者にお知らせください。
+pending.code=ペアリングコード: %1

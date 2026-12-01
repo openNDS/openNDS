@@ -211,7 +211,7 @@ language - Language
 
 Default: en
 
-The language a visitor sees first on the portal pages. Installed: en de fr es it nl pt pl ar zh-Hans, and any you add in /etc/opennds/lang (see Adding a language on the Built-in Portal Pages page)
+The language a visitor sees first on the portal pages, if they have not already chosen one and their browser's Accept-Language header does not match an offered language. Thirty languages are installed (see :doc:`pages`), and any you add in /etc/opennds/lang (see Adding a language on the Built-in Portal Pages page).
 
 A visitor can choose another language at the bottom of each page.
 

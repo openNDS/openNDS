@@ -1,0 +1,111 @@
+# openNDS v12 strings — Irish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=ga
+dir=ltr
+name=Gaeilge
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Tairseach ghabhála openNDS
+# %1 = gateway / network name
+footer.provided=Soláthraíonn %1 an rochtain Wi-Fi.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 uair %2 nóiméad
+fmt.time_h=%1 uair
+fmt.time_m=%1 nóiméad
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Fáilte
+# %1 = gateway name
+splash.lede=Tá tú ceangailte le %1. Brúigh Lean ar aghaidh chun dul ar líne.
+splash.continue=Lean ar aghaidh
+splash.terms_link=Téarmaí seirbhíse
+# --- Sign in / login ---
+login.kicker=Sínigh isteach
+login.title=Téigh ar líne
+# %1 = gateway name
+login.lede=Cuir d’eolas isteach chun an t-idirlíon a úsáid ar %1.
+login.username=Ainm úsáideora
+login.email=Ríomhphost
+login.password=Focal faire
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Aontaím leis na 
+login.terms_link=téarmaí úsáide
+login.terms_suffix=.
+login.submit=Sínigh isteach
+login.terms_heading=Téarmaí úsáide
+login.terms_body=Is téacs téarmaí sealadach é seo don mhúnla. Cuir téarmaí an oibreora, polasaí úsáide cothroime agus aon fhógra príobháideachais nach mór a ghlacadh sula dtugtar rochtain ina ionad.
+# --- Status / CPI (user portal) ---
+status.kicker=Stádas
+status.title=Tá tú ar líne
+status.connected=Ceangailte
+# %1 = gateway name
+status.lede=Sonraí seisiúin an ghléis seo ar %1.
+status.time_left=Am fágtha
+status.downloaded=Íoslódáilte
+status.uploaded=Uaslódáilte
+status.data_label=Sonraí úsáidte
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 as %2 úsáidte (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 as %2
+status.data_total=%1 úsáidte
+status.no_limit=Gan teorainn
+status.logout=Logáil amach
+status.terms_link=Téarmaí seirbhíse
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Fáilte
+welcome.title=Tá tú ar líne
+welcome.lede=Is féidir leis an ngléas seo an t-idirlíon a úsáid trí %1 anois. Oibríonn do bhrabhsálaí agus d’aipeanna mar is gnách.
+welcome.origin=Bhí tú ar do bhealach chuig %1.
+welcome.continue=Lean ar aghaidh
+welcome.details=Sonraí an tseisiúin
+# --- Please wait ---
+wait.kicker=Fan le do thoil
+wait.title=Á cheangal
+# %1 = gateway name
+wait.lede=Tá %1 ag údarú an ghléis seo. De ghnáth tógann sé seo cúpla soicind. Fág an leathanach seo ar oscailt.
+wait.aria=Á údarú, fan le do thoil
+wait.caption=Ná dún an fhuinneog seo go dtí go mbeidh tú ar líne.
+# --- Error ---
+error.kicker=Earráid
+error.title=Chuaigh rud éigin amú
+# %1 = gateway name
+error.lede=Níorbh fhéidir le %1 an gléas seo a údarú. Is féidir leat triail eile a bhaint as, nó cabhair a iarraidh ar oibreoir an líonra má leanann sé seo.
+error.retry=Bain triail eile as
+# --- Language selector ---
+ui.language=Teanga
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Téarmaí
+terms.title=Téarmaí seirbhíse
+terms.back=Ar ais
+terms.fallback=Níl aistriúchán de na téarmaí seo suiteáilte. Tá na téarmaí Béarla le feiceáil thíos.
+terms.informational=Aistriúchán faisnéiseach é seo. Má tá aon difríocht ann, is é an leagan Béarla a bheidh i réim.
+terms.contact_unset=oibreoir an líonra
+terms.retention_unset=90 lá
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Tuilleadh sonraí
+status.device=An gléas seo
+status.since=Ar líne ó
+status.ends=Críoch an tseisiúin
+status.speed_limit=Teorainn luais
+status.speed_now=Luas reatha
+status.allowance=Liúntas sonraí
+fmt.device=%1 (MAC %2)
+fmt.updown=Síos %1, suas %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Níl cumraíocht an tairseach críochnaithe fós.
+pending.lede=Má leanann sé seo, cuir in iúl do dhuine freagrach é.
+pending.code=Cód péireála: %1

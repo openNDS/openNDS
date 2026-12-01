@@ -1,0 +1,111 @@
+# openNDS v12 strings — Hungarian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=hu
+dir=ltr
+name=Magyar
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS fogadóportál
+# %1 = gateway / network name
+footer.provided=A Wi-Fi-hozzáférést a(z) %1 biztosítja.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 óra %2 perc
+fmt.time_h=%1 óra
+fmt.time_m=%1 perc
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Üdvözöljük
+# %1 = gateway name
+splash.lede=Csatlakozott a(z) %1 hálózathoz. Az internet eléréséhez nyomja meg a Folytatás gombot.
+splash.continue=Folytatás
+splash.terms_link=Szolgáltatási feltételek
+# --- Sign in / login ---
+login.kicker=Bejelentkezés
+login.title=Lépjen online
+# %1 = gateway name
+login.lede=Adja meg az adatait, hogy internetezhessen a(z) %1 hálózaton.
+login.username=Felhasználónév
+login.email=E-mail
+login.password=Jelszó
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Elfogadom a 
+login.terms_link=használati feltételeket
+login.terms_suffix=.
+login.submit=Bejelentkezés
+login.terms_heading=Használati feltételek
+login.terms_body=Ez a feltételek helyőrző szövege a látványtervhez. Cserélje le az üzemeltető feltételeire, a méltányos használat szabályaira és a hozzáférés előtt elfogadandó adatvédelmi tájékoztatóra.
+# --- Status / CPI (user portal) ---
+status.kicker=Állapot
+status.title=Online van
+status.connected=Csatlakozva
+# %1 = gateway name
+status.lede=Ennek az eszköznek a munkamenet-adatai a(z) %1 hálózaton.
+status.time_left=Hátralévő idő
+status.downloaded=Letöltve
+status.uploaded=Feltöltve
+status.data_label=Felhasznált adat
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 / %2 felhasználva (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=%1 felhasználva
+status.no_limit=Nincs korlát
+status.logout=Kijelentkezés
+status.terms_link=Szolgáltatási feltételek
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Üdvözöljük
+welcome.title=Online van
+welcome.lede=Ez az eszköz mostantól a(z) %1 hálózaton keresztül használhatja az internetet. A böngésző és az alkalmazások a megszokott módon működnek.
+welcome.origin=Eredetileg ide tartott: %1.
+welcome.continue=Folytatás
+welcome.details=Munkamenet részletei
+# --- Please wait ---
+wait.kicker=Kérjük, várjon
+wait.title=Csatlakoztatjuk
+# %1 = gateway name
+wait.lede=A(z) %1 éppen engedélyezi ezt az eszközt. Ez általában néhány másodpercig tart. Hagyja nyitva ezt az oldalt.
+wait.aria=Engedélyezés folyamatban, kérjük, várjon
+wait.caption=Ne zárja be ezt az ablakot, amíg online nem lesz.
+# --- Error ---
+error.kicker=Hiba
+error.title=Valami hiba történt
+# %1 = gateway name
+error.lede=A(z) %1 nem tudta engedélyezni ezt az eszközt. Próbálja meg újra, vagy kérjen segítséget a hálózat üzemeltetőjétől, ha ez ismétlődik.
+error.retry=Újra
+# --- Language selector ---
+ui.language=Nyelv
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Feltételek
+terms.title=Szolgáltatási feltételek
+terms.back=Vissza
+terms.fallback=Ezeknek a feltételeknek a fordítása nincs telepítve. Az angol feltételek lent láthatók.
+terms.informational=Ez tájékoztató jellegű fordítás. Eltérés esetén az angol változat az irányadó.
+terms.contact_unset=a hálózat üzemeltetője
+terms.retention_unset=90 nap
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=További részletek
+status.device=Ez az eszköz
+status.since=Online ettől
+status.ends=A munkamenet vége
+status.speed_limit=Sebességkorlát
+status.speed_now=Jelenlegi sebesség
+status.allowance=Adatkeret
+fmt.device=%1 (MAC %2)
+fmt.updown=Le %1, fel %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=A portál beállítása még nem fejeződött be.
+pending.lede=Ha ez továbbra is fennáll, értesítsen egy felelős személyt.
+pending.code=Párosítási kód: %1

@@ -1,0 +1,111 @@
+# openNDS v12 strings — Indonesian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=id
+dir=ltr
+name=Indonesia
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal sandera openNDS
+# %1 = gateway / network name
+footer.provided=Akses Wi-Fi disediakan oleh %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 jam %2 menit
+fmt.time_h=%1 jam
+fmt.time_m=%1 menit
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Selamat datang
+# %1 = gateway name
+splash.lede=Anda terhubung ke %1. Tekan Lanjutkan untuk daring.
+splash.continue=Lanjutkan
+splash.terms_link=Ketentuan layanan
+# --- Sign in / login ---
+login.kicker=Masuk
+login.title=Mulai daring
+# %1 = gateway name
+login.lede=Masukkan data Anda untuk mengakses Internet di %1.
+login.username=Nama pengguna
+login.email=Email
+login.password=Kata sandi
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Saya menyetujui 
+login.terms_link=ketentuan penggunaan
+login.terms_suffix=.
+login.submit=Masuk
+login.terms_heading=Ketentuan penggunaan
+login.terms_body=Ini adalah teks ketentuan placeholder untuk pratinjau. Ganti dengan syarat operator, kebijakan penggunaan wajar, dan pemberitahuan privasi yang harus disetujui sebelum akses diberikan.
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Anda sedang daring
+status.connected=Terhubung
+# %1 = gateway name
+status.lede=Rincian sesi perangkat ini di %1.
+status.time_left=Sisa waktu
+status.downloaded=Diunduh
+status.uploaded=Diunggah
+status.data_label=Data terpakai
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 dari %2 terpakai (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 dari %2
+status.data_total=%1 terpakai
+status.no_limit=Tanpa batas
+status.logout=Keluar
+status.terms_link=Ketentuan layanan
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Selamat datang
+welcome.title=Anda sedang daring
+welcome.lede=Perangkat ini sekarang dapat menggunakan Internet melalui %1. Peramban dan aplikasi Anda berfungsi seperti biasa.
+welcome.origin=Anda sedang menuju ke %1.
+welcome.continue=Lanjutkan
+welcome.details=Rincian sesi
+# --- Please wait ---
+wait.kicker=Harap tunggu
+wait.title=Menghubungkan Anda
+# %1 = gateway name
+wait.lede=%1 sedang mengotorisasi perangkat ini. Biasanya hanya beberapa detik. Biarkan halaman ini tetap terbuka.
+wait.aria=Sedang diotorisasi, harap tunggu
+wait.caption=Jangan tutup jendela ini sampai Anda daring.
+# --- Error ---
+error.kicker=Kesalahan
+error.title=Terjadi masalah
+# %1 = gateway name
+error.lede=%1 tidak dapat mengotorisasi perangkat ini. Anda dapat mencoba lagi, atau minta bantuan operator jaringan jika ini terus terjadi.
+error.retry=Coba lagi
+# --- Language selector ---
+ui.language=Bahasa
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Ketentuan
+terms.title=Ketentuan layanan
+terms.back=Kembali
+terms.fallback=Terjemahan ketentuan ini tidak terpasang. Ketentuan bahasa Inggris ditampilkan di bawah.
+terms.informational=Ini adalah terjemahan informatif. Jika ada perbedaan, versi bahasa Inggris yang berlaku.
+terms.contact_unset=operator jaringan
+terms.retention_unset=90 hari
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Detail lainnya
+status.device=Perangkat ini
+status.since=Daring sejak
+status.ends=Sesi berakhir
+status.speed_limit=Batas kecepatan
+status.speed_now=Kecepatan saat ini
+status.allowance=Kuota data
+fmt.device=%1 (MAC %2)
+fmt.updown=Unduh %1, unggah %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Konfigurasi portal belum selesai.
+pending.lede=Jika ini berlanjut, harap beri tahu orang yang bertanggung jawab.
+pending.code=Kode pemasangan: %1

@@ -1,0 +1,111 @@
+# openNDS v12 strings — Hindi
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=hi
+dir=ltr
+name=हिन्दी
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS कैप्टिव पोर्टल
+# %1 = gateway / network name
+footer.provided=Wi-Fi पहुँच %1 द्वारा प्रदान की गई है।
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 घंटे %2 मिनट
+fmt.time_h=%1 घंटे
+fmt.time_m=%1 मिनट
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=स्वागत है
+# %1 = gateway name
+splash.lede=आप %1 से जुड़े हैं। ऑनलाइन होने के लिए जारी रखें दबाएँ।
+splash.continue=जारी रखें
+splash.terms_link=सेवा की शर्तें
+# --- Sign in / login ---
+login.kicker=साइन इन
+login.title=ऑनलाइन हों
+# %1 = gateway name
+login.lede=%1 पर इंटरनेट इस्तेमाल करने के लिए अपनी जानकारी दर्ज करें।
+login.username=उपयोगकर्ता नाम
+login.email=ईमेल
+login.password=पासवर्ड
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=मैं 
+login.terms_link=उपयोग की शर्तों
+login.terms_suffix= से सहमत हूँ।
+login.submit=साइन इन
+login.terms_heading=उपयोग की शर्तें
+login.terms_body=यह मॉकअप के लिए अस्थायी शर्तों का पाठ है। इसे संचालक की शर्तों, उचित उपयोग नीति और गोपनीयता सूचना से बदलें, जिन्हें पहुँच देने से पहले स्वीकार करना आवश्यक है।
+# --- Status / CPI (user portal) ---
+status.kicker=स्थिति
+status.title=आप ऑनलाइन हैं
+status.connected=कनेक्टेड
+# %1 = gateway name
+status.lede=%1 पर इस डिवाइस के सत्र का विवरण।
+status.time_left=शेष समय
+status.downloaded=डाउनलोड
+status.uploaded=अपलोड
+status.data_label=प्रयुक्त डेटा
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%2 में से %1 उपयोग हुआ (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%2 में से %1
+status.data_total=%1 उपयोग हुआ
+status.no_limit=कोई सीमा नहीं
+status.logout=लॉग आउट
+status.terms_link=सेवा की शर्तें
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=स्वागत है
+welcome.title=आप ऑनलाइन हैं
+welcome.lede=यह डिवाइस अब %1 के माध्यम से इंटरनेट का उपयोग कर सकता है। आपका ब्राउज़र और ऐप्स सामान्य रूप से काम करेंगे।
+welcome.origin=आप %1 पर जा रहे थे।
+welcome.continue=जारी रखें
+welcome.details=सत्र का विवरण
+# --- Please wait ---
+wait.kicker=कृपया प्रतीक्षा करें
+wait.title=आपको जोड़ा जा रहा है
+# %1 = gateway name
+wait.lede=%1 इस डिवाइस को अधिकृत कर रहा है। इसमें आमतौर पर कुछ सेकंड लगते हैं। इस पृष्ठ को खुला छोड़ें।
+wait.aria=अधिकृत किया जा रहा है, कृपया प्रतीक्षा करें
+wait.caption=ऑनलाइन होने तक यह विंडो बंद न करें।
+# --- Error ---
+error.kicker=त्रुटि
+error.title=कुछ गलत हो गया
+# %1 = gateway name
+error.lede=%1 इस डिवाइस को अधिकृत नहीं कर सका। आप फिर कोशिश कर सकते हैं, या अगर यह बार-बार हो तो नेटवर्क संचालक से मदद माँगें।
+error.retry=फिर कोशिश करें
+# --- Language selector ---
+ui.language=भाषा
+ui.language_go=जाएँ
+# --- Terms of service page ---
+terms.kicker=शर्तें
+terms.title=सेवा की शर्तें
+terms.back=वापस
+terms.fallback=इन शर्तों का अनुवाद स्थापित नहीं है। नीचे अंग्रेज़ी शर्तें दिखाई गई हैं।
+terms.informational=यह सूचनात्मक अनुवाद है। कोई अंतर होने पर अंग्रेज़ी संस्करण मान्य होगा।
+terms.contact_unset=नेटवर्क संचालक
+terms.retention_unset=90 दिन
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=और विवरण
+status.device=यह डिवाइस
+status.since=ऑनलाइन समय
+status.ends=सत्र समाप्त
+status.speed_limit=गति सीमा
+status.speed_now=वर्तमान गति
+status.allowance=डेटा भत्ता
+fmt.device=%1 (MAC %2)
+fmt.updown=डाउन %1, अप %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=पोर्टल का विन्यास अभी पूरा नहीं हुआ है।
+pending.lede=यदि यह बना रहता है, तो कृपया किसी जिम्मेदार व्यक्ति को बताएँ।
+pending.code=पेयरिंग कोड: %1

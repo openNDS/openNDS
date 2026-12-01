@@ -1,0 +1,111 @@
+# openNDS v12 strings — Korean
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=ko
+dir=ltr
+name=한국어
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS 캡티브 포털
+# %1 = gateway / network name
+footer.provided=%1에서 제공하는 Wi-Fi 접속입니다.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1시간 %2분
+fmt.time_h=%1시간
+fmt.time_m=%1분
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=환영합니다
+# %1 = gateway name
+splash.lede=%1에 연결되어 있습니다. 인터넷을 사용하려면 계속을 누르세요.
+splash.continue=계속
+splash.terms_link=이용약관
+# --- Sign in / login ---
+login.kicker=로그인
+login.title=인터넷 사용
+# %1 = gateway name
+login.lede=%1에서 인터넷을 사용하려면 정보를 입력하세요.
+login.username=사용자 이름
+login.email=이메일
+login.password=비밀번호
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=
+login.terms_link=이용약관
+login.terms_suffix=에 동의합니다.
+login.submit=로그인
+login.terms_heading=이용약관
+login.terms_body=이것은 목업용 임시 약관입니다. 접속을 허용하기 전에 동의해야 하는 운영자의 조건, 공정 사용 정책, 개인정보 안내로 바꾸세요.
+# --- Status / CPI (user portal) ---
+status.kicker=상태
+status.title=온라인입니다
+status.connected=연결됨
+# %1 = gateway name
+status.lede=%1에서 이 기기의 세션 정보입니다.
+status.time_left=남은 시간
+status.downloaded=다운로드
+status.uploaded=업로드
+status.data_label=사용한 데이터
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%2 중 %1 사용(%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%2 중 %1
+status.data_total=%1 사용
+status.no_limit=제한 없음
+status.logout=로그아웃
+status.terms_link=이용약관
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=환영합니다
+welcome.title=온라인입니다
+welcome.lede=이 기기는 이제 %1을(를) 통해 인터넷을 사용할 수 있습니다. 브라우저와 앱은 평소처럼 동작합니다.
+welcome.origin=%1(으)로 이동하려 했습니다.
+welcome.continue=계속
+welcome.details=세션 세부 정보
+# --- Please wait ---
+wait.kicker=잠시만 기다리세요
+wait.title=연결하는 중
+# %1 = gateway name
+wait.lede=%1이(가) 이 기기를 승인하고 있습니다. 보통 몇 초가 걸립니다. 이 페이지를 열어 두세요.
+wait.aria=승인 중입니다. 잠시만 기다리세요
+wait.caption=온라인 상태가 될 때까지 이 창을 닫지 마세요.
+# --- Error ---
+error.kicker=오류
+error.title=문제가 발생했습니다
+# %1 = gateway name
+error.lede=%1이(가) 이 기기를 승인하지 못했습니다. 다시 시도하거나, 계속되면 네트워크 운영자에게 문의하세요.
+error.retry=다시 시도
+# --- Language selector ---
+ui.language=언어
+ui.language_go=확인
+# --- Terms of service page ---
+terms.kicker=약관
+terms.title=이용약관
+terms.back=뒤로
+terms.fallback=이 약관의 번역이 설치되어 있지 않습니다. 아래에 영어 약관을 표시합니다.
+terms.informational=이것은 참고용 번역입니다. 차이가 있으면 영어 버전이 우선합니다.
+terms.contact_unset=네트워크 운영자
+terms.retention_unset=90일
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=자세히
+status.device=이 기기
+status.since=온라인 시작
+status.ends=세션 종료
+status.speed_limit=속도 제한
+status.speed_now=현재 속도
+status.allowance=데이터 허용량
+fmt.device=%1(MAC %2)
+fmt.updown=내려받기 %1, 올리기 %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=포털 설정이 아직 완료되지 않았습니다.
+pending.lede=이 상태가 계속되면 담당자에게 알려 주세요.
+pending.code=페어링 코드: %1

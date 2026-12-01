@@ -496,7 +496,9 @@ enum MHD_Result libmicrohttpd_cb(
 	}
 
 	// The portal addresses in this answer are those of the client's address family
-	portal_request_from(ip, MHD_lookup_connection_value(connection, MHD_HEADER_KIND, MHD_HTTP_HEADER_HOST));
+	portal_request_from(ip,
+		MHD_lookup_connection_value(connection, MHD_HEADER_KIND, MHD_HTTP_HEADER_HOST),
+		MHD_lookup_connection_value(connection, MHD_HEADER_KIND, MHD_HTTP_HEADER_ACCEPT_LANGUAGE));
 
 
 	// check if client ip is on our subnet

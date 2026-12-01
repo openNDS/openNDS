@@ -173,6 +173,16 @@ char *pages_lang_options(const struct pages_langs *langs, const char *current);
  */
 const char *pages_choose_language(const struct pages_langs *langs, const char *requested, const char *remembered, const char *configured);
 
+/** @brief The best offered language for an HTTP Accept-Language header, or NULL
+ *
+ * Tags are tried in q-value order (then the order in the header). A tag
+ * matches an offered code case-insensitively, or a prefix of it (ja-JP
+ * matches ja). Aliases: zh-TW, zh-HK and zh-MO are Traditional Chinese
+ * (zh-Hant); zh, zh-CN and zh-SG are Simplified Chinese (zh-Hans);
+ * no (Norwegian) is Bokmål (nb).
+ */
+const char *pages_match_accept_language(const struct pages_langs *langs, const char *header);
+
 /** @brief Build a page. The caller frees the result. Returns NULL if the template cannot be read. */
 char *pages_render_page(struct pages_page *page);
 

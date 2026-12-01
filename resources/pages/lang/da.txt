@@ -1,0 +1,111 @@
+# openNDS v12 strings — Danish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=da
+dir=ltr
+name=Dansk
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS captive portal
+# %1 = gateway / network name
+footer.provided=Wi-Fi-adgang leveres af %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 timer %2 minutter
+fmt.time_h=%1 timer
+fmt.time_m=%1 minutter
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Velkommen
+# %1 = gateway name
+splash.lede=Du er tilsluttet %1. Tryk på Fortsæt for at komme online.
+splash.continue=Fortsæt
+splash.terms_link=Servicevilkår
+# --- Sign in / login ---
+login.kicker=Log ind
+login.title=Kom online
+# %1 = gateway name
+login.lede=Angiv dine oplysninger for at få adgang til internettet på %1.
+login.username=Brugernavn
+login.email=E-mail
+login.password=Adgangskode
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Jeg accepterer 
+login.terms_link=brugsvilkårene
+login.terms_suffix=.
+login.submit=Log ind
+login.terms_heading=Brugsvilkår
+login.terms_body=Dette er pladsholdertekst til vilkår i skitsen. Erstat den med operatørens betingelser, politik for rimelig brug og en eventuel privatlivserklæring, der skal accepteres, før der gives adgang.
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Du er online
+status.connected=Tilsluttet
+# %1 = gateway name
+status.lede=Sessionsoplysninger for denne enhed på %1.
+status.time_left=Tid tilbage
+status.downloaded=Downloadet
+status.uploaded=Uploadet
+status.data_label=Brugt data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 af %2 brugt (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 af %2
+status.data_total=%1 brugt
+status.no_limit=Ingen grænse
+status.logout=Log ud
+status.terms_link=Servicevilkår
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Velkommen
+welcome.title=Du er online
+welcome.lede=Denne enhed kan nu bruge internettet via %1. Din browser og dine apps virker som sædvanligt.
+welcome.origin=Du var på vej til %1.
+welcome.continue=Fortsæt
+welcome.details=Sessionsoplysninger
+# --- Please wait ---
+wait.kicker=Vent venligst
+wait.title=Du tilsluttes
+# %1 = gateway name
+wait.lede=%1 godkender denne enhed. Det tager normalt nogle sekunder. Lad denne side være åben.
+wait.aria=Godkender, vent venligst
+wait.caption=Luk ikke dette vindue, før du er online.
+# --- Error ---
+error.kicker=Fejl
+error.title=Noget gik galt
+# %1 = gateway name
+error.lede=%1 kunne ikke godkende denne enhed. Du kan prøve igen, eller bede netværksoperatøren om hjælp, hvis det bliver ved.
+error.retry=Prøv igen
+# --- Language selector ---
+ui.language=Sprog
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Vilkår
+terms.title=Servicevilkår
+terms.back=Tilbage
+terms.fallback=En oversættelse af disse vilkår er ikke installeret. De engelske vilkår vises nedenfor.
+terms.informational=Dette er en informativ oversættelse. Ved forskelle gælder den engelske version.
+terms.contact_unset=netværksoperatøren
+terms.retention_unset=90 dage
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Flere oplysninger
+status.device=Denne enhed
+status.since=Online siden
+status.ends=Sessionen slutter
+status.speed_limit=Hastighedsgrænse
+status.speed_now=Aktuel hastighed
+status.allowance=Datamængde
+fmt.device=%1 (MAC %2)
+fmt.updown=Ned %1, op %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portalens konfiguration er endnu ikke færdig.
+pending.lede=Hvis dette fortsætter, så giv en ansvarlig person besked.
+pending.code=Parringskode: %1

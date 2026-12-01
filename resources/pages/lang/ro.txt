@@ -1,0 +1,111 @@
+# openNDS v12 strings — Romanian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=ro
+dir=ltr
+name=Română
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal capitiv openNDS
+# %1 = gateway / network name
+footer.provided=Accesul Wi-Fi este oferit de %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 ore %2 minute
+fmt.time_h=%1 ore
+fmt.time_m=%1 minute
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Bun venit
+# %1 = gateway name
+splash.lede=Sunteți conectat la %1. Apăsați Continuare pentru a intra online.
+splash.continue=Continuare
+splash.terms_link=Termeni și condiții
+# --- Sign in / login ---
+login.kicker=Autentificare
+login.title=Intrați online
+# %1 = gateway name
+login.lede=Introduceți datele pentru a accesa internetul pe %1.
+login.username=Nume de utilizator
+login.email=E-mail
+login.password=Parolă
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Sunt de acord cu 
+login.terms_link=termenii de utilizare
+login.terms_suffix=.
+login.submit=Autentificare
+login.terms_heading=Termeni de utilizare
+login.terms_body=Acesta este un text provizoriu al termenilor pentru machetă. Înlocuiți-l cu condițiile operatorului, politica de utilizare rezonabilă și orice notă de confidențialitate care trebuie acceptată înainte de acordarea accesului.
+# --- Status / CPI (user portal) ---
+status.kicker=Stare
+status.title=Sunteți online
+status.connected=Conectat
+# %1 = gateway name
+status.lede=Detaliile sesiunii acestui dispozitiv pe %1.
+status.time_left=Timp rămas
+status.downloaded=Descărcat
+status.uploaded=Încărcat
+status.data_label=Date utilizate
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 din %2 utilizate (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 din %2
+status.data_total=%1 utilizate
+status.no_limit=Fără limită
+status.logout=Deconectare
+status.terms_link=Termeni și condiții
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Bun venit
+welcome.title=Sunteți online
+welcome.lede=Acest dispozitiv poate folosi acum internetul prin %1. Browserul și aplicațiile funcționează ca de obicei.
+welcome.origin=Urmați să mergeți la %1.
+welcome.continue=Continuare
+welcome.details=Detaliile sesiunii
+# --- Please wait ---
+wait.kicker=Vă rugăm așteptați
+wait.title=Vă conectăm
+# %1 = gateway name
+wait.lede=%1 autorizează acest dispozitiv. De obicei durează câteva secunde. Lăsați această pagină deschisă.
+wait.aria=Se autorizează, vă rugăm așteptați
+wait.caption=Nu închideți această fereastră până când sunteți online.
+# --- Error ---
+error.kicker=Eroare
+error.title=A apărut o problemă
+# %1 = gateway name
+error.lede=%1 nu a putut autoriza acest dispozitiv. Puteți încerca din nou sau cereți ajutor operatorului rețelei dacă situația persistă.
+error.retry=Încercați din nou
+# --- Language selector ---
+ui.language=Limbă
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Termeni
+terms.title=Termeni și condiții
+terms.back=Înapoi
+terms.fallback=O traducere a acestor termeni nu este instalată. Termenii în limba engleză sunt afișați mai jos.
+terms.informational=Aceasta este o traducere informativă. În caz de diferențe, prevalează versiunea în limba engleză.
+terms.contact_unset=operatorul rețelei
+terms.retention_unset=90 de zile
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Mai multe detalii
+status.device=Acest dispozitiv
+status.since=Online din
+status.ends=Sesiunea se încheie
+status.speed_limit=Limită de viteză
+status.speed_now=Viteza actuală
+status.allowance=Volum de date
+fmt.device=%1 (MAC %2)
+fmt.updown=Descărcare %1, încărcare %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Configurarea portalului nu este încă finalizată.
+pending.lede=Dacă această situație persistă, anunțați o persoană responsabilă.
+pending.code=Cod de asociere: %1

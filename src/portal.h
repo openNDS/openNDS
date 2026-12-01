@@ -23,12 +23,13 @@ void portal_remember_language(t_client *client, const char *requested);
 /** @brief A gateway URL: http://<gatewayaddress>/<dir>/, or http://<gatewayaddress>/ if dir is NULL */
 void portal_url(char *out, size_t out_size, const char *dir);
 
-/** @brief Note the address the request this thread is answering came from, and its Host header (or NULL),
- * for the functions below. The links use the gateway FQDN (status.client by default) unless the client used
- * an address of the gateway, or dnsmasq does not answer the FQDN for the client's address family.
- * Links keep the port from the Host header when the client used one (for example status.client:2050).
+/** @brief Note the address the request this thread is answering came from, its Host header (or NULL),
+ * and its Accept-Language header (or NULL), for the functions below. The links use the gateway FQDN
+ * (status.client by default) unless the client used an address of the gateway, or dnsmasq does not
+ * answer the FQDN for the client's address family. Accept-Language is used when the visitor has not
+ * already chosen a language.
  */
-void portal_request_from(const char *ip, const char *host);
+void portal_request_from(const char *ip, const char *host, const char *accept_language);
 
 /** @brief The web server for this request: the gateway FQDN (with the port from the Host header when the client used one), else [gw_ip6]:port for an IPv6 client, else gw_address */
 const char *portal_gw_address(void);

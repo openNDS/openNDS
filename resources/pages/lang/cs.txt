@@ -1,0 +1,111 @@
+# openNDS v12 strings — Czech
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=cs
+dir=ltr
+name=Čeština
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Zachytávací portál openNDS
+# %1 = gateway / network name
+footer.provided=Přístup k Wi-Fi zajišťuje %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 hodin %2 minut
+fmt.time_h=%1 hodin
+fmt.time_m=%1 minut
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Vítejte
+# %1 = gateway name
+splash.lede=Jste připojeni k síti %1. Stiskněte Pokračovat, abyste se dostali online.
+splash.continue=Pokračovat
+splash.terms_link=Podmínky služby
+# --- Sign in / login ---
+login.kicker=Přihlášení
+login.title=Přejít online
+# %1 = gateway name
+login.lede=Zadejte své údaje pro přístup k internetu v síti %1.
+login.username=Uživatelské jméno
+login.email=E-mail
+login.password=Heslo
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Souhlasím s 
+login.terms_link=podmínkami použití
+login.terms_suffix=.
+login.submit=Přihlásit se
+login.terms_heading=Podmínky použití
+login.terms_body=Toto je ukázkový text podmínek pro návrh. Nahraďte jej podmínkami provozovatele, zásadami přiměřeného užívání a případným oznámením o ochraně soukromí, které je nutné přijmout před poskytnutím přístupu.
+# --- Status / CPI (user portal) ---
+status.kicker=Stav
+status.title=Jste online
+status.connected=Připojeno
+# %1 = gateway name
+status.lede=Podrobnosti relace tohoto zařízení v síti %1.
+status.time_left=Zbývající čas
+status.downloaded=Staženo
+status.uploaded=Odesláno
+status.data_label=Spotřebovaná data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=Spotřebováno %1 z %2 (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 z %2
+status.data_total=Spotřebováno %1
+status.no_limit=Bez omezení
+status.logout=Odhlásit se
+status.terms_link=Podmínky služby
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Vítejte
+welcome.title=Jste online
+welcome.lede=Toto zařízení nyní může používat internet prostřednictvím sítě %1. Prohlížeč a aplikace fungují jako obvykle.
+welcome.origin=Mířili jste na %1.
+welcome.continue=Pokračovat
+welcome.details=Podrobnosti relace
+# --- Please wait ---
+wait.kicker=Čekejte prosím
+wait.title=Připojujeme vás
+# %1 = gateway name
+wait.lede=%1 právě autorizuje toto zařízení. Obvykle to trvá několik sekund. Nechte tuto stránku otevřenou.
+wait.aria=Probíhá autorizace, čekejte prosím
+wait.caption=Toto okno nezavírejte, dokud nebudete online.
+# --- Error ---
+error.kicker=Chyba
+error.title=Něco se pokazilo
+# %1 = gateway name
+error.lede=%1 nemohl toto zařízení autorizovat. Můžete to zkusit znovu, nebo požádat o pomoc provozovatele sítě, pokud se to opakuje.
+error.retry=Zkusit znovu
+# --- Language selector ---
+ui.language=Jazyk
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Podmínky
+terms.title=Podmínky služby
+terms.back=Zpět
+terms.fallback=Překlad těchto podmínek není nainstalován. Níže jsou zobrazeny anglické podmínky.
+terms.informational=Toto je informativní překlad. V případě rozdílu platí anglická verze.
+terms.contact_unset=provozovatel sítě
+terms.retention_unset=90 dní
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Další podrobnosti
+status.device=Toto zařízení
+status.since=Online od
+status.ends=Relace končí
+status.speed_limit=Omezení rychlosti
+status.speed_now=Aktuální rychlost
+status.allowance=Datový limit
+fmt.device=%1 (MAC %2)
+fmt.updown=Stahování %1, odesílání %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Konfigurace portálu ještě není dokončena.
+pending.lede=Pokud to trvá, informujte odpovědnou osobu.
+pending.code=Párovací kód: %1

@@ -1,0 +1,111 @@
+# openNDS v12 strings — Norwegian Bokmål
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=nb
+dir=ltr
+name=Norsk Bokmål
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS captive portal
+# %1 = gateway / network name
+footer.provided=Wi-Fi-tilgang leveres av %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 timer %2 minutter
+fmt.time_h=%1 timer
+fmt.time_m=%1 minutter
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Velkommen
+# %1 = gateway name
+splash.lede=Du er koblet til %1. Trykk Fortsett for å gå på nettet.
+splash.continue=Fortsett
+splash.terms_link=Vilkår for bruk
+# --- Sign in / login ---
+login.kicker=Logg inn
+login.title=Gå på nettet
+# %1 = gateway name
+login.lede=Oppgi opplysningene dine for å få tilgang til internett på %1.
+login.username=Brukernavn
+login.email=E-post
+login.password=Passord
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Jeg godtar 
+login.terms_link=bruksvilkårene
+login.terms_suffix=.
+login.submit=Logg inn
+login.terms_heading=Bruksvilkår
+login.terms_body=Dette er plassholdertekst for vilkår i visningsutkastet. Erstatt den med operatørens vilkår, retningslinjer for rimelig bruk og eventuell personvernerklæring som må godtas før tilgang gis.
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Du er på nettet
+status.connected=Tilkoblet
+# %1 = gateway name
+status.lede=Øktdetaljer for denne enheten på %1.
+status.time_left=Tid igjen
+status.downloaded=Lastet ned
+status.uploaded=Lastet opp
+status.data_label=Brukt data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 av %2 brukt (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 av %2
+status.data_total=%1 brukt
+status.no_limit=Ingen grense
+status.logout=Logg ut
+status.terms_link=Vilkår for bruk
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Velkommen
+welcome.title=Du er på nettet
+welcome.lede=Denne enheten kan nå bruke internett via %1. Nettleseren og appene dine virker som vanlig.
+welcome.origin=Du var på vei til %1.
+welcome.continue=Fortsett
+welcome.details=Øktdetaljer
+# --- Please wait ---
+wait.kicker=Vent litt
+wait.title=Kobler deg til
+# %1 = gateway name
+wait.lede=%1 autoriserer denne enheten. Dette tar vanligvis noen sekunder. La denne siden være åpen.
+wait.aria=Autoriserer, vent litt
+wait.caption=Ikke lukk dette vinduet før du er på nettet.
+# --- Error ---
+error.kicker=Feil
+error.title=Noe gikk galt
+# %1 = gateway name
+error.lede=%1 kunne ikke autorisere denne enheten. Du kan prøve på nytt, eller be nettverksoperatøren om hjelp hvis dette gjentar seg.
+error.retry=Prøv på nytt
+# --- Language selector ---
+ui.language=Språk
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Vilkår
+terms.title=Vilkår for bruk
+terms.back=Tilbake
+terms.fallback=En oversettelse av disse vilkårene er ikke installert. De engelske vilkårene vises nedenfor.
+terms.informational=Dette er en informativ oversettelse. Ved avvik gjelder den engelske versjonen.
+terms.contact_unset=nettverksoperatøren
+terms.retention_unset=90 dager
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Flere detaljer
+status.device=Denne enheten
+status.since=På nettet siden
+status.ends=Økten slutter
+status.speed_limit=Hastighetsgrense
+status.speed_now=Gjeldende hastighet
+status.allowance=Datakvote
+fmt.device=%1 (MAC %2)
+fmt.updown=Ned %1, opp %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portaloppsettet er ikke ferdig ennå.
+pending.lede=Hvis dette vedvarer, gi beskjed til en ansvarlig person.
+pending.code=Paringskode: %1

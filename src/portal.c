@@ -70,6 +70,8 @@ static __thread int request_by_name;
 /* The FQDN, with the port from the Host header when the client used one (for example status.client:2050) */
 static __thread char request_gw[256];
 
+/* Accept-Language of this request, or NULL */
+static __thread const char *request_accept;
 
 /* If Host is the gateway FQDN, optionally with a port, write "fqdn" or "fqdn:port"
  * to out (canonical spelling). Returns 1 if it matches, 0 if not. */
@@ -114,13 +116,14 @@ static int host_header_fqdn(const char *host, const char *fqdn, char *out, size_
 	return safe_snprintf(out, out_size, "%s:%s", fqdn, rest) >= 0;
 }
 
-void portal_request_from(const char *ip, const char *host)
+void portal_request_from(const char *ip, const char *host, const char *accept_language)
 {
 	s_config *config = config_get_config();
 
 	request_ip6 = 0;
 	request_by_name = 0;
 	request_gw[0] = '\0';
+	request_accept = accept_language;
 
 	if (ip != NULL && strchr(ip, ':') != NULL && config->gw_address6 != NULL) {
 		request_ip6 = 1;
@@ -339,6 +342,10 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	page.terms_dir = PAGES_OPERATOR_TERMS_DIR;
 	page.lang_dir = PAGES_OPERATOR_LANG_DIR;
 	page.name = spec->name;
+	if (remembered == NULL || remembered[0] == '\0') {
+		remembered = pages_match_accept_language(langs, request_accept);
+	}
+
 	page.code = pages_choose_language(langs, NULL, remembered, config->language);
 	page.offered = langs;
 	page.status = spec->status;

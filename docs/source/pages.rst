@@ -20,11 +20,12 @@ Mode 0 without FAS uses the welcome page, as mode 1 does.
 Languages
 *********
 
-The pages come in ten languages: English (en), German (de), French (fr), Spanish (es), Italian (it), Dutch (nl), Portuguese (pt), Polish (pl), Arabic (ar) and Simplified Chinese (zh-Hans).
+The pages come in thirty languages. The original ten are English (en), German (de), French (fr), Spanish (es), Italian (it), Dutch (nl), Portuguese (pt), Polish (pl), Arabic (ar) and Simplified Chinese (zh-Hans). Added with them are Japanese (ja), Korean (ko), Traditional Chinese (zh-Hant), Russian (ru), Ukrainian (uk), Turkish (tr), Hindi (hi), Indonesian (id), Vietnamese (vi), Swedish (sv), Norwegian Bokmål (nb), Danish (da), Finnish (fi), Greek (el), Czech (cs), Romanian (ro), Hungarian (hu), Welsh (cy), Scottish Gaelic (gd) and Irish (ga). The twenty added languages are initial translations: native speakers are welcome to correct them.
 
 * ``option language`` sets the language a visitor sees first. The default is en.
 * ``list languages`` sets which languages are offered. The default is every installed language.
 * A visitor can pick another language from the list at the bottom of each page. This works without JavaScript. The choice is kept for the device (by its MAC address), so it is still used after the visitor logs out or their session ends and they log in again. openNDS remembers the choice of the last 256 devices until it restarts.
+* If the visitor has not picked a language yet, the page uses the browser's Accept-Language header when it matches an offered language. For example zh-TW and zh-HK select Traditional Chinese (zh-Hant), zh and zh-CN select Simplified Chinese (zh-Hans), and no (Norwegian) selects Bokmål (nb).
 * If the language you set is not offered, English is used.
 
 Example, a venue in Germany offering German and English::
@@ -40,26 +41,26 @@ Adding a language
 
 Your own language files go in /etc/opennds/lang/. openNDS reads them as well as the shipped ones in /usr/lib/opennds/pages/lang/, and a package upgrade does not touch them. (A firmware upgrade keeps only the files OpenWrt is told to keep: add /etc/opennds/lang/ and /etc/opennds/terms/ to /etc/sysupgrade.conf.)
 
-1. Copy the English file, naming the new one with the language code, for example Swedish (sv)::
+1. Copy the English file, naming the new one with the language code, for example Catalan (ca)::
 
     mkdir -p /etc/opennds/lang
-    cp /usr/lib/opennds/pages/lang/en.txt /etc/opennds/lang/sv.txt
+    cp /usr/lib/opennds/pages/lang/en.txt /etc/opennds/lang/ca.txt
 
-   The code is the file name without .txt. It is made of letters, digits, - and _ (for example sv, pt-BR or zh-Hans). It is what ``option language``, ``list languages`` and the picker use.
+   The code is the file name without .txt. It is made of letters, digits, - and _ (for example ca, pt-BR or zh-Hans). It is what ``option language``, ``list languages`` and the picker use.
 
 2. Set the three lines at the top of the file:
 
-   * ``lang=sv`` is the language tag put in the page (``<html lang="sv">``), for browsers and screen readers. If it is missing, the code is used if it starts with two lower case letters, otherwise en.
+   * ``lang=ca`` is the language tag put in the page (``<html lang="ca">``), for browsers and screen readers. If it is missing, the code is used if it starts with two lower case letters, otherwise en.
    * ``dir=ltr``, or ``dir=rtl`` for a language written right to left, such as Arabic or Hebrew. It sets ``<html dir>`` and the picker entry; anything else is ltr. openNDS keeps names, addresses and numbers filled into the text in one piece on a right to left page. There is nothing else to set: the style sheet follows the page direction.
-   * ``name=Svenska`` is the name shown for the language in the picker at the bottom of each page. Write it in the language itself. If it is missing, the code is shown.
+   * ``name=Català`` is the name shown for the language in the picker at the bottom of each page. Write it in the language itself. If it is missing, the code is shown.
 
 3. Translate the other lines: keep each key (the part before the first =) and change only the text after it. %1, %2 are filled in by openNDS (keep them, in any order the sentence needs). The comments in en.txt explain the format. A line you leave out is shown in English, so you can start with a few lines.
 
-4. Optionally, add the terms of service in the language as /etc/opennds/terms/sv.txt, starting from a copy of /usr/lib/opennds/pages/terms/en.txt (see below). Without it, the English terms are shown with a short note saying so. With it, a note says the translation is informational and the English version prevails (not for English and German, whose terms are not translations).
+4. Optionally, add the terms of service in the language as /etc/opennds/terms/ca.txt, starting from a copy of /usr/lib/opennds/pages/terms/en.txt (see below). Without it, the English terms are shown with a short note saying so. With it, a note says the translation is informational and the English version prevails (not for English and German, whose terms are not translations).
 
 5. Offer it. With no ``list languages``, every installed language is offered, so the new one is offered at once. If you set ``list languages``, add it there, and set ``option language`` if it should be the first one visitors see::
 
-    uci add_list opennds.@opennds[0].languages='sv'
+    uci add_list opennds.@opennds[0].languages='ca'
     uci commit opennds
     service opennds restart
 
@@ -87,7 +88,7 @@ Example::
 
 To use your own terms, write them in /etc/opennds/terms/<language>.txt, for example /etc/opennds/terms/en.txt. Start from a copy of /usr/lib/opennds/pages/terms/en.txt. Your files are used before the shipped ones and are not touched by an upgrade.
 
-The main package has the English terms only. The terms in the other nine languages are in the package **opennds-terms-translations**. If there are no terms in the visitor's language, the English terms are shown with a short note saying so.
+The main package has the English terms only. The terms in the other twenty-nine languages are in the package **opennds-terms-translations**. If there are no terms in the visitor's language, the English terms are shown with a short note saying so. Like the added language files, the added terms translations are initial ones: native speakers are welcome to correct them.
 
 The format of a terms file is simple text:
 

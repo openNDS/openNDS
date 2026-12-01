@@ -1,0 +1,57 @@
+# Teirmichean seirbheise — eadar-theangachadh tòiseachaidh.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+Tha {{v:operator_name}} a’ solarachadh na seirbheis Wi-Fi seo. Le bhith ga cleachdadh, tha thu ag aontachadh ris na teirmichean seo.
+
+Tha an gnìomhaiche an urra ri bhith a’ dèanamh cinnteach gum bi na teirmichean seo, agus an dòigh sa bheilear a’ ruith na seirbheis, a rèir nan laghan is riaghailtean a tha an sàs anns an dùthaich no an roinn aca. Chan eil an teacsa bunaiteach seo ach na thoiseach-tòiseachaidh. Chan e comhairle laghail a th’ ann.
+
+## Prìobhaideachd
+
+Gus an t-seirbheis a ruith, tha sinn a’ stòradh:
+
+- am fiosrachadh a bheir thu seachad nuair a chlàraicheas tu a-steach, leithid ainm-cleachdaiche no seòladh puist-d
+- mion-fhiosrachadh teicnigeach an uidheim agad a dh’fheumas an t-seirbheis airson obrachadh, leithid na seòlaidhean lìonraidh aige
+
+Tha sinn a’ cumail am fiosrachadh seo gus an urrainn don t-seirbheis obrachadh, airson taic, agus gus do dhìon fhèin agus an gnìomhaiche. Tha e air a stòradh gu tèarainte agus cha tèid a roinneadh le treas phàrtaidhean ach far a bheil an lagh ga iarraidh, no far a bheil feum air mar fhianais air mì-chleachdadh.
+
+Tha sinn a’ cumail am fiosrachadh seo airson {{v:data_retention}}. Airson cheistean mun dàta agad, cuir fios gu {{v:contact_email}}.
+
+## Cleachdadh iomchaidh
+
+Thathar a’ toirt inntrigeadh seachad air tuigse nach dèan thu droch fheum den t-seirbheis.
+
+Tha thusa an urra ri tèarainteachd an uidheim agus an dàta agad fhèin.
+
+Faodaidh tu an t-seirbheis a chleachdadh a-mhàin gus an t-eadar-lìon a gheibhear an seo a ruighinn. Chan fhaod thu a h-ath-reic, no seòladh lìonraidh eile a shònrachadh don uidheam agad gus smachdan a sheachnadh.
+
+Chan fhaod thu:
+
+- uiread de chomas a chleachdadh ’s nach fhaigh daoine eile seirbheis chothromach
+- feuchainn ri tèarainteachd a bhriseadh, no siostaman no dàta nach eil cead agad a chleachdadh a ruighinn
+- brathan còir-lethbhreac no brathan eile a thoirt air falbh
+- fiosrachadh mu chleachdaichean eile a chruinneachadh gun chead
+- clàradh a-steach fo chleas
+- spama no teachdaireachdan gun iarraidh eile a chur
+- bathar-bog droch rùn no bathar-bog cronail eile a chur
+- an t-seirbheis a chleachdadh airson rud sam bith mì-laghail, sàrachail, ana-cainteach no meallta
+
+Faodaidh an gnìomhaiche trafaig a bhacadh gus an t-seirbheis agus cleachdaichean eile a dhìon. Innis do {{v:contact_email}} ma thig thu gu eòlas air cleachdadh gun ùghdarras no duilgheadas tèarainteachd.
+
+## Gun bharantas
+
+Chan eil smachd aig an gnìomhaiche air, agus chan eil e an urra ri, an dàta, an t-susbaint, na seirbheisean no na toraidhean a ruigeas tu tron cheangal eadar-lìn seo.
+
+Thathar a’ solarachadh na seirbheis mar a tha i. Anns an ìre as motha a cheadaicheas an lagh, tha an gnìomhaiche a’ diùltadh gach barantas, a’ gabhail a-steach barantasan tuigseach mu mhargaidheachd, iomchaidheachd airson adhbhair, agus gun bhriseadh chòraichean.
+
+## Uallach
+
+Anns an ìre as motha a cheadaicheas an lagh, chan eil an gnìomhaiche buailteach airson do chleachdadh, droch fheum no earbsa anns an t-seirbheis, no airson gnìomhan chleachdaichean eile (a’ gabhail a-steach briseadh còir-lethbhreac no chòraichean seilbh inntleachdail eile). Faodar mion-fhiosrachadh clàraidh agus comharran-aithne uidheim a chumail agus, far a bheil an lagh ga cheadachadh, a chleachdadh mar fhianais.
+
+Tha thu ag aontachadh an gnìomhaiche a dhìoladh an aghaidh thagraidhean bho dhaoine eile a dh’èireas à do chleachdadh den t-seirbheis.
+
+## Atharrachaidhean
+
+Faodaidh an gnìomhaiche an t-seirbheis, no na teirmichean seo, atharrachadh no crìochnachadh uair sam bith. Far a bheil e reusanta, thèid fios a thoirt, ach is dòcha nach bi sin an-còmhnaidh comasach. Leugh na teirmichean seo a-rithist o àm gu àm.
+
+Faodaidh an gnìomhaiche cuideachd do dh’inntrigeadh a chur à dreuchd no a chrìochnachadh uair sam bith. Ma thachras sin, thig do chòir an t-seirbheis a chleachdadh gu crìch.

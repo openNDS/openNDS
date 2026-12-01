@@ -1,0 +1,111 @@
+# openNDS v12 strings — Welsh
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=cy
+dir=ltr
+name=Cymraeg
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Porth caethiwed openNDS
+# %1 = gateway / network name
+footer.provided=Darperir mynediad Wi-Fi gan %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 awr %2 munud
+fmt.time_h=%1 awr
+fmt.time_m=%1 munud
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Croeso
+# %1 = gateway name
+splash.lede=Rydych wedi cysylltu â %1. Pwyswch Parhau i fynd ar-lein.
+splash.continue=Parhau
+splash.terms_link=Telerau gwasanaeth
+# --- Sign in / login ---
+login.kicker=Mewngofnodi
+login.title=Mynd ar-lein
+# %1 = gateway name
+login.lede=Rhowch eich manylion i gael mynediad i’r rhyngrwyd ar %1.
+login.username=Enw defnyddiwr
+login.email=E-bost
+login.password=Cyfrinair
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Rwy’n cytuno â’r 
+login.terms_link=telerau defnydd
+login.terms_suffix=.
+login.submit=Mewngofnodi
+login.terms_heading=Telerau defnydd
+login.terms_body=Dyma destun telerau dros dro ar gyfer y prototeip. Amnewidiwch ef â thelerau’r gweithredwr, polisi defnydd teg, ac unrhyw hysbysiad preifatrwydd y mae’n rhaid ei dderbyn cyn caniatáu mynediad.
+# --- Status / CPI (user portal) ---
+status.kicker=Statws
+status.title=Rydych ar-lein
+status.connected=Wedi cysylltu
+# %1 = gateway name
+status.lede=Manylion sesiwn y ddyfais hon ar %1.
+status.time_left=Amser ar ôl
+status.downloaded=Wedi’i lwytho i lawr
+status.uploaded=Wedi’i lwytho i fyny
+status.data_label=Data a ddefnyddiwyd
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 o %2 wedi’i ddefnyddio (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 o %2
+status.data_total=%1 wedi’i ddefnyddio
+status.no_limit=Dim terfyn
+status.logout=Allgofnodi
+status.terms_link=Telerau gwasanaeth
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Croeso
+welcome.title=Rydych ar-lein
+welcome.lede=Gall y ddyfais hon bellach ddefnyddio’r rhyngrwyd trwy %1. Mae eich porwr a’ch apiau yn gweithio fel arfer.
+welcome.origin=Roeddech ar eich ffordd i %1.
+welcome.continue=Parhau
+welcome.details=Manylion y sesiwn
+# --- Please wait ---
+wait.kicker=Arhoswch
+wait.title=Yn eich cysylltu
+# %1 = gateway name
+wait.lede=Mae %1 yn awdurdodi’r ddyfais hon. Fel arfer, mae hyn yn cymryd ychydig eiliadau. Gadewch y dudalen hon ar agor.
+wait.aria=Yn awdurdodi, arhoswch
+wait.caption=Peidiwch â chau’r ffenestr hon nes eich bod ar-lein.
+# --- Error ---
+error.kicker=Gwall
+error.title=Aeth rhywbeth o’i le
+# %1 = gateway name
+error.lede=Ni allai %1 awdurdodi’r ddyfais hon. Gallwch geisio eto, neu ofyn i weithredwr y rhwydwaith am help os yw hyn yn parhau.
+error.retry=Ceisio eto
+# --- Language selector ---
+ui.language=Iaith
+ui.language_go=Iawn
+# --- Terms of service page ---
+terms.kicker=Telerau
+terms.title=Telerau gwasanaeth
+terms.back=Yn ôl
+terms.fallback=Nid yw cyfieithiad o’r telerau hyn wedi’i osod. Dangosir y telerau Saesneg isod.
+terms.informational=Cyfieithiad er gwybodaeth yw hwn. Os oes gwahaniaeth, y fersiwn Saesneg sy’n drech.
+terms.contact_unset=gweithredwr y rhwydwaith
+terms.retention_unset=90 diwrnod
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Rhagor o fanylion
+status.device=Y ddyfais hon
+status.since=Ar-lein ers
+status.ends=Diwedd y sesiwn
+status.speed_limit=Terfyn cyflymder
+status.speed_now=Cyflymder presennol
+status.allowance=Lwfans data
+fmt.device=%1 (MAC %2)
+fmt.updown=I lawr %1, i fyny %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Nid yw ffurfweddiad y porth wedi’i gwblhau eto.
+pending.lede=Os yw hyn yn parhau, rhowch wybod i berson cyfrifol.
+pending.code=Cod paru: %1

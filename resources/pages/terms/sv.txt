@@ -1,0 +1,57 @@
+# Användarvillkor — första översättning.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} tillhandahåller denna Wi-Fi-tjänst. Genom att använda den godkänner du dessa villkor.
+
+Operatören ansvarar för att dessa villkor, och sättet tjänsten drivs på, följer de lagar och regler som gäller i operatörens land eller region. Denna standardtext är endast en utgångspunkt. Den är inte juridisk rådgivning.
+
+## Integritet
+
+För att kunna driva tjänsten lagrar vi:
+
+- de uppgifter du lämnar när du loggar in, till exempel ett användarnamn eller en e-postadress
+- tekniska uppgifter om din enhet som tjänsten behöver för att fungera, till exempel dess nätverksadresser
+
+Vi behåller denna information så att tjänsten kan fungera, för support och för att skydda dig och operatören. Den lagras säkert och delas inte med tredje part utom när lagen kräver det, eller när den behövs som bevis vid missbruk.
+
+Vi behåller denna information i {{v:data_retention}}. För frågor om dina uppgifter, kontakta {{v:contact_email}}.
+
+## Godtagbar användning
+
+Åtkomst beviljas under förutsättning att du inte missbrukar tjänsten.
+
+Du ansvarar för säkerheten för din egen enhet och dina data.
+
+Du får endast använda tjänsten för att nå det internet som tillhandahålls här. Du får inte sälja den vidare eller tilldela din enhet en annan nätverksadress för att kringgå begränsningar.
+
+Du får inte:
+
+- använda så mycket kapacitet att andra inte kan få en rättvis tjänst
+- försöka bryta säkerheten, eller komma åt system eller data du inte har rätt att använda
+- ta bort upphovsrätts- eller andra meddelanden
+- samla in information om andra användare utan tillstånd
+- logga in under falska förespeglingar
+- skicka skräppost eller andra oönskade meddelanden
+- skicka skadlig programvara eller annan skadlig mjukvara
+- använda tjänsten för något olagligt, trakasserande, kränkande eller bedrägligt
+
+Operatören får blockera trafik för att skydda tjänsten och andra användare. Meddela {{v:contact_email}} om du får kännedom om obehörig användning eller ett säkerhetsproblem.
+
+## Ingen garanti
+
+Operatören styr inte och ansvarar inte för de data, det innehåll, de tjänster eller de produkter du når via denna internetanslutning.
+
+Tjänsten tillhandahålls i befintligt skick. I den utsträckning lagen tillåter friskriver sig operatören från alla garantier, inklusive underförstådda garantier om säljbarhet, lämplighet för ett visst ändamål och icke-intrång.
+
+## Ansvar
+
+I den utsträckning lagen tillåter är operatören inte ansvarig för din användning, ditt missbruk eller ditt förlitande på tjänsten, eller för andra användares handlingar (inklusive upphovsrätts- eller andra immateriella rättighetsintrång). Inloggningsuppgifter och enhetsidentifierare kan sparas och, där lagen tillåter, användas som bevis.
+
+Du samtycker till att hålla operatören skadeslös mot krav från andra som uppstår till följd av din användning av tjänsten.
+
+## Ändringar
+
+Operatören får när som helst ändra eller avsluta tjänsten, eller dessa villkor. När det är rimligt ges meddelande, men det är inte alltid möjligt. Läs igenom dessa villkor då och då.
+
+Operatören får också när som helst stänga av eller avsluta din åtkomst. Om det sker upphör din rätt att använda tjänsten.

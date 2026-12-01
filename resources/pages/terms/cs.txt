@@ -1,0 +1,57 @@
+# Podmínky služby — prvotní překlad.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} poskytuje tuto službu Wi-Fi. Jejím používáním s těmito podmínkami souhlasíte.
+
+Provozovatel odpovídá za to, že tyto podmínky a způsob provozování služby splňují zákony a předpisy platné v jeho zemi nebo regionu. Tento výchozí text je pouze výchozím bodem. Nejde o právní radu.
+
+## Soukromí
+
+Pro provoz služby uchováváme:
+
+- údaje, které zadáte při přihlášení, například uživatelské jméno nebo e-mailovou adresu
+- technické údaje vašeho zařízení, které služba potřebuje k fungování, například jeho síťové adresy
+
+Tyto informace uchováváme, aby služba mohla fungovat, pro podporu a na ochranu vás i provozovatele. Jsou uloženy bezpečně a nesdílejí se s třetími stranami, ledaže to vyžaduje zákon, nebo jsou potřeba jako důkaz zneužití.
+
+Tyto informace uchováváme po dobu {{v:data_retention}}. S dotazy ohledně vašich údajů se obraťte na {{v:contact_email}}.
+
+## Přijatelné užívání
+
+Přístup se uděluje s tím, že službu nezneužijete.
+
+Za zabezpečení vlastního zařízení a dat odpovídáte vy.
+
+Službu smíte používat pouze k přístupu k internetu, který je zde poskytován. Nesmíte ji dále prodávat ani zařízení přidělovat jinou síťovou adresu, abyste obešli omezení.
+
+Nesmíte:
+
+- využívat tolik kapacity, že ostatní nemohou získat spravedlivou službu
+- pokoušet se narušit zabezpečení nebo přistupovat k systémům či datům, k nimž nemáte oprávnění
+- odstraňovat oznámení o autorských právech nebo jiná oznámení
+- shromažďovat informace o jiných uživatelích bez svolení
+- přihlašovat se pod nepravou totožností
+- odesílat nevyžádanou poštu nebo jiné nežádoucí zprávy
+- odesílat malware nebo jiný škodlivý software
+- používat službu k čemukoli nezákonnému, obtěžujícímu, urážlivému nebo podvodnému
+
+Provozovatel může blokovat provoz, aby chránil službu a ostatní uživatele. Pokud zjistíte neoprávněné použití nebo bezpečnostní problém, oznamte to na {{v:contact_email}}.
+
+## Bez záruky
+
+Provozovatel neovládá a nenese odpovědnost za data, obsah, služby ani produkty, k nimž se dostanete prostřednictvím tohoto internetového připojení.
+
+Služba se poskytuje tak, jak je. V maximálním rozsahu povoleném zákonem se provozovatel zříká všech záruk, včetně předpokládaných záruk obchodovatelnosti, vhodnosti pro určitý účel a neporušování práv.
+
+## Odpovědnost
+
+V maximálním rozsahu povoleném zákonem provozovatel neodpovídá za vaše užívání, zneužití nebo spoléhání se na službu ani za jednání jiných uživatelů (včetně porušení autorských nebo jiných práv duševního vlastnictví). Přihlašovací údaje a identifikátory zařízení mohou být uchovávány a, pokud to zákon dovoluje, použity jako důkaz.
+
+Souhlasíte s tím, že odškodníte provozovatele vůči nárokům jiných osob, které vzniknou z vašeho užívání služby.
+
+## Změny
+
+Provozovatel může službu nebo tyto podmínky kdykoli změnit nebo ukončit. Pokud je to přiměřené, bude dáno oznámení, ale to není vždy možné. Čtěte tyto podmínky čas od času znovu.
+
+Provozovatel může také kdykoli pozastavit nebo ukončit váš přístup. Pokud k tomu dojde, vaše právo službu užívat končí.

@@ -1,0 +1,57 @@
+# Servicevilkår — første oversættelse.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} leverer denne Wi-Fi-tjeneste. Ved at bruge den accepterer du disse vilkår.
+
+Operatøren er ansvarlig for, at disse vilkår og den måde, tjenesten drives på, overholder de love og regler, der gælder i operatørens land eller region. Denne standardtekst er kun et udgangspunkt. Den er ikke juridisk rådgivning.
+
+## Privatliv
+
+For at drive tjenesten gemmer vi:
+
+- de oplysninger, du giver, når du logger ind, for eksempel et brugernavn eller en e-mailadresse
+- tekniske oplysninger om din enhed, som tjenesten har brug for for at virke, for eksempel dens netværksadresser
+
+Vi opbevarer disse oplysninger, så tjenesten kan fungere, til support og for at beskytte dig og operatøren. De opbevares sikkert og deles ikke med tredjeparter, undtagen hvor loven kræver det, eller hvor de er nødvendige som bevis ved misbrug.
+
+Vi opbevarer disse oplysninger i {{v:data_retention}}. Ved spørgsmål om dine data, kontakt {{v:contact_email}}.
+
+## Acceptabel brug
+
+Adgang gives under forudsætning af, at du ikke misbruger tjenesten.
+
+Du er ansvarlig for sikkerheden af din egen enhed og dine data.
+
+Du må kun bruge tjenesten til at få adgang til det internet, der stilles til rådighed her. Du må ikke videresælge den eller tildele din enhed en anden netværksadresse for at omgå begrænsninger.
+
+Du må ikke:
+
+- bruge så meget kapacitet, at andre ikke kan få en rimelig tjeneste
+- forsøge at bryde sikkerheden eller få adgang til systemer eller data, du ikke har ret til at bruge
+- fjerne ophavsrets- eller andre meddelelser
+- indsamle oplysninger om andre brugere uden tilladelse
+- logge ind under falske forudsætninger
+- sende spam eller andre uønskede beskeder
+- sende malware eller anden skadelig software
+- bruge tjenesten til noget ulovligt, chikanerende, krænkende eller svigagtigt
+
+Operatøren kan blokere trafik for at beskytte tjenesten og andre brugere. Fortæl det til {{v:contact_email}}, hvis du bliver opmærksom på uautoriseret brug eller et sikkerhedsproblem.
+
+## Ingen garanti
+
+Operatøren kontrollerer ikke og er ikke ansvarlig for de data, det indhold, de tjenester eller de produkter, du når via denne internetforbindelse.
+
+Tjenesten leveres, som den er. I det omfang loven tillader det, fraskriver operatøren sig alle garantier, herunder underforståede garantier om salgbarhed, egnethed til et formål og ikke-krænkelse.
+
+## Ansvar
+
+I det omfang loven tillader det, er operatøren ikke ansvarlig for din brug, dit misbrug eller din tillid til tjenesten, eller for andre brugeres handlinger (herunder krænkelse af ophavsret eller andre immaterielle rettigheder). Loginoplysninger og enhedsidentifikatorer kan opbevares og, hvor loven tillader det, bruges som bevis.
+
+Du accepterer at holde operatøren skadesløs over for krav fra andre, der opstår af din brug af tjenesten.
+
+## Ændringer
+
+Operatøren kan til enhver tid ændre eller afslutte tjenesten eller disse vilkår. Hvor det er rimeligt, gives der meddelelse, men det er ikke altid muligt. Læs disse vilkår igen fra tid til anden.
+
+Operatøren kan også til enhver tid suspendere eller afslutte din adgang. Hvis det sker, ophører din ret til at bruge tjenesten.

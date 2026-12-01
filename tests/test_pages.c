@@ -19,6 +19,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <time.h>
 
 #include "test_common.h"
@@ -391,7 +392,7 @@ static void test_operator_languages(void)
 		}
 	}
 
-	check(langs.count == 12, "the ten shipped languages and the operator's two new ones (not a bad file name)");
+	check(langs.count == 32, "the thirty shipped languages and the operator's two new ones (not a bad file name)");
 	check(eo >= 0 && strcmp(langs.lang[eo].name, "Esperanto") == 0 && strcmp(langs.lang[eo].dir, "ltr") == 0,
 		"a new language is offered, with the name from its file");
 	check(he >= 0 && strcmp(langs.lang[he].dir, "rtl") == 0 && strcmp(langs.lang[he].lang, "he") == 0, "dir=rtl makes it right to left");
@@ -562,8 +563,9 @@ static void test_languages(void)
 	struct pages_langs langs;
 	char *options;
 
-	check(pages_languages(PAGES, NULL, &langs) == 10, "ten languages installed");
-	check(strcmp(langs.lang[0].code, "en") == 0 && strcmp(langs.lang[9].code, "zh-Hans") == 0, "language order");
+	check(pages_languages(PAGES, NULL, &langs) == 30, "thirty languages installed");
+	check(strcmp(langs.lang[0].code, "en") == 0 && strcmp(langs.lang[9].code, "zh-Hans") == 0, "language order: original ten first");
+	check(strcmp(langs.lang[10].code, "ja") == 0 && strcmp(langs.lang[12].code, "zh-Hant") == 0 && strcmp(langs.lang[29].code, "ga") == 0, "language order: the twenty added after them");
 	check(strcmp(langs.lang[8].dir, "rtl") == 0, "Arabic is right to left");
 
 	check(pages_languages(PAGES, "fr  en de", &langs) == 3, "allow list keeps three");
@@ -581,7 +583,129 @@ static void test_languages(void)
 	pages_languages(PAGES, "pl", &langs);
 	check(strcmp(pages_choose_language(&langs, NULL, NULL, "fr"), "pl") == 0, "en not offered: the first offered");
 
-	check(pages_code_valid("zh-Hans") && !pages_code_valid("-x") && !pages_code_valid("a/b") && !pages_code_valid(""), "language code check");
+	check(pages_code_valid("zh-Hans") && pages_code_valid("zh-Hant") && !pages_code_valid("-x") && !pages_code_valid("a/b") && !pages_code_valid(""), "language code check");
+}
+
+/* Every shipped language file has every key that English has, with a value */
+static void test_language_keys(const char *pages_dir)
+{
+	struct pages_dict english;
+	char path[640];
+	DIR *dir;
+	struct dirent *ent;
+	int files = 0;
+
+	pages_dict_init(&english);
+	check(pages_load_language(pages_dir, "en", &english) == 0 && english.count > 0, "English language file loads");
+
+	snprintf(path, sizeof(path), "%s/lang", pages_dir);
+	dir = opendir(path);
+	check(dir != NULL, "language folder opens");
+
+	if (dir == NULL) {
+		pages_dict_free(&english);
+		return;
+	}
+
+	while ((ent = readdir(dir)) != NULL) {
+		char file[640];
+		FILE *fp;
+		char line[1024];
+		struct pages_dict found;
+		size_t i;
+		const char *dot;
+		char what[192];
+
+		dot = strrchr(ent->d_name, '.');
+
+		if (dot == NULL || strcmp(dot, ".txt") != 0 || ent->d_name[0] == '.') {
+			continue;
+		}
+
+		files++;
+		snprintf(file, sizeof(file), "%s/%s", path, ent->d_name);
+		fp = fopen(file, "r");
+		snprintf(what, sizeof(what), "%s opens", ent->d_name);
+		check(fp != NULL, what);
+
+		if (fp == NULL) {
+			continue;
+		}
+
+		pages_dict_init(&found);
+
+		while (fgets(line, sizeof(line), fp) != NULL) {
+			char *eq;
+			char *nl;
+			char *key;
+
+			if (line[0] == '#' || line[0] == '\n' || line[0] == '\0') {
+				continue;
+			}
+
+			eq = strchr(line, '=');
+
+			if (eq == NULL) {
+				continue;
+			}
+
+			*eq = '\0';
+			key = line;
+			nl = strchr(eq + 1, '\n');
+
+			if (nl != NULL) {
+				*nl = '\0';
+			}
+
+			if (key[0] != '\0') {
+				pages_dict_set(&found, key, eq + 1);
+			}
+		}
+
+		fclose(fp);
+
+		for (i = 0; i < english.count; i++) {
+			const char *value;
+
+			value = pages_dict_get(&found, english.keys[i]);
+			snprintf(what, sizeof(what), "%s has %s", ent->d_name, english.keys[i]);
+			if (strcmp(english.keys[i], "login.terms_prefix") == 0
+					|| strcmp(english.keys[i], "login.terms_suffix") == 0) {
+				check(value != NULL, what);
+			} else {
+				check(value != NULL && value[0] != '\0', what);
+			}
+		}
+
+		pages_dict_free(&found);
+	}
+
+	closedir(dir);
+	snprintf(path, sizeof(path), "every language file was checked (%d files)", files);
+	check(files == 30, path);
+	pages_dict_free(&english);
+}
+
+static void test_accept_language(void)
+{
+	struct pages_langs langs;
+
+	pages_languages(PAGES, NULL, &langs);
+	check(pages_match_accept_language(&langs, NULL) == NULL, "accept: no header");
+	check(pages_match_accept_language(&langs, "") == NULL, "accept: empty header");
+	check(pages_match_accept_language(&langs, "xx,yy;q=0.2") == NULL, "accept: nothing offered");
+	check(strcmp(pages_match_accept_language(&langs, "ja"), "ja") == 0, "accept: exact tag");
+	check(strcmp(pages_match_accept_language(&langs, "ja-JP,en;q=0.8"), "ja") == 0, "accept: ja-JP matches ja");
+	check(strcmp(pages_match_accept_language(&langs, "zh-TW,zh;q=0.9,en;q=0.8"), "zh-Hant") == 0, "accept: zh-TW is Traditional Chinese");
+	check(strcmp(pages_match_accept_language(&langs, "zh-HK"), "zh-Hant") == 0, "accept: zh-HK is Traditional Chinese");
+	check(strcmp(pages_match_accept_language(&langs, "zh-CN,en;q=0.5"), "zh-Hans") == 0, "accept: zh-CN is Simplified Chinese");
+	check(strcmp(pages_match_accept_language(&langs, "zh"), "zh-Hans") == 0, "accept: zh is Simplified Chinese");
+	check(strcmp(pages_match_accept_language(&langs, "no,en;q=0.8"), "nb") == 0, "accept: no is Norwegian Bokmal");
+	check(strcmp(pages_match_accept_language(&langs, "nb-NO"), "nb") == 0, "accept: nb-NO matches nb");
+	check(strcmp(pages_match_accept_language(&langs, "en-GB,en;q=0.9"), "en") == 0, "accept: en-GB matches en");
+	check(strcmp(pages_match_accept_language(&langs, "sv-SE,nb;q=0.5"), "sv") == 0, "accept: sv-SE matches sv");
+	check(strcmp(pages_match_accept_language(&langs, "fr;q=0.4, ja;q=0.8"), "ja") == 0, "accept: the higher q-value wins");
+	check(strcmp(pages_match_accept_language(&langs, "ZH-tw"), "zh-Hant") == 0, "accept: tags are matched without regard to case");
 }
 
 static char *build(const char *name, const char *code, const struct pages_status *status, const char *hidden_main, const char *hidden_lang, const char *allow)
@@ -865,6 +989,8 @@ int main(void)
 	test_load_strings();
 	test_terms_markup();
 	test_languages();
+	test_language_keys(PAGES);
+	test_accept_language();
 	test_status_page();
 	test_status_details();
 	test_hidden_fields();

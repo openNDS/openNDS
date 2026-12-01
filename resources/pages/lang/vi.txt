@@ -1,0 +1,111 @@
+# openNDS v12 strings — Vietnamese
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=vi
+dir=ltr
+name=Tiếng Việt
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Cổng bắt giữ openNDS
+# %1 = gateway / network name
+footer.provided=Truy cập Wi-Fi do %1 cung cấp.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 giờ %2 phút
+fmt.time_h=%1 giờ
+fmt.time_m=%1 phút
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Xin chào
+# %1 = gateway name
+splash.lede=Bạn đã kết nối với %1. Nhấn Tiếp tục để lên mạng.
+splash.continue=Tiếp tục
+splash.terms_link=Điều khoản dịch vụ
+# --- Sign in / login ---
+login.kicker=Đăng nhập
+login.title=Lên mạng
+# %1 = gateway name
+login.lede=Nhập thông tin của bạn để truy cập Internet trên %1.
+login.username=Tên người dùng
+login.email=Email
+login.password=Mật khẩu
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Tôi đồng ý với 
+login.terms_link=điều khoản sử dụng
+login.terms_suffix=.
+login.submit=Đăng nhập
+login.terms_heading=Điều khoản sử dụng
+login.terms_body=Đây là văn bản điều khoản tạm cho bản mẫu. Hãy thay bằng điều kiện của nhà khai thác, chính sách sử dụng hợp lý và thông báo quyền riêng tư phải được chấp nhận trước khi cấp quyền truy cập.
+# --- Status / CPI (user portal) ---
+status.kicker=Trạng thái
+status.title=Bạn đang trực tuyến
+status.connected=Đã kết nối
+# %1 = gateway name
+status.lede=Chi tiết phiên của thiết bị này trên %1.
+status.time_left=Thời gian còn lại
+status.downloaded=Đã tải xuống
+status.uploaded=Đã tải lên
+status.data_label=Dữ liệu đã dùng
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=Đã dùng %1 / %2 (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=Đã dùng %1
+status.no_limit=Không giới hạn
+status.logout=Đăng xuất
+status.terms_link=Điều khoản dịch vụ
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Xin chào
+welcome.title=Bạn đang trực tuyến
+welcome.lede=Thiết bị này giờ có thể dùng Internet qua %1. Trình duyệt và ứng dụng hoạt động bình thường.
+welcome.origin=Bạn đang trên đường đến %1.
+welcome.continue=Tiếp tục
+welcome.details=Chi tiết phiên
+# --- Please wait ---
+wait.kicker=Vui lòng chờ
+wait.title=Đang kết nối
+# %1 = gateway name
+wait.lede=%1 đang cấp quyền cho thiết bị này. Thường chỉ mất vài giây. Hãy để trang này mở.
+wait.aria=Đang cấp quyền, vui lòng chờ
+wait.caption=Đừng đóng cửa sổ này cho đến khi bạn trực tuyến.
+# --- Error ---
+error.kicker=Lỗi
+error.title=Đã xảy ra sự cố
+# %1 = gateway name
+error.lede=%1 không thể cấp quyền cho thiết bị này. Bạn có thể thử lại, hoặc nhờ nhà khai thác mạng hỗ trợ nếu tình trạng này tiếp diễn.
+error.retry=Thử lại
+# --- Language selector ---
+ui.language=Ngôn ngữ
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Điều khoản
+terms.title=Điều khoản dịch vụ
+terms.back=Quay lại
+terms.fallback=Bản dịch các điều khoản này chưa được cài đặt. Điều khoản tiếng Anh được hiển thị bên dưới.
+terms.informational=Đây là bản dịch mang tính tham khảo. Nếu có khác biệt, phiên bản tiếng Anh sẽ được ưu tiên.
+terms.contact_unset=nhà khai thác mạng
+terms.retention_unset=90 ngày
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Thêm chi tiết
+status.device=Thiết bị này
+status.since=Trực tuyến từ
+status.ends=Phiên kết thúc
+status.speed_limit=Giới hạn tốc độ
+status.speed_now=Tốc độ hiện tại
+status.allowance=Hạn mức dữ liệu
+fmt.device=%1 (MAC %2)
+fmt.updown=Tải xuống %1, tải lên %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Cấu hình cổng thông tin chưa hoàn tất.
+pending.lede=Nếu tình trạng này kéo dài, hãy thông báo cho người phụ trách.
+pending.code=Mã ghép nối: %1

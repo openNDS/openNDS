@@ -1,0 +1,111 @@
+# openNDS v12 strings — Finnish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=fi
+dir=ltr
+name=Suomi
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS-vangitsemisportaali
+# %1 = gateway / network name
+footer.provided=Wi-Fi-yhteyden tarjoaa %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 tuntia %2 minuuttia
+fmt.time_h=%1 tuntia
+fmt.time_m=%1 minuuttia
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Tervetuloa
+# %1 = gateway name
+splash.lede=Olet yhteydessä verkkoon %1. Siirry verkkoon painamalla Jatka.
+splash.continue=Jatka
+splash.terms_link=Käyttöehdot
+# --- Sign in / login ---
+login.kicker=Kirjaudu
+login.title=Siirry verkkoon
+# %1 = gateway name
+login.lede=Anna tietosi, jotta voit käyttää internetiä verkossa %1.
+login.username=Käyttäjätunnus
+login.email=Sähköposti
+login.password=Salasana
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Hyväksyn 
+login.terms_link=käyttöehdot
+login.terms_suffix=.
+login.submit=Kirjaudu
+login.terms_heading=Käyttöehdot
+login.terms_body=Tämä on mallin paikkamerkkiehdoteksti. Korvaa se operaattorin ehdoilla, kohtuullisen käytön periaatteella ja mahdollisella tietosuojailmoituksella, joka on hyväksyttävä ennen pääsyn myöntämistä.
+# --- Status / CPI (user portal) ---
+status.kicker=Tila
+status.title=Olet verkossa
+status.connected=Yhdistetty
+# %1 = gateway name
+status.lede=Tämän laitteen istuntotiedot verkossa %1.
+status.time_left=Aikaa jäljellä
+status.downloaded=Ladattu
+status.uploaded=Lähetetty
+status.data_label=Käytetty data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 / %2 käytetty (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=%1 käytetty
+status.no_limit=Ei rajaa
+status.logout=Kirjaudu ulos
+status.terms_link=Käyttöehdot
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Tervetuloa
+welcome.title=Olet verkossa
+welcome.lede=Tämä laite voi nyt käyttää internetiä verkon %1 kautta. Selain ja sovellukset toimivat tavalliseen tapaan.
+welcome.origin=Olit siirtymässä osoitteeseen %1.
+welcome.continue=Jatka
+welcome.details=Istuntotiedot
+# --- Please wait ---
+wait.kicker=Odota
+wait.title=Yhdistetään
+# %1 = gateway name
+wait.lede=%1 valtuuttaa tämän laitteen. Tämä kestää yleensä muutaman sekunnin. Pidä tämä sivu avoinna.
+wait.aria=Valtuutetaan, odota
+wait.caption=Älä sulje tätä ikkunaa, ennen kuin olet verkossa.
+# --- Error ---
+error.kicker=Virhe
+error.title=Jokin meni pieleen
+# %1 = gateway name
+error.lede=%1 ei voinut valtuuttaa tätä laitetta. Voit yrittää uudelleen tai pyytää apua verkon operaattorilta, jos tämä toistuu.
+error.retry=Yritä uudelleen
+# --- Language selector ---
+ui.language=Kieli
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Ehdot
+terms.title=Käyttöehdot
+terms.back=Takaisin
+terms.fallback=Näiden ehtojen käännöstä ei ole asennettu. Englanninkieliset ehdot näkyvät alla.
+terms.informational=Tämä on informatiivinen käännös. Eroavuuksissa noudatetaan englanninkielistä versiota.
+terms.contact_unset=verkon operaattori
+terms.retention_unset=90 päivää
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Lisätietoja
+status.device=Tämä laite
+status.since=Verkossa alkaen
+status.ends=Istunto päättyy
+status.speed_limit=Nopeusrajoitus
+status.speed_now=Nykyinen nopeus
+status.allowance=Datakiintiö
+fmt.device=%1 (MAC %2)
+fmt.updown=Alas %1, ylös %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portaalin määritys on vielä kesken.
+pending.lede=Jos tämä jatkuu, ilmoita asiasta vastuuhenkilölle.
+pending.code=Parituskoodi: %1

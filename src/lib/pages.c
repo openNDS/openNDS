@@ -83,6 +83,26 @@ static const char *const LANG_ORDER[] = {
 	"pl",
 	"ar",
 	"zh-Hans",
+	"ja",
+	"ko",
+	"zh-Hant",
+	"ru",
+	"uk",
+	"tr",
+	"hi",
+	"id",
+	"vi",
+	"sv",
+	"nb",
+	"da",
+	"fi",
+	"el",
+	"cs",
+	"ro",
+	"hu",
+	"cy",
+	"gd",
+	"ga",
 	NULL
 };
 
@@ -1884,6 +1904,311 @@ static const char *offered_code(const struct pages_langs *langs, const char *cod
 
 	return NULL;
 }
+
+/* A browser language tag that should be tried as a different offered code */
+static const char *accept_alias(const char *tag)
+{
+	static const struct {
+		const char *from;
+		const char *to;
+	} aliases[] = {
+		{ "zh-tw", "zh-Hant" },
+		{ "zh-hk", "zh-Hant" },
+		{ "zh-mo", "zh-Hant" },
+		{ "zh-cn", "zh-Hans" },
+		{ "zh-sg", "zh-Hans" },
+		{ "zh", "zh-Hans" },
+		{ "no", "nb" },
+		{ "no-no", "nb" },
+		{ NULL, NULL }
+	};
+	int i;
+
+	if (tag == NULL) {
+		return NULL;
+	}
+
+	for (i = 0; aliases[i].from != NULL; i++) {
+		if (strcasecmp(tag, aliases[i].from) == 0) {
+			return aliases[i].to;
+		}
+	}
+
+	return NULL;
+}
+
+static const char *offered_code_ci(const struct pages_langs *langs, const char *code)
+{
+	int i;
+
+	if (code == NULL || code[0] == '\0') {
+		return NULL;
+	}
+
+	for (i = 0; i < langs->count; i++) {
+		if (strcasecmp(langs->lang[i].code, code) == 0) {
+			return langs->lang[i].code;
+		}
+	}
+
+	return NULL;
+}
+
+/* Match one Accept-Language tag to an offered code, or NULL */
+static const char *match_accept_tag(const struct pages_langs *langs, const char *tag)
+{
+	char buf[PAGES_CODE_MAX];
+	const char *found;
+	const char *alias;
+	char *cut;
+
+	found = offered_code_ci(langs, tag);
+
+	if (found != NULL) {
+		return found;
+	}
+
+	alias = accept_alias(tag);
+
+	if (alias != NULL) {
+		found = offered_code_ci(langs, alias);
+
+		if (found != NULL) {
+			return found;
+		}
+	}
+
+	if (tag == NULL || strlen(tag) >= sizeof(buf)) {
+		return NULL;
+	}
+
+	snprintf(buf, sizeof(buf), "%s", tag);
+
+	while ((cut = strrchr(buf, '-')) != NULL) {
+		*cut = '\0';
+		found = offered_code_ci(langs, buf);
+
+		if (found != NULL) {
+			return found;
+		}
+
+		alias = accept_alias(buf);
+
+		if (alias != NULL) {
+			found = offered_code_ci(langs, alias);
+
+			if (found != NULL) {
+				return found;
+			}
+		}
+	}
+
+	return NULL;
+}
+
+/* q-value as thousandths (1.0 is 1000). Returns -1 if it is not a number. */
+static int parse_quality(const char *text)
+{
+	int whole = 0;
+	int frac = 0;
+	int digits = 0;
+	const char *p = text;
+
+	if (p == NULL || p[0] == '\0') {
+		return -1;
+	}
+
+	if (p[0] != '0' && p[0] != '1') {
+		return -1;
+	}
+
+	whole = p[0] - '0';
+	p++;
+
+	if (p[0] == '\0') {
+		return whole * 1000;
+	}
+
+	if (p[0] != '.') {
+		return -1;
+	}
+
+	p++;
+
+	while (p[0] >= '0' && p[0] <= '9' && digits < 3) {
+		frac = frac * 10 + (p[0] - '0');
+		digits++;
+		p++;
+	}
+
+	if (p[0] != '\0' && p[0] != ' ' && p[0] != '\t') {
+		return -1;
+	}
+
+	while (digits < 3) {
+		frac *= 10;
+		digits++;
+	}
+
+	if (whole == 1 && frac != 0) {
+		return -1;
+	}
+
+	return whole * 1000 + frac;
+}
+
+#define ACCEPT_TAGS_MAX 16
+
+struct accept_tag {
+	char tag[PAGES_CODE_MAX];
+	int q;
+	int order;
+};
+
+const char *pages_match_accept_language(const struct pages_langs *langs, const char *header)
+{
+	struct accept_tag tags[ACCEPT_TAGS_MAX];
+	int n = 0;
+	int i;
+	int j;
+	const char *p;
+	const char *found;
+
+	if (langs == NULL || header == NULL || header[0] == '\0') {
+		return NULL;
+	}
+
+	p = header;
+
+	while (*p != '\0' && n < ACCEPT_TAGS_MAX) {
+		char token[64];
+		char tag[PAGES_CODE_MAX];
+		const char *semi;
+		const char *qstr;
+		size_t len;
+		int q = 1000;
+		int tlen = 0;
+
+		while (*p == ' ' || *p == '\t' || *p == ',') {
+			p++;
+		}
+
+		if (*p == '\0') {
+			break;
+		}
+
+		len = 0;
+
+		while (p[len] != '\0' && p[len] != ',') {
+			len++;
+		}
+
+		if (len >= sizeof(token)) {
+			p += len;
+			continue;
+		}
+
+		memcpy(token, p, len);
+		token[len] = '\0';
+		p += len;
+
+		semi = strchr(token, ';');
+
+		if (semi != NULL) {
+			len = (size_t)(semi - token);
+			token[len] = '\0';
+			qstr = strstr(semi + 1, "q=");
+
+			if (qstr == NULL) {
+				qstr = strstr(semi + 1, "Q=");
+			}
+
+			if (qstr != NULL) {
+				qstr += 2;
+
+				while (*qstr == ' ' || *qstr == '\t') {
+					qstr++;
+				}
+
+				q = parse_quality(qstr);
+
+				if (q < 0) {
+					continue;
+				}
+			}
+		}
+
+		for (i = 0; token[i] != '\0'; i++) {
+			if (token[i] == ' ' || token[i] == '\t') {
+				continue;
+			}
+
+			if (tlen >= (int)sizeof(tag) - 1) {
+				tlen = -1;
+				break;
+			}
+
+			tag[tlen++] = token[i];
+		}
+
+		if (tlen <= 0) {
+			continue;
+		}
+
+		tag[tlen] = '\0';
+
+		if (tag[0] == '*' && tag[1] == '\0') {
+			continue;
+		}
+
+		if (!pages_code_valid(tag) && accept_alias(tag) == NULL) {
+			// still allow tags with more subtags than we offer, e.g. zh-Hant-TW
+			int ok = 1;
+
+			if (!isalnum((unsigned char)tag[0])) {
+				ok = 0;
+			}
+
+			for (i = 0; ok && tag[i] != '\0'; i++) {
+				if (!isalnum((unsigned char)tag[i]) && tag[i] != '-' && tag[i] != '_') {
+					ok = 0;
+				}
+			}
+
+			if (!ok) {
+				continue;
+			}
+		}
+
+		snprintf(tags[n].tag, sizeof(tags[n].tag), "%s", tag);
+		tags[n].q = q;
+		tags[n].order = n;
+		n++;
+	}
+
+	// Highest q first; at the same q, the earlier tag in the header wins
+	for (i = 0; i < n; i++) {
+		for (j = i + 1; j < n; j++) {
+			if (tags[j].q > tags[i].q || (tags[j].q == tags[i].q && tags[j].order < tags[i].order)) {
+				struct accept_tag tmp = tags[i];
+
+				tags[i] = tags[j];
+				tags[j] = tmp;
+			}
+		}
+	}
+
+	for (i = 0; i < n; i++) {
+		found = match_accept_tag(langs, tags[i].tag);
+
+		if (found != NULL) {
+			return found;
+		}
+	}
+
+	return NULL;
+}
+
 
 const char *pages_choose_language(const struct pages_langs *langs, const char *requested, const char *remembered, const char *configured)
 {

@@ -1,0 +1,111 @@
+# openNDS v12 strings — Traditional Chinese
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=zh-Hant
+dir=ltr
+name=繁體中文
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS 強制入口網站
+# %1 = gateway / network name
+footer.provided=Wi-Fi 連線由 %1 提供。
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 小時 %2 分鐘
+fmt.time_h=%1 小時
+fmt.time_m=%1 分鐘
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=歡迎
+# %1 = gateway name
+splash.lede=您已連上 %1。請按「繼續」以上網。
+splash.continue=繼續
+splash.terms_link=服務條款
+# --- Sign in / login ---
+login.kicker=登入
+login.title=開始上網
+# %1 = gateway name
+login.lede=請輸入資料，以便在 %1 使用網際網路。
+login.username=使用者名稱
+login.email=電子郵件
+login.password=密碼
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=我同意
+login.terms_link=使用條款
+login.terms_suffix=。
+login.submit=登入
+login.terms_heading=使用條款
+login.terms_body=這是供預覽用的條款範例文字。請改為營運者的條件、公平使用政策，以及在允許連線前必須同意的隱私權聲明。
+# --- Status / CPI (user portal) ---
+status.kicker=狀態
+status.title=您已上網
+status.connected=已連線
+# %1 = gateway name
+status.lede=此裝置在 %1 的工作階段詳細資料。
+status.time_left=剩餘時間
+status.downloaded=已下載
+status.uploaded=已上傳
+status.data_label=已用資料量
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=已使用 %2 中的 %1（%3%%）
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%2 中的 %1
+status.data_total=已使用 %1
+status.no_limit=沒有限制
+status.logout=登出
+status.terms_link=服務條款
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=歡迎
+welcome.title=您已上網
+welcome.lede=此裝置現在可以透過 %1 使用網際網路。瀏覽器和應用程式可照常使用。
+welcome.origin=您原先要前往 %1。
+welcome.continue=繼續
+welcome.details=工作階段詳細資料
+# --- Please wait ---
+wait.kicker=請稍候
+wait.title=正在為您連線
+# %1 = gateway name
+wait.lede=%1 正在授權此裝置。通常只需幾秒鐘。請保持此頁面開啟。
+wait.aria=正在授權，請稍候
+wait.caption=在連上線之前，請勿關閉此視窗。
+# --- Error ---
+error.kicker=錯誤
+error.title=發生問題
+# %1 = gateway name
+error.lede=%1 無法授權此裝置。請再試一次；若持續發生，請向網路營運者尋求協助。
+error.retry=再試一次
+# --- Language selector ---
+ui.language=語言
+ui.language_go=套用
+# --- Terms of service page ---
+terms.kicker=條款
+terms.title=服務條款
+terms.back=返回
+terms.fallback=尚未安裝這些條款的譯本。以下顯示英文條款。
+terms.informational=這是參考用譯本。如有任何差異，以英文版本為準。
+terms.contact_unset=網路營運者
+terms.retention_unset=90 天
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=更多詳細資料
+status.device=此裝置
+status.since=上線時間
+status.ends=工作階段結束
+status.speed_limit=速度限制
+status.speed_now=目前速度
+status.allowance=資料配額
+fmt.device=%1（MAC %2）
+fmt.updown=下載 %1，上傳 %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=入口網站設定尚未完成。
+pending.lede=若情況持續，請告知負責人員。
+pending.code=配對碼：%1

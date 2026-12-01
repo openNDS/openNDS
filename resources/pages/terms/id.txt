@@ -1,0 +1,57 @@
+# Ketentuan layanan — terjemahan awal.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} menyediakan layanan Wi-Fi ini. Dengan menggunakannya, Anda menyetujui ketentuan ini.
+
+Operator bertanggung jawab memastikan ketentuan ini, dan cara layanan dijalankan, mematuhi hukum dan peraturan yang berlaku di negara atau wilayahnya. Teks bawaan ini hanya titik awal. Ini bukan nasihat hukum.
+
+## Privasi
+
+Untuk menjalankan layanan, kami menyimpan:
+
+- data yang Anda berikan saat masuk, seperti nama pengguna atau alamat email
+- rincian teknis perangkat Anda yang dibutuhkan agar layanan berfungsi, seperti alamat jaringannya
+
+Kami menyimpan informasi ini agar layanan dapat berfungsi, untuk bantuan, dan untuk melindungi Anda serta operator. Informasi disimpan dengan aman dan tidak dibagikan kepada pihak ketiga kecuali jika diwajibkan hukum, atau jika diperlukan sebagai bukti penyalahgunaan.
+
+Kami menyimpan informasi ini selama {{v:data_retention}}. Untuk pertanyaan tentang data Anda, hubungi {{v:contact_email}}.
+
+## Penggunaan yang dapat diterima
+
+Akses diberikan dengan pengertian bahwa Anda tidak akan menyalahgunakan layanan.
+
+Anda bertanggung jawab atas keamanan perangkat dan data Anda sendiri.
+
+Anda hanya boleh menggunakan layanan untuk mengakses Internet yang disediakan di sini. Anda tidak boleh menjualnya kembali, atau menetapkan alamat jaringan yang berbeda pada perangkat Anda untuk menghindari pengendalian.
+
+Anda tidak boleh:
+
+- menggunakan begitu banyak kapasitas sehingga orang lain tidak mendapat layanan yang adil
+- mencoba merusak keamanan, atau mengakses sistem atau data yang tidak boleh Anda gunakan
+- menghapus pemberitahuan hak cipta atau pemberitahuan lain
+- mengumpulkan informasi tentang pengguna lain tanpa izin
+- masuk dengan identitas palsu
+- mengirim spam atau pesan tidak diinginkan lainnya
+- mengirim malware atau perangkat lunak berbahaya lainnya
+- menggunakan layanan untuk hal yang melawan hukum, melecehkan, kasar, atau menipu
+
+Operator dapat memblokir lalu lintas untuk melindungi layanan dan pengguna lain. Beritahu {{v:contact_email}} jika Anda mengetahui penggunaan tanpa izin atau masalah keamanan.
+
+## Tanpa jaminan
+
+Operator tidak mengendalikan dan tidak bertanggung jawab atas data, konten, layanan, atau produk yang Anda jangkau melalui koneksi Internet ini.
+
+Layanan disediakan apa adanya. Sejauh diizinkan hukum, operator menolak semua jaminan, termasuk jaminan tersirat tentang kelayakan diperdagangkan, kesesuaian untuk suatu tujuan, dan tidak adanya pelanggaran hak.
+
+## Tanggung jawab
+
+Sejauh diizinkan hukum, operator tidak bertanggung jawab atas penggunaan, penyalahgunaan, atau ketergantungan Anda pada layanan, atau atas tindakan pengguna lain (termasuk pelanggaran hak cipta atau hak kekayaan intelektual lainnya). Data masuk dan pengenal perangkat dapat disimpan dan, jika hukum mengizinkan, digunakan sebagai bukti.
+
+Anda setuju untuk mengganti kerugian operator terhadap tuntutan pihak lain yang timbul dari penggunaan layanan oleh Anda.
+
+## Perubahan
+
+Operator dapat mengubah atau mengakhiri layanan, atau ketentuan ini, kapan saja. Jika wajar, pemberitahuan akan diberikan, tetapi hal ini tidak selalu mungkin. Bacalah ketentuan ini lagi dari waktu ke waktu.
+
+Operator juga dapat menangguhkan atau mengakhiri akses Anda kapan saja. Jika itu terjadi, hak Anda untuk menggunakan layanan berakhir.

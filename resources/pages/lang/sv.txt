@@ -1,0 +1,111 @@
+# openNDS v12 strings — Swedish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=sv
+dir=ltr
+name=Svenska
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS captive portal
+# %1 = gateway / network name
+footer.provided=Wi-Fi-åtkomst tillhandahålls av %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 timmar %2 minuter
+fmt.time_h=%1 timmar
+fmt.time_m=%1 minuter
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Välkommen
+# %1 = gateway name
+splash.lede=Du är ansluten till %1. Tryck på Fortsätt för att komma online.
+splash.continue=Fortsätt
+splash.terms_link=Användarvillkor
+# --- Sign in / login ---
+login.kicker=Logga in
+login.title=Kom online
+# %1 = gateway name
+login.lede=Ange dina uppgifter för att få tillgång till internet på %1.
+login.username=Användarnamn
+login.email=E-post
+login.password=Lösenord
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Jag godkänner 
+login.terms_link=användarvillkoren
+login.terms_suffix=.
+login.submit=Logga in
+login.terms_heading=Användarvillkor
+login.terms_body=Detta är platshållartext för villkor i mockupen. Ersätt den med operatörens villkor, policy för skälig användning och eventuellt integritetsmeddelande som måste godkännas innan åtkomst beviljas.
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Du är online
+status.connected=Ansluten
+# %1 = gateway name
+status.lede=Sessionsuppgifter för den här enheten på %1.
+status.time_left=Tid kvar
+status.downloaded=Nedladdat
+status.uploaded=Uppladdat
+status.data_label=Förbrukad data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 av %2 använt (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 av %2
+status.data_total=%1 använt
+status.no_limit=Ingen gräns
+status.logout=Logga ut
+status.terms_link=Användarvillkor
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Välkommen
+welcome.title=Du är online
+welcome.lede=Den här enheten kan nu använda internet via %1. Webbläsaren och apparna fungerar som vanligt.
+welcome.origin=Du var på väg till %1.
+welcome.continue=Fortsätt
+welcome.details=Sessionsuppgifter
+# --- Please wait ---
+wait.kicker=Vänta
+wait.title=Du ansluts
+# %1 = gateway name
+wait.lede=%1 auktoriserar den här enheten. Det tar vanligtvis några sekunder. Lämna den här sidan öppen.
+wait.aria=Auktoriserar, vänta
+wait.caption=Stäng inte det här fönstret förrän du är online.
+# --- Error ---
+error.kicker=Fel
+error.title=Något gick fel
+# %1 = gateway name
+error.lede=%1 kunde inte auktorisera den här enheten. Du kan försöka igen, eller be nätverksoperatören om hjälp om det upprepar sig.
+error.retry=Försök igen
+# --- Language selector ---
+ui.language=Språk
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Villkor
+terms.title=Användarvillkor
+terms.back=Tillbaka
+terms.fallback=En översättning av dessa villkor är inte installerad. De engelska villkoren visas nedan.
+terms.informational=Detta är en informativ översättning. Vid skillnader gäller den engelska versionen.
+terms.contact_unset=nätverksoperatören
+terms.retention_unset=90 dagar
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Mer information
+status.device=Den här enheten
+status.since=Online sedan
+status.ends=Sessionen slutar
+status.speed_limit=Hastighetsgräns
+status.speed_now=Aktuell hastighet
+status.allowance=Datamängd
+fmt.device=%1 (MAC %2)
+fmt.updown=Ned %1, upp %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portalens konfiguration är inte klar än.
+pending.lede=Om detta kvarstår, meddela en ansvarig person.
+pending.code=Parkopplingskod: %1

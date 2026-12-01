@@ -1,0 +1,111 @@
+# openNDS v12 strings — Greek
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=el
+dir=ltr
+name=Ελληνικά
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Πύλη αιχμαλωσίας openNDS
+# %1 = gateway / network name
+footer.provided=Η πρόσβαση Wi-Fi παρέχεται από το %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 ώρες %2 λεπτά
+fmt.time_h=%1 ώρες
+fmt.time_m=%1 λεπτά
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Καλώς ήρθατε
+# %1 = gateway name
+splash.lede=Είστε συνδεδεμένοι στο %1. Πατήστε Συνέχεια για να συνδεθείτε στο διαδίκτυο.
+splash.continue=Συνέχεια
+splash.terms_link=Όροι υπηρεσίας
+# --- Sign in / login ---
+login.kicker=Σύνδεση
+login.title=Συνδεθείτε στο διαδίκτυο
+# %1 = gateway name
+login.lede=Εισαγάγετε τα στοιχεία σας για πρόσβαση στο διαδίκτυο στο %1.
+login.username=Όνομα χρήστη
+login.email=Email
+login.password=Κωδικός
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Συμφωνώ με τους 
+login.terms_link=όρους χρήσης
+login.terms_suffix=.
+login.submit=Σύνδεση
+login.terms_heading=Όροι χρήσης
+login.terms_body=Αυτό είναι κείμενο όρων για το προσχέδιο. Αντικαταστήστε το με τους όρους του διαχειριστή, την πολιτική εύλογης χρήσης και οποιαδήποτε δήλωση απορρήτου πρέπει να γίνει αποδεκτή πριν από την παροχή πρόσβασης.
+# --- Status / CPI (user portal) ---
+status.kicker=Κατάσταση
+status.title=Είστε συνδεδεμένοι
+status.connected=Συνδεδεμένο
+# %1 = gateway name
+status.lede=Στοιχεία συνεδρίας για αυτήν τη συσκευή στο %1.
+status.time_left=Υπολειπόμενος χρόνος
+status.downloaded=Λήψεις
+status.uploaded=Αποστολές
+status.data_label=Δεδομένα που χρησιμοποιήθηκαν
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=Χρησιμοποιήθηκαν %1 από %2 (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 από %2
+status.data_total=Χρησιμοποιήθηκαν %1
+status.no_limit=Χωρίς όριο
+status.logout=Αποσύνδεση
+status.terms_link=Όροι υπηρεσίας
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Καλώς ήρθατε
+welcome.title=Είστε συνδεδεμένοι
+welcome.lede=Αυτή η συσκευή μπορεί πλέον να χρησιμοποιεί το διαδίκτυο μέσω του %1. Το πρόγραμμα περιήγησης και οι εφαρμογές λειτουργούν κανονικά.
+welcome.origin=Κατευθυνόσασταν προς το %1.
+welcome.continue=Συνέχεια
+welcome.details=Στοιχεία συνεδρίας
+# --- Please wait ---
+wait.kicker=Παρακαλώ περιμένετε
+wait.title=Σας συνδέουμε
+# %1 = gateway name
+wait.lede=Το %1 εξουσιοδοτεί αυτήν τη συσκευή. Συνήθως χρειάζονται λίγα δευτερόλεπτα. Αφήστε αυτή τη σελίδα ανοιχτή.
+wait.aria=Γίνεται εξουσιοδότηση, παρακαλώ περιμένετε
+wait.caption=Μην κλείσετε αυτό το παράθυρο μέχρι να συνδεθείτε.
+# --- Error ---
+error.kicker=Σφάλμα
+error.title=Κάτι πήγε στραβά
+# %1 = gateway name
+error.lede=Το %1 δεν μπόρεσε να εξουσιοδοτήσει αυτήν τη συσκευή. Μπορείτε να δοκιμάσετε ξανά ή να ζητήσετε βοήθεια από τον διαχειριστή του δικτύου αν αυτό συνεχίζεται.
+error.retry=Δοκιμάστε ξανά
+# --- Language selector ---
+ui.language=Γλώσσα
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Όροι
+terms.title=Όροι υπηρεσίας
+terms.back=Πίσω
+terms.fallback=Δεν έχει εγκατασταθεί μετάφραση αυτών των όρων. Οι αγγλικοί όροι εμφανίζονται παρακάτω.
+terms.informational=Αυτή είναι ενημερωτική μετάφραση. Σε περίπτωση διαφοράς, υπερισχύει η αγγλική έκδοση.
+terms.contact_unset=ο διαχειριστής του δικτύου
+terms.retention_unset=90 ημέρες
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Περισσότερες λεπτομέρειες
+status.device=Αυτή η συσκευή
+status.since=Σε σύνδεση από
+status.ends=Λήξη συνεδρίας
+status.speed_limit=Όριο ταχύτητας
+status.speed_now=Τρέχουσα ταχύτητα
+status.allowance=Όριο δεδομένων
+fmt.device=%1 (MAC %2)
+fmt.updown=Λήψη %1, αποστολή %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Η ρύθμιση της πύλης εκκρεμεί.
+pending.lede=Αν αυτό συνεχίζεται, ενημερώστε ένα υπεύθυνο άτομο.
+pending.code=Κωδικός αντιστοίχισης: %1

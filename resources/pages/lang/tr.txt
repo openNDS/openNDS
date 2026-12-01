@@ -1,0 +1,111 @@
+# openNDS v12 strings — Turkish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=tr
+dir=ltr
+name=Türkçe
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS yakalama portalı
+# %1 = gateway / network name
+footer.provided=Wi-Fi erişimini %1 sağlar.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 saat %2 dakika
+fmt.time_h=%1 saat
+fmt.time_m=%1 dakika
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# --- Welcome / splash ---
+splash.title=Hoş geldiniz
+# %1 = gateway name
+splash.lede=%1 ağına bağlandınız. Çevrimiçi olmak için Devam’a basın.
+splash.continue=Devam
+splash.terms_link=Hizmet koşulları
+# --- Sign in / login ---
+login.kicker=Oturum aç
+login.title=Çevrimiçi ol
+# %1 = gateway name
+login.lede=%1 üzerinde İnternet’e erişmek için bilgilerinizi girin.
+login.username=Kullanıcı adı
+login.email=E-posta
+login.password=Parola
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=
+login.terms_link=kullanım koşullarını
+login.terms_suffix= kabul ediyorum.
+login.submit=Oturum aç
+login.terms_heading=Kullanım koşulları
+login.terms_body=Bu, taslak için yer tutucu bir metindir. Erişim verilmeden önce kabul edilmesi gereken işletmeci koşulları, adil kullanım politikası ve gizlilik bildirimi ile değiştirin.
+# --- Status / CPI (user portal) ---
+status.kicker=Durum
+status.title=Çevrimiçisiniz
+status.connected=Bağlı
+# %1 = gateway name
+status.lede=Bu cihazın %1 üzerindeki oturum ayrıntıları.
+status.time_left=Kalan süre
+status.downloaded=İndirilen
+status.uploaded=Yüklenen
+status.data_label=Kullanılan veri
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 / %2 kullanıldı (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=%1 kullanıldı
+status.no_limit=Sınır yok
+status.logout=Oturumu kapat
+status.terms_link=Hizmet koşulları
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Hoş geldiniz
+welcome.title=Çevrimiçisiniz
+welcome.lede=Bu cihaz artık %1 üzerinden İnternet’i kullanabilir. Tarayıcınız ve uygulamalarınız her zamanki gibi çalışır.
+welcome.origin=%1 adresine gitmek üzereydiniz.
+welcome.continue=Devam
+welcome.details=Oturum ayrıntıları
+# --- Please wait ---
+wait.kicker=Lütfen bekleyin
+wait.title=Bağlanıyorsunuz
+# %1 = gateway name
+wait.lede=%1 bu cihazı yetkilendiriyor. Bu genellikle birkaç saniye sürer. Bu sayfayı açık bırakın.
+wait.aria=Yetkilendiriliyor, lütfen bekleyin
+wait.caption=Çevrimiçi olana kadar bu pencereyi kapatmayın.
+# --- Error ---
+error.kicker=Hata
+error.title=Bir sorun oluştu
+# %1 = gateway name
+error.lede=%1 bu cihazı yetkilendiremedi. Yeniden deneyebilir veya bu durum sürerse ağ işletmecisinden yardım isteyebilirsiniz.
+error.retry=Yeniden dene
+# --- Language selector ---
+ui.language=Dil
+ui.language_go=Tamam
+# --- Terms of service page ---
+terms.kicker=Koşullar
+terms.title=Hizmet koşulları
+terms.back=Geri
+terms.fallback=Bu koşulların çevirisi yüklü değil. Aşağıda İngilizce metin gösterilir.
+terms.informational=Bu, bilgi amaçlı bir çeviridir. Bir fark olursa İngilizce sürüm geçerlidir.
+terms.contact_unset=ağ işletmecisi
+terms.retention_unset=90 gün
+# --- Status page details (added for openNDS) ---
+# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+status.details=Daha fazla ayrıntı
+status.device=Bu cihaz
+status.since=Çevrimiçi olduğu zaman
+status.ends=Oturum sonu
+status.speed_limit=Hız sınırı
+status.speed_now=Anlık hız
+status.allowance=Veri kotası
+fmt.device=%1 (MAC %2)
+fmt.updown=İndirme %1, yükleme %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portal yapılandırması henüz tamamlanmadı.
+pending.lede=Bu durum sürerse lütfen sorumlu bir kişiye bildirin.
+pending.code=Eşleme kodu: %1

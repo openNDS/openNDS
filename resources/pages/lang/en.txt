@@ -82,6 +82,7 @@ status.data_total=%1 used
 # Added for openNDS: shown as the time left when the session has no time limit
 status.no_limit=No limit
 status.logout=Log out
+status.terms_link=Terms of service
 
 # --- Welcome after login (added for openNDS) ---
 # Shown once after a built-in login. %1 = gateway name in lede, the web address in origin

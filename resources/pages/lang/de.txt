@@ -63,6 +63,7 @@ status.data_of=%1 von %2
 status.data_total=%1 verbraucht
 status.no_limit=Unbegrenzt
 status.logout=Abmelden
+status.terms_link=Nutzungsbedingungen
 
 # --- Please wait ---
 wait.kicker=Bitte warten

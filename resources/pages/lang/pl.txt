@@ -57,6 +57,7 @@ status.data_of=%1 z %2
 status.data_total=Zużyto %1
 status.no_limit=Bez limitu
 status.logout=Wyloguj
+status.terms_link=Regulamin
 
 # --- Please wait ---
 wait.kicker=Proszę czekać

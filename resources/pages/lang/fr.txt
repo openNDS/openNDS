@@ -55,6 +55,7 @@ status.data_of=%1 sur %2
 status.data_total=%1 utilisés
 status.no_limit=Illimité
 status.logout=Se déconnecter
+status.terms_link=Conditions d’utilisation
 
 # --- Please wait ---
 wait.kicker=Veuillez patienter

@@ -57,6 +57,7 @@ status.data_of=%1 de %2
 status.data_total=%1 usados
 status.no_limit=Sem limite
 status.logout=Sair
+status.terms_link=Termos de uso
 
 # --- Please wait ---
 wait.kicker=Aguarde

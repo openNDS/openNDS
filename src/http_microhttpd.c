@@ -1215,11 +1215,18 @@ static int show_pending(struct MHD_Connection *connection, t_client *client)
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client)
 {
 	const char *welcome;
+	const char *terms;
 
 	welcome = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "welcome");
 
 	if (welcome != NULL && strcmp(welcome, "yes") == 0) {
 		return send_page(connection, portal_welcome_page(client), MHD_HTTP_OK, NULL);
+	}
+
+	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
+
+	if (terms != NULL && strcmp(terms, "yes") == 0) {
+		return send_page(connection, portal_terms_page(client, NULL), MHD_HTTP_OK, NULL);
 	}
 
 	return send_page(connection, portal_status_page(client), MHD_HTTP_OK, NULL);

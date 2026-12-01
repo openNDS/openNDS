@@ -506,7 +506,7 @@ Warning - if set, services on port 80 of the gateway will no longer be accessibl
 
 By default, the Error511/Status page will be found at http://status.client/ by a redirection of port 80 to http://gatewayaddress:gatewayport/
 
-dnsmasq answers the name with the gateway IPv4 address, and with the gateway IPv6 address for IPv6 clients. The portal uses the name: the splash page redirect, the links and forms on the portal pages, and the DHCP option 114 (RFC 8910) captive portal URL. A client that opens the portal by one of the gateway's addresses (for example http://192.168.1.1:2050/) is served as before and its links use that address. If the name is disabled, the links use the addresses.
+dnsmasq answers the name with the gateway IPv4 address, and with the gateway IPv6 address for IPv6 clients. The portal uses the name: the splash page redirect, the links and forms on the portal pages, and the DHCP option 114 (RFC 8910) captive portal URL. Links and forms on a page keep the host and port the client used, so a page reached at http://status.client:2050/ (the splash redirect) links to that origin, while a page opened at http://status.client/ (port 80) links without a port. A client that opens the portal by one of the gateway's addresses (for example http://192.168.1.1:2050/) is served as before and its links use that address. If the name is disabled, the links use the addresses.
 
 Disable GatewayFQDN by setting the option to 'disable'
 

@@ -55,6 +55,7 @@ status.data_of=%1，共 %2
 status.data_total=已使用 %1
 status.no_limit=无限制
 status.logout=退出
+status.terms_link=服务条款
 
 # --- Please wait ---
 wait.kicker=请稍候

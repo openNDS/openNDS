@@ -7,11 +7,11 @@ The pages are:
 
 * **Welcome** (login_option_enabled 1): a Continue button and, under it, a link to the terms of service. The template is templates/splash.html.
 * **Login** (login_option_enabled 2): asks for a name and an email address, and for agreement to the terms of service.
-* **Terms of Service**: the venue's terms, with a button back to the welcome or login page.
+* **Terms of Service**: the venue's terms, with a button back to the welcome or login page, or to the status page if the visitor is already logged in.
 * **Wait**: shown for two seconds after a successful login. It then moves on to the online page by itself, without JavaScript.
 * **Online**: shown once, after the wait page. It tells the visitor they are online. A Continue button takes them to the web page they first asked for (shown only when that was a plain http or https address), and a second button opens the status page. The template is templates/welcome.html.
 * **Error**: shown if a login is refused, for example by a custom binauth script.
-* **Status**: shows the time left, the data downloaded and uploaded (a bar in the row when that direction has a quota; otherwise the amount, in KB when it is under 1 MB), and a Log out button. Visitors can open it at any time at http://status.client (or the gatewayfqdn you set). A "More details" section, closed until tapped, shows the device's address and MAC, when it logged in, when the session ends, the speed limits, the current speed and the data allowance for download and upload. It needs no JavaScript.
+* **Status**: shows the time left, the data downloaded and uploaded (a bar in the row when that direction has a quota; otherwise the amount, in KB when it is under 1 MB), a Terms of service link, and a Log out button. Visitors can open it at any time at http://status.client (or the gatewayfqdn you set). A "More details" section, closed until tapped, shows the device's address and MAC, when it logged in, when the session ends, the speed limits, the current speed and the data allowance for download and upload. It needs no JavaScript.
 * **511 (please log in)**: shown to a visitor who is not logged in and asks for the status page or an old login link. Its Continue button starts the login again.
 * **Portal configuration pending**: only with FAS enrolment (:doc:`enrol`), shown to visitors while the router waits for the FAS to approve it, with the pairing code that staff on site read from a phone. HTTP 503. The template is templates/pending.html.
 

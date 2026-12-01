@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <pthread.h>
 
@@ -66,12 +67,60 @@ static __thread int request_ip6;
 /* 1 while this thread answers a request whose links use the gateway FQDN, not an address */
 static __thread int request_by_name;
 
+/* The FQDN, with the port from the Host header when the client used one (for example status.client:2050) */
+static __thread char request_gw[256];
+
+
+/* If Host is the gateway FQDN, optionally with a port, write "fqdn" or "fqdn:port"
+ * to out (canonical spelling). Returns 1 if it matches, 0 if not. */
+static int host_header_fqdn(const char *host, const char *fqdn, char *out, size_t out_size)
+{
+	size_t name_len;
+	const char *rest;
+	const char *p;
+
+	if (host == NULL || fqdn == NULL || fqdn[0] == '\0' || out == NULL || out_size == 0) {
+		return 0;
+	}
+
+	name_len = strlen(fqdn);
+
+	if (strncasecmp(host, fqdn, name_len) != 0) {
+		return 0;
+	}
+
+	rest = host + name_len;
+
+	if (rest[0] == '\0') {
+		return safe_snprintf(out, out_size, "%s", fqdn) >= 0;
+	}
+
+	if (rest[0] != ':') {
+		return 0;
+	}
+
+	rest++;
+
+	if (rest[0] == '\0') {
+		return 0;
+	}
+
+	for (p = rest; *p != '\0'; p++) {
+		if (*p < '0' || *p > '9') {
+			return 0;
+		}
+	}
+
+	return safe_snprintf(out, out_size, "%s:%s", fqdn, rest) >= 0;
+}
+
 void portal_request_from(const char *ip, const char *host)
 {
 	s_config *config = config_get_config();
 
 	request_ip6 = 0;
 	request_by_name = 0;
+	request_gw[0] = '\0';
 
 	if (ip != NULL && strchr(ip, ':') != NULL && config->gw_address6 != NULL) {
 		request_ip6 = 1;
@@ -93,6 +142,11 @@ void portal_request_from(const char *ip, const char *host)
 	}
 
 	request_by_name = 1;
+
+	// Keep the port the client used, so links stay on the same origin.
+	// The splash redirect is http://status.client:2050/...; a page opened
+	// at http://status.client/ (port 80) has no port in the Host header.
+	host_header_fqdn(host, config->gw_fqdn, request_gw, sizeof(request_gw));
 }
 
 const char *portal_gw_address(void)
@@ -101,6 +155,10 @@ const char *portal_gw_address(void)
 
 	// http://<gateway FQDN>/ reaches the web server: port 80 to the gateway is redirected to gatewayport
 	if (request_by_name) {
+		if (request_gw[0] != '\0') {
+			return request_gw;
+		}
+
 		return config->gw_fqdn;
 	}
 
@@ -384,21 +442,31 @@ char *portal_terms_page(t_client *client, const char *fas)
 	struct portal_page spec;
 	char lang[PAGES_CODE_MAX];
 	char preauth_url[256];
-	char *hidden_main;
-	char *hidden_lang;
+	char status_url[256];
+	char *hidden_main = NULL;
+	char *hidden_lang = NULL;
 	char *html;
 
 	portal_url(preauth_url, sizeof(preauth_url), config->preauthdir);
-
-	// Back returns to the login page; a language change shows the terms again
-	hidden_main = add_hidden(NULL, "fas", fas);
-	hidden_lang = add_hidden(NULL, "fas", fas);
-	hidden_lang = add_hidden(hidden_lang, "terms", "yes");
+	portal_url(status_url, sizeof(status_url), NULL);
 
 	memset(&spec, 0, sizeof(spec));
 	spec.name = "terms";
-	spec.form_action = preauth_url;
-	spec.lang_form_action = preauth_url;
+
+	if (fas != NULL && fas[0] != '\0') {
+		// Back returns to the login page; a language change shows the terms again
+		hidden_main = add_hidden(NULL, "fas", fas);
+		hidden_lang = add_hidden(NULL, "fas", fas);
+		hidden_lang = add_hidden(hidden_lang, "terms", "yes");
+		spec.form_action = preauth_url;
+		spec.lang_form_action = preauth_url;
+	} else {
+		// Logged in: Back returns to the status page
+		hidden_lang = add_hidden(NULL, "terms", "yes");
+		spec.form_action = status_url;
+		spec.lang_form_action = status_url;
+	}
+
 	spec.hidden_main = hidden_main;
 	spec.hidden_lang = hidden_lang;
 
@@ -456,15 +524,18 @@ char *portal_status_page(t_client *client)
 	struct pages_status status;
 	char status_url[256];
 	char deny_url[256];
+	char terms_url[280];
 
 	session_figures(client, &status);
 	portal_url(status_url, sizeof(status_url), NULL);
 	portal_url(deny_url, sizeof(deny_url), config->denydir);
+	snprintf(terms_url, sizeof(terms_url), "%s?terms=yes", status_url);
 
 	memset(&spec, 0, sizeof(spec));
 	spec.name = "status";
 	spec.form_action = deny_url;
 	spec.lang_form_action = status_url;
+	spec.terms_url = terms_url;
 	spec.status = &status;
 	client_lang(client, lang, sizeof(lang));
 	return build(lang, &spec);

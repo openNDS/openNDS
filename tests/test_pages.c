@@ -219,6 +219,51 @@ static void test_splash_terms_link(const char *pages_dir)
 	pages_dict_free(&english);
 }
 
+/* The status page links to the terms of service, in every language shipped */
+static void test_status_terms_link(const char *pages_dir)
+{
+	const char *codes[] = {"en", "ar", "de", "es", "fr", "it", "nl", "pl", "pt", "zh-Hans"};
+	struct pages_dict strings;
+	struct pages_dict english;
+	struct pages_langs langs;
+	struct pages_page page;
+	const char *link;
+	char want[512];
+	char what[128];
+	char *html;
+	size_t i;
+
+	pages_dict_init(&english);
+	pages_load_language(pages_dir, "en", &english);
+	pages_languages(pages_dir, NULL, &langs);
+
+	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+		pages_dict_init(&strings);
+		pages_load_language(pages_dir, codes[i], &strings);
+		link = pages_dict_get(&strings, "status.terms_link");
+		snprintf(what, sizeof(what), "%s has status.terms_link, translated", codes[i]);
+		check(link != NULL && link[0] != '\0'
+			&& (strcmp(codes[i], "en") == 0 || strcmp(link, pages_dict_get(&english, "status.terms_link")) != 0), what);
+
+		memset(&page, 0, sizeof(page));
+		pages_dict_init(&page.values);
+		page.pages_dir = pages_dir;
+		page.name = "status";
+		page.code = codes[i];
+		page.offered = &langs;
+		sample_values(&page, "status");
+		html = pages_render_page(&page);
+		snprintf(want, sizeof(want), "<p class=\"terms-link\"><a href=\"terms.html\">%s</a></p>", link ? link : "");
+		snprintf(what, sizeof(what), "%s status page links to the terms of service", codes[i]);
+		check(html != NULL && strstr(html, want) != NULL, what);
+		free(html);
+		pages_dict_free(&page.values);
+		pages_dict_free(&strings);
+	}
+
+	pages_dict_free(&english);
+}
+
 static void test_previews(const char *previews, int all)
 {
 	static const char *const pages[] = {"splash", "login", "terms", "status", "wait", "error", NULL};
@@ -830,6 +875,7 @@ int main(void)
 	test_lang_memory();
 	test_previews("tests/pages/previews", 0);
 	test_splash_terms_link(PAGES);
+	test_status_terms_link(PAGES);
 	test_operator_languages();
 	test_fallback_preview("tests/pages/previews");
 

@@ -161,7 +161,7 @@ void portal_remember_language(t_client *client, const char *requested)
 	}
 
 	langs = safe_calloc(sizeof(*langs));
-	pages_languages(config->pages_dir, config->languages, langs);
+	pages_languages_from(config->pages_dir, PAGES_OPERATOR_LANG_DIR, config->languages, langs);
 
 	for (i = 0; i < langs->count; i++) {
 		if (strcmp(langs->lang[i].code, requested) == 0) {
@@ -238,12 +238,13 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	char *html;
 
 	langs = safe_calloc(sizeof(*langs));
-	pages_languages(config->pages_dir, config->languages, langs);
+	pages_languages_from(config->pages_dir, PAGES_OPERATOR_LANG_DIR, config->languages, langs);
 
 	memset(&page, 0, sizeof(page));
 	pages_dict_init(&page.values);
 	page.pages_dir = config->pages_dir;
 	page.terms_dir = PAGES_OPERATOR_TERMS_DIR;
+	page.lang_dir = PAGES_OPERATOR_LANG_DIR;
 	page.name = spec->name;
 	page.code = pages_choose_language(langs, NULL, remembered, config->language);
 	page.offered = langs;

@@ -285,6 +285,112 @@ static void test_fallback_preview(const char *previews)
 	(void)rc;
 }
 
+static void write_text(const char *path, const char *text)
+{
+	FILE *fp = fopen(path, "w");
+
+	if (fp == NULL) {
+		return;
+	}
+
+	fputs(text, fp);
+	fclose(fp);
+}
+
+/* Languages in the operator's folder (/etc/opennds/lang on a router): a new one, a change to a shipped one */
+static void test_operator_languages(void)
+{
+	char dir[] = "/tmp/test_lang_XXXXXX";
+	char path[600];
+	struct pages_langs langs;
+	struct pages_dict strings;
+	struct pages_page page;
+	char *html;
+	int i;
+	int eo = -1;
+	int he = -1;
+	int de = -1;
+	int rc;
+
+	if (mkdtemp(dir) == NULL) {
+		check(0, "temporary language folder");
+		return;
+	}
+
+	snprintf(path, sizeof(path), "%s/eo.txt", dir);
+	write_text(path, "lang=eo\ndir=ltr\nname=Esperanto\nsplash.title=Bonvenon\nsplash.terms_link=Uzkondiĉoj\n");
+	snprintf(path, sizeof(path), "%s/he.txt", dir);
+	write_text(path, "lang=he\ndir=rtl\nname=עברית\nsplash.title=ברוכים הבאים\n");
+	snprintf(path, sizeof(path), "%s/de.txt", dir);
+	write_text(path, "splash.continue=Los geht's\n");
+	snprintf(path, sizeof(path), "%s/x.y.txt", dir);
+	write_text(path, "name=bad\n");
+
+	pages_languages_from(PAGES, dir, NULL, &langs);
+
+	for (i = 0; i < langs.count; i++) {
+		if (strcmp(langs.lang[i].code, "eo") == 0) {
+			eo = i;
+		}
+
+		if (strcmp(langs.lang[i].code, "he") == 0) {
+			he = i;
+		}
+
+		if (strcmp(langs.lang[i].code, "de") == 0) {
+			de = i;
+		}
+	}
+
+	check(langs.count == 12, "the ten shipped languages and the operator's two new ones (not a bad file name)");
+	check(eo >= 0 && strcmp(langs.lang[eo].name, "Esperanto") == 0 && strcmp(langs.lang[eo].dir, "ltr") == 0,
+		"a new language is offered, with the name from its file");
+	check(he >= 0 && strcmp(langs.lang[he].dir, "rtl") == 0 && strcmp(langs.lang[he].lang, "he") == 0, "dir=rtl makes it right to left");
+	check(de >= 0 && strcmp(langs.lang[de].name, "Deutsch") == 0, "a change to a shipped language keeps its name");
+	check(eo > de && he > eo, "new languages come after the shipped ones, by code");
+
+	pages_languages_from(PAGES, dir, "en eo", &langs);
+	check(langs.count == 2 && strcmp(langs.lang[1].code, "eo") == 0, "list languages can offer a new language");
+
+	pages_dict_init(&strings);
+	check(pages_load_language_from(PAGES, dir, "eo", &strings) == 0, "a new language loads");
+	check(strcmp(pages_dict_get(&strings, "splash.title"), "Bonvenon") == 0, "its lines are used");
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Continue") == 0, "a missing line is English");
+	pages_dict_free(&strings);
+
+	pages_dict_init(&strings);
+	pages_load_language_from(PAGES, dir, "de", &strings);
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Los geht's") == 0, "the operator's line wins over the shipped one");
+	check(strcmp(pages_dict_get(&strings, "splash.title"), "Willkommen") == 0, "the other shipped lines stay");
+	pages_dict_free(&strings);
+
+	pages_dict_init(&strings);
+	pages_load_language_from(PAGES, NULL, "de", &strings);
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Weiter") == 0, "without the folder, the shipped line");
+	pages_dict_free(&strings);
+
+	pages_languages_from(PAGES, dir, NULL, &langs);
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = PAGES;
+	page.lang_dir = dir;
+	page.name = "splash";
+	page.code = "he";
+	page.offered = &langs;
+	sample_values(&page, "splash");
+	html = pages_render_page(&page);
+	check(html != NULL && strstr(html, "<html lang=\"he\" dir=\"rtl\">") != NULL, "the page of a new right to left language");
+	check(html != NULL && strstr(html, "ברוכים הבאים") != NULL && strstr(html, ">Terms of service</a>") != NULL,
+		"with its lines and English for the rest");
+	check(html != NULL && strstr(html, "<option value=\"eo\" lang=\"eo\" dir=\"ltr\">Esperanto</option>") != NULL, "the picker shows the new language's name");
+	free(html);
+	pages_dict_free(&page.values);
+
+	snprintf(path, sizeof(path), "rm -rf %s", dir);
+	rc = system(path);
+	(void)rc;
+}
+
 static void test_escape_and_format(void)
 {
 	char *out;
@@ -714,6 +820,7 @@ int main(void)
 	test_lang_memory();
 	test_previews("tests/pages/previews", 0);
 	test_splash_terms_link(PAGES);
+	test_operator_languages();
 	test_fallback_preview("tests/pages/previews");
 
 	if (previews != NULL && previews[0] != '\0') {

@@ -33,6 +33,11 @@
 /** @brief Terms of service files written by the operator. These win over the shipped ones. */
 #define PAGES_OPERATOR_TERMS_DIR "/etc/opennds/terms"
 
+/** @brief Language files written by the operator: new languages, or changes to shipped ones.
+ * Each is read after the shipped file of the same code, so its lines win.
+ */
+#define PAGES_OPERATOR_LANG_DIR "/etc/opennds/lang"
+
 /** @brief The longest language code, eg "zh-Hans" */
 #define PAGES_CODE_MAX 32
 
@@ -90,6 +95,7 @@ struct pages_status {
 struct pages_page {
 	const char *pages_dir;		/**< the pages folder */
 	const char *terms_dir;		/**< the operator's terms folder, or NULL */
+	const char *lang_dir;		/**< the operator's language folder, or NULL */
 	const char *name;		/**< the template, eg "splash" */
 	const char *code;		/**< the language code */
 	const struct pages_langs *offered;	/**< the languages for the selector */
@@ -122,6 +128,12 @@ int pages_load_strings(const char *path, struct pages_dict *dict);
 /** @brief Load lang/en.txt, then lang/<code>.txt on top. Returns 0, or -1 if neither could be read. */
 int pages_load_language(const char *pages_dir, const char *code, struct pages_dict *strings);
 
+/** @brief As pages_load_language, with the operator's files from lang_dir (or NULL):
+ * <pages_dir>/lang/en.txt, <lang_dir>/en.txt, <pages_dir>/lang/<code>.txt, then
+ * <lang_dir>/<code>.txt, each on top of the ones before. Returns 0, or -1 if none could be read.
+ */
+int pages_load_language_from(const char *pages_dir, const char *lang_dir, const char *code, struct pages_dict *strings);
+
 /** @brief HTML-escape & < > " and ' (as Python's html.escape). The caller frees the result. */
 char *pages_escape(const char *text);
 
@@ -148,6 +160,9 @@ int pages_find_terms(const char *pages_dir, const char *terms_dir, const char *c
  * NULL or "" offers every installed language. Returns the number found.
  */
 int pages_languages(const char *pages_dir, const char *allowlist, struct pages_langs *langs);
+
+/** @brief As pages_languages, with the languages in the operator's folder lang_dir (or NULL) too */
+int pages_languages_from(const char *pages_dir, const char *lang_dir, const char *allowlist, struct pages_langs *langs);
 
 /** @brief The <option> list for the language selector. The caller frees the result. */
 char *pages_lang_options(const struct pages_langs *langs, const char *current);

@@ -468,24 +468,44 @@ int pages_load_strings(const char *path, struct pages_dict *dict)
 	return 0;
 }
 
-int pages_load_language(const char *pages_dir, const char *code, struct pages_dict *strings)
+/* Load <dir>/<code>.txt on top of strings. Returns 1 if it was read, else 0. */
+static int load_lang_file(const char *dir, const char *code, struct pages_dict *strings)
 {
-	char path[512];
+	char path[640];
+	int len;
+
+	if (dir == NULL || dir[0] == '\0') {
+		return 0;
+	}
+
+	len = snprintf(path, sizeof(path), "%s/%s.txt", dir, code);
+
+	if (len < 0 || (size_t)len >= sizeof(path)) {
+		return 0;
+	}
+
+	if (pages_load_strings(path, strings) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
+int pages_load_language_from(const char *pages_dir, const char *lang_dir, const char *code, struct pages_dict *strings)
+{
+	char shipped[512];
 	const char *dir;
 	int loaded = 0;
 
-	snprintf(path, sizeof(path), "%s/lang/en.txt", pages_dir);
+	snprintf(shipped, sizeof(shipped), "%s/lang", pages_dir);
 
-	if (pages_load_strings(path, strings) == 0) {
-		loaded = 1;
-	}
+	// English first, so a missing key falls back to English; the operator's file after the shipped one
+	loaded += load_lang_file(shipped, "en", strings);
+	loaded += load_lang_file(lang_dir, "en", strings);
 
 	if (strcmp(code, "en") != 0 && pages_code_valid(code)) {
-		snprintf(path, sizeof(path), "%s/lang/%s.txt", pages_dir, code);
-
-		if (pages_load_strings(path, strings) == 0) {
-			loaded = 1;
-		}
+		loaded += load_lang_file(shipped, code, strings);
+		loaded += load_lang_file(lang_dir, code, strings);
 	}
 
 	dir = pages_dict_get(strings, "dir");
@@ -506,11 +526,16 @@ int pages_load_language(const char *pages_dir, const char *code, struct pages_di
 		pages_dict_set(strings, "name", code);
 	}
 
-	if (loaded) {
+	if (loaded > 0) {
 		return 0;
 	}
 
 	return -1;
+}
+
+int pages_load_language(const char *pages_dir, const char *code, struct pages_dict *strings)
+{
+	return pages_load_language_from(pages_dir, NULL, code, strings);
 }
 
 char *pages_escape(const char *text)
@@ -1529,30 +1554,44 @@ static char *insert_hidden(const char *html, const char *hidden_main, const char
 	return buf_done(&b);
 }
 
-int pages_languages(const char *pages_dir, const char *allowlist, struct pages_langs *langs)
+/* Is code in found already? */
+static int lang_found(const struct pages_langs *found, const char *code)
 {
-	struct pages_langs found;
-	struct pages_dict meta;
-	struct dirent *entry;
-	char path[512];
-	char code[PAGES_CODE_MAX];
-	char padded[512];
-	const char *value;
-	size_t len;
 	int i;
-	int j;
-	DIR *dir;
 
-	memset(langs, 0, sizeof(*langs));
-	memset(&found, 0, sizeof(found));
-	snprintf(path, sizeof(path), "%s/lang", pages_dir);
-	dir = opendir(path);
-
-	if (dir == NULL) {
-		return 0;
+	for (i = 0; i < found->count; i++) {
+		if (strcmp(found->lang[i].code, code) == 0) {
+			return 1;
+		}
 	}
 
-	while ((entry = readdir(dir)) != NULL && found.count < PAGES_LANG_MAX) {
+	return 0;
+}
+
+/* Add the languages in folder dir that are not in found yet. Each one's lang, dir and
+ * name are from its own file only: the shipped one, then the operator's on top.
+ */
+static void scan_lang_dir(const char *dir_path, const char *shipped, const char *lang_dir, struct pages_langs *found)
+{
+	struct pages_dict meta;
+	struct dirent *entry;
+	char code[PAGES_CODE_MAX];
+	const char *value;
+	size_t len;
+	int loaded;
+	DIR *dir;
+
+	if (dir_path == NULL || dir_path[0] == '\0') {
+		return;
+	}
+
+	dir = opendir(dir_path);
+
+	if (dir == NULL) {
+		return;
+	}
+
+	while ((entry = readdir(dir)) != NULL && found->count < PAGES_LANG_MAX) {
 		len = strlen(entry->d_name);
 
 		if (len <= 4 || len - 4 >= sizeof(code) || strcmp(entry->d_name + len - 4, ".txt") != 0) {
@@ -1562,37 +1601,57 @@ int pages_languages(const char *pages_dir, const char *allowlist, struct pages_l
 		memcpy(code, entry->d_name, len - 4);
 		code[len - 4] = '\0';
 
-		if (!pages_code_valid(code)) {
+		if (!pages_code_valid(code) || lang_found(found, code)) {
 			continue;
 		}
 
-		// Only this file: the selector shows each language's own lang, dir and name
 		pages_dict_init(&meta);
-		snprintf(path, sizeof(path), "%s/lang/%s.txt", pages_dir, code);
+		loaded = load_lang_file(shipped, code, &meta);
+		loaded += load_lang_file(lang_dir, code, &meta);
 
-		if (pages_load_strings(path, &meta) != 0) {
+		if (loaded == 0) {
 			pages_dict_free(&meta);
 			continue;
 		}
 
-		snprintf(found.lang[found.count].code, PAGES_CODE_MAX, "%s", code);
+		snprintf(found->lang[found->count].code, PAGES_CODE_MAX, "%s", code);
 		value = pages_dict_get(&meta, "name");
-		snprintf(found.lang[found.count].name, sizeof(found.lang[0].name), "%s", (value && value[0]) ? value : code);
+		snprintf(found->lang[found->count].name, sizeof(found->lang[0].name), "%s", (value && value[0]) ? value : code);
 		value = pages_dict_get(&meta, "lang");
-		snprintf(found.lang[found.count].lang, PAGES_CODE_MAX, "%s", (value && value[0]) ? value : code);
+		snprintf(found->lang[found->count].lang, PAGES_CODE_MAX, "%s", (value && value[0]) ? value : code);
 		value = pages_dict_get(&meta, "dir");
 
 		if (value && strcmp(value, "rtl") == 0) {
-			snprintf(found.lang[found.count].dir, sizeof(found.lang[0].dir), "rtl");
+			snprintf(found->lang[found->count].dir, sizeof(found->lang[0].dir), "rtl");
 		} else {
-			snprintf(found.lang[found.count].dir, sizeof(found.lang[0].dir), "ltr");
+			snprintf(found->lang[found->count].dir, sizeof(found->lang[0].dir), "ltr");
 		}
 
 		pages_dict_free(&meta);
-		found.count++;
+		found->count++;
 	}
 
 	closedir(dir);
+}
+
+int pages_languages(const char *pages_dir, const char *allowlist, struct pages_langs *langs)
+{
+	return pages_languages_from(pages_dir, NULL, allowlist, langs);
+}
+
+int pages_languages_from(const char *pages_dir, const char *lang_dir, const char *allowlist, struct pages_langs *langs)
+{
+	struct pages_langs found;
+	char shipped[512];
+	char padded[512];
+	int i;
+	int j;
+
+	memset(langs, 0, sizeof(*langs));
+	memset(&found, 0, sizeof(found));
+	snprintf(shipped, sizeof(shipped), "%s/lang", pages_dir);
+	scan_lang_dir(shipped, shipped, lang_dir, &found);
+	scan_lang_dir(lang_dir, shipped, lang_dir, &found);
 
 	// LANG_ORDER first
 	for (i = 0; LANG_ORDER[i] != NULL; i++) {
@@ -1765,7 +1824,7 @@ char *pages_render_page(struct pages_page *page)
 	}
 
 	pages_dict_init(&strings);
-	pages_load_language(page->pages_dir, page->code, &strings);
+	pages_load_language_from(page->pages_dir, page->lang_dir, page->code, &strings);
 
 	pages_dict_set(&page->values, "lang", value_or_empty(&strings, "lang"));
 	pages_dict_set(&page->values, "dir", value_or_empty(&strings, "dir"));

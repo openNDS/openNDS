@@ -7,6 +7,8 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``/usr/bin/ndsctl status``
 
+    Besides the IPv4 web server, it shows the address IPv6 clients are sent to and its kind (global, router ULA or other ULA), for example ``MHD Server for IPv6 clients listening on: http://[fd46:cfe5:34c5:86c9::1]:2050 (router ULA)``, or ``none`` when the gateway interface has no global or ULA IPv6 address (see :doc:`traffic`).
+
 * To print to stdout the list of clients and trusted devices in json format:
 
     ``/usr/bin/ndsctl json``
@@ -16,6 +18,8 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
     ``/usr/bin/ndsctl json [mac|ip|token|hid]``
 
     A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it. ``ndsctl status`` shows them on an ``IPv6:`` line.
+
+    Each client also has ``"gatewayaddress6"``, the address and port IPv6 clients are sent to (``""`` if none), and ``"gatewayaddress6_kind"``: ``global``, ``router ULA``, ``other ULA`` or ``none``.
 
     *Note: clients that are not in the preauthenticated state (ie CPD has not triggered redirection) will not be authenticated unless the configuration option "allow_preemptive_authentication" is enabled.*
 

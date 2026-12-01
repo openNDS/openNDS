@@ -147,7 +147,7 @@ The address is chosen in this order:
 * the router's own ULA: on OpenWrt, netifd adds it with no prefix route (the kernel flag IFA_F_NOPREFIXROUTE, shown as ``noprefixroute`` by ``ip -6 addr``), in the router's ULA prefix (``network.globals.ula_prefix``)
 * any other ULA, for example one another program added, those inside the router's ULA prefix first
 
-Link-local addresses are not used, nor addresses still being checked for duplicates. A temporary or deprecated address is used only if there is no other of its kind. ``opennds status`` shows the address and its kind (global, router ULA, other ULA, or none).
+Link-local addresses are not used, nor addresses still being checked for duplicates. A temporary or deprecated address is used only if there is no other of its kind. ``opennds status`` (and ``ndsctl status``) shows the address and its kind (global, router ULA, other ULA, or none), and ``ndsctl json`` has them as ``gatewayaddress6`` and ``gatewayaddress6_kind``.
 
 openNDS chooses again at every checkinterval, keeping the address in use while it is as good as any other. If the choice changes, for example when a delegated prefix brings a global address, when the address in use is removed, or when the interface gets its first IPv6 address, openNDS logs the change (at notice level) and, without a restart, changes the IPv6 portal redirect in its firewall table and the dnsmasq answer for gatewayfqdn (then reloads dnsmasq), and starts the IPv6 web server if it was not running. The IPv6 web server listens at every IPv6 address of the router, so it does not need to be started again. If the interface has no global or ULA IPv6 address, IPv6 clients are not redirected and a client needs IPv4 to log in, until an address is added.
 

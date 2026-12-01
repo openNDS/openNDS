@@ -77,6 +77,7 @@
 #include "debug.h"
 #include "fw_iptables.h"
 #include "http_microhttpd_utils.h"
+#include "http_microhttpd.h"
 #include "lib/crypto.h"
 #include "lib/cfg.h"
 #include "lib/net.h"
@@ -1194,6 +1195,15 @@ ndsctl_status(FILE *fp)
 	}
 
 	fprintf(fp, "MHD Server [ version %s ] listening on: http://%s\n", mhdversion, config->gw_address);
+
+	// The IPv6 web server listens at every IPv6 address; IPv6 clients are sent to this one
+	if (config->gw_address6 != NULL && http_ip6_server_running()) {
+		fprintf(fp, "MHD Server for IPv6 clients listening on: http://%s (%s)\n", config->gw_address6, net_ip6_kind_name(config->gw_ip6_kind));
+	} else if (config->gw_address6 != NULL) {
+		fprintf(fp, "MHD Server for IPv6 clients: not running, address %s (%s)\n", config->gw_address6, net_ip6_kind_name(config->gw_ip6_kind));
+	} else if (!config->ip6) {
+		fprintf(fp, "MHD Server for IPv6 clients: none (no global or ULA IPv6 address on %s)\n", config->gw_interface);
+	}
 	fprintf(fp, "Maximum Html Page size is [ %llu ] Bytes\n", HTMLMAXSIZE);
 
 	if (config->allow_preemptive_authentication > 0) {
@@ -1511,6 +1521,14 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 	fprintf(fp, "  %s\"gatewayname\":\"%s\",\n", indent, config->url_encoded_gw_name);
 	fprintf(fp, "  %s\"gatewayaddress\":\"%s\",\n", indent, config->gw_address);
 	fprintf(fp, "  %s\"gatewayfqdn\":\"%s\",\n", indent, config->gw_fqdn);
+
+	if (config->gw_address6 != NULL) {
+		fprintf(fp, "  %s\"gatewayaddress6\":\"%s\",\n", indent, config->gw_address6);
+	} else {
+		fprintf(fp, "  %s\"gatewayaddress6\":\"\",\n", indent);
+	}
+
+	fprintf(fp, "  %s\"gatewayaddress6_kind\":\"%s\",\n", indent, net_ip6_kind_name(config->gw_ip6_kind));
 	fprintf(fp, "  %s\"version\":\"%s\",\n", indent, VERSION);
 
 	if (!client->client_type || strlen(client->client_type) == 0) {

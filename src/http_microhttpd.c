@@ -366,6 +366,12 @@ static int is_foreign_hosts(struct MHD_Connection *connection, const char *host)
 		return 0;
 	}
 
+	// The name dnsmasq answers with the gateway address (status.client by default).
+	// gw_fqdn is the gateway address in that case, so it is checked here.
+	if (config->gw_fqdn_dns != NULL && net_host_is_gateway(host, ip4, ip6, config->gw_port, config->gw_fqdn_dns)) {
+		return 0;
+	}
+
 	return 1;
 }
 

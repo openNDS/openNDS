@@ -269,10 +269,18 @@ img, svg { max-width: 100%; height: auto; }
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  flex: 1 1 7rem;
-  min-width: 7rem;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
+/* min-width lives on the bar, not on every dd: a short right-aligned
+   number in a 7rem-min-width flex item can sit off the screen on a
+   narrow phone, leaving the Downloaded/Uploaded line looking blank. */
+.stat__meter {
+  flex: 1 1 7rem;
+  min-width: 7rem;
+  width: 100%;
+}
 .stat__meter .meter { margin: 0; }
 .stat__meter .meter-caption { margin: .25rem 0 0; font-size: .75rem; }
 

@@ -1326,7 +1326,14 @@ static void status_row(struct pages_dict *values, const struct pages_dict *strin
 	amount = data_amount(strings, value_or_empty(values, n_key), unit);
 
 	if (strcmp(value_or_empty(values, quota_key), "none") == 0) {
-		pages_dict_set(values, html_key, amount ? amount : "");
+		// A span, so the amount is a real element (not only bidi isolates
+		// as the text of a flex item, which some mobile browsers hide)
+		buf_add(&b, "<span class=\"stat__value\">");
+		buf_add(&b, amount ? amount : "");
+		buf_add(&b, "</span>");
+		html = buf_done(&b);
+		pages_dict_set(values, html_key, html ? html : "");
+		free(html);
 		free(amount);
 		return;
 	}

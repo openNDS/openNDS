@@ -573,8 +573,8 @@ static void test_status_page(void)
 	html = build("status", "en", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "<dd>\xe2\x81\xa8No limit\xe2\x81\xa9</dd>") != NULL, "no time limit");
 	check(html && strstr(html, "stat__meter") == NULL, "no quota: no bar");
-	check(html && strstr(html, "<dt>Downloaded</dt>\n          <dd>\xe2\x81\xa8\xe2\x81\xa8" "5\xe2\x81\xa9 \xe2\x81\xa8MB\xe2\x81\xa9\xe2\x81\xa9</dd>") != NULL, "no quota: downloaded as a number");
-	check(html && strstr(html, "<dt>Uploaded</dt>\n          <dd>\xe2\x81\xa8\xe2\x81\xa8" "200\xe2\x81\xa9 \xe2\x81\xa8KB\xe2\x81\xa9\xe2\x81\xa9</dd>") != NULL, "under 1 MB is shown as KB");
+	check(html && strstr(html, "<dt>Downloaded</dt>\n          <dd><span class=\"stat__value\">\xe2\x81\xa8\xe2\x81\xa8" "5\xe2\x81\xa9 \xe2\x81\xa8MB\xe2\x81\xa9\xe2\x81\xa9</span></dd>") != NULL, "no quota: downloaded as a number");
+	check(html && strstr(html, "<dt>Uploaded</dt>\n          <dd><span class=\"stat__value\">\xe2\x81\xa8\xe2\x81\xa8" "200\xe2\x81\xa9 \xe2\x81\xa8KB\xe2\x81\xa9\xe2\x81\xa9</span></dd>") != NULL, "under 1 MB is shown as KB");
 	check(html && strstr(html, "Cafe &lt;Wi-Fi&gt;") != NULL, "gateway name escaped");
 	free(html);
 
@@ -585,7 +585,7 @@ static void test_status_page(void)
 	check(html && strstr(html, "\xe2\x81\xa8" "1\xe2\x81\xa9 minutes") != NULL, "last minute rounds up");
 	check(html && strstr(html, "stat__meter") != NULL && strstr(html, "width: 27%") != NULL, "download quota is a bar");
 	check(html && strstr(html, "of \xe2\x81\xa8\xe2\x81\xa8" "1\xe2\x81\xa9 \xe2\x81\xa8GB") != NULL, "download quota in GB");
-	check(html && strstr(html, "<dt>Uploaded</dt>\n          <dd>\xe2\x81\xa8\xe2\x81\xa8" "200\xe2\x81\xa9 \xe2\x81\xa8KB\xe2\x81\xa9\xe2\x81\xa9</dd>") != NULL, "upload without a quota stays a number");
+	check(html && strstr(html, "<dt>Uploaded</dt>\n          <dd><span class=\"stat__value\">\xe2\x81\xa8\xe2\x81\xa8" "200\xe2\x81\xa9 \xe2\x81\xa8KB\xe2\x81\xa9\xe2\x81\xa9</span></dd>") != NULL, "upload without a quota stays a number");
 	free(html);
 
 	status.seconds_left = 3 * 3600;

@@ -20,7 +20,7 @@
  \********************************************************************/
 
 /** @internal
-  @file fw_iptables.c
+  @file firewall.c
   @brief Firewall nftables functions
   @author Copyright (C) 2004 Philippe April <papril777@yahoo.com>
   @author Copyright (C) 2007 Paul Kube <nodogsplash@kokoro.ucsd.edu>
@@ -50,7 +50,7 @@
 #include "conf.h"
 #include "auth.h"
 #include "client_list.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "debug.h"
 #include "util.h"
 #include "lib/net.h"
@@ -155,7 +155,7 @@ batch_failed(const char *what, int rc, const struct fw_buf *buf)
 }
 
 int
-iptables_trust_mac(const char mac[])
+firewall_trust_mac(const char mac[])
 {
 	struct fw_buf buf;
 	int rc;
@@ -178,7 +178,7 @@ iptables_trust_mac(const char mac[])
 }
 
 int
-iptables_untrust_mac(const char mac[])
+firewall_untrust_mac(const char mac[])
 {
 	if (!fw_mac_valid(mac)) {
 		debug(LOG_ERR, "Refusing to untrust invalid MAC");
@@ -511,7 +511,7 @@ fw_v11_cleanup(void)
 
 // Initialize the firewall rules.
 int
-iptables_fw_init(void)
+firewall_init(void)
 {
 	int rc;
 
@@ -595,7 +595,7 @@ fw_users_to_router(int allow)
  * and when it starts, to make sure there are no rules left over from a crash
  */
 int
-iptables_fw_destroy(void)
+firewall_destroy(void)
 {
 	debug(LOG_DEBUG, "Destroying our nftables entries");
 
@@ -667,7 +667,7 @@ add_device(char *list, size_t list_size, const char *device)
  * Its devices are the upstream devices and the gateway interface.
  */
 void
-iptables_fw_flowtable_update(const char *status)
+firewall_flowtable_update(const char *status)
 {
 	s_config *config = config_get_config();
 	char devices[FW_DEVICES_MAX] = "";
@@ -823,7 +823,7 @@ rate_limit(unsigned long long rate, unsigned long long current, unsigned long lo
 	1 = enable
 */
 int
-iptables_download_ratelimit_enable(t_client *client, int enable)
+firewall_download_ratelimit_enable(t_client *client, int enable)
 {
 	s_config *config = config_get_config();
 	unsigned long long packet_limit;
@@ -862,7 +862,7 @@ iptables_download_ratelimit_enable(t_client *client, int enable)
 
 // Enable/Disable Upload Rate Limiting for client
 int
-iptables_upload_ratelimit_enable(t_client *client, int enable)
+firewall_upload_ratelimit_enable(t_client *client, int enable)
 {
 	s_config *config = config_get_config();
 	unsigned long long packet_limit;
@@ -927,7 +927,7 @@ client_rules(t_client *client)
 
 // Add the rules that mark, count and limit a client's packets.
 int
-iptables_fw_authenticate(t_client *client)
+firewall_authenticate(t_client *client)
 {
 	debug(LOG_NOTICE, "Authenticating %s %s", client->ip, client->mac);
 
@@ -948,7 +948,7 @@ iptables_fw_authenticate(t_client *client)
 }
 
 int
-iptables_fw_deauthenticate(t_client *client)
+firewall_deauthenticate(t_client *client)
 {
 	int rc = 0;
 
@@ -971,7 +971,7 @@ iptables_fw_deauthenticate(t_client *client)
  * read first, so the new rules start from the totals. Called with the client list locked.
  */
 int
-iptables_fw_client_address(t_client *client, int change, const char *ip)
+firewall_client_address(t_client *client, int change, const char *ip)
 {
 	if (change == CLIENT_ADDR_IP6_NEW) {
 		return fw_client_add_ip6(client->id, ip);
@@ -981,7 +981,7 @@ iptables_fw_client_address(t_client *client, int change, const char *ip)
 		return 0;
 	}
 
-	iptables_fw_counters_update();
+	firewall_counters_update();
 
 	if (fw_client_delete(client->id) < 0) {
 		debug(LOG_ERR, "Could not remove the old rules of client %s", client->mac);
@@ -1024,7 +1024,7 @@ learn_ip6(const char *ip, const char *mac, int state, void *ctx)
  * Called with the client list locked. Returns the number of addresses added.
  */
 int
-iptables_fw_learn_ip6(void)
+firewall_learn_ip6(void)
 {
 	s_config *config = config_get_config();
 	int added = 0;
@@ -1062,7 +1062,7 @@ client_has_limits(t_client *client)
  * If flow_offloading_enable is not 1 there is no flowtable, so nothing is offloaded.
  */
 int
-iptables_fw_offload_update(t_client *client)
+firewall_offload_update(t_client *client)
 {
 	s_config *config = config_get_config();
 	int rc = 0;
@@ -1108,7 +1108,7 @@ offload_skip_delete(t_client *client)
 
 // Return the total upload usage in bytes
 unsigned long long int
-iptables_fw_total_upload()
+firewall_total_upload()
 {
 	unsigned long long packets = 0;
 	unsigned long long bytes = 0;
@@ -1124,7 +1124,7 @@ iptables_fw_total_upload()
 
 // Return the total download usage in bytes
 unsigned long long int
-iptables_fw_total_download()
+firewall_total_download()
 {
 	unsigned long long packets = 0;
 	unsigned long long bytes = 0;
@@ -1176,7 +1176,7 @@ client_counter(unsigned int id, int upload, unsigned long long packets, unsigned
 
 // Update the counters of all the clients in the client list
 int
-iptables_fw_counters_update(void)
+firewall_counters_update(void)
 {
 	// The upload and download counters of the authenticated clients, both families
 	if (fw_counters_read(client_counter, NULL) < 0) {

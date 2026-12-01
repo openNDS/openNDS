@@ -50,7 +50,7 @@
 #include "auth.h"
 #include "util.h"
 #include "http_microhttpd_utils.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "commandline.h"
 #include "main.h"
 #include "lib/log.h"
@@ -335,7 +335,7 @@ static void wait_while_dormant(void)
 
 		if (dormant == 0) {
 			// Remove anything left by an earlier run that did not exit cleanly
-			iptables_fw_destroy();
+			firewall_destroy();
 			dormant = 1;
 		}
 
@@ -633,7 +633,7 @@ config_init(int argc, char **argv)
 	}
 
 	// Before we do anything else, reset the firewall (cleans it, in case we are restarting or after an opennds crash)
-	iptables_fw_destroy();
+	firewall_destroy();
 
 	// If we don't have the Gateway IP address, get it. Exit on failure.
 	if (!config.gw_ip) {

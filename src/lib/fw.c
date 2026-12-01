@@ -7,7 +7,7 @@
     This replaces the pre_setup, delete_chains, create_client_ruleset,
     delete_client_rule, replace_client_rule, update_flowtables and
     users_to_router functions of libopennds.sh, and the nft text parsing
-    with popen and fscanf that fw_iptables.c did.
+    with popen and fscanf that firewall.c did.
 
     Every value put in a batch is checked first (addresses, MACs,
     interface names, numbers), so nothing read from the config or from a

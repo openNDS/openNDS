@@ -73,7 +73,7 @@
 #include "client_list.h"
 #include "ndsctl_thread.h"
 #include "enrol.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "fas.h"
 #include "util.h"
 #include "gateway.h"
@@ -287,7 +287,7 @@ termination_handler(int s)
 
 	debug(LOG_INFO, "Terminating with status %d", s);
 
-	// Makes sure we only call iptables_fw_destroy() once.
+	// Makes sure we only call firewall_destroy() once.
 	if (pthread_mutex_trylock(&sigterm_mutex)) {
 		debug(LOG_INFO, "Another thread already began global termination handler. I'm exiting");
 		pthread_exit(NULL);
@@ -314,7 +314,7 @@ termination_handler(int s)
 	fas_stop();
 
 	debug(LOG_INFO, "Flushing firewall rules...");
-	iptables_fw_destroy();
+	firewall_destroy();
 
 	// No heartbeat now, so a new openNDS can start at once
 	if (config->tmpfsmountpoint != NULL && session_heartbeat_remove(config->tmpfsmountpoint) != 0) {
@@ -815,9 +815,9 @@ setup_from_config(void)
 	}
 
 	// Now initialize the firewall
-	if (iptables_fw_init() != 0) {
+	if (firewall_init() != 0) {
 		debug(LOG_ERR, "Error initializing firewall rules! Cleaning up");
-		iptables_fw_destroy();
+		firewall_destroy();
 		debug(LOG_ERR, "Exiting because of error initializing firewall rules");
 		exit(1);
 	}

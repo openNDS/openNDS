@@ -16,7 +16,7 @@
 #include "debug.h"
 #include "safe.h"
 #include "gateway.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "http_microhttpd.h"
 #include "lib/net.h"
 #include "lib/cfg.h"

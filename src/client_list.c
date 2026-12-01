@@ -48,7 +48,7 @@
 #include "common.h"
 #include "client_list.h"
 #include "http_microhttpd.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "util.h"
 #include "lib/crypto.h"
 #include "lib/faskey.h"

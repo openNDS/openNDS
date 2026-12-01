@@ -49,7 +49,7 @@ user utility through `ndscfg`.
 | `?fas=...` (2487) | Generates the themespec splash page: decodes the query, sources the themespec, writes HTML | http_microhttpd.c:1063 (config->preauth, set main.c:647,657) | ndsctl b64decode, sha256sum | c (built-in modes 1/2 move to C, items 3/4) |
 | get_option_from_config (2647) | Reads a UCI option, urlencoded | util.c:605, ndsctl.c:488; authmon, client_params, get_client_interface, ndscfg; Doc | uci export, grep, awk | a (+c shim) |
 | get_list_from_config (2656) | Reads a UCI list | util.c:631, 1359, 1377, 1395, 1413; download_resources | uci export, awk | a |
-| create_client_ruleset (2678) | Builds the nft rules for users_to_router and the pre-auth and auth rulesets | fw_iptables.c:277 | nft | a |
+| create_client_ruleset (2678) | Builds the nft rules for users_to_router and the pre-auth and auth rulesets | firewall.c:277 | nft | a |
 | clean (2687) | Removes ndsremote, ndsdata and ndscids from tmpfs | conf.c:540; Doc | rm, df | a |
 | tmpfs (2706) | Prints the tmpfs mountpoint | ndsctl.c:464; authmon, client_params; Doc | df | a (+c shim) |
 | mhdcheck (2712) | Watchdog: fetches /mhdstatus and checks the nft table. Restarts openNDS on failure | auth.c:1108 | uclient-fetch/wget, nft, init.d | a |
@@ -82,9 +82,9 @@ user utility through `ndscfg`.
 | send_to_fas_custom (3447) | Sends a custom payload to the FAS (level 3) | Doc only | authmon request | a |
 | users_to_router (3465) | Inserts or removes the opennds accept in fw4's input chain | conf.c:222, main.c:1043; init.d stop_service; restart.sh; Doc | nft, fw4 | a (vital: re-added by the marker check, see decision 6) |
 | pre_setup (3483) | Creates the nds tables, chains and sets, and disables fw4 offload | conf.c:475; Doc | nft, uci, fw_include.sh | a |
-| delete_chains (3491) | Deletes the nds tables and pre-10.x jump rules | fw_iptables.c:561; init.d service_stopped; Doc | nft | a |
-| delete_client_rule (3498) | Deletes a client's rules by handle | fw_iptables.c:258 (untrust), 808-811; Doc | nft | a |
-| replace_client_rule (3523) | Replaces a client's rate or counter rule by handle | fw_iptables.c:636, 658, 730, 750 | nft | a |
+| delete_chains (3491) | Deletes the nds tables and pre-10.x jump rules | firewall.c:561; init.d service_stopped; Doc | nft | a |
+| delete_client_rule (3498) | Deletes a client's rules by handle | firewall.c:258 (untrust), 808-811; Doc | nft | a |
+| replace_client_rule (3523) | Replaces a client's rate or counter rule by handle | firewall.c:636, 658, 730, 750 | nft | a |
 | ipt_to_nft (3549) | Old iptables-to-nft translation logger | none | iptables-translate | d |
 | nftset (3572) | Walled garden or blocklist nft set plus dnsmasq nftset/ipset config | main.c:239, 244, 955-975 | nft, uci, dnsmasq, ipset | a (paired IPv4/IPv6 sets; ipset fallback dropped, see decision 5) |
 | pad_string (3615) | Pads a string left or right | main.c:359 | printf | a (snprintf) |
@@ -98,7 +98,7 @@ user utility through `ndscfg`.
 | hash_str (3707) | SHA-256 of a string | main.c:819 | sha256sum | a |
 | wget_request (3718) | Signed FAS request (HMAC-SHA256) for authmon | authmon.sh (remoterequest) | uclient-fetch/wget, sha256sum | a (libuclient, crypto variant) |
 | preemptivemac (3735) | Queues pre-emptive auths for configured MACs that have a DHCP lease | auth.c:1063 | grep, awk | a |
-| resolve_fqdn (3750) | Resolves the FAS FQDN, falling back to the gateway IP | fw_iptables.c:405 | nslookup | a (getaddrinfo, A and AAAA) |
+| resolve_fqdn (3750) | Resolves the FAS FQDN, falling back to the gateway IP | firewall.c:405 | nslookup | a (getaddrinfo, A and AAAA) |
 | config_input_fields (3756) | Builds the themespec custom input and hidden fields | themespec entry only | awk | a (items 3/4) |
 | get_meshnode_list (3763) | Lists mesh peers | none | mesh11sd | d |
 | get_next_preemptive_auth (3769) | Pops one queued pre-emptive auth file | auth.c:1073, 1077 | cat, rm | a (in-memory queue) |
@@ -131,7 +131,7 @@ Internal functions with no subcommand of their own go with their callers:
 
 | Script | What it does | Callers | Tools used | Dest |
 |---|---|---|---|---|
-| libs/dnsconfig.sh | dnsmasq: hostconf (gateway FQDN), cpidconf (DHCP option 114), revert, reload/restart, get_dnsmasq_section, ipset_to_nftset | main.c:227, 249, 372, 509, 550, 568, 582, 983; auth.c:672, 678; fw_iptables.c:527; libopennds.sh:1560 | uci batch (no commit), service dnsmasq, ipset, nft | a. Generic-Linux branches, ipset and ipset_to_nftset: d |
+| libs/dnsconfig.sh | dnsmasq: hostconf (gateway FQDN), cpidconf (DHCP option 114), revert, reload/restart, get_dnsmasq_section, ipset_to_nftset | main.c:227, 249, 372, 509, 550, 568, 582, 983; auth.c:672, 678; firewall.c:527; libopennds.sh:1560 | uci batch (no commit), service dnsmasq, ipset, nft | a. Generic-Linux branches, ipset and ipset_to_nftset: d |
 | libs/get_client_interface.sh | Client's local interface, and its mesh peer if there is one | util.c:649 (from http_microhttpd.c:861, 1521, 1671; util.c:1440); libopennds, binauth_log, ndscfg | ip neigh, iw, mesh11sd (optional) | d (slow: runs on every authdir hit, status request and get_client_zone, with a 1 s retry sleep. Replaced by apmond or gatewayinterface, decision 4) |
 | libs/client_params.sh | Default statuspath: the CPI status page and the 511 page | http_microhttpd.c:979, 2087 (config->status_path) | ndsctl json/b64decode | a (built-in page, item 11). A custom statuspath runs via c, v12 only |
 | libs/download_resources.sh | Download list for the status page | client_params.sh:354 | libopennds download | a |
@@ -154,7 +154,7 @@ Linux).
 
 These go in the same phases as the scripts they sit next to:
 
-- `nft` through execute and popen in fw_iptables.c:159, 883, 884, 933,
+- `nft` through execute and popen in firewall.c:159, 883, 884, 933,
   952, 990, 1036 and 1092.
 - `ip neigh show` at http_microhttpd.c:331.
 - `printf | sha256sum` in hash_str at util.c:669 and main.c:675
@@ -710,7 +710,7 @@ IPv6 together.
     (src/lib/remotes.c, fetch_to_file in src/lib/fetch.c).
   - fast_client_scan removed from the docs and the default config (the
     daemon never read it in v12).
-  - The firewall check stays one constant (FW_CHECK_SECONDS in fw_iptables.c, 5 s).
+  - The firewall check stays one constant (FW_CHECK_SECONDS in firewall.c, 5 s).
   - IPv6: done after Rob's decision (t260u), see notes/v12-ipv6-plan.md.
     One client record per MAC with IPv4 and up to 8 IPv6 addresses,
     per client named counters and limits shared by both families, the

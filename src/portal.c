@@ -26,7 +26,7 @@
 #include "debug.h"
 #include "safe.h"
 #include "client_list.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "http_microhttpd_utils.h"
 #include "portal.h"
 #include "lib/pages.h"

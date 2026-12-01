@@ -29,7 +29,7 @@ LDLIBS=-lmicrohttpd $(OPENWRT_LIBS) $(CRYPTO_LIBS)
 STRIP=yes
 
 NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
-	src/debug.o src/fw_iptables.o src/main.o src/http_microhttpd.o src/http_microhttpd_utils.o \
+	src/debug.o src/firewall.o src/main.o src/http_microhttpd.o src/http_microhttpd_utils.o \
 	src/ndsctl_thread.o src/gateway.o src/portal.o src/fas.o src/enrol.o src/safe.o src/util.o
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl

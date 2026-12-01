@@ -39,7 +39,7 @@
 #include "auth.h"
 #include "http_microhttpd.h"
 #include "http_microhttpd_utils.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "mimetypes.h"
 #include "safe.h"
 #include "util.h"
@@ -533,7 +533,7 @@ enum MHD_Result libmicrohttpd_cb(
 		change = client_note_address(client, ip);
 
 		if (change != 0 && (client->fw_connection_state == FW_MARK_AUTHENTICATED || client->fw_connection_state == FW_MARK_AUTH_BLOCKED)) {
-			iptables_fw_client_address(client, change, ip);
+			firewall_client_address(client, change, ip);
 		}
 	}
 
@@ -770,7 +770,7 @@ static int authenticate_client(struct MHD_Connection *connection,
 		LOCK_CLIENT_LIST();
 
 		if (client->dead == 0 && client->fw_connection_state == FW_MARK_AUTHENTICATED) {
-			iptables_fw_offload_update(client);
+			firewall_offload_update(client);
 		}
 
 		UNLOCK_CLIENT_LIST();

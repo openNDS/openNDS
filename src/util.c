@@ -75,7 +75,7 @@
 #include "portal.h"
 #include "conf.h"
 #include "debug.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "http_microhttpd_utils.h"
 #include "http_microhttpd.h"
 #include "lib/crypto.h"
@@ -251,7 +251,7 @@ int check_routing(int watchdog)
 	rtest = safe_calloc(SMALL_BUF);
 
 	if (net_gateway_status(config->gw_interface, upstream_ping_name(), rtest, SMALL_BUF) == 0) {
-		iptables_fw_flowtable_update(rtest);
+		firewall_flowtable_update(rtest);
 		online_count = count_substrings(rtest, rtr_online);
 		offline_count = count_substrings(rtest, rtr_offline);
 
@@ -1277,11 +1277,11 @@ ndsctl_status(FILE *fp)
 	}
 
 
-	download_bytes = iptables_fw_total_download();
+	download_bytes = firewall_total_download();
 	fprintf(fp, "Total download: %llu kByte", download_bytes / 1024);
 	fprintf(fp, "; average: %.2f kbit/s\n", ((double) download_bytes) / 125 / uptimesecs);
 
-	upload_bytes = iptables_fw_total_upload();
+	upload_bytes = firewall_total_upload();
 	fprintf(fp, "Total upload: %llu kByte", upload_bytes / 1024);
 	fprintf(fp, "; average: %.2f kbit/s\n", ((double) upload_bytes) / 125 / uptimesecs);
 
@@ -1290,7 +1290,7 @@ ndsctl_status(FILE *fp)
 
 	// Update the client's counters so info is current. Hold the list lock for the walk.
 	LOCK_CLIENT_LIST();
-	iptables_fw_counters_update();
+	firewall_counters_update();
 
 	fprintf(fp, "Current clients: %d\n", get_client_list_length());
 
@@ -1654,7 +1654,7 @@ ndsctl_json_one(FILE *fp, const char *arg, char *indent)
 
 	// Update the client's counters so info is current. Hold the list lock for the walk.
 	LOCK_CLIENT_LIST();
-	iptables_fw_counters_update();
+	firewall_counters_update();
 
 	client = client_list_find_by_any(arg, arg, arg);
 
@@ -1684,7 +1684,7 @@ ndsctl_json_all(FILE *fp, char *indent)
 
 	// Update the client's counters so info is current. Hold the list lock for the walk.
 	LOCK_CLIENT_LIST();
-	iptables_fw_counters_update();
+	firewall_counters_update();
 
 	fprintf(fp, "{\n  \"client_list_length\":\"%d\",\n", get_client_list_length());
 

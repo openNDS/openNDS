@@ -49,7 +49,7 @@
 #include "common.h"
 #include "debug.h"
 #include "auth.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "client_list.h"
 #include "util.h"
 #include "fas.h"
@@ -609,7 +609,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 				return 1;
 			}
 
-			iptables_fw_authenticate(client);
+			firewall_authenticate(client);
 
 			// Get parameters assigned by binauth, default to 0 if none assigned
 			sessionseconds_binauth = 0;
@@ -693,7 +693,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			);
 
 			// The limits are now set. A client with any limit must not have its flows offloaded.
-			iptables_fw_offload_update(client);
+			firewall_offload_update(client);
 
 			client->window_start = now;
 			client->window_counter = config->rate_check_window;
@@ -716,21 +716,21 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 
 			// Update all the counters. The allow rules are already installed.
 			// If this fails, remove them before the client stays preauthenticated.
-			if (-1 == iptables_fw_counters_update()) {
+			if (-1 == firewall_counters_update()) {
 				debug(LOG_ERR, "Could not get counters from firewall!");
-				iptables_fw_deauthenticate(client);
+				firewall_deauthenticate(client);
 				return -1;
 			}
 
 
 			if (config->download_unrestricted_bursting == 0 && config->download_bucket_ratio > 0) {
-				iptables_download_ratelimit_enable(client, action);
+				firewall_download_ratelimit_enable(client, action);
 				//bit 0 is not set so toggle it to signify rate limiting is on
 				client->rate_exceeded = client->rate_exceeded^1;
 			}
 
 			if (config->upload_unrestricted_bursting == 0 && config->upload_bucket_ratio > 0) {
-				iptables_upload_ratelimit_enable(client, action);
+				firewall_upload_ratelimit_enable(client, action);
 				//bit 1 is not set so toggle it to signify rate limiting is on
 				client->rate_exceeded = client->rate_exceeded^2;
 			}
@@ -748,7 +748,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 		if (new_state == FW_MARK_PREAUTHENTICATED) {
 			// we now delete the client instead of changing state to preauthenticated
 			debug(LOG_DEBUG, "Deleting client [ %s ] [ %s ]", client->cid, reason);
-			iptables_fw_deauthenticate(client);
+			firewall_deauthenticate(client);
 			binauth_action(client, reason, customdata);
 
 			client_list_delete(client);
@@ -764,7 +764,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			action = ENABLE;
 
 			// Update all the counters
-			if (-1 == iptables_fw_counters_update()) {
+			if (-1 == firewall_counters_update()) {
 				debug(LOG_ERR, "Could not get counters from firewall!");
 				return -1;
 			}
@@ -772,13 +772,13 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			debug(LOG_DEBUG, "auth_change_state: state=%x, new state=%x ", client->fw_connection_state, new_state);
 
 			if (config->download_unrestricted_bursting == 0 && config->download_bucket_ratio > 0) {
-				iptables_download_ratelimit_enable(client, action);
+				firewall_download_ratelimit_enable(client, action);
 				/* Bit 0 matches the download limit rule. It may already be set. */
 				client->rate_exceeded |= 1;
 			}
 
 			if (config->upload_unrestricted_bursting == 0 && config->upload_bucket_ratio > 0) {
-				iptables_upload_ratelimit_enable(client, action);
+				firewall_upload_ratelimit_enable(client, action);
 				/* Bit 1 matches the upload limit rule. It may already be set. */
 				client->rate_exceeded |= 2;
 			}
@@ -972,14 +972,14 @@ fw_refresh_client_list(void)
 	// Update all the counters while the list cannot be freed underneath us.
 	LOCK_CLIENT_LIST();
 
-	if (-1 == iptables_fw_counters_update()) {
+	if (-1 == firewall_counters_update()) {
 		debug(LOG_ERR, "Could not get counters from firewall!");
 		UNLOCK_CLIENT_LIST();
 		return;
 	}
 
 	// IPv6 addresses the clients use that have made no portal request
-	iptables_fw_learn_ip6();
+	firewall_learn_ip6();
 
 	for (cp1 = cp2 = client_get_first_client(); NULL != cp1; cp1 = cp2) {
 		cp2 = cp1->next;
@@ -1191,7 +1191,7 @@ fw_refresh_client_list(void)
 					action = ENABLE;
 
 					if (config->download_bucket_ratio > 0) {
-						iptables_download_ratelimit_enable(cp1, action);
+						firewall_download_ratelimit_enable(cp1, action);
 						//bit 0 is not set so toggle it to signify rate limiting is on
 						cp1->rate_exceeded = cp1->rate_exceeded^1;
 					} else {
@@ -1214,7 +1214,7 @@ fw_refresh_client_list(void)
 					action = ENABLE;
 
 					if (config->upload_bucket_ratio > 0) {
-						iptables_upload_ratelimit_enable(cp1, action);
+						firewall_upload_ratelimit_enable(cp1, action);
 						//bit 1 is not set so toggle it to signify rate limiting is on
 						cp1->rate_exceeded = cp1->rate_exceeded^2;
 					} else {
@@ -1260,7 +1260,7 @@ fw_refresh_client_list(void)
 							);
 
 							action = DISABLE;
-							iptables_download_ratelimit_enable(cp1, action);
+							firewall_download_ratelimit_enable(cp1, action);
 							debug(LOG_INFO, "Download Rate Limiting for [%s] [%s] is off", cp1->ip, cp1->mac);
 							//bit 0 is set so toggle it to signify rate limiting is off
 							cp1->rate_exceeded = cp1->rate_exceeded^1;
@@ -1270,19 +1270,19 @@ fw_refresh_client_list(void)
 							debug(LOG_DEBUG, "Refreshing Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
 							action = DISABLE;
 							debug(LOG_DEBUG, "Refresh - Disabling Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-							iptables_download_ratelimit_enable(cp1, action);
+							firewall_download_ratelimit_enable(cp1, action);
 							action = ENABLE;
 							debug(LOG_DEBUG, "Refresh - Enabling Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-							iptables_download_ratelimit_enable(cp1, action);
+							firewall_download_ratelimit_enable(cp1, action);
 						}
 					} else {
 						// still above threshold
 						// refresh rate limiting
 						debug(LOG_DEBUG, "Above threshold - Refreshing Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
 						action = DISABLE;
-						iptables_download_ratelimit_enable(cp1, action);
+						firewall_download_ratelimit_enable(cp1, action);
 						action = ENABLE;
-						iptables_download_ratelimit_enable(cp1, action);
+						firewall_download_ratelimit_enable(cp1, action);
 					}
 				}
 
@@ -1302,24 +1302,24 @@ fw_refresh_client_list(void)
 							);
 
 							action = DISABLE;
-							iptables_upload_ratelimit_enable(cp1, action);
+							firewall_upload_ratelimit_enable(cp1, action);
 							debug(LOG_INFO, "Upload Rate Limiting for [%s] [%s] is off", cp1->ip, cp1->mac);
 							//bit 1 is set so toggle it to signify rate limiting is off
 							cp1->rate_exceeded = cp1->rate_exceeded^2;
 						} else {
 							// refresh rate limiting
 							action = DISABLE;
-							iptables_upload_ratelimit_enable(cp1, action);
+							firewall_upload_ratelimit_enable(cp1, action);
 							action = ENABLE;
-							iptables_upload_ratelimit_enable(cp1, action);
+							firewall_upload_ratelimit_enable(cp1, action);
 						}
 					} else {
 						// refresh rate limiting
 						debug(LOG_DEBUG, "Above threshold - Refreshing Upload Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
 						action = DISABLE;
-						iptables_upload_ratelimit_enable(cp1, action);
+						firewall_upload_ratelimit_enable(cp1, action);
 						action = ENABLE;
-						iptables_upload_ratelimit_enable(cp1, action);
+						firewall_upload_ratelimit_enable(cp1, action);
 					}
 				}
 			}
@@ -1357,7 +1357,7 @@ fw_refresh_client_list(void)
 /* The watchdog's check, as libopennds.sh mhdcheck did it: write the
  * heartbeat, then give the web server up to four tries, a second apart.
  * Returns 1 if the web server must be restarted.
- * The nftables ruleset is checked by thread_fw_check (fw_iptables.c),
+ * The nftables ruleset is checked by thread_fw_check (firewall.c),
  * which puts it back if it has gone.
  */
 static int watchdog_check(void)
@@ -1526,7 +1526,7 @@ auth_client_trust(const char *mac)
 
 	LOCK_CONFIG();
 
-	if (!add_to_trusted_mac_list(canonical) && !iptables_trust_mac(canonical)) {
+	if (!add_to_trusted_mac_list(canonical) && !firewall_trust_mac(canonical)) {
 		rc = 0;
 	}
 
@@ -1550,7 +1550,7 @@ auth_client_untrust(const char *mac)
 
 	LOCK_CONFIG();
 
-	if (!remove_from_trusted_mac_list(canonical) && !iptables_untrust_mac(canonical)) {
+	if (!remove_from_trusted_mac_list(canonical) && !firewall_untrust_mac(canonical)) {
 		rc = 0;
 	}
 
@@ -1566,7 +1566,7 @@ auth_client_deauth_all()
 	LOCK_CLIENT_LIST();
 
 	// Save what each client has left before they are logged out, then keep it
-	if (iptables_fw_counters_update() == -1) {
+	if (firewall_counters_update() == -1) {
 		debug(LOG_ERR, "Could not get counters from firewall!");
 	}
 

@@ -58,6 +58,7 @@
 #include "lib/log.h"
 #include "lib/session.h"
 #include "lib/net.h"
+#include "gateway.h"
 #include "lib/cfg.h"
 #include "lib/dns.h"
 #include "main.h"
@@ -908,49 +909,6 @@ static void check_fqdn_lists(void)
 	checks++;
 }
 
-/* Each checkinterval: is the portal IPv6 address still on the gateway interface?
- * Another program (apmond, for example) may remove an address. The web server is
- * bound to the address chosen at startup, so openNDS warns and a restart picks again.
- */
-static void
-check_portal_ip6(void)
-{
-	static int missing = 0;
-	s_config *config = config_get_config();
-	char other[NET_ADDR_SIZE];
-	int rc;
-
-	if (config->gw_ip6 == NULL) {
-		return;
-	}
-
-	rc = net_iface_has_addr(config->gw_interface, config->gw_ip6);
-
-	if (rc == 1) {
-
-		if (missing) {
-			debug(LOG_NOTICE, "The portal IPv6 address %s is back on %s", config->gw_ip6, config->gw_interface);
-			missing = 0;
-		}
-
-		return;
-	}
-
-	if (rc != 0 || missing) {
-		return;
-	}
-
-	missing = 1;
-
-	if (net_iface_pick_ip6(config->gw_interface, NULL, other, sizeof(other)) > 0) {
-		debug(LOG_WARNING, "The portal IPv6 address %s has gone from %s: IPv6 clients cannot reach the portal. Restart openNDS to use %s",
-			config->gw_ip6, config->gw_interface, other);
-	} else {
-		debug(LOG_WARNING, "The portal IPv6 address %s has gone from %s: IPv6 clients cannot reach the portal",
-			config->gw_ip6, config->gw_interface);
-	}
-}
-
 /** See if they are still active,
  *  refresh their traffic counters,
  *  remove and deny them if timed out
@@ -1008,7 +966,8 @@ fw_refresh_client_list(void)
 
 	debug(LOG_DEBUG, "Rate Check Window is set to %u period(s) of checkinterval", config->rate_check_window);
 
-	check_portal_ip6();
+	// The gateway IPv6 address may have changed (a delegated prefix arriving, a ULA removed)
+	gateway_addresses_check();
 
 	// Update all the counters while the list cannot be freed underneath us.
 	LOCK_CLIENT_LIST();

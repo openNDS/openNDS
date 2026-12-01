@@ -61,6 +61,11 @@ int dns_dnsmasq_section(const char *gw_if, char *section, size_t section_size, c
  */
 int dns_gateway_fqdn(const char *gw_if, const char *gw_ip, const char *gw_fqdn);
 
+/** @brief Remove the dnsmasq answer for gw_fqdn with gw_ip that dns_gateway_fqdn added
+ * (a pending change, as dns_gateway_fqdn makes). Returns 0, or -1 on error.
+ */
+int dns_gateway_fqdn_remove(const char *gw_if, const char *gw_ip, const char *gw_fqdn);
+
 /** @brief Send DHCP option 114 (RFC8910 captive portal URL) http://<name>
  *
  * Earlier option 114 entries for the gateway's network zone are replaced.

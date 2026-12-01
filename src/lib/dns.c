@@ -217,6 +217,30 @@ int dns_gateway_fqdn(const char *gw_if, const char *gw_ip, const char *gw_fqdn)
 	return 0;
 }
 
+int dns_gateway_fqdn_remove(const char *gw_if, const char *gw_ip, const char *gw_fqdn)
+{
+	char section[DNS_SECTION_MAX];
+	char entry[512];
+	int n;
+
+	if (gw_ip == NULL || gw_fqdn == NULL || gw_ip[0] == '\0' || gw_fqdn[0] == '\0') {
+		return -1;
+	}
+
+	n = snprintf(entry, sizeof(entry), "/%s/%s", gw_fqdn, gw_ip);
+
+	if (n < 0 || (size_t)n >= sizeof(entry)) {
+		return -1;
+	}
+
+	if (dns_dnsmasq_section(gw_if, section, sizeof(section), NULL, 0) != 0) {
+		return -1;
+	}
+
+	cfg_pending_del_list("dhcp", section, "address", entry);
+	return 0;
+}
+
 int dns_captive_portal_url(const char *gw_if, const char *name)
 {
 	char zone[DNS_SECTION_MAX] = "";

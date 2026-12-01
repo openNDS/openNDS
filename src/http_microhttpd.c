@@ -114,6 +114,56 @@ void stop_mhd(void) {
 	}
 }
 
+/* The IPv6 web server listens on the port at every IPv6 address of the router (the
+ * firewall sends IPv6 clients to the gateway IPv6 address), so a new gateway IPv6
+ * address needs no new server: it is started once, when there is an address.
+ */
+static void start_ip6_server(s_config *config)
+{
+	webserver6 = MHD_start_daemon(
+		MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_EPOLL | MHD_USE_TCP_FASTOPEN | MHD_USE_IPv6,
+		config->gw_port,
+		NULL,
+		NULL,
+		libmicrohttpd_cb,
+		NULL,
+		MHD_OPTION_EXTERNAL_LOGGER, custom_logger, NULL,
+		MHD_OPTION_CONNECTION_LIMIT, (unsigned int) 100,
+		MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int) 10,
+		MHD_OPTION_PER_IP_CONNECTION_LIMIT, (unsigned int) 10,
+		MHD_OPTION_END);
+
+	if (webserver6 == NULL) {
+		debug(LOG_ERR, "Could not create the IPv6 web server: %s. IPv6 clients cannot reach the portal.", strerror(errno));
+	} else {
+		debug(LOG_NOTICE, "Created IPv6 web server on port %u, for IPv6 clients at %s", config->gw_port, config->gw_address6);
+	}
+}
+
+void http_ip6_server_update(void)
+{
+	s_config *config = config_get_config();
+
+	if (webserver6 != NULL) {
+		return;
+	}
+
+	if (webserver == NULL || config->gw_ip6 == NULL) {
+		return;
+	}
+
+	start_ip6_server(config);
+}
+
+int http_ip6_server_running(void)
+{
+	if (webserver6 != NULL) {
+		return 1;
+	}
+
+	return 0;
+}
+
 void start_mhd(void)
 {
 	// Initializes the web server
@@ -148,24 +198,7 @@ void start_mhd(void)
 
 	// The same web server for IPv6 clients, on its own IPv6 only socket and thread
 	if (config->gw_ip6 != NULL) {
-		webserver6 = MHD_start_daemon(
-			MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_EPOLL | MHD_USE_TCP_FASTOPEN | MHD_USE_IPv6,
-			config->gw_port,
-			NULL,
-			NULL,
-			libmicrohttpd_cb,
-			NULL,
-			MHD_OPTION_EXTERNAL_LOGGER, custom_logger, NULL,
-			MHD_OPTION_CONNECTION_LIMIT, (unsigned int) 100,
-			MHD_OPTION_CONNECTION_TIMEOUT, (unsigned int) 10,
-			MHD_OPTION_PER_IP_CONNECTION_LIMIT, (unsigned int) 10,
-			MHD_OPTION_END);
-
-		if (webserver6 == NULL) {
-			debug(LOG_ERR, "Could not create the IPv6 web server: %s. IPv6 clients cannot reach the portal.", strerror(errno));
-		} else {
-			debug(LOG_NOTICE, "Created IPv6 web server on %s", config->gw_address6);
-		}
+		start_ip6_server(config);
 	}
 }
 

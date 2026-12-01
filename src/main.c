@@ -76,6 +76,7 @@
 #include "fw_iptables.h"
 #include "fas.h"
 #include "util.h"
+#include "gateway.h"
 
 #include <microhttpd.h>
 
@@ -203,6 +204,9 @@ static void setup_dnsmasq(s_config *config)
 
 	// For the client status page, dnsmasq answers the gateway FQDN with the gateway address
 	if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
+		// Kept, as the gateway IPv6 address dnsmasq answers with may change
+		config->gw_fqdn_dns = safe_strdup(config->gw_fqdn);
+
 		if (dns_gateway_fqdn(config->gw_interface, config->gw_ip, config->gw_fqdn) == 0) {
 			debug(LOG_INFO, "Client status Page: Configured");
 		} else {
@@ -725,9 +729,9 @@ setup_from_config(void)
 		free(fasurl);
 
 		// The FAS on this router reached by address: IPv6 clients reach it at the IPv6 address
-		if (fas_by_ip == 1 && config->gw_host6 != NULL && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
-			safe_asprintf(&config->fas_url6, "%s://%s:%u%s", protocol, config->gw_host6, config->fas_port, config->fas_path);
-			debug(LOG_DEBUG, "fasurl for IPv6 clients is %s", config->fas_url6);
+		if (fas_by_ip == 1 && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+			config->fas_local_ip6 = 1;
+			gateway_fas_url6_update(config);
 		}
 
 		// The FAS gateway hash: SHA-256 of the urlencoded gatewayname, as the FAS examples compute it

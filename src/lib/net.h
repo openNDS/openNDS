@@ -75,15 +75,49 @@ int net_iface_addrs(const char *ifname, int family, char *first, size_t first_si
  */
 int net_addr_in_prefix(const char *addr, const char *prefix);
 
-/** @brief Pick the most stable IPv6 address of an interface for the portal.
- * Link-local addresses are never used. The order is: a global unicast
- * address (2000::/3), then a ULA inside ula_prefix (the router's own
- * ULA prefix, network.globals.ula_prefix on OpenWrt; NULL or "" if not
- * known), then any other ULA, then anything else; the first of a kind
- * as the kernel lists them. Returns the number of usable addresses
- * (0 if none, out is then ""), or -1 on error.
+/* The kinds of gateway IPv6 address, as opennds status shows them */
+
+/** @brief No usable IPv6 address */
+#define NET_IP6_NONE 0
+
+/** @brief A global unicast address (2000::/3) */
+#define NET_IP6_GLOBAL 1
+
+/** @brief The router's own ULA: one with no prefix route, as netifd adds it */
+#define NET_IP6_ROUTER_ULA 2
+
+/** @brief Any other ULA, such as one another program added */
+#define NET_IP6_OTHER_ULA 3
+
+/* Ranks from net_ip6_rank: lower is better */
+#define NET_IP6_RANK_GLOBAL 0
+#define NET_IP6_RANK_ROUTER_ULA 10
+#define NET_IP6_RANK_OTHER_ULA 20
+#define NET_IP6_RANK_WORSE 5
+
+/** @brief How good an IPv6 address is for the portal, lower is better.
+ * flags are the address flags (IFA_F_*, as netlink IFA_FLAGS has them).
+ * The order: a global address (one with IFA_F_NOPREFIXROUTE first), then
+ * the router's own ULA (IFA_F_NOPREFIXROUTE and inside ula_prefix, then
+ * IFA_F_NOPREFIXROUTE only), then a ULA inside ula_prefix, then any other
+ * ULA. A temporary or deprecated address comes after the others of its
+ * kind. ula_prefix is the router's ULA prefix (network.globals.ula_prefix
+ * on OpenWrt), or NULL or "" if not known. kind (if not NULL) receives a
+ * NET_IP6_ kind. Returns -1 for an address that is not used: link-local,
+ * multicast, tentative or a failed duplicate address check.
  */
-int net_iface_pick_ip6(const char *ifname, const char *ula_prefix, char *out, size_t out_size);
+int net_ip6_rank(const char *addr, unsigned int flags, const char *ula_prefix, int *kind);
+
+/** @brief The name of a NET_IP6_ kind: "global", "router ULA", "other ULA" or "none" */
+const char *net_ip6_kind_name(int kind);
+
+/** @brief Pick the best IPv6 address of an interface for the portal, by
+ * net_ip6_rank, with the address flags read through rtnetlink. If current
+ * (the address in use, or NULL) is still there and as good as the best,
+ * it is kept. out receives the address ("" if none) and kind (if not NULL)
+ * its NET_IP6_ kind. Returns the number of usable addresses, or -1 on error.
+ */
+int net_iface_pick_ip6(const char *ifname, const char *ula_prefix, const char *current, char *out, size_t out_size, int *kind);
 
 /** @brief Does the interface have the address addr (any spelling)? Returns 1, 0, or -1 on error. */
 int net_iface_has_addr(const char *ifname, const char *addr);

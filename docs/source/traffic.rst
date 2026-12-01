@@ -139,13 +139,19 @@ A client is one device (one MAC address). Its IPv4 address and all its IPv6 addr
 
 IPv6 from preauthenticated clients is rejected, except what the rulesets allow.
 
-The splash page redirect works over IPv6 too, so a client with IPv6 only can log in. When openNDS starts it takes the most stable IPv6 address of the gateway interface and runs a second portal web server on it, on the same gatewayport. An http request on port 80 from a preauthenticated IPv6 client is sent to that server. A client that asks over IPv6 is sent to ``http://[<IPv6 address>]:<gatewayport>/``, and one that asks over IPv4 to the IPv4 address, as before. If gatewayfqdn is set to a name (not ``disable`` or ``status.client``), the name is used for both families: openNDS adds an IPv6 (AAAA) entry for it to dnsmasq as well as the IPv4 one.
+The splash page redirect works over IPv6 too, so a client with IPv6 only can log in. openNDS chooses one IPv6 address of the gateway interface, the gateway IPv6 address, and runs a second portal web server for IPv6 clients on the same gatewayport. An http request on port 80 from a preauthenticated IPv6 client is sent to the gateway IPv6 address. A client that asks over IPv6 is sent to ``http://[<IPv6 address>]:<gatewayport>/``, and one that asks over IPv4 to the IPv4 address, as before. If gatewayfqdn is set (it is ``status.client`` by default, and not ``disable``), dnsmasq answers the name with the gateway IPv6 address (AAAA) as well as the IPv4 one.
 
-The address is chosen in this order: a global address, then an address in the router's own ULA prefix (``network.globals.ula_prefix`` on OpenWrt), then any other ULA. Link-local addresses are not used. So a ULA added later by another program is used only when there is nothing better.
+The address is chosen in this order:
 
-openNDS checks at every checkinterval that the chosen address is still on the gateway interface. If it has gone, openNDS logs a warning (naming the address it would use now), as IPv6 clients cannot reach the portal until openNDS is restarted, and logs a notice if the address comes back.
+* a global address (one the router's network configuration added first, then any other)
+* the router's own ULA: on OpenWrt, netifd adds it with no prefix route (the kernel flag IFA_F_NOPREFIXROUTE, shown as ``noprefixroute`` by ``ip -6 addr``), in the router's ULA prefix (``network.globals.ula_prefix``)
+* any other ULA, for example one another program added, those inside the router's ULA prefix first
 
-If the gateway interface has no global or ULA IPv6 address when openNDS starts, openNDS logs that IPv6 clients are not redirected, and a client then needs IPv4 to log in. Restart openNDS after adding an IPv6 address to the interface.
+Link-local addresses are not used, nor addresses still being checked for duplicates. A temporary or deprecated address is used only if there is no other of its kind. ``opennds status`` shows the address and its kind (global, router ULA, other ULA, or none).
+
+openNDS chooses again at every checkinterval, keeping the address in use while it is as good as any other. If the choice changes, for example when a delegated prefix brings a global address, when the address in use is removed, or when the interface gets its first IPv6 address, openNDS logs the change (at notice level) and, without a restart, changes the IPv6 portal redirect in its firewall table and the dnsmasq answer for gatewayfqdn (then reloads dnsmasq), and starts the IPv6 web server if it was not running. The IPv6 web server listens at every IPv6 address of the router, so it does not need to be started again. If the interface has no global or ULA IPv6 address, IPv6 clients are not redirected and a client needs IPv4 to log in, until an address is added.
+
+The gateway IPv4 address is not changed while openNDS runs. If it goes from the gateway interface, openNDS logs a warning once (naming the address the interface has now, if any), and a notice when it is back. Restart openNDS to use a new IPv4 address.
 
 Clients get IPv6 addresses only if the router advertises an IPv6 prefix on the gateway interface. openNDS always allows IPv6 neighbour discovery, router solicitation and DHCPv6 from clients to the router.
 

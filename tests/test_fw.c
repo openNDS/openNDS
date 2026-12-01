@@ -208,6 +208,34 @@ static void test_setup_text(void)
 	check(before(buf.data, "ndsRDR meta mark & 0x30000 == 0x10000 counter return", "dnat ip6 to"), "authenticated clients are not redirected");
 	fw_buf_free(&buf);
 
+	// The redirect chain alone, for a new gateway IPv6 address
+	setup = sample_setup();
+	setup.gw_ip6 = "fd00:50::1";
+	fw_buf_init(&buf);
+	check(fw_redirect_batch(&buf, &setup) == 0 && buf.failed == 0, "redirect batch written");
+	check(strncmp(buf.data, "flush chain inet opennds ndsRDR\n", 32) == 0, "the redirect chain is emptied first");
+	check(strstr(buf.data, "ndsRDR meta nfproto ipv6 tcp dport 80 counter dnat ip6 to [fd00:50::1]:2050\n") != NULL
+		&& strstr(buf.data, "ndsRDR ip6 daddr fd00:50::1 tcp dport 80 counter redirect to :2050\n") != NULL,
+		"the new IPv6 address is used");
+	check(strstr(buf.data, "ndsRDR tcp dport 80 counter dnat ip to 192.168.50.1:2050\n") != NULL
+		&& strstr(buf.data, "ndsRDR ip6 daddr 2001:db8:50::20 tcp dport 443 counter accept\n") != NULL,
+		"the IPv4 redirect and the FAS rules are built again too");
+	check(before(buf.data, "dnat ip to", "ndsRDR counter accept\n") && strstr(buf.data, "add table") == NULL && strstr(buf.data, "ndsRTR") == NULL,
+		"only the redirect chain");
+	fw_buf_free(&buf);
+
+	setup.gw_ip6 = NULL;
+	fw_buf_init(&buf);
+	check(fw_redirect_batch(&buf, &setup) == 0 && strstr(buf.data, "ip6 to") == NULL && strstr(buf.data, "ip6 daddr fd00") == NULL,
+		"no IPv6 redirect when the address has gone");
+	fw_buf_free(&buf);
+
+	setup.gw_ip = "not an address";
+	fw_buf_init(&buf);
+	check(fw_redirect_batch(&buf, &setup) == -1 && buf.failed == 1, "no redirect batch for a bad gateway address");
+	fw_buf_free(&buf);
+
+	setup = sample_setup();
 	setup.gw_ip6 = "2001:db8:50::1/64";
 	fw_buf_init(&buf);
 	fw_setup_batch(&buf, &setup);

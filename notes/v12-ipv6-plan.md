@@ -18,13 +18,15 @@ Done, in these commits on 12.0.0beta:
 - 6380b85 portal: serve and redirect IPv6 clients at the gateway IPv6
   address
 
-Differences from the plan below: the gateway IPv6 address is read at
-startup only (the web server is bound to it), preferring a global
-address, then the router's own ULA (network.globals.ula_prefix), then
-another ULA; if it goes from the interface, a warning is logged at
-checkinterval (re-binding the IPv6 web server at runtime is not done:
-a restart picks the new address); the FAS query
-gatewayaddress and gatewayurl follow the family the client used.
+Differences from the plan below: the gateway IPv6 address is chosen
+at startup and again at every checkinterval (src/gateway.c): a global
+address, then the router's own ULA (no prefix route, as netifd adds it,
+and inside network.globals.ula_prefix), then another ULA. A change
+rebuilds the ndsRDR chain, changes the dnsmasq answer for gatewayfqdn
+and starts the IPv6 web server if needed, without a restart (the IPv6
+web server listens at every IPv6 address, so it is not started again).
+The FAS query gatewayaddress and gatewayurl follow the family the
+client used.
 The runtime test p12 is in the v12 test environment, not in the tree.
 The section below describes the tree before this work.
 

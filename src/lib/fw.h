@@ -193,6 +193,12 @@ struct fw_setup {
  */
 int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup);
 
+/** @brief Write the batch that builds the portal redirect chain again, for a new
+ * gateway IPv6 address (setup->gw_ip6, or NULL for none). Only the gateway, FAS
+ * and mark fields of setup are used. Returns 0, or -1 if setup is not valid.
+ */
+int fw_redirect_batch(struct fw_buf *buf, const struct fw_setup *setup);
+
 /** @brief Add the flowtable and the offload rules for these devices (separated by spaces) */
 void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace);
 

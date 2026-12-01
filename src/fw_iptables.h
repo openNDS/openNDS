@@ -48,6 +48,9 @@ int iptables_fw_init(void);
 /** @brief Destroy the firewall */
 int iptables_fw_destroy(void);
 
+/** @brief Build the portal redirect chain again, for a new gateway IPv6 address */
+int fw_redirect_update(void);
+
 /** @brief Add (allow 1) or remove (allow 0) the users_to_router rule in fw4 */
 int fw_users_to_router(int allow);
 

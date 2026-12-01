@@ -23,6 +23,7 @@
 #include <sys/time.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
+#include <linux/if_addr.h>
 #include <linux/neighbour.h>
 
 #include "lib/net.h"
@@ -43,6 +44,8 @@
 
 /* Called for each message of a netlink reply. Returns 0 to go on. */
 typedef int (*nl_callback)(struct nlmsghdr *msg, void *ctx);
+
+static int nl_request(struct nlmsghdr *req, nl_callback cb, void *ctx);
 
 static int copy_string(const char *src, char *out, size_t out_size)
 {
@@ -335,80 +338,236 @@ int net_addr_in_prefix(const char *addr, const char *prefix)
 	return 1;
 }
 
-/* How good an IPv6 address is for the portal: lower is better */
-static int ip6_rank(const struct in6_addr *addr, const char *text, const char *ula_prefix)
+int net_ip6_rank(const char *addr, unsigned int flags, const char *ula_prefix, int *kind)
 {
-	// 2000::/3 is global unicast
-	if ((addr->s6_addr[0] & 0xe0) == 0x20) {
+	struct in6_addr a;
+	int rank;
+	int in_prefix = 0;
+
+	if (kind != NULL) {
+		*kind = NET_IP6_NONE;
+	}
+
+	if (addr == NULL || inet_pton(AF_INET6, addr, &a) != 1) {
+		return -1;
+	}
+
+	// An address still being checked, or a duplicate, cannot be used
+	if (flags & (IFA_F_TENTATIVE | IFA_F_DADFAILED)) {
+		return -1;
+	}
+
+	if (ula_prefix != NULL && ula_prefix[0] != '\0' && net_addr_in_prefix(addr, ula_prefix)) {
+		in_prefix = 1;
+	}
+
+	// 2000::/3 is global unicast: the router's own (no prefix route, as netifd adds them) first
+	if ((a.s6_addr[0] & 0xe0) == 0x20) {
+
+		if (flags & IFA_F_NOPREFIXROUTE) {
+			rank = NET_IP6_RANK_GLOBAL;
+		} else {
+			rank = NET_IP6_RANK_GLOBAL + 1;
+		}
+
+		if (kind != NULL) {
+			*kind = NET_IP6_GLOBAL;
+		}
+	} else if ((a.s6_addr[0] & 0xfe) == 0xfc) {
+
+		// fc00::/7 is ULA. netifd adds the router's own with no prefix route, in its ULA prefix.
+		if ((flags & IFA_F_NOPREFIXROUTE) && in_prefix) {
+			rank = NET_IP6_RANK_ROUTER_ULA;
+		} else if (flags & IFA_F_NOPREFIXROUTE) {
+			rank = NET_IP6_RANK_ROUTER_ULA + 1;
+		} else if (in_prefix) {
+			rank = NET_IP6_RANK_OTHER_ULA;
+		} else {
+			rank = NET_IP6_RANK_OTHER_ULA + 1;
+		}
+
+		if (kind != NULL) {
+
+			if (flags & IFA_F_NOPREFIXROUTE) {
+				*kind = NET_IP6_ROUTER_ULA;
+			} else {
+				*kind = NET_IP6_OTHER_ULA;
+			}
+		}
+	} else {
+		// Link-local, loopback, multicast and the old site-local are not used
+		return -1;
+	}
+
+	// A temporary (privacy) or deprecated address only when there is nothing better of its kind
+	if (flags & (IFA_F_TEMPORARY | IFA_F_DEPRECATED)) {
+		rank = rank + NET_IP6_RANK_WORSE;
+	}
+
+	return rank;
+}
+
+const char *net_ip6_kind_name(int kind)
+{
+	if (kind == NET_IP6_GLOBAL) {
+		return "global";
+	}
+
+	if (kind == NET_IP6_ROUTER_ULA) {
+		return "router ULA";
+	}
+
+	if (kind == NET_IP6_OTHER_ULA) {
+		return "other ULA";
+	}
+
+	return "none";
+}
+
+/* What addr_pick_cb looks for and what it has found so far */
+struct ip6_pick {
+	int ifindex;
+	const char *ula_prefix;
+	const char *current;
+	unsigned char current_bin[16];
+	int have_current;
+	int count;
+	int best_rank;
+	int best_kind;
+	char best[NET_ADDR_SIZE];
+	int current_rank;
+	int current_kind;
+};
+
+static int addr_pick_cb(struct nlmsghdr *msg, void *ctx)
+{
+	struct ip6_pick *pick = ctx;
+	struct ifaddrmsg *ifa;
+	struct rtattr *rta;
+	unsigned char *bin = NULL;
+	unsigned int flags;
+	char text[NET_ADDR_SIZE];
+	int len;
+	int rank;
+	int kind;
+
+	if (msg->nlmsg_type != RTM_NEWADDR) {
 		return 0;
 	}
 
-	// fc00::/7 is ULA
-	if ((addr->s6_addr[0] & 0xfe) == 0xfc) {
+	ifa = (struct ifaddrmsg *)NLMSG_DATA(msg);
 
-		if (ula_prefix != NULL && ula_prefix[0] != '\0' && net_addr_in_prefix(text, ula_prefix)) {
-			return 1;
-		}
-
-		return 2;
+	if (ifa->ifa_family != AF_INET6 || (int)ifa->ifa_index != pick->ifindex) {
+		return 0;
 	}
 
-	return 3;
+	// The 8 bit ifa_flags lack the newer flags such as IFA_F_NOPREFIXROUTE: IFA_FLAGS has them all
+	flags = ifa->ifa_flags;
+	len = IFA_PAYLOAD(msg);
+
+	for (rta = IFA_RTA(ifa); RTA_OK(rta, len); rta = RTA_NEXT(rta, len)) {
+
+		if (rta->rta_type == IFA_ADDRESS && RTA_PAYLOAD(rta) == 16) {
+			bin = RTA_DATA(rta);
+		}
+
+		if (rta->rta_type == IFA_FLAGS && RTA_PAYLOAD(rta) >= sizeof(unsigned int)) {
+			memcpy(&flags, RTA_DATA(rta), sizeof(flags));
+		}
+	}
+
+	if (bin == NULL || inet_ntop(AF_INET6, bin, text, sizeof(text)) == NULL) {
+		return 0;
+	}
+
+	rank = net_ip6_rank(text, flags, pick->ula_prefix, &kind);
+
+	if (rank < 0) {
+		return 0;
+	}
+
+	pick->count++;
+
+	if (pick->have_current && memcmp(bin, pick->current_bin, 16) == 0) {
+		pick->current_rank = rank;
+		pick->current_kind = kind;
+	}
+
+	if (rank < pick->best_rank) {
+		pick->best_rank = rank;
+		pick->best_kind = kind;
+		copy_string(text, pick->best, sizeof(pick->best));
+	}
+
+	return 0;
 }
 
-int net_iface_pick_ip6(const char *ifname, const char *ula_prefix, char *out, size_t out_size)
+int net_iface_pick_ip6(const char *ifname, const char *ula_prefix, const char *current, char *out, size_t out_size, int *kind)
 {
-	struct ifaddrs *ifaddr;
-	struct ifaddrs *ifa;
-	struct sockaddr_in6 *sin6;
-	char text[NET_ADDR_SIZE];
-	int best_rank = 99;
-	int rank;
-	int count = 0;
+	struct {
+		struct nlmsghdr hdr;
+		struct ifaddrmsg ifa;
+	} req;
+	struct ip6_pick pick;
 
 	if (out_size > 0) {
 		out[0] = '\0';
 	}
 
-	if (getifaddrs(&ifaddr) != 0) {
+	if (kind != NULL) {
+		*kind = NET_IP6_NONE;
+	}
+
+	if (!ifname_ok(ifname)) {
+		return 0;
+	}
+
+	memset(&pick, 0, sizeof(pick));
+	pick.ifindex = (int)if_nametoindex(ifname);
+	pick.ula_prefix = ula_prefix;
+	pick.best_rank = 1000;
+	pick.current_rank = -1;
+
+	if (pick.ifindex == 0) {
+		return 0;
+	}
+
+	if (current != NULL && inet_pton(AF_INET6, current, pick.current_bin) == 1) {
+		pick.have_current = 1;
+	}
+
+	memset(&req, 0, sizeof(req));
+	req.hdr.nlmsg_len = NLMSG_LENGTH(sizeof(struct ifaddrmsg));
+	req.hdr.nlmsg_type = RTM_GETADDR;
+	req.hdr.nlmsg_flags = NLM_F_REQUEST | NLM_F_DUMP;
+	req.ifa.ifa_family = AF_INET6;
+
+	if (nl_request(&req.hdr, addr_pick_cb, &pick) != 0) {
 		return -1;
 	}
 
-	for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
-
-		if (ifa->ifa_addr == NULL || ifa->ifa_name == NULL) {
-			continue;
-		}
-
-		if (ifa->ifa_addr->sa_family != AF_INET6) {
-			continue;
-		}
-
-		if (strcmp(ifa->ifa_name, ifname) != 0) {
-			continue;
-		}
-
-		sin6 = (struct sockaddr_in6 *)ifa->ifa_addr;
-
-		if (IN6_IS_ADDR_LINKLOCAL(&sin6->sin6_addr)) {
-			continue;
-		}
-
-		if (inet_ntop(AF_INET6, &sin6->sin6_addr, text, sizeof(text)) == NULL) {
-			continue;
-		}
-
-		count++;
-		rank = ip6_rank(&sin6->sin6_addr, text, ula_prefix);
-
-		if (rank < best_rank) {
-			best_rank = rank;
-			copy_string(text, out, out_size);
-		}
+	if (pick.count == 0) {
+		return 0;
 	}
 
-	freeifaddrs(ifaddr);
-	return count;
+	// Keep the address in use while it is as good as the best, so the choice does not flap
+	if (pick.current_rank >= 0 && pick.current_rank == pick.best_rank) {
+		copy_string(current, out, out_size);
+
+		if (kind != NULL) {
+			*kind = pick.current_kind;
+		}
+
+		return pick.count;
+	}
+
+	copy_string(pick.best, out, out_size);
+
+	if (kind != NULL) {
+		*kind = pick.best_kind;
+	}
+
+	return pick.count;
 }
 
 int net_iface_has_addr(const char *ifname, const char *addr)

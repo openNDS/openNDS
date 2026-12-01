@@ -60,6 +60,7 @@
 #include "lib/dns.h"
 #include "lib/pages.h"
 #include "lib/codec.h"
+#include "gateway.h"
 
 /** @internal
  * Holds the current configuration of the gateway */
@@ -585,6 +586,10 @@ config_init(int argc, char **argv)
 	config.gw_host6 = NULL;
 	config.gw_address6 = NULL;
 	config.fas_url6 = NULL;
+	config.gw_ip6_kind = NET_IP6_NONE;
+	config.ula_prefix = NULL;
+	config.gw_fqdn_dns = NULL;
+	config.fas_local_ip6 = 0;
 	config.http_encoded_gw_name = NULL;
 	config.url_encoded_gw_name = NULL;
 	config.fas_url = NULL;
@@ -647,24 +652,9 @@ config_init(int argc, char **argv)
 	const char *ipfmt = config.ip6 ? "[%s]:%d" : "%s:%d";
 	safe_asprintf(&config.gw_address, ipfmt, config.gw_ip, config.gw_port);
 
-	// IPv6 clients use the interface's most stable IPv6 address: a global one, or the
-	// router's own ULA (network.globals.ula_prefix) before a ULA another program added
+	// IPv6 clients use the interface's most stable IPv6 address (see gateway.c)
 	if (!config.ip6) {
-		char addr6[NET_ADDR_SIZE];
-		char ula_prefix[NET_ADDR_SIZE + 8] = {0};
-
-		if (cfg_get_option("network", "globals", "ula_prefix", ula_prefix, sizeof(ula_prefix)) != 0) {
-			ula_prefix[0] = '\0';
-		}
-
-		if (net_iface_pick_ip6(config.gw_interface, ula_prefix, addr6, sizeof(addr6)) > 0) {
-			config.gw_ip6 = safe_strdup(addr6);
-			safe_asprintf(&config.gw_host6, "[%s]", addr6);
-			safe_asprintf(&config.gw_address6, "[%s]:%d", addr6, config.gw_port);
-			debug(LOG_NOTICE, "Interface %s has IPv6 address %s for IPv6 clients", config.gw_interface, addr6);
-		} else {
-			debug(LOG_NOTICE, "Interface %s has no global IPv6 address: IPv6 clients are not redirected to the portal", config.gw_interface);
-		}
+		gateway_ip6_init(&config);
 	}
 
 	config.gw_mac = get_iface_mac(config.gw_interface);

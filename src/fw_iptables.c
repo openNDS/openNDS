@@ -233,6 +233,62 @@ fas_addresses(s_config *config, char *ip4, size_t ip4_size, char *ip6, size_t ip
 	}
 }
 
+/* The gateway, mark and FAS fields of a ruleset setup. fas_ip4 and fas_ip6 hold ip_size bytes each. */
+static void
+setup_gateway(s_config *config, struct fw_setup *setup, char *fas_ip4, char *fas_ip6, size_t ip_size)
+{
+	memset(setup, 0, sizeof(*setup));
+	setup->gw_interface = config->gw_interface;
+	setup->gw_ip = config->gw_ip;
+	setup->gw_ip6 = config->gw_ip6;
+	setup->gw_port = config->gw_port;
+	setup->mark_trusted = FW_MARK_TRUSTED;
+	setup->mark_authenticated = FW_MARK_AUTHENTICATED;
+	setup->mark_mask = FW_MARK_MASK;
+
+	if (config->gw_fqdn != NULL && strcmp(config->gw_fqdn, "disable") != 0) {
+		setup->redirect_gw_fqdn = 1;
+	}
+
+	if (config->fas_port != 0) {
+		fas_addresses(config, fas_ip4, ip_size, fas_ip6, ip_size);
+		setup->fas_ip4 = fas_ip4;
+		setup->fas_ip6 = fas_ip6;
+		setup->fas_port = config->fas_port;
+	}
+}
+
+/* Build the portal redirect chain again, for a new gateway IPv6 address */
+int
+fw_redirect_update(void)
+{
+	s_config *config = config_get_config();
+	struct fw_setup setup;
+	struct fw_buf buf;
+	char fas_ip4[INET6_ADDRSTRLEN];
+	char fas_ip6[INET6_ADDRSTRLEN];
+	int rc;
+
+	setup_gateway(config, &setup, fas_ip4, fas_ip6, sizeof(fas_ip4));
+
+	pthread_mutex_lock(&fw_mutex);
+	fw_buf_init(&buf);
+
+	if (fw_redirect_batch(&buf, &setup) != 0) {
+		rc = -1;
+	} else {
+		rc = fw_buf_run(&buf);
+	}
+
+	if (rc != 0) {
+		batch_failed("update the portal redirect", rc, &buf);
+	}
+
+	fw_buf_free(&buf);
+	pthread_mutex_unlock(&fw_mutex);
+	return rc;
+}
+
 /* The automatic users_to_router rules now in the firewall */
 static struct fw_auto_port auto_ports[FW_AUTO_PORTS_MAX];
 static int auto_count = 0;
@@ -371,25 +427,7 @@ fw_build(void)
 	int bad;
 	int rc;
 
-	memset(&setup, 0, sizeof(setup));
-	setup.gw_interface = config->gw_interface;
-	setup.gw_ip = config->gw_ip;
-	setup.gw_ip6 = config->gw_ip6;
-	setup.gw_port = config->gw_port;
-	setup.mark_trusted = FW_MARK_TRUSTED;
-	setup.mark_authenticated = FW_MARK_AUTHENTICATED;
-	setup.mark_mask = FW_MARK_MASK;
-
-	if (config->gw_fqdn != NULL && strcmp(config->gw_fqdn, "disable") != 0) {
-		setup.redirect_gw_fqdn = 1;
-	}
-
-	if (config->fas_port != 0) {
-		fas_addresses(config, fas_ip4, sizeof(fas_ip4), fas_ip6, sizeof(fas_ip6));
-		setup.fas_ip4 = fas_ip4;
-		setup.fas_ip6 = fas_ip6;
-		setup.fas_port = config->fas_port;
-	}
+	setup_gateway(config, &setup, fas_ip4, fas_ip6, sizeof(fas_ip4));
 
 	count = collect_auto_ports(ports);
 	setup.auto_ports = ports;

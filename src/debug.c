@@ -26,6 +26,7 @@
 */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <errno.h>
 #include <syslog.h>
 #include <stdarg.h>
@@ -39,6 +40,9 @@
 #include "conf.h"
 #include "debug.h"
 #include "lib/log.h"
+
+/* From daemon start the log is in /tmp, which is the tmpfs on OpenWrt (generic Linux is not supported in v12) */
+#define DEBUG_EARLY_TMPFS "/tmp"
 
 /* The longest message kept; longer ones are cut */
 #define DEBUG_MSG_SIZE 2048
@@ -88,6 +92,22 @@ void debug_log_to_file(const char *mountpoint, const char *tmpfs, long long max_
 	lines_since_trim = 0;
 	file_ready = 1;
 	pthread_mutex_unlock(&debug_mutex);
+}
+
+void debug_daemon_start(void)
+{
+	s_config *config;
+
+	config = config_get_config();
+
+	// config starts zeroed, which would drop notice, info and debug lines until config_init
+	config->debuglevel = (unsigned int)atoi(DEFAULT_DEBUGLEVEL);
+
+	// The counter is reset only here, once, so the first written line is [1]
+	log_entrynum_reset(DEBUG_EARLY_TMPFS);
+
+	// Later, config_init may move the log to another mount with debug_log_to_file
+	debug_log_to_file(DEBUG_EARLY_TMPFS, DEBUG_EARLY_TMPFS, atoll(DEFAULT_MAX_LOG_ENTRIES));
 }
 
 void debug_allow_repeat(void)

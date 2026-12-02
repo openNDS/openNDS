@@ -145,6 +145,8 @@ The openNDS Log
 
 openNDS keeps its own log file, <log_mountpoint>/opennds/opennds_log.log (on OpenWrt by default /tmp/opennds/opennds_log.log), in the same way as mesh11sd and apmond:
 
+ * The log starts at /tmp as soon as the daemon starts, before the configuration is read, so the startup messages are in it, starting at ``[1]``. It moves only if ``log_mountpoint`` names another valid mount; the lines already written stay in /tmp and are not copied. A ``log_mountpoint`` on the router's flash, or that is not a mount, is refused and the log stays in /tmp.
+
  * Messages of type err and notice go to the system log and to the openNDS log.
  * Messages of type info and debug go to the openNDS log only, so a high debuglevel does not flood the system log.
  * The same message twice in a row is logged once.

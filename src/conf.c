@@ -443,9 +443,7 @@ config_init(int argc, char **argv)
 	//parse_commandline(argc, argv);
 	strncpy(config.configfile, DEFAULT_CONFIGFILE, sizeof(config.configfile)-1);
 
-	openlog ("opennds", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_DAEMON);
-	syslog (LOG_NOTICE, "openNDS Version %s is in startup\n", VERSION);
-	closelog ();
+	debug(LOG_NOTICE, "openNDS Version %s is in startup", VERSION);
 
 	printf ("openNDS Version %s is in startup - Please wait....\n", VERSION);
 
@@ -466,9 +464,7 @@ config_init(int argc, char **argv)
 	uh_urldecode(gatewayname_raw, SMALL_BUF, gatewayname, strlen(gatewayname));
 	config.gw_name = safe_strdup(gatewayname_raw);
 
-	openlog ("opennds", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_DAEMON);
-	syslog (LOG_NOTICE, "The name of this gateway is %s", gatewayname_raw);
-	closelog ();
+	debug(LOG_NOTICE, "The name of this gateway is %s", gatewayname_raw);
 
 	free(gatewayname_raw);
 	//
@@ -529,7 +525,6 @@ config_init(int argc, char **argv)
 
 	// The tmpfs mountpoint is not known yet (it is set below), so look it up here
 	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
-	log_entrynum_reset(tmpfs);
 	setlevel = log_set_debuglevel(tmpfs, (int)config.debuglevel);
 
 	if (setlevel >= 0) {

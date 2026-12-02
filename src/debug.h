@@ -104,11 +104,24 @@ void _debug(const char filename[], int line, int level, const char *format, ...)
 /** @brief From now on, also write messages to openNDS's own log
  *
  * mountpoint is the resolved log mountpoint and tmpfs the tmpfs
- * mountpoint. Until this is called, every message goes to syslog.
- * After it, err and notice (and emerg, crit and warn) go to syslog and
- * the log file, and info and debug go to the log file only.
+ * mountpoint. The daemon first calls debug_daemon_start, which uses /tmp.
+ * Calling this again switches the log to another mountpoint (earlier
+ * lines are not copied). Until one of them is called, every message goes
+ * to syslog. After it, err and notice (and emerg, crit and warn) go to
+ * syslog and the log file, and info and debug go to the log file only.
  */
 void debug_log_to_file(const char *mountpoint, const char *tmpfs, long long max_entries);
+
+/** @brief Start the daemon's own log at /tmp, before the configuration is read
+ *
+ * Call once, in the daemon only (never for command line commands, so a
+ * command does not reset the daemon's message counter). It sets the
+ * in-memory debuglevel to the default, enables the own log at
+ * /tmp/opennds/opennds_log.log and resets the shared message counter, so
+ * the first line written is [1]. debug_log_to_file moves the log later
+ * only if log_mountpoint names another valid mount.
+ */
+void debug_daemon_start(void);
 
 /** @brief Let the next message through even if it is the same as the last one
  *

@@ -22,6 +22,7 @@ opennds (12.0.0)
   * Add - opennds status prints JSON (gateway, totals, clients and trusted MACs); opennds status table prints a human-readable table; opennds clients lists clients in JSON; opennds json is deprecated, with a stderr warning and a Warning key in the JSON [bluewavenet]
   * Add - the language picker lists languages in alphabetical order by code; English remains the default [bluewavenet]
   * Add - each openNDS log line is prefixed with a message count [N] after opennds[pid]:, in syslog and in the openNDS log [bluewavenet]
+  * Add - the openNDS log starts at /tmp when the daemon starts, so startup messages are in it from [1]; it moves only if log_mountpoint names another valid mount [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

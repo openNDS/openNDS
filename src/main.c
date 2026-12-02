@@ -949,8 +949,11 @@ int main(int argc, char **argv)
 	// Init the signals to catch chld/quit/etc
 	init_signals();
 
-	// Get the command line arguments
+	// Get the command line arguments. Help, version and "already running" exit here.
 	parse_commandline(argc, argv);
+
+	// This process is the daemon: start its own log at /tmp before the config is read
+	debug_daemon_start();
 
 	// Choose forground or background according to commandline arguments
 	if (config->daemon != 0) {

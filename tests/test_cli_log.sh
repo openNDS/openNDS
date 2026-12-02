@@ -57,7 +57,52 @@ stop() {
 	wait "$pid" 2>/dev/null || true
 }
 
+# Start from no log, so the first lines are this run's. The daemon resets the counter itself.
+LOGFILE=/tmp/opennds/opennds_log.log
+rm -f "$LOGFILE"
+
 start
+
+# The daemon's own log starts at /tmp at daemon start: the first line is the startup notice, as [1]
+early=$(grep -E 'opennds\[[0-9]+\]: ' "$LOGFILE" | head -n 1)
+case "$early" in
+*"opennds["*"]: [1] openNDS Version "*" is in startup")
+	echo "ok   read_log starts with [1] openNDS Version ... is in startup"
+	;;
+*)
+	echo "FAIL first log line is not the [1] startup notice: $early"
+	fail=1
+	;;
+esac
+
+if grep -qE 'opennds\[[0-9]+\]: \[[0-9]+\] The name of this gateway is ' "$LOGFILE"; then
+	echo "ok   the gateway name notice is in the log with a count"
+else
+	echo "FAIL the gateway name notice is missing from the log or has no count"
+	fail=1
+fi
+
+# Numbering does not restart when the config is read: counts only go up, one at a time
+seq=$(sed -n 's/.*opennds\[[0-9]*\]: \[\([0-9]*\)\] .*/\1/p' "$LOGFILE")
+bad=$(printf '%s\n' "$seq" | awk 'NR==1 && $1!=1 {bad=1} NR>1 && $1!=p+1 {bad=1} {p=$1} END {print bad+0}')
+count=$(printf '%s\n' "$seq" | grep -c .)
+ones=$(printf '%s\n' "$seq" | grep -cx 1)
+if [ "$bad" = "0" ] && [ "$count" -gt 5 ] && [ "$ones" = "1" ]; then
+	echo "ok   numbering runs 1..$count with no restart when the config is read"
+else
+	echo "FAIL numbering is not one sequence from 1 (bad=$bad count=$count ones=$ones)"
+	fail=1
+fi
+
+# Both startup notices reached syslog with a count too
+for what in "is in startup" "The name of this gateway is"; do
+	if grep -qE "opennds\\[[0-9]+\\]: \\[[0-9]+\\] .*$what" /tmp/nds-syslog.txt; then
+		echo "ok   syslog has '$what' with a count"
+	else
+		echo "FAIL syslog lacks '$what' with a count"
+		fail=1
+	fi
+done
 
 $OPENNDS write_to_syslog "${MARKER}-one" notice > /dev/null
 $OPENNDS write_to_syslog "${MARKER}-two" notice > /dev/null

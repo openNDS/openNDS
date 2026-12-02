@@ -18,6 +18,9 @@
 /* Where the debug level for externals is kept, under the tmpfs mountpoint */
 #define LOG_DEBUGLEVEL_FILE "ndsdebuglevel"
 
+/* The shared log line counter, under the tmpfs mountpoint, next to ndsdebuglevel */
+#define LOG_ENTRYNUM_FILE "ndsentrynum"
+
 /** @brief The tmpfs mountpoint: the first of /tmp, /run and /var mounted from tmpfs, otherwise /tmp
  *
  * mounts is the mount table to read, normally "/proc/mounts" (tests pass their own).
@@ -41,6 +44,29 @@ int log_set_debuglevel(const char *tmpfs, int level);
 
 /** @brief Read the debug level for externals. 0 if it was never set. */
 int log_get_debuglevel(const char *tmpfs);
+
+/** @brief Reset the log line counter so the next written line is numbered [1].
+ *
+ * The daemon calls this when it starts. The file is <tmpfs>/ndsentrynum.
+ * Returns 0, or -1 on error.
+ */
+int log_entrynum_reset(const char *tmpfs);
+
+/** @brief Increment the shared log line counter and return the new number in *num.
+ *
+ * The daemon and the opennds command share the file, protected by flock.
+ * A missing or unreadable file is treated as 0, so the first number is 1.
+ * If the unsigned value would appear negative as a signed long, it wraps to 1,
+ * as mesh11sd does. Returns 0, or -1 on error.
+ */
+int log_entrynum_next(const char *tmpfs, unsigned long *num);
+
+/** @brief Write "[N] " and text into out, incrementing the shared counter.
+ *
+ * Returns 0, or -1 on error. On a counter error, out is still filled with
+ * a best-effort "[1] " prefix so the line can be written.
+ */
+int log_entrynum_prefix(const char *tmpfs, const char *text, char *out, size_t out_size);
 
 /** @brief The syslog level number for a libopennds.sh debug type, or -1 if unknown
  *
@@ -170,7 +196,7 @@ const char *log_priority_type(int priority);
  *
  * mountpoint is the resolved log mountpoint (log_mountpoint_resolve) and
  * tmpfs the tmpfs mountpoint. The line is
- * "<date> daemon.<type> opennds[<pid>]: <text>". A new file starts with a
+ * "<date> daemon.<type> opennds[<pid>]: [N] <text>". A new file starts with a
  * "New log file created" line. If trim is set, the file is first cut, in
  * place, so that with the new line it has at most max_entries lines (0 for
  * no limit). When free space is low the line is skipped.

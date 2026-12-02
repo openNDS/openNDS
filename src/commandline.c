@@ -257,15 +257,17 @@ static void log_settings(char *tmpfs, size_t tmpfs_size, char *mountpoint, size_
 static void write_log_line(const char *tmpfs, const char *mountpoint, long long max_entries, const char *type, const char *text)
 {
 	char tag[32];
+	char line[4096];
 	int pid;
 	int flags = 0;
 
 	pid = log_daemon_pid_find("/proc", tmpfs);
+	log_entrynum_prefix(tmpfs, text, line, sizeof(line));
 
 	if (log_type_to_syslog(type)) {
 		log_syslog_tag(pid, tag, sizeof(tag), &flags);
 		openlog(tag, flags, LOG_DAEMON);
-		syslog(log_type_priority(type), "%s", text);
+		syslog(log_type_priority(type), "%s", line);
 		closelog();
 	}
 
@@ -273,7 +275,7 @@ static void write_log_line(const char *tmpfs, const char *mountpoint, long long 
 		pid = (int)getpid();
 	}
 
-	log_main_write(mountpoint, tmpfs, max_entries, 1, type, pid, text, time(NULL));
+	log_main_write(mountpoint, tmpfs, max_entries, 1, type, pid, line, time(NULL));
 }
 
 /* opennds write_to_syslog <message> [emerg|err|warn|notice|info|debug] (and the old name, syslog)

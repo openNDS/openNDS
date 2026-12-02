@@ -529,6 +529,7 @@ config_init(int argc, char **argv)
 
 	// The tmpfs mountpoint is not known yet (it is set below), so look it up here
 	log_tmpfs_mountpoint("/proc/mounts", tmpfs, sizeof(tmpfs));
+	log_entrynum_reset(tmpfs);
 	setlevel = log_set_debuglevel(tmpfs, (int)config.debuglevel);
 
 	if (setlevel >= 0) {

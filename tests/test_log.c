@@ -12,7 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <limits.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 
 #include <time.h>
 
@@ -71,6 +73,130 @@ static char *read_text(const char *path)
 	buf[len] = '\0';
 	fclose(fp);
 	return buf;
+}
+
+static int cmp_ulong(const void *a, const void *b)
+{
+	const unsigned long xa = *(const unsigned long *)a;
+	const unsigned long xb = *(const unsigned long *)b;
+
+	if (xa < xb) {
+		return -1;
+	}
+
+	if (xa > xb) {
+		return 1;
+	}
+
+	return 0;
+}
+
+static void test_entrynum(const char *dir)
+{
+	char path[512];
+	char out[64];
+	char buf[64];
+	char childpath[512];
+	unsigned long n;
+	unsigned long nums[200];
+	int i;
+	int j;
+	int status;
+	int total;
+	int unique;
+	pid_t pid;
+	FILE *fp;
+	const int children = 4;
+	const int each = 50;
+
+	snprintf(path, sizeof(path), "%s/%s", dir, LOG_ENTRYNUM_FILE);
+	unlink(path);
+
+	check(log_entrynum_next(dir, &n) == 0 && n == 1, "a missing counter file starts at 1");
+	check(log_entrynum_next(dir, &n) == 0 && n == 2, "the next line is 2");
+	check(log_entrynum_reset(dir) == 0, "the counter can be reset");
+	check(log_entrynum_next(dir, &n) == 0 && n == 1, "after a reset the next line is 1");
+
+	check(log_entrynum_reset(dir) == 0, "reset before a prefix");
+	check(log_entrynum_prefix(dir, "hello", out, sizeof(out)) == 0 && strcmp(out, "[1] hello") == 0,
+		"the prefix is [N] and a space before the message");
+	check(log_entrynum_prefix(dir, "world", out, sizeof(out)) == 0 && strcmp(out, "[2] world") == 0,
+		"the prefix increments");
+
+	snprintf(buf, sizeof(buf), "%ld\n", LONG_MAX);
+	write_text(path, buf);
+	check(log_entrynum_next(dir, &n) == 0 && n == 1, "the counter wraps to 1 when it would overflow a signed long");
+
+	unlink(path);
+	total = children * each;
+
+	for (i = 0; i < children; i++) {
+		pid = fork();
+
+		if (pid < 0) {
+			check(0, "fork for the counter test");
+			return;
+		}
+
+		if (pid == 0) {
+			snprintf(childpath, sizeof(childpath), "%s/entrynum-child-%d", dir, i);
+			fp = fopen(childpath, "w");
+
+			if (fp == NULL) {
+				_exit(2);
+			}
+
+			for (j = 0; j < each; j++) {
+				if (log_entrynum_next(dir, &n) != 0) {
+					fclose(fp);
+					_exit(3);
+				}
+
+				fprintf(fp, "%lu\n", n);
+			}
+
+			fclose(fp);
+			_exit(0);
+		}
+	}
+
+	for (i = 0; i < children; i++) {
+		if (wait(&status) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+			check(0, "a concurrent writer finished cleanly");
+			return;
+		}
+	}
+
+	j = 0;
+
+	for (i = 0; i < children; i++) {
+		snprintf(childpath, sizeof(childpath), "%s/entrynum-child-%d", dir, i);
+		fp = fopen(childpath, "r");
+
+		if (fp == NULL) {
+			check(0, "a concurrent writer's results can be read");
+			return;
+		}
+
+		while (j < total && fscanf(fp, "%lu", &nums[j]) == 1) {
+			j++;
+		}
+
+		fclose(fp);
+	}
+
+	check(j == total, "every concurrent increment was recorded");
+	qsort(nums, (size_t)j, sizeof(nums[0]), cmp_ulong);
+	unique = 1;
+
+	for (i = 0; i < j; i++) {
+		if (nums[i] != (unsigned long)(i + 1)) {
+			unique = 0;
+			break;
+		}
+	}
+
+	check(unique && j == total, "concurrent writers share one sequence with no gaps or duplicates");
 }
 
 int main(void)
@@ -268,6 +394,8 @@ int main(void)
 		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025 daemon.info opennds[42]: two\nSun Nov 30 00:00:00 UTC 2025 daemon.info opennds[42]: three\nSun Nov 30 00:00:00 UTC 2025 daemon.debug opennds[42]: four\n") == 0, "a trim keeps max_log_entries lines, the new one included");
 		check(log_main_write(dir, dir, 3, 1, "info", 42, "", when) == -1, "an empty line is refused");
 	}
+
+	test_entrynum(dir);
 
 	rm_argv[2] = dir;
 

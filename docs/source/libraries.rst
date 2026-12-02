@@ -306,7 +306,7 @@ write_to_syslog
 
     The message is written by ``opennds write_to_syslog``, which takes the same arguments.
 
-    In the system log the line is tagged ``opennds[<pid>]`` with the pid of the running openNDS daemon, which openNDS keeps in ``<tmpfs mountpoint>/opennds.pid`` while it runs. If openNDS is not running, the tag is ``opennds`` with the pid of the command that wrote the line.
+    In the system log the line is tagged ``opennds[<pid>]`` with the pid of the running openNDS daemon, which openNDS keeps in ``<tmpfs mountpoint>/opennds.pid`` while it runs. If openNDS is not running, the tag is ``opennds`` with the pid of the command that wrote the line. The message is prefixed with a count in square brackets, for example ``[1]``, the same count as in the openNDS log.
 
 Returns exit code 0 if successful
 

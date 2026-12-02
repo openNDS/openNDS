@@ -23,7 +23,7 @@ openNDS supports four levels of debugging.
   uci commit opennds
   service opennds restart
 
- Messages of type err and notice go to syslog, where you can view them with the logread command, and to the openNDS log. Messages of type info and debug go to the openNDS log only. Read the openNDS log with ``opennds read_log``, or ``opennds read_log -f`` to keep watching it (see :ref:`opennds-log`).
+ Messages of type err and notice go to syslog, where you can view them with the logread command, and to the openNDS log. Messages of type info and debug go to the openNDS log only. Each line is prefixed with a message count after ``opennds[<pid>]:``, as in ``[1]``. Read the openNDS log with ``opennds read_log``, or ``opennds read_log -f`` to keep watching it (see :ref:`opennds-log`).
 
  The default level of logging is 3.
 

@@ -97,6 +97,24 @@ void debug_allow_repeat(void)
 	pthread_mutex_unlock(&debug_mutex);
 }
 
+/* The tmpfs that holds the shared line counter */
+static void debug_tmpfs(s_config *config, char *out, size_t out_size)
+{
+	if (file_tmpfs[0] != '\0') {
+		snprintf(out, out_size, "%s", file_tmpfs);
+		return;
+	}
+
+	if (config != NULL && config->tmpfsmountpoint != NULL && config->tmpfsmountpoint[0] != '\0') {
+		snprintf(out, out_size, "%s", config->tmpfsmountpoint);
+		return;
+	}
+
+	if (log_tmpfs_mountpoint("/proc/mounts", out, out_size) != 0) {
+		snprintf(out, out_size, "/tmp");
+	}
+}
+
 /* Cut the log back to max_entries lines on the first write and then every tenth of max_entries lines */
 static int time_to_trim(void)
 {
@@ -147,6 +165,8 @@ _debug(const char filename[], int line, int level, const char *format, ...)
 	sigset_t block_chld;
 	sigset_t oldset;
 	char msg[DEBUG_MSG_SIZE];
+	char prefixed[DEBUG_MSG_SIZE + 32];
+	char tmpfs[128];
 	const char *type;
 	int rc;
 
@@ -178,21 +198,26 @@ _debug(const char filename[], int line, int level, const char *format, ...)
 	// The same message again is not logged again
 	if (strcmp(msg, last_message) != 0) {
 		snprintf(last_message, sizeof(last_message), "%s", msg);
+		debug_tmpfs(config, tmpfs, sizeof(tmpfs));
+		log_entrynum_prefix(tmpfs, msg, prefixed, sizeof(prefixed));
 
 		if (!file_ready || log_type_to_syslog(type)) {
 			openlog("opennds", LOG_PID, LOG_DAEMON);
-			syslog(level, "%s", msg);
+			syslog(level, "%s", prefixed);
 			closelog();
 		}
 
 		if (file_ready) {
 			rc = log_main_write(file_mountpoint, file_tmpfs, file_max_entries, time_to_trim(),
-				type, (int)getpid(), msg, time(NULL));
+				type, (int)getpid(), prefixed, time(NULL));
 
 			// Said once, until a line can be written again
 			if (rc == LOG_WRITE_TOO_BIG && !skip_reported) {
+				log_entrynum_prefix(tmpfs,
+					"Not enough free space for the log file, so lines are being skipped. Please archive its contents or reduce max_log_entries",
+					prefixed, sizeof(prefixed));
 				openlog("opennds", LOG_PID, LOG_DAEMON);
-				syslog(LOG_ERR, "%s", "Not enough free space for the log file, so lines are being skipped. Please archive its contents or reduce max_log_entries");
+				syslog(LOG_ERR, "%s", prefixed);
 				closelog();
 				skip_reported = 1;
 			} else if (rc == LOG_WRITE_DONE) {

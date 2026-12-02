@@ -21,6 +21,7 @@ opennds (12.0.0)
   * Remove - the v11 example ThemeSpec scripts move to the community area [bluewavenet]
   * Add - opennds status prints JSON (gateway, totals, clients and trusted MACs); opennds status table prints a human-readable table; opennds clients lists clients in JSON; opennds json is deprecated, with a stderr warning and a Warning key in the JSON [bluewavenet]
   * Add - the language picker lists languages in alphabetical order by code; English remains the default [bluewavenet]
+  * Add - each openNDS log line is prefixed with a message count [N] after opennds[pid]:, in syslog and in the openNDS log [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

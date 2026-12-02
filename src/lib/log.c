@@ -588,6 +588,180 @@ static int write_all(int fd, const char *buf, size_t len)
 	return 0;
 }
 
+static int entrynum_path(const char *tmpfs, char *out, size_t out_size)
+{
+	int n;
+
+	if (tmpfs == NULL || tmpfs[0] == '\0') {
+		return -1;
+	}
+
+	n = snprintf(out, out_size, "%s/%s", tmpfs, LOG_ENTRYNUM_FILE);
+
+	if (n < 0 || (size_t)n >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+static int entrynum_write(int fd, unsigned long value)
+{
+	char buf[32];
+	int n;
+
+	n = snprintf(buf, sizeof(buf), "%lu\n", value);
+
+	if (n < 0 || (size_t)n >= sizeof(buf)) {
+		return -1;
+	}
+
+	if (lseek(fd, 0, SEEK_SET) < 0) {
+		return -1;
+	}
+
+	if (write_all(fd, buf, (size_t)n) != 0) {
+		return -1;
+	}
+
+	if (ftruncate(fd, (off_t)n) != 0) {
+		return -1;
+	}
+
+	return 0;
+}
+
+static unsigned long entrynum_read(int fd)
+{
+	char buf[32];
+	ssize_t n;
+	char *end;
+	unsigned long value;
+
+	if (lseek(fd, 0, SEEK_SET) < 0) {
+		return 0;
+	}
+
+	n = read(fd, buf, sizeof(buf) - 1);
+
+	if (n <= 0) {
+		return 0;
+	}
+
+	buf[n] = '\0';
+	errno = 0;
+	value = strtoul(buf, &end, 10);
+
+	if (errno != 0 || end == buf) {
+		return 0;
+	}
+
+	return value;
+}
+
+int log_entrynum_reset(const char *tmpfs)
+{
+	char path[512];
+	int fd;
+	int rc;
+
+	if (entrynum_path(tmpfs, path, sizeof(path)) != 0) {
+		return -1;
+	}
+
+	fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+
+	if (fd < 0) {
+		return -1;
+	}
+
+	if (flock(fd, LOCK_EX) != 0) {
+		close(fd);
+		return -1;
+	}
+
+	rc = entrynum_write(fd, 0);
+	close(fd);
+	return rc;
+}
+
+int log_entrynum_next(const char *tmpfs, unsigned long *num)
+{
+	char path[512];
+	int fd;
+	unsigned long value;
+
+	if (num == NULL) {
+		return -1;
+	}
+
+	if (entrynum_path(tmpfs, path, sizeof(path)) != 0) {
+		return -1;
+	}
+
+	fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+
+	if (fd < 0) {
+		return -1;
+	}
+
+	if (flock(fd, LOCK_EX) != 0) {
+		close(fd);
+		return -1;
+	}
+
+	value = entrynum_read(fd);
+	value++;
+
+	if ((long)value < 0) {
+		value = 1;
+	}
+
+	if (entrynum_write(fd, value) != 0) {
+		close(fd);
+		return -1;
+	}
+
+	close(fd);
+	*num = value;
+	return 0;
+}
+
+int log_entrynum_prefix(const char *tmpfs, const char *text, char *out, size_t out_size)
+{
+	unsigned long value;
+	int n;
+	int rc;
+
+	if (out == NULL || out_size == 0) {
+		return -1;
+	}
+
+	if (text == NULL) {
+		text = "";
+	}
+
+	value = 1;
+	rc = log_entrynum_next(tmpfs, &value);
+
+	if (rc != 0) {
+		value = 1;
+	}
+
+	n = snprintf(out, out_size, "[%lu] %s", value, text);
+
+	if (n < 0) {
+		out[0] = '\0';
+		return -1;
+	}
+
+	if ((size_t)n >= out_size) {
+		return -1;
+	}
+
+	return rc;
+}
+
 /* Keep the last keep lines of the open log, as tail -n keep did.
  * The file is rewritten in place, so the lock on it stays good.
  */

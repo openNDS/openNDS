@@ -150,6 +150,7 @@ openNDS keeps its own log file, <log_mountpoint>/opennds/opennds_log.log (on Ope
  * The same message twice in a row is logged once.
  * The file is cut, in place, to the last max_log_entries lines.
  * If free space on the log mountpoint is low, lines are skipped and an error goes to the system log.
+ * Each line is prefixed with a message count in square brackets, immediately after ``opennds[<pid>]:``, for example ``opennds[1234]: [1] ...``. The count starts at 1 when the daemon starts, is shared with ``opennds write_to_syslog``, and wraps to 1 if it would overflow.
 
 To read it:
 

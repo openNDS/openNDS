@@ -435,7 +435,16 @@ ndsctl_handler(int fd)
 			fprintf(fp, "No");
 		}
 	} else if (strncmp(request, "debuglevel", 10) == 0) {
-		ndsctl_debuglevel(fp, (request + 11));
+		// "debuglevel" is 10 bytes. The first \r or \n is overwritten with a
+		// NUL, and request is memset to 0, so with no argument request[10]
+		// is that NUL (request+11 would still be safe: a following \n is
+		// also turned to NUL, or stays 0 if it was not read). With an
+		// argument, a space is at [10] and the value starts at [11].
+		if (request[10] == ' ') {
+			ndsctl_debuglevel(fp, request + 11);
+		} else {
+			ndsctl_debuglevel(fp, "");
+		}
 	}
 
 	if (!done) {
@@ -776,11 +785,15 @@ ndsctl_untrust(FILE *fp, char *arg)
 static void
 ndsctl_debuglevel(FILE *fp, char *arg)
 {
+	s_config *config = config_get_config();
+
 	debug(LOG_DEBUG, "Entering ndsctl_debuglevel [%s]", arg);
 
 	LOCK_CONFIG();
 
-	if (!set_debuglevel(arg)) {
+	if (arg == NULL || arg[0] == '\0') {
+		fprintf(fp, "%d", config->debuglevel);
+	} else if (!set_debuglevel(arg)) {
 		fprintf(fp, "Yes");
 		debug(LOG_NOTICE, "Set debug debuglevel to %s.", arg);
 	} else {

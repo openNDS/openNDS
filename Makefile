@@ -62,7 +62,7 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 # TEST_UCI=1 adds the libuci test (tests/run-sdk-tests.sh sets it).
 TEST_RUN?=
 TEST_UCI?=0
-TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_crypto tests/test_faskey \
+TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_debuglevel tests/test_crypto tests/test_faskey \
 	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_enrol tests/test_remotes
 
 ifeq ($(TEST_UCI),1)
@@ -86,6 +86,9 @@ tests/test_codec: tests/test_codec.c src/lib/codec.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
 tests/test_log: tests/test_log.c src/lib/log.c src/lib/spawn.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
+
+tests/test_debuglevel: tests/test_debuglevel.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
 tests/test_session: tests/test_session.c src/lib/session.c src/lib/codec.c src/lib/spawn.c

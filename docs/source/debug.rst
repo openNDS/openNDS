@@ -27,7 +27,7 @@ openNDS supports four levels of debugging.
 
  The default level of logging is 1, and is more appropriate for routine use.
 
- Logging level can also be set using ndsctl.
+ Logging level can also be set with ``opennds debuglevel n`` or ``ndsctl debuglevel n`` (0 to 3). With no argument, the same command prints the current level. A value other than 0 to 3 is refused.
 
 The openNDS Firewall Rules
 **************************

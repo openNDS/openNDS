@@ -39,7 +39,9 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``/usr/bin/ndsctl b64decode "b64encodedstring"``
 
-* To set the verbosity of logged messages to n:
+* To show the current verbosity of logged messages, or to set it to n (0 to 3):
+
+    ``/usr/bin/ndsctl debuglevel``
 
     ``/usr/bin/ndsctl debuglevel n``
 
@@ -48,7 +50,7 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
   * debuglevel 2 : debuglevel 1 + LOG_INFO
   * debuglevel 3 : debuglevel 2 + LOG_DEBUG
 
-  All other levels are undefined and will result in debug level 3 being set.
+  With no argument, the current level is printed. A value other than 0 to 3 is refused.
 
 
 For details, run ``opennds help``. (Note that the effect of ndsctl commands does not persist across openNDS restarts.)

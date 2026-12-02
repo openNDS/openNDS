@@ -1179,29 +1179,22 @@ void parse_fas_custom_files_list(const char ptr[])
 int set_debuglevel(const char opt[])
 {
 	int setlevel;
+	int level;
 
-	if (opt == NULL || strlen(opt) == 0) {
+	if (debuglevel_parse(opt, &level) != 0) {
 		return 1;
 	}
 
-	// parse number
-	int level = strtol(opt, NULL, 10);
+	config.debuglevel = level;
 
+	setlevel = log_set_debuglevel(config.tmpfsmountpoint, level);
 
-	if (level >= (int) DEBUGLEVEL_MIN && level <= (int) DEBUGLEVEL_MAX) {
-		sscanf(opt, "%u", &config.debuglevel);
-
-		setlevel = log_set_debuglevel(config.tmpfsmountpoint, level);
-
-		if (setlevel >= 0) {
-			debug(LOG_DEBUG, "debuglevel [%d] signaled to externals - [%d] acknowledged", level, setlevel);
-		} else {
-			debug(LOG_ERR, "debuglevel [%d] signaled to externals - unable to set", level);
-		}
-
-		return 0;
+	if (setlevel >= 0) {
+		debug(LOG_DEBUG, "debuglevel [%d] signaled to externals - [%d] acknowledged", level, setlevel);
 	} else {
-		return 1;
+		debug(LOG_ERR, "debuglevel [%d] signaled to externals - unable to set", level);
 	}
+
+	return 0;
 }
 

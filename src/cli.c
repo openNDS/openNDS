@@ -51,6 +51,7 @@
 #include "lib/codec.h"
 #include "lib/log.h"
 #include "lib/cfg.h"
+#include "debug.h"
 
 struct argument {
 	const char *cmd;
@@ -65,7 +66,7 @@ static const struct argument arguments[] = {
 	{"json", NULL, NULL},
 	{"status", NULL, NULL},
 	{"stop", NULL, NULL},
-	{"debuglevel", "Debug level set to %s.\n", "Failed to set debug level to %s.\n"},
+	{"debuglevel", "Debug level set to %s.\n", "Debug level must be 0 to 3.\n"},
 	{"deauth", "Client %s deauthenticated.\n", "Client %s not found.\n"},
 	{"auth", "Client %s authenticated.\n", "Failed to authenticate client %s.\n"},
 	{"trust", "MAC %s trusted.\n", "Failed to trust MAC %s.\n"},
@@ -191,8 +192,8 @@ void cli_usage(const char *progname)
 		"	Trust the given MAC address\n\n"
 		"  untrust mac\n"
 		"	Untrust the given MAC address\n\n"
-		"  debuglevel n\n"
-		"	Set debug level to n (0=silent, 1=Normal, 2=Info, 3=debug)\n\n"
+		"  debuglevel [n]\n"
+		"	Show the current debug level, or set it to n (0=silent, 1=Normal, 2=Info, 3=debug)\n\n"
 		"  send_to_fas_custom \"string\"\n"
 		"	Send a string to the FAS (action custom). Needs fas_secure_enabled 3 or 4\n\n"
 		"  send_to_fas_deauthed \"string\"\n"
@@ -317,6 +318,19 @@ static int cli_do(const char *progname, const char *socket_path, const struct ar
 		if (rlen < 0) {
 			fprintf(stderr, "%s: Error reading socket: %s\n", progname, strerror(errno));
 			ret = 3;
+		} else if (strcmp(arg->cmd, "debuglevel") == 0) {
+			char message[128];
+			int rc;
+
+			rc = debuglevel_format_reply(buffer, param, message, sizeof(message));
+
+			if (rc < 0) {
+				fprintf(stderr, "%s: Error: opennds sent an abnormal reply.\n", progname);
+				ret = 2;
+			} else {
+				printf("%s", message);
+				ret = rc;
+			}
 		} else if (strcmp(buffer, "Yes") == 0) {
 			printf(arg->ifyes, param);
 			ret = 0;

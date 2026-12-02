@@ -71,41 +71,6 @@ static const char *const TRUSTED_VALUES[] = {
 	NULL
 };
 
-/* The order of the language selector. Other installed languages follow, sorted by code. */
-static const char *const LANG_ORDER[] = {
-	"en",
-	"de",
-	"fr",
-	"es",
-	"it",
-	"nl",
-	"pt",
-	"pl",
-	"ar",
-	"zh-Hans",
-	"ja",
-	"ko",
-	"zh-Hant",
-	"ru",
-	"uk",
-	"tr",
-	"hi",
-	"id",
-	"vi",
-	"sv",
-	"nb",
-	"da",
-	"fi",
-	"el",
-	"cs",
-	"ro",
-	"hu",
-	"cy",
-	"gd",
-	"ga",
-	NULL
-};
-
 /* Languages whose terms translation has been reviewed: no "informational translation" notice */
 static const char *const TERMS_CANONICAL[] = {
 	"en",
@@ -1787,22 +1752,12 @@ int pages_languages_from(const char *pages_dir, const char *lang_dir, const char
 	scan_lang_dir(shipped, shipped, lang_dir, &found);
 	scan_lang_dir(lang_dir, shipped, lang_dir, &found);
 
-	// LANG_ORDER first
-	for (i = 0; LANG_ORDER[i] != NULL; i++) {
-		for (j = 0; j < found.count; j++) {
-			if (strcmp(found.lang[j].code, LANG_ORDER[i]) == 0) {
-				langs->lang[langs->count] = found.lang[j];
-				langs->count++;
-			}
-		}
-	}
-
-	// Then the others, sorted by code
+	// All offered languages, shipped and custom, in alphabetical order by code
 	while (1) {
 		int best = -1;
 
 		for (j = 0; j < found.count; j++) {
-			if (found.lang[j].code[0] == '\0' || in_list(LANG_ORDER, found.lang[j].code)) {
+			if (found.lang[j].code[0] == '\0') {
 				continue;
 			}
 

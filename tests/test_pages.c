@@ -361,6 +361,7 @@ static void test_operator_languages(void)
 	int he = -1;
 	int de = -1;
 	int rc;
+	int op_ordered;
 
 	if (mkdtemp(dir) == NULL) {
 		check(0, "temporary language folder");
@@ -397,7 +398,17 @@ static void test_operator_languages(void)
 		"a new language is offered, with the name from its file");
 	check(he >= 0 && strcmp(langs.lang[he].dir, "rtl") == 0 && strcmp(langs.lang[he].lang, "he") == 0, "dir=rtl makes it right to left");
 	check(de >= 0 && strcmp(langs.lang[de].name, "Deutsch") == 0, "a change to a shipped language keeps its name");
-	check(eo > de && he > eo, "new languages come after the shipped ones, by code");
+	check(eo > de && he > eo, "operator languages sit in alphabetical order by code");
+
+	op_ordered = 1;
+
+	for (i = 1; i < langs.count; i++) {
+		if (strcmp(langs.lang[i - 1].code, langs.lang[i].code) >= 0) {
+			op_ordered = 0;
+		}
+	}
+
+	check(op_ordered && langs.count == 32, "all offered languages, including custom ones, are alphabetical by code");
 
 	pages_languages_from(PAGES, dir, "en eo", &langs);
 	check(langs.count == 2 && strcmp(langs.lang[1].code, "eo") == 0, "list languages can offer a new language");
@@ -562,23 +573,49 @@ static void test_languages(void)
 {
 	struct pages_langs langs;
 	char *options;
+	int i;
+	int ordered;
+	int has_en;
 
 	check(pages_languages(PAGES, NULL, &langs) == 30, "thirty languages installed");
-	check(strcmp(langs.lang[0].code, "en") == 0 && strcmp(langs.lang[9].code, "zh-Hans") == 0, "language order: original ten first");
-	check(strcmp(langs.lang[10].code, "ja") == 0 && strcmp(langs.lang[12].code, "zh-Hant") == 0 && strcmp(langs.lang[29].code, "ga") == 0, "language order: the twenty added after them");
-	check(strcmp(langs.lang[8].dir, "rtl") == 0, "Arabic is right to left");
+	check(strcmp(langs.lang[0].code, "ar") == 0 && strcmp(langs.lang[29].code, "zh-Hant") == 0,
+		"language order: first and last by code");
+
+	ordered = 1;
+	has_en = 0;
+
+	for (i = 0; i < langs.count; i++) {
+		if (strcmp(langs.lang[i].code, "en") == 0) {
+			has_en = 1;
+		}
+
+		if (i > 0 && strcmp(langs.lang[i - 1].code, langs.lang[i].code) >= 0) {
+			ordered = 0;
+		}
+	}
+
+	check(ordered, "language order: alphabetical by code");
+	check(has_en && strcmp(langs.lang[0].code, "en") != 0, "English is offered and is not first");
+	check(strcmp(langs.lang[0].code, "ar") == 0 && strcmp(langs.lang[0].dir, "rtl") == 0, "Arabic is right to left");
 
 	check(pages_languages(PAGES, "fr  en de", &langs) == 3, "allow list keeps three");
-	check(strcmp(langs.lang[0].code, "en") == 0 && strcmp(langs.lang[1].code, "de") == 0 && strcmp(langs.lang[2].code, "fr") == 0, "allow list keeps the selector order");
+	check(strcmp(langs.lang[0].code, "de") == 0 && strcmp(langs.lang[1].code, "en") == 0 && strcmp(langs.lang[2].code, "fr") == 0,
+		"allow list keeps alphabetical order by code");
 
-	options = pages_lang_options(&langs, "de");
-	check(options && strstr(options, "<option value=\"de\" lang=\"de\" dir=\"ltr\" selected>Deutsch</option>") != NULL, "selected language option");
+	options = pages_lang_options(&langs, "fr");
+	check(options && strstr(options, "<option value=\"de\" lang=\"de\" dir=\"ltr\">Deutsch</option>") != NULL
+		&& strstr(options, "value=\"de\" lang=\"de\" dir=\"ltr\" selected") == NULL,
+		"the first option is not selected when it is not the current language");
+	check(options && strstr(options, "value=\"fr\" lang=\"fr\" dir=\"ltr\" selected") != NULL,
+		"the current language is selected, not the first");
 	free(options);
 
 	check(strcmp(pages_choose_language(&langs, "fr", "de", "en"), "fr") == 0, "the visitor's choice wins");
 	check(strcmp(pages_choose_language(&langs, "ar", "de", "en"), "de") == 0, "a choice not offered falls back to the remembered one");
 	check(strcmp(pages_choose_language(&langs, "../x", NULL, "fr"), "fr") == 0, "a bad choice falls back to the default");
 	check(strcmp(pages_choose_language(&langs, NULL, NULL, "pl"), "en") == 0, "a default not offered falls back to en");
+	check(strcmp(pages_choose_language(&langs, NULL, NULL, NULL), "en") == 0,
+		"English is the default when it is offered, even if it is not first in the list");
 
 	pages_languages(PAGES, "pl", &langs);
 	check(strcmp(pages_choose_language(&langs, NULL, NULL, "fr"), "pl") == 0, "en not offered: the first offered");

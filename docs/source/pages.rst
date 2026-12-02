@@ -20,7 +20,7 @@ Mode 0 without FAS uses the welcome page, as mode 1 does.
 Languages
 *********
 
-The pages come in thirty languages. The original ten are English (en), German (de), French (fr), Spanish (es), Italian (it), Dutch (nl), Portuguese (pt), Polish (pl), Arabic (ar) and Simplified Chinese (zh-Hans). Added with them are Japanese (ja), Korean (ko), Traditional Chinese (zh-Hant), Russian (ru), Ukrainian (uk), Turkish (tr), Hindi (hi), Indonesian (id), Vietnamese (vi), Swedish (sv), Norwegian Bokmål (nb), Danish (da), Finnish (fi), Greek (el), Czech (cs), Romanian (ro), Hungarian (hu), Welsh (cy), Scottish Gaelic (gd) and Irish (ga). The twenty added languages are initial translations: native speakers are welcome to correct them.
+The pages come in thirty languages. The picker lists them in alphabetical order by language code: Arabic (ar), Czech (cs), Welsh (cy), Danish (da), German (de), Greek (el), English (en), Spanish (es), Finnish (fi), French (fr), Irish (ga), Scottish Gaelic (gd), Hindi (hi), Hungarian (hu), Indonesian (id), Italian (it), Japanese (ja), Korean (ko), Norwegian Bokmål (nb), Dutch (nl), Polish (pl), Portuguese (pt), Romanian (ro), Russian (ru), Swedish (sv), Turkish (tr), Ukrainian (uk), Vietnamese (vi), Simplified Chinese (zh-Hans) and Traditional Chinese (zh-Hant). English is the default. The twenty languages added after the original ten (Japanese, Korean, Traditional Chinese, Russian, Ukrainian, Turkish, Hindi, Indonesian, Vietnamese, Swedish, Norwegian Bokmål, Danish, Finnish, Greek, Czech, Romanian, Hungarian, Welsh, Scottish Gaelic and Irish) are initial translations: native speakers are welcome to correct them.
 
 * ``option language`` sets the language a visitor sees first. The default is en.
 * ``list languages`` sets which languages are offered. The default is every installed language.
@@ -64,7 +64,7 @@ Your own language files go in /etc/opennds/lang/. openNDS reads them as well as 
     uci commit opennds
     service opennds restart
 
-   New languages are listed in the picker after the shipped ones, by code. A file you add or change is read for each page, so a change to the text shows without a restart.
+   New languages are listed in the picker in alphabetical order by language code, together with the shipped ones. A file you add or change is read for each page, so a change to the text shows without a restart.
 
 A file in /etc/opennds/lang/ with the code of a shipped language changes that language: its lines are read after the shipped file, so you only need the lines you want to change. For example /etc/opennds/lang/en.txt with ``splash.continue=Get online`` changes the English Continue button, and every other language that has no translation of that line.
 

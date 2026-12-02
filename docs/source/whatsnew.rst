@@ -20,7 +20,7 @@ opennds (12.0.0)
   * Remove - authmon.sh, post-request.php, dnsconfig.sh, binauth_log.sh, check_reauth_interval.sh, get_client_interface.sh, download_resources.sh and the fw4 include and restart script; libopennds.sh is kept as a deprecated legacy helper for ThemeSpecs [bluewavenet]
   * Remove - the v11 example ThemeSpec scripts move to the community area [bluewavenet]
   * Add - opennds status prints JSON (gateway, totals, clients and trusted MACs); opennds status table prints a human-readable table; opennds clients lists clients in JSON; opennds json is deprecated, with a stderr warning and a Warning key in the JSON [bluewavenet]
-  * Add - the language picker lists languages in alphabetical order by code; English remains the default [bluewavenet]
+  * Add - the language picker lists left to right languages in alphabetical order by code, followed by right to left languages (dir=rtl, currently Arabic) in alphabetical order by code; English remains the default [bluewavenet]
   * Add - each openNDS log line is prefixed with a message count [N] after opennds[pid]:, in syslog and in the openNDS log [bluewavenet]
   * Add - the openNDS log starts at /tmp when the daemon starts, so startup messages are in it from [1]; it moves only if log_mountpoint names another valid mount [bluewavenet]
 

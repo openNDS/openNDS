@@ -1752,7 +1752,8 @@ int pages_languages_from(const char *pages_dir, const char *lang_dir, const char
 	scan_lang_dir(shipped, shipped, lang_dir, &found);
 	scan_lang_dir(lang_dir, shipped, lang_dir, &found);
 
-	// All offered languages, shipped and custom, in alphabetical order by code
+	// All offered languages, shipped and custom: left to right ones in alphabetical order
+	// by code, then right to left ones (dir=rtl) in alphabetical order by code
 	while (1) {
 		int best = -1;
 
@@ -1761,7 +1762,23 @@ int pages_languages_from(const char *pages_dir, const char *lang_dir, const char
 				continue;
 			}
 
-			if (best < 0 || strcmp(found.lang[j].code, found.lang[best].code) < 0) {
+			if (best < 0) {
+				best = j;
+				continue;
+			}
+
+			int j_rtl = (strcmp(found.lang[j].dir, "rtl") == 0);
+			int best_rtl = (strcmp(found.lang[best].dir, "rtl") == 0);
+
+			if (j_rtl != best_rtl) {
+				if (best_rtl) {
+					best = j;
+				}
+
+				continue;
+			}
+
+			if (strcmp(found.lang[j].code, found.lang[best].code) < 0) {
 				best = j;
 			}
 		}

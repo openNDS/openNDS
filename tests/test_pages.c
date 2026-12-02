@@ -398,17 +398,28 @@ static void test_operator_languages(void)
 		"a new language is offered, with the name from its file");
 	check(he >= 0 && strcmp(langs.lang[he].dir, "rtl") == 0 && strcmp(langs.lang[he].lang, "he") == 0, "dir=rtl makes it right to left");
 	check(de >= 0 && strcmp(langs.lang[de].name, "Deutsch") == 0, "a change to a shipped language keeps its name");
-	check(eo > de && he > eo, "operator languages sit in alphabetical order by code");
+	check(eo > de && he > eo, "operator languages sit in order: left to right by code, right to left last");
 
 	op_ordered = 1;
 
 	for (i = 1; i < langs.count; i++) {
-		if (strcmp(langs.lang[i - 1].code, langs.lang[i].code) >= 0) {
+		int prev_rtl = (strcmp(langs.lang[i - 1].dir, "rtl") == 0);
+		int this_rtl = (strcmp(langs.lang[i].dir, "rtl") == 0);
+
+		if (prev_rtl && !this_rtl) {
+			op_ordered = 0;
+		}
+
+		if (prev_rtl == this_rtl && strcmp(langs.lang[i - 1].code, langs.lang[i].code) >= 0) {
 			op_ordered = 0;
 		}
 	}
 
-	check(op_ordered && langs.count == 32, "all offered languages, including custom ones, are alphabetical by code");
+	check(op_ordered && langs.count == 32, "all offered languages, including custom ones: left to right by code, then right to left by code");
+	check(strcmp(langs.lang[30].code, "ar") == 0 && strcmp(langs.lang[31].code, "he") == 0,
+		"custom right to left (he) follows shipped right to left (ar) at the end");
+	check(strcmp(langs.lang[29].code, "zh-Hant") == 0 && strcmp(langs.lang[29].dir, "ltr") == 0,
+		"the last left to right language comes just before the right to left ones");
 
 	pages_languages_from(PAGES, dir, "en eo", &langs);
 	check(langs.count == 2 && strcmp(langs.lang[1].code, "eo") == 0, "list languages can offer a new language");
@@ -578,8 +589,8 @@ static void test_languages(void)
 	int has_en;
 
 	check(pages_languages(PAGES, NULL, &langs) == 30, "thirty languages installed");
-	check(strcmp(langs.lang[0].code, "ar") == 0 && strcmp(langs.lang[29].code, "zh-Hant") == 0,
-		"language order: first and last by code");
+	check(strcmp(langs.lang[0].code, "cs") == 0 && strcmp(langs.lang[28].code, "zh-Hant") == 0 && strcmp(langs.lang[29].code, "ar") == 0,
+		"language order: left to right by code, then right to left (ar) last");
 
 	ordered = 1;
 	has_en = 0;
@@ -589,14 +600,18 @@ static void test_languages(void)
 			has_en = 1;
 		}
 
-		if (i > 0 && strcmp(langs.lang[i - 1].code, langs.lang[i].code) >= 0) {
+		if (i > 0 && i < 29 && strcmp(langs.lang[i - 1].code, langs.lang[i].code) >= 0) {
+			ordered = 0;
+		}
+
+		if (i < 29 && strcmp(langs.lang[i].dir, "ltr") != 0) {
 			ordered = 0;
 		}
 	}
 
-	check(ordered, "language order: alphabetical by code");
+	check(ordered, "language order: the 29 left to right languages are alphabetical by code");
 	check(has_en && strcmp(langs.lang[0].code, "en") != 0, "English is offered and is not first");
-	check(strcmp(langs.lang[0].code, "ar") == 0 && strcmp(langs.lang[0].dir, "rtl") == 0, "Arabic is right to left");
+	check(strcmp(langs.lang[29].code, "ar") == 0 && strcmp(langs.lang[29].dir, "rtl") == 0, "Arabic is right to left and is last");
 
 	check(pages_languages(PAGES, "fr  en de", &langs) == 3, "allow list keeps three");
 	check(strcmp(langs.lang[0].code, "de") == 0 && strcmp(langs.lang[1].code, "en") == 0 && strcmp(langs.lang[2].code, "fr") == 0,

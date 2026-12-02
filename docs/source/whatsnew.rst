@@ -19,6 +19,7 @@ opennds (12.0.0)
   * Remove - options fwhook_enabled, fast_client_scan, faskey_derived and binauth_deprecated [bluewavenet]
   * Remove - authmon.sh, post-request.php, dnsconfig.sh, binauth_log.sh, check_reauth_interval.sh, get_client_interface.sh, download_resources.sh and the fw4 include and restart script; libopennds.sh is kept as a deprecated legacy helper for ThemeSpecs [bluewavenet]
   * Remove - the v11 example ThemeSpec scripts move to the community area [bluewavenet]
+  * Add - opennds status prints JSON (gateway, totals, clients and trusted MACs); opennds status table prints a human-readable table; opennds clients lists clients in JSON; opennds json is deprecated, with a stderr warning and a Warning key in the JSON [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

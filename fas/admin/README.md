@@ -9,7 +9,7 @@ v12 routers, each with its own key, without anyone copying keys by hand.
   gets the **8-digit pairing code** from the router and types it in to
   **approve**. The router's waiting page shows the code to any phone on
   its Wi-Fi, so someone on site (eg the coffee shop staff) can connect a
-  phone and read it out; technical users can use `opennds status`. This
+  phone and read it out; technical users can use `opennds status table` (or the JSON from `opennds status`). This
   is the only way to approve a router.
 - The FAS works out the router key from its **master key** and the router's
   gateway hash and generation, wraps it for the router (X25519 +
@@ -110,7 +110,7 @@ Typical cheap shared PHP hosting is enough:
    uci set opennds.@opennds[0].fas_enrol='1'
    uci set opennds.@opennds[0].fas_enrol_url='https://your.site/fas/enrol.php'
    uci commit opennds && service opennds restart
-   opennds status          # shows "FAS enrolment: waiting", and the pairing code
+   opennds status table    # shows "FAS enrolment: waiting", and the pairing code
    ```
    Or, with no SSH: Ask someone on site (eg the coffee shop staff) to plug the router in,
    connect a phone to its Wi-Fi and read out the code on the page that
@@ -120,7 +120,7 @@ Typical cheap shared PHP hosting is enough:
    If this persists, please inform a responsible person.
    Pairing code: 1234 5678
    ``` No SSH is needed. Technical users can read it with
-   `opennds status` on the router instead.
+   `opennds status table` on the router instead.
    `enable_serial_number_suffix` must stay on (the default). At levels 3
    and 4 the enrolment url defaults to the FAS url; set it when
    `enrol.php` is a separate script, as here.
@@ -161,7 +161,7 @@ detected from `X-Forwarded-Proto`.
   gateway hash, hostname, model, version, addresses and times, plus
   warnings (another request for the same router, router already working,
   router disabled). Type the pairing code read **from the router** (its
-  Wi-Fi waiting page, or `opennds status`) and Approve. The code is never
+  Wi-Fi waiting page, or `opennds status table`) and Approve. The code is never
   shown on the admin page. It can be typed as `1234 5678` or `12345678`;
   spaces around it, a hyphen (`1234-5678`) and no-break or thin spaces
   (from copy and paste) are fine. Anything else (a letter, 7 or 9 digits)

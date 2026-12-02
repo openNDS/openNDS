@@ -3,25 +3,33 @@ Using ndsctl
 
 In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibility wrapper for it, so existing scripts keep working: ``ndsctl <command>`` runs the same code as ``opennds <command>``. ``opennds help`` (or ``ndsctl help``) lists every command, including the newer ones such as ``opennds faskey`` (see :doc:`fas_api`) and ``opennds enrol`` (see :doc:`enrol`). Some command line options:
 
-* To print to stdout the status of the openNDS daemon:
+* To print to stdout the status of the openNDS daemon as JSON (gateway details, totals, clients and trusted MAC addresses; the gateway fields are in a ``gateway`` object):
 
     ``/usr/bin/ndsctl status``
 
-    Besides the IPv4 web server, it shows the address IPv6 clients are sent to and its kind (global, router ULA or other ULA), for example ``MHD Server for IPv6 clients listening on: http://[fd46:cfe5:34c5:86c9::1]:2050 (router ULA)``, or ``none`` when the gateway interface has no global or ULA IPv6 address (see :doc:`traffic`).
+    The same command is ``opennds status``. Besides the IPv4 web server, the ``gateway`` object has the address IPv6 clients are sent to (``gatewayaddress6``) and its kind (``gatewayaddress6_kind``: global, router ULA, other ULA or none). See :doc:`traffic`.
+
+* To print the same status as a human-readable table (labels and values aligned; one compact line per client, with extra detail lines when needed):
+
+    ``/usr/bin/ndsctl status table``
+
+    IPv6 client addresses are shown on an ``IPv6:`` detail line.
 
 * To print to stdout the list of clients and trusted devices in json format:
 
-    ``/usr/bin/ndsctl json``
+    ``/usr/bin/ndsctl clients``
 
 * To print to stdout the details of a particular client in json format (This is particularly useful if called from a FAS or Binauth script.):
 
-    ``/usr/bin/ndsctl json [mac|ip|token|hid]``
+    ``/usr/bin/ndsctl clients [mac|ip|token|hid]``
 
-    A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it. ``ndsctl status`` shows them on an ``IPv6:`` line.
+    A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it.
 
     Each client also has ``"gatewayaddress6"``, the address and port IPv6 clients are sent to (``""`` if none), and ``"gatewayaddress6_kind"``: ``global``, ``router ULA``, ``other ULA`` or ``none``.
 
     *Note: clients that are not in the preauthenticated state (ie CPD has not triggered redirection) will not be authenticated unless the configuration option "allow_preemptive_authentication" is enabled.*
+
+* ``ndsctl json`` and ``opennds json`` (with or without a client id) still work as before, and are deprecated. Use ``clients`` instead. They print a deprecation warning on stderr, and the JSON object starts with ``"Warning":"deprecated - use opennds clients command"``.
 
 * To authenticate client given their IP or MAC address:
 

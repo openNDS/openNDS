@@ -65,6 +65,7 @@ struct argument {
 static const struct argument arguments[] = {
 	{"json", NULL, NULL},
 	{"status", NULL, NULL},
+	{"clients", NULL, NULL},
 	{"stop", NULL, NULL},
 	{"debuglevel", "Debug level set to %s.\n", "Debug level must be 0 to 3.\n"},
 	{"deauth", "Client %s deauthenticated.\n", "Client %s not found.\n"},
@@ -162,11 +163,14 @@ void cli_usage(const char *progname)
 	}
 
 	printf(
-		"  status\n"
-		"	View the status of opennds\n\n"
+		"  status [table]\n"
+		"	View the status of opennds as JSON. Use 'status table' for a human-readable table\n\n"
+		"  clients [mac|ip|token]\n"
+		"	Display the client list in json format\n"
+		"	mac|ip|token is optional; if not specified, all clients are listed\n\n"
 		"  json	mac|ip|token(optional)\n"
-		"	Display client list in json format\n"
-		"	mac|ip|token is optional, if not specified, all clients are listed\n\n"
+		"	Deprecated: same as 'clients'. Use 'clients' instead.\n"
+		"	Prints a deprecation warning on stderr and a Warning key in the JSON\n\n"
 		"  stop\n"
 		"	Stop the running opennds\n\n"
 		"  auth mac|ip|token sessiontimeout(minutes) uploadrate(kb/s) downloadrate(kb/s) uploadquota(kB) downloadquota(kB) customstring\n"
@@ -291,6 +295,10 @@ static int cli_do(const char *progname, const char *socket_path, const struct ar
 
 	if (sock < 0) {
 		return 3;
+	}
+
+	if (strcmp(arg->cmd, "json") == 0) {
+		fprintf(stderr, "Warning: 'json' is deprecated - use '%s clients' instead.\n", progname);
 	}
 
 	if (strlen(param) > 0) {

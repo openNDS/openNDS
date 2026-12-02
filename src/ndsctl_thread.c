@@ -407,10 +407,20 @@ ndsctl_handler(int fd)
 
 	debug(LOG_DEBUG, "ndsctl request received: [%s]", request);
 
-	if (strncmp(request, "status", 6) == 0) {
+	if (strcmp(request, "status") == 0) {
 		ndsctl_status(fp);
-	} else if (strncmp(request, "json", 4) == 0) {
-		ndsctl_json(fp, (request + 5));
+	} else if (strcmp(request, "status table") == 0) {
+		ndsctl_status_table(fp);
+	} else if (strncmp(request, "status ", 7) == 0) {
+		fprintf(fp, "Unknown status option. Use 'status' or 'status table'.\n");
+	} else if (strcmp(request, "clients") == 0) {
+		ndsctl_clients(fp, "");
+	} else if (strncmp(request, "clients ", 8) == 0) {
+		ndsctl_clients(fp, request + 8);
+	} else if (strcmp(request, "json") == 0) {
+		ndsctl_json(fp, "");
+	} else if (strncmp(request, "json ", 5) == 0) {
+		ndsctl_json(fp, request + 5);
 	} else if (strncmp(request, "stop", 4) == 0) {
 		// tell the caller to stop the thread
 		ret = 1;

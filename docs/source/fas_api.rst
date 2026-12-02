@@ -15,7 +15,7 @@ The option faskey_derived and the command ``opennds faskey derive`` have been re
 The gateway hash
 ****************
 
-The gateway hash identifies a gateway to the FAS. It is the SHA-256, in lowercase hex, of the gateway name as it appears, url-encoded, in the query sent to the FAS (for example ``Cafe%20Test%20Node%3a020000005001%20``). ``opennds status`` shows it as "FAS gateway hash".
+The gateway hash identifies a gateway to the FAS. It is the SHA-256, in lowercase hex, of the gateway name as it appears, url-encoded, in the query sent to the FAS (for example ``Cafe%20Test%20Node%3a020000005001%20``). ``opennds status table`` shows it as "FAS gateway hash", and ``opennds status`` has it as ``gateway.fas.gateway_hash``.
 
 Step 1: the client is sent to the FAS
 *************************************
@@ -123,7 +123,7 @@ Replies are one line of text with HTTP 200. Any action may get ``busy <seconds>`
 ``request``
 	Payload: ``request_id`` (32 hex), ``pubkey`` (the router's X25519 public key, 64 hex), ``gatewayname`` (url-encoded, as in the FAS query), ``gatewaymac`` (no colons), ``gatewayaddress``, ``hostname``, ``model``, ``version``, ``time``. Reply: ``received <fas_nonce>`` (32 hex).
 
-	Pairing code: the first 4 bytes of SHA-256("opennds/12 pairing\n" gatewayhash "\n" request_id "\n" pubkey "\n" fas_nonce), as an unsigned number (most significant byte first), modulo 100000000, as 8 digits shown "1234 5678". The router shows it on its waiting page, in ``opennds status`` and in the log; the operator types it into the admin page.
+	Pairing code: the first 4 bytes of SHA-256("opennds/12 pairing\n" gatewayhash "\n" request_id "\n" pubkey "\n" fas_nonce), as an unsigned number (most significant byte first), modulo 100000000, as 8 digits shown "1234 5678". The router shows it on its waiting page, in ``opennds status table``, in the JSON from ``opennds status``, and in the log; the operator types it into the admin page.
 
 ``poll``
 	Payload: ``request_id``. Replies: ``pending``; ``approved <eph_pub> <iv> <ciphertext> <tag>``; ``rejected``; ``unknown`` (the router makes a new request).
@@ -143,6 +143,6 @@ The router never drops its key because of an unsigned reply or an HTTP status ot
 Testing a FAS
 *************
 
-* ``opennds status`` shows the gateway hash, and with FAS enrolment its state (``opennds enrol status`` shows only that).
+* ``opennds status table`` shows the gateway hash, and with FAS enrolment its state; ``opennds status`` has the same in JSON (``opennds enrol status`` shows only the enrolment state).
 * ``opennds send_to_fas_custom "hello"`` sends a custom notice.
 * With ``option debuglevel '3'`` every request and reply is in the system log, starting "FAS:".

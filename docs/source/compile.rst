@@ -70,7 +70,7 @@ It can be manually started, restarted, stopped or disabled with the following co
 
  sudo systemctl disable opennds
 
-The status of openNDS can be checked with the following command:
+The status of openNDS can be checked with the following command (JSON; use ``ndsctl status table`` for a human-readable table):
 
 .. code::
 

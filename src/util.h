@@ -125,17 +125,22 @@ void mac_without_colons(const char *mac, char *out, size_t out_size);
 char *get_uptime_string(char buf[64]);
 
 /*
- * @brief Writes a human-readable paragraph of the status of the opennds process
+ * @brief Writes the status of the opennds process as JSON
  */
 void ndsctl_status(FILE *fp);
 
 /*
- * @brief Writes a machine-readable dump of currently connected clients
+ * @brief Writes the status of the opennds process as a human-readable table
  */
-void ndsctl_clients(FILE *fp);
+void ndsctl_status_table(FILE *fp);
 
 /*
- * @brief Writes a machine-readable json of currently connected clients
+ * @brief Writes the client list, or one client, as JSON
+ */
+void ndsctl_clients(FILE *fp, const char *arg);
+
+/*
+ * @brief Writes the client list, or one client, as JSON, with a deprecation warning
  */
 void ndsctl_json(FILE *fp, const char *arg);
 

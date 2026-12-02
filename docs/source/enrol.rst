@@ -16,7 +16,7 @@ How it works
      If this persists, please inform a responsible person.
      Pairing code: 1234 5678
 
-   So someone on site joins the network with a phone, opens any web page and reads the pairing code. The code is also shown by ``opennds status`` and ``opennds enrol status``, and written to the log.
+   So someone on site joins the network with a phone, opens any web page and reads the pairing code. The code is also shown by ``opennds status table``, in the JSON from ``opennds status``, and by ``opennds enrol status``, and written to the log.
 
 3. The operator finds the router's request on the FAS admin page, types in the pairing code (with or without the space) and approves it. The code only confirms that the request on the admin page is the one from this router; it is not a secret.
 
@@ -71,7 +71,7 @@ Commands
 ``opennds enrol request [--yes]``
 	Drop the key (if any) and send a new join request, with a new pairing code. It asks for confirmation first (``--yes`` for scripts), because clients wait until the new request is approved.
 
-``opennds status`` shows the same state in its FAS section.
+``opennds status table`` shows the same state in its FAS section, and ``opennds status`` has it in the ``gateway.fas`` object.
 
 Checks while working
 ********************

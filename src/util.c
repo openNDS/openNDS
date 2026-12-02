@@ -33,6 +33,7 @@
 #define _GNU_SOURCE
 
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <syslog.h>
 #include <errno.h>
@@ -78,6 +79,7 @@
 #include "firewall.h"
 #include "http_microhttpd_utils.h"
 #include "http_microhttpd.h"
+#include "json_fmt.h"
 #include "lib/crypto.h"
 #include "lib/cfg.h"
 #include "lib/net.h"
@@ -1128,36 +1130,53 @@ int is_addr(const char* addr) {
 		(inet_pton(AF_INET6, addr, &sa6.sin6_addr) == 1);
 }
 
-void
-ndsctl_status(FILE *fp)
+#define STATUS_LABEL_WIDTH 36
+
+static void
+json_write_deprecation_warning(FILE *fp)
 {
-	char timebuf[64];
-	char enrol_text[1024];
-	char durationbuf[64];
-	s_config *config;
-	t_client *client;
-	int indx;
-	unsigned int uploadburst = 0;
-	unsigned int downloadburst = 0;
-	unsigned long int now, uptimesecs, durationsecs = 0;
-	unsigned long long int download_bytes, upload_bytes;
-	t_MAC *trust_mac;
+	fprintf(fp, "  \"Warning\":\"deprecated - use opennds clients command\"");
+}
+
+static void
+json_prop_string(FILE *fp, const char *indent, const char *key, const char *value, int comma)
+{
+	fprintf(fp, "%s\"%s\":", indent, key);
+	json_write_string(fp, value);
+
+	if (comma) {
+		fputs(",\n", fp);
+	} else {
+		fputs("\n", fp);
+	}
+}
+
+static void
+json_prop_fmt(FILE *fp, const char *indent, const char *key, int comma, const char *fmt, ...)
+{
+	char buf[512];
+	va_list ap;
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+
+	if (n < 0) {
+		buf[0] = '\0';
+	}
+
+	json_prop_string(fp, indent, key, buf, comma);
+}
+
+static unsigned long int
+ndsctl_uptime_seconds(void)
+{
 	time_t sysuptime;
-	const char *mhdversion = MHD_get_version();
-	char *msg;
+	unsigned long int now;
+	unsigned long int uptimesecs;
 
-	config = config_get_config();
-
-	if (config->upload_bucket_ratio > 0) {
-		uploadburst = config->checkinterval * config->rate_check_window;
-	}
-
-	if (config->download_bucket_ratio > 0) {
-		downloadburst = config->checkinterval * config->rate_check_window;
-	}
-
-	fprintf(fp, "==================\nopenNDS Status\n====\n");
-	sysuptime = get_system_uptime ();
+	sysuptime = get_system_uptime();
 	now = time(NULL);
 
 	debug(LOG_DEBUG, "Uncorrected Uptime: %li seconds ", (now - started_time));
@@ -1168,69 +1187,542 @@ ndsctl_status(FILE *fp)
 		uptimesecs = (now - started_time) + 1;
 	}
 
-	fprintf(fp, "Version: " VERSION "\n");
+	return uptimesecs;
+}
 
-	format_duration(0, uptimesecs, durationbuf);
-
-	fprintf(fp, "Uptime: %s\n", durationbuf);
-	fprintf(fp, "Gateway Name: [ %s ]\n", config->gw_name);
-	fprintf(fp, "Debug Level: [ %d ]\n", config->debuglevel);
-	fprintf(fp, "Gateway FQDN: [ %s ]\n", config->gw_fqdn);
-
-	if (strstr(config->gw_iprange, "0.0.0.0/0")) {
-		fprintf(fp, "Managed interface: %s\n", config->gw_interface);
-	} else {
-		fprintf(fp, "Managed interface: %s - IP address range: %s\n", config->gw_interface, config->gw_iprange);
+static void
+status_line(FILE *fp, const char *label, const char *value)
+{
+	if (value == NULL) {
+		value = "";
 	}
 
-	// Check if router is online
+	fprintf(fp, "%-*s %s\n", STATUS_LABEL_WIDTH, label, value);
+}
+
+static void
+status_linef(FILE *fp, const char *label, const char *fmt, ...)
+{
+	char buf[1024];
+	va_list ap;
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+
+	if (n < 0) {
+		buf[0] = '\0';
+	}
+
+	status_line(fp, label, buf);
+}
+
+static char *
+status_legacy_list(const char *option, const char *empty)
+{
+	char *msg;
+	char *out;
+	size_t len;
+
+	msg = safe_calloc(SMALL_BUF);
+
+	if (cfg_legacy_list(option, 1, msg, SMALL_BUF) == 0) {
+		len = strlen(msg);
+
+		while (len > 0 && (msg[len - 1] == '\n' || msg[len - 1] == '\r')) {
+			msg[len - 1] = '\0';
+			len--;
+		}
+
+		if (msg[0] == '\0') {
+			out = safe_strdup(empty);
+		} else {
+			out = safe_strdup(msg);
+		}
+	} else {
+		out = safe_strdup("");
+	}
+
+	free(msg);
+	return out;
+}
+
+static void
+status_client_table_row(FILE *fp, const t_client *client, time_t now)
+{
+	char timebuf[64];
+	char durationbuf[64];
+	char lastbuf[160];
+	char typ[64];
+	const char *state;
+	unsigned long int durationsecs;
+	unsigned long long int down_bytes;
+	unsigned long long int up_bytes;
+	int i6;
+	int show_limits;
+
+	state = fw_connection_state_as_string(client->fw_connection_state);
+	format_time(client->counters.last_updated, timebuf);
+	format_duration(client->counters.last_updated, now, durationbuf);
+	snprintf(lastbuf, sizeof(lastbuf), "%s (%s ago)", timebuf, durationbuf);
+
+	down_bytes = client->counters.incoming;
+	up_bytes = client->counters.outgoing;
+
+	fprintf(fp, "  %-17s %-15s %-16s %-10llu %-10llu %s\n",
+		client->mac,
+		client->ip,
+		state,
+		down_bytes / 1024,
+		up_bytes / 1024,
+		lastbuf);
+
+	if (!client->client_type || strlen(client->client_type) == 0) {
+		snprintf(typ, sizeof(typ), "%s", "cpd_can");
+	} else {
+		snprintf(typ, sizeof(typ), "%s", client->client_type);
+	}
+
+	fprintf(fp, "    Type: %s  Token: %s\n", typ, client->token ? client->token : "none");
+
+	if (client->ip6_count > 0) {
+		fprintf(fp, "    IPv6:");
+
+		for (i6 = 0; i6 < client->ip6_count; i6++) {
+			fprintf(fp, " %s", client->ip6[i6]);
+		}
+
+		fprintf(fp, "\n");
+	}
+
+	if (client->session_start) {
+		format_time(client->session_start, timebuf);
+		format_duration(client->session_start, now, durationbuf);
+		fprintf(fp, "    Session start: %s (%s ago)\n", timebuf, durationbuf);
+	} else {
+		fprintf(fp, "    Session start: -\n");
+	}
+
+	if (client->session_end) {
+		format_time(client->session_end, timebuf);
+		format_duration(now, client->session_end, durationbuf);
+		fprintf(fp, "    Session end:   %s (%s left)\n", timebuf, durationbuf);
+	} else {
+		fprintf(fp, "    Session end:   -\n");
+	}
+
+	show_limits = 0;
+
+	if (client->download_rate != 0 || client->upload_rate != 0
+		|| client->download_quota != 0 || client->upload_quota != 0) {
+		show_limits = 1;
+	}
+
+	if (show_limits) {
+		if (client->download_rate == 0) {
+			fprintf(fp, "    Download rate limit: not set\n");
+		} else {
+			fprintf(fp, "    Download rate limit: %llu kb/s\n", client->download_rate);
+
+			if (client->inc_packet_limit == 0) {
+				fprintf(fp, "    Download packet rate: not active\n");
+			} else {
+				fprintf(fp, "    Download packet rate: %llu packets/min, bucket %llu\n",
+					client->inc_packet_limit, client->download_bucket_size);
+			}
+		}
+
+		if (client->upload_rate == 0) {
+			fprintf(fp, "    Upload rate limit: not set\n");
+		} else {
+			fprintf(fp, "    Upload rate limit: %llu kb/s\n", client->upload_rate);
+
+			if (client->out_packet_limit == 0) {
+				fprintf(fp, "    Upload packet rate: not active\n");
+			} else {
+				fprintf(fp, "    Upload packet rate: %llu packets/min, bucket %llu\n",
+					client->out_packet_limit, client->upload_bucket_size);
+			}
+		}
+
+		if (client->download_quota == 0) {
+			fprintf(fp, "    Download quota: not set\n");
+		} else {
+			fprintf(fp, "    Download quota: %llu kB\n", client->download_quota);
+		}
+
+		if (client->upload_quota == 0) {
+			fprintf(fp, "    Upload quota: not set\n");
+		} else {
+			fprintf(fp, "    Upload quota: %llu kB\n", client->upload_quota);
+		}
+	}
+
+	durationsecs = now - client->session_start;
+
+	if (durationsecs < 1) {
+		durationsecs = 1;
+	}
+
+	fprintf(fp, "    This session: download %llu kB (avg %.2f kb/s), upload %llu kB (avg %.2f kb/s)\n",
+		down_bytes / 1024,
+		((double)down_bytes) / 125 / durationsecs,
+		up_bytes / 1024,
+		((double)up_bytes) / 125 / durationsecs);
+
+}
+
+static void
+ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent);
+
+static void
+ndsctl_write_clients_object(FILE *fp, const char *indent)
+{
+	t_client *client;
+	time_t now;
+
+	now = time(NULL);
+	client = client_get_first_client();
+
+	fprintf(fp, "  \"clients\":{\n");
+
+	while (client != NULL) {
+		fprintf(fp, "%s", indent);
+		json_write_string(fp, client->mac);
+		fputs(":{\n", fp);
+		ndsctl_json_client(fp, client, now, (char *)indent);
+
+		client = client->next;
+
+		if (client) {
+			fprintf(fp, "%s},\n", indent);
+		} else {
+			fprintf(fp, "%s}\n", indent);
+		}
+	}
+
+	fprintf(fp, "  }");
+}
+
+static void
+ndsctl_write_trusted_array(FILE *fp)
+{
+	t_MAC *trust_mac;
+	s_config *config;
+	int count = 0;
+	int remain;
+
+	config = config_get_config();
+
+	LOCK_CONFIG();
+
+	for (trust_mac = config->trustedmaclist; trust_mac != NULL; trust_mac = trust_mac->next) {
+		count++;
+	}
+
+	fprintf(fp, "  \"trusted_list_length\":\"%d\",\n", count);
+	fprintf(fp, "  \"trusted\":[\n");
+
+	remain = count;
+
+	for (trust_mac = config->trustedmaclist; trust_mac != NULL; trust_mac = trust_mac->next) {
+		fprintf(fp, "    ");
+		json_write_string(fp, trust_mac->mac);
+
+		if (remain > 1) {
+			fputs(",\n", fp);
+		} else {
+			fputs("\n", fp);
+		}
+
+		remain--;
+	}
+
+	fprintf(fp, "  ]");
+	UNLOCK_CONFIG();
+}
+
+static void
+ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
+{
+	s_config *config;
+	char durationbuf[64];
+	char enrol_text[1024];
+	const char *mhdversion;
 	int watchdog = 0;
 	int routercheck;
+	size_t len;
+
+	config = config_get_config();
+	mhdversion = MHD_get_version();
+	format_duration(0, uptimesecs, durationbuf);
+
+	fprintf(fp, "  \"gateway\":{\n");
+	json_prop_string(fp, "    ", "version", VERSION, 1);
+	json_prop_string(fp, "    ", "uptime", durationbuf, 1);
+	json_prop_fmt(fp, "    ", "uptime_seconds", 1, "%lu", uptimesecs);
+	json_prop_string(fp, "    ", "gatewayname", config->gw_name, 1);
+	json_prop_fmt(fp, "    ", "debuglevel", 1, "%d", config->debuglevel);
+	json_prop_string(fp, "    ", "gatewayfqdn", config->gw_fqdn, 1);
+	json_prop_string(fp, "    ", "gatewayinterface", config->gw_interface, 1);
+	json_prop_string(fp, "    ", "ip_range", config->gw_iprange, 1);
+
 	routercheck = check_routing(watchdog);
+	json_prop_string(fp, "    ", "upstream_gateways", config->ext_gateway, 1);
+	json_prop_string(fp, "    ", "upstream_online", routercheck > 0 ? "yes" : "no", 1);
+	json_prop_string(fp, "    ", "mhd_version", mhdversion, 1);
+	json_prop_fmt(fp, "    ", "gatewayaddress", 1, "http://%s", config->gw_address);
 
-	if (routercheck > 0) {
-		fprintf(fp, "Upstream gateway(s) [ %s ]\n", config->ext_gateway);
-	} else {
-		fprintf(fp, "All Upstream gateway(s) are offline or not connected [ %s ]\n", config->ext_gateway);
-	}
-
-	fprintf(fp, "MHD Server [ version %s ] listening on: http://%s\n", mhdversion, config->gw_address);
-
-	// The IPv6 web server listens at every IPv6 address; IPv6 clients are sent to this one
 	if (config->gw_address6 != NULL && http_ip6_server_running()) {
-		fprintf(fp, "MHD Server for IPv6 clients listening on: http://%s (%s)\n", config->gw_address6, net_ip6_kind_name(config->gw_ip6_kind));
+		json_prop_fmt(fp, "    ", "gatewayaddress6", 1, "http://%s", config->gw_address6);
+		json_prop_string(fp, "    ", "gatewayaddress6_kind", net_ip6_kind_name(config->gw_ip6_kind), 1);
+		json_prop_string(fp, "    ", "gatewayaddress6_state", "running", 1);
 	} else if (config->gw_address6 != NULL) {
-		fprintf(fp, "MHD Server for IPv6 clients: not running, address %s (%s)\n", config->gw_address6, net_ip6_kind_name(config->gw_ip6_kind));
-	} else if (!config->ip6) {
-		fprintf(fp, "MHD Server for IPv6 clients: none (no global or ULA IPv6 address on %s)\n", config->gw_interface);
-	}
-	fprintf(fp, "Maximum Html Page size is [ %llu ] Bytes\n", HTMLMAXSIZE);
-
-	if (config->allow_preemptive_authentication > 0) {
-		fprintf(fp, "Preemptive Authentication is Enabled\n");
+		json_prop_string(fp, "    ", "gatewayaddress6", config->gw_address6, 1);
+		json_prop_string(fp, "    ", "gatewayaddress6_kind", net_ip6_kind_name(config->gw_ip6_kind), 1);
+		json_prop_string(fp, "    ", "gatewayaddress6_state", "not running", 1);
 	} else {
-		fprintf(fp, "Preemptive Authentication is Disabled\n");
+		json_prop_string(fp, "    ", "gatewayaddress6", "", 1);
+		json_prop_string(fp, "    ", "gatewayaddress6_kind", "none", 1);
+		json_prop_string(fp, "    ", "gatewayaddress6_state", "none", 1);
 	}
+
+	json_prop_fmt(fp, "    ", "html_max_size", 1, "%llu", HTMLMAXSIZE);
+	json_prop_string(fp, "    ", "preemptive_authentication",
+		config->allow_preemptive_authentication > 0 ? "Enabled" : "Disabled", 1);
 
 	if (config->custombinauth) {
-		fprintf(fp, "Custom Binauth Script: %s\n", config->custombinauth);
+		json_prop_string(fp, "    ", "custombinauth", config->custombinauth, 1);
 	} else {
-		fprintf(fp, "Custom Binauth: Disabled\n");
+		json_prop_string(fp, "    ", "custombinauth", "Disabled", 1);
 	}
 
 	if (config->preauth) {
-		fprintf(fp, "ThemeSpec Core Library: %s\n", config->preauth);
+		json_prop_string(fp, "    ", "themespec", config->preauth, 1);
 	} else {
-		fprintf(fp, "ThemeSpec: Disabled\n");
+		json_prop_string(fp, "    ", "themespec", "Disabled", 1);
 	}
 
 	if (config->fas_port) {
-		fprintf(fp, "FAS: Secure Level %u, URL: %s\n",
-			config->fas_secure_enabled,
-			config->fas_url);
+		fprintf(fp, "    \"fas\":{\n");
+		json_prop_fmt(fp, "      ", "secure_level", 1, "%u", config->fas_secure_enabled);
+		json_prop_string(fp, "      ", "url", config->fas_url, 1);
 
 		if (config->fas_gatewayhash) {
-			fprintf(fp, "FAS gateway hash: %s\n", config->fas_gatewayhash);
+			json_prop_string(fp, "      ", "gateway_hash", config->fas_gatewayhash, 1);
+		}
+
+		if (enrol_enabled()) {
+			enrol_status_text(enrol_text, sizeof(enrol_text));
+			len = strlen(enrol_text);
+
+			while (len > 0 && (enrol_text[len - 1] == '\n' || enrol_text[len - 1] == '\r')) {
+				enrol_text[len - 1] = '\0';
+				len--;
+			}
+
+			json_prop_string(fp, "      ", "enrolment", enrol_text, 0);
+		} else {
+			json_prop_string(fp, "      ", "enrolment", "", 0);
+		}
+
+		fprintf(fp, "    },\n");
+	} else {
+		json_prop_string(fp, "    ", "fas", "Disabled", 1);
+	}
+
+	json_prop_fmt(fp, "    ", "client_check_interval_seconds", 1, "%d", config->checkinterval);
+	json_prop_fmt(fp, "    ", "rate_check_window", 1, "%d", config->rate_check_window);
+	json_prop_fmt(fp, "    ", "rate_check_window_seconds", 1, "%d",
+		config->rate_check_window * config->checkinterval);
+	json_prop_fmt(fp, "    ", "preauth_idle_timeout_minutes", 1, "%d", config->preauth_idle_timeout);
+	json_prop_fmt(fp, "    ", "auth_idle_timeout_minutes", 1, "%d", config->auth_idle_timeout);
+
+	if (config->download_rate > 0) {
+		json_prop_fmt(fp, "    ", "download_rate", 1, "%llu", config->download_rate);
+	} else {
+		json_prop_string(fp, "    ", "download_rate", "no limit", 1);
+	}
+
+	json_prop_fmt(fp, "    ", "download_burst_interval_seconds", 1, "%u",
+		config->download_bucket_ratio > 0 ? (config->checkinterval * config->rate_check_window) : 0);
+
+	if (config->upload_rate > 0) {
+		json_prop_fmt(fp, "    ", "upload_rate", 1, "%llu", config->upload_rate);
+	} else {
+		json_prop_string(fp, "    ", "upload_rate", "no limit", 1);
+	}
+
+	json_prop_fmt(fp, "    ", "upload_burst_interval_seconds", 1, "%u",
+		config->upload_bucket_ratio > 0 ? (config->checkinterval * config->rate_check_window) : 0);
+
+	if (config->download_quota > 0) {
+		json_prop_fmt(fp, "    ", "download_quota", 1, "%llu", config->download_quota);
+	} else {
+		json_prop_string(fp, "    ", "download_quota", "no limit", 1);
+	}
+
+	if (config->upload_quota > 0) {
+		json_prop_fmt(fp, "    ", "upload_quota", 1, "%llu", config->upload_quota);
+	} else {
+		json_prop_string(fp, "    ", "upload_quota", "no limit", 1);
+	}
+
+	json_prop_string(fp, "    ", "flow_offloading",
+		config->flow_offloading_enable == 1 ? "Enabled" : "Disabled", 0);
+	fprintf(fp, "  },\n");
+}
+
+void
+ndsctl_status(FILE *fp)
+{
+	unsigned long int uptimesecs;
+	unsigned long long int download_bytes;
+	unsigned long long int upload_bytes;
+	char *walledgarden_fqdns;
+	char *walledgarden_ports;
+	char *blocklist_fqdns;
+	char *blocklist_ports;
+	char indent[5] = {0};
+
+	uptimesecs = ndsctl_uptime_seconds();
+	snprintf(indent, sizeof(indent), "%s", "    ");
+
+	fprintf(fp, "{\n");
+	ndsctl_status_json_gateway(fp, uptimesecs);
+
+	download_bytes = firewall_total_download();
+	upload_bytes = firewall_total_upload();
+
+	fprintf(fp, "  \"totals\":{\n");
+	json_prop_fmt(fp, "    ", "download_kbyte", 1, "%llu", download_bytes / 1024);
+	json_prop_fmt(fp, "    ", "download_average_kbit_s", 1, "%.2f",
+		((double)download_bytes) / 125 / uptimesecs);
+	json_prop_fmt(fp, "    ", "upload_kbyte", 1, "%llu", upload_bytes / 1024);
+	json_prop_fmt(fp, "    ", "upload_average_kbit_s", 1, "%.2f",
+		((double)upload_bytes) / 125 / uptimesecs);
+	json_prop_fmt(fp, "    ", "client_authentications_since_start", 0, "%u", authenticated_since_start);
+	fprintf(fp, "  },\n");
+
+	LOCK_CLIENT_LIST();
+	firewall_counters_update();
+	fprintf(fp, "  \"client_list_length\":\"%d\",\n", get_client_list_length());
+	ndsctl_write_clients_object(fp, indent);
+	UNLOCK_CLIENT_LIST();
+
+	fputs(",\n", fp);
+	ndsctl_write_trusted_array(fp);
+	fputs(",\n", fp);
+
+	walledgarden_fqdns = status_legacy_list("walledgarden_fqdn_list", "none");
+	walledgarden_ports = status_legacy_list("walledgarden_port_list", "all");
+	blocklist_fqdns = status_legacy_list("blocklist_fqdn_list", "none");
+	blocklist_ports = status_legacy_list("blocklist_port_list", "all");
+
+	json_prop_string(fp, "  ", "walledgarden_fqdns", walledgarden_fqdns, 1);
+	json_prop_string(fp, "  ", "walledgarden_ports", walledgarden_ports, 1);
+	json_prop_string(fp, "  ", "blocklist_fqdns", blocklist_fqdns, 1);
+	json_prop_string(fp, "  ", "blocklist_ports", blocklist_ports, 0);
+
+	free(walledgarden_fqdns);
+	free(walledgarden_ports);
+	free(blocklist_fqdns);
+	free(blocklist_ports);
+
+	fprintf(fp, "}\n");
+}
+
+void
+ndsctl_status_table(FILE *fp)
+{
+	char enrol_text[1024];
+	char durationbuf[64];
+	s_config *config;
+	t_client *client;
+	unsigned int uploadburst = 0;
+	unsigned int downloadburst = 0;
+	unsigned long int now;
+	unsigned long int uptimesecs;
+	unsigned long long int download_bytes;
+	unsigned long long int upload_bytes;
+	t_MAC *trust_mac;
+	const char *mhdversion;
+	char *msg;
+	int watchdog = 0;
+	int routercheck;
+	int client_count;
+
+	config = config_get_config();
+	mhdversion = MHD_get_version();
+	uptimesecs = ndsctl_uptime_seconds();
+	format_duration(0, uptimesecs, durationbuf);
+
+	if (config->upload_bucket_ratio > 0) {
+		uploadburst = config->checkinterval * config->rate_check_window;
+	}
+
+	if (config->download_bucket_ratio > 0) {
+		downloadburst = config->checkinterval * config->rate_check_window;
+	}
+
+	fprintf(fp, "openNDS Status\n");
+	fprintf(fp, "==============\n\n");
+
+	status_line(fp, "Version:", VERSION);
+	status_line(fp, "Uptime:", durationbuf);
+	status_line(fp, "Gateway Name:", config->gw_name);
+	status_linef(fp, "Debug Level:", "%d", config->debuglevel);
+	status_line(fp, "Gateway FQDN:", config->gw_fqdn);
+	status_line(fp, "Managed interface:", config->gw_interface);
+	status_line(fp, "IP address range:", config->gw_iprange);
+
+	routercheck = check_routing(watchdog);
+
+	if (routercheck > 0) {
+		status_line(fp, "Upstream gateway(s):", config->ext_gateway);
+		status_line(fp, "Upstream online:", "yes");
+	} else {
+		status_line(fp, "Upstream gateway(s):", config->ext_gateway);
+		status_line(fp, "Upstream online:", "no");
+	}
+
+	status_line(fp, "MHD version:", mhdversion);
+	status_linef(fp, "Listening:", "http://%s", config->gw_address);
+
+	if (config->gw_address6 != NULL && http_ip6_server_running()) {
+		status_linef(fp, "Listening (IPv6):", "http://%s (%s)",
+			config->gw_address6, net_ip6_kind_name(config->gw_ip6_kind));
+	} else if (config->gw_address6 != NULL) {
+		status_linef(fp, "Listening (IPv6):", "not running, address %s (%s)",
+			config->gw_address6, net_ip6_kind_name(config->gw_ip6_kind));
+	} else if (!config->ip6) {
+		status_linef(fp, "Listening (IPv6):", "none (no global or ULA IPv6 address on %s)",
+			config->gw_interface);
+	}
+
+	status_linef(fp, "Maximum HTML page size:", "%llu Bytes", HTMLMAXSIZE);
+	status_line(fp, "Preemptive Authentication:",
+		config->allow_preemptive_authentication > 0 ? "Enabled" : "Disabled");
+
+	if (config->custombinauth) {
+		status_line(fp, "Custom Binauth Script:", config->custombinauth);
+	} else {
+		status_line(fp, "Custom Binauth:", "Disabled");
+	}
+
+	if (config->preauth) {
+		status_line(fp, "ThemeSpec Core Library:", config->preauth);
+	} else {
+		status_line(fp, "ThemeSpec:", "Disabled");
+	}
+
+	if (config->fas_port) {
+		status_linef(fp, "FAS:", "Secure Level %u, URL: %s",
+			config->fas_secure_enabled, config->fas_url);
+
+		if (config->fas_gatewayhash) {
+			status_line(fp, "FAS gateway hash:", config->fas_gatewayhash);
 		}
 
 		if (enrol_enabled()) {
@@ -1238,270 +1730,114 @@ ndsctl_status(FILE *fp)
 			fprintf(fp, "%s", enrol_text);
 		}
 	} else {
-		fprintf(fp, "FAS: Disabled\n");
+		status_line(fp, "FAS:", "Disabled");
 	}
 
-	fprintf(fp, "Client Check Interval: %ds\n", config->checkinterval);
-	fprintf(fp, "Rate Check Window: %d check intervals (%ds)\n", config->rate_check_window, (config->rate_check_window * config->checkinterval));
-	fprintf(fp, "Preauthenticated Client Idle Timeout: %dm\n", config->preauth_idle_timeout);
-	fprintf(fp, "Authenticated Client Idle Timeout: %dm\n", config->auth_idle_timeout);
+	status_linef(fp, "Client Check Interval:", "%ds", config->checkinterval);
+	status_linef(fp, "Rate Check Window:", "%d check intervals (%ds)",
+		config->rate_check_window, (config->rate_check_window * config->checkinterval));
+	status_linef(fp, "Preauthenticated Idle Timeout:", "%dm", config->preauth_idle_timeout);
+	status_linef(fp, "Authenticated Idle Timeout:", "%dm", config->auth_idle_timeout);
 
 	if (config->download_rate > 0) {
-		fprintf(fp, "Download rate limit threshold (default per client): %llu kbit/s\n", config->download_rate);
-		fprintf(fp, "Download Burst Interval %u seconds\n", downloadburst);
+		status_linef(fp, "Download rate limit (default):", "%llu kbit/s", config->download_rate);
+		status_linef(fp, "Download Burst Interval:", "%u seconds", downloadburst);
 	} else {
-		fprintf(fp, "Download rate limit threshold (default per client): no limit\n");
+		status_line(fp, "Download rate limit (default):", "no limit");
 	}
+
 	if (config->upload_rate > 0) {
-		fprintf(fp, "Upload rate limit threshold (default per client): %llu kbit/s\n", config->upload_rate);
-		fprintf(fp, "Upload Burst Interval %u seconds\n", uploadburst);
+		status_linef(fp, "Upload rate limit (default):", "%llu kbit/s", config->upload_rate);
+		status_linef(fp, "Upload Burst Interval:", "%u seconds", uploadburst);
 	} else {
-		fprintf(fp, "Upload rate limit threshold (default per client): no limit\n");
+		status_line(fp, "Upload rate limit (default):", "no limit");
 	}
 
 	if (config->download_quota > 0) {
-		fprintf(fp, "Download quota (default per client): %llu kB\n", config->download_quota);
+		status_linef(fp, "Download quota (default):", "%llu kB", config->download_quota);
 	} else {
-		fprintf(fp, "Download quota (default per client): no limit\n");
+		status_line(fp, "Download quota (default):", "no limit");
 	}
+
 	if (config->upload_quota > 0) {
-		fprintf(fp, "Upload quota (default per client): %llu kB\n", config->upload_quota);
+		status_linef(fp, "Upload quota (default):", "%llu kB", config->upload_quota);
 	} else {
-		fprintf(fp, "Upload quota (default per client): no limit\n");
+		status_line(fp, "Upload quota (default):", "no limit");
 	}
 
 	if (config->flow_offloading_enable == 1) {
-		fprintf(fp, "Flow offloading: Enabled (usage and rates of clients with no rate limit or quota are not updated)\n");
+		status_line(fp, "Flow offloading:",
+			"Enabled (usage and rates of clients with no rate limit or quota are not updated)");
 	} else {
-		fprintf(fp, "Flow offloading: Disabled\n");
+		status_line(fp, "Flow offloading:", "Disabled");
 	}
 
+	fprintf(fp, "\nTotals\n------\n");
 
 	download_bytes = firewall_total_download();
-	fprintf(fp, "Total download: %llu kByte", download_bytes / 1024);
-	fprintf(fp, "; average: %.2f kbit/s\n", ((double) download_bytes) / 125 / uptimesecs);
+	status_linef(fp, "Total download:", "%llu kByte; average: %.2f kbit/s",
+		download_bytes / 1024, ((double)download_bytes) / 125 / uptimesecs);
 
 	upload_bytes = firewall_total_upload();
-	fprintf(fp, "Total upload: %llu kByte", upload_bytes / 1024);
-	fprintf(fp, "; average: %.2f kbit/s\n", ((double) upload_bytes) / 125 / uptimesecs);
+	status_linef(fp, "Total upload:", "%llu kByte; average: %.2f kbit/s",
+		upload_bytes / 1024, ((double)upload_bytes) / 125 / uptimesecs);
 
-	fprintf(fp, "====\n");
-	fprintf(fp, "Client authentications since start: %u\n", authenticated_since_start);
+	status_linef(fp, "Authentications since start:", "%u", authenticated_since_start);
 
-	// Update the client's counters so info is current. Hold the list lock for the walk.
 	LOCK_CLIENT_LIST();
 	firewall_counters_update();
+	client_count = get_client_list_length();
 
-	fprintf(fp, "Current clients: %d\n", get_client_list_length());
+	fprintf(fp, "\nClients: %d\n", client_count);
 
-	client = client_get_first_client();
-	if (client) {
-		fprintf(fp, "\n");
+	if (client_count > 0) {
+		fprintf(fp, "  %-17s %-15s %-16s %-10s %-10s %s\n",
+			"MAC", "IPv4", "State", "Down kB", "Up kB", "Last activity");
 	}
 
-	indx = 0;
+	now = time(NULL);
+	client = client_get_first_client();
+
 	while (client != NULL) {
-		fprintf(fp, "Client %d\n", indx);
-
-		if (!client->client_type || strlen(client->client_type) == 0) {
-			fprintf(fp, "  Client Type: %s\n", "cpd_can");
-		} else {
-			fprintf(fp, "  Client Type: %s\n", client->client_type);
-		}
-
-
-		fprintf(fp, "  IP: %s MAC: %s\n", client->ip, client->mac);
-
-		if (client->ip6_count > 0) {
-			int i6;
-
-			fprintf(fp, "  IPv6:");
-
-			for (i6 = 0; i6 < client->ip6_count; i6++) {
-				fprintf(fp, " %s", client->ip6[i6]);
-			}
-
-			fprintf(fp, "\n");
-		}
-
-		format_time(client->counters.last_updated, timebuf);
-		format_duration(client->counters.last_updated, now, durationbuf);
-		fprintf(fp, "  Last Activity: %s (%s ago)\n", timebuf, durationbuf);
-
-		if (client->session_start) {
-			format_time(client->session_start, timebuf);
-			format_duration(client->session_start, now, durationbuf);
-			fprintf(fp, "  Session Start: %s (%s ago)\n", timebuf, durationbuf);
-		} else {
-			fprintf(fp, "  Session Start: -\n");
-		}
-
-		if (client->session_end) {
-			format_time(client->session_end, timebuf);
-			format_duration(now, client->session_end, durationbuf);
-			fprintf(fp, "  Session End:   %s (%s left)\n", timebuf, durationbuf);
-		} else {
-			fprintf(fp, "  Session End:   -\n");
-		}
-
-		fprintf(fp, "  Token: %s\n", client->token ? client->token : "none");
-		fprintf(fp, "  State: %s\n", fw_connection_state_as_string(client->fw_connection_state));
-
-		if (client->download_rate == 0) {
-			fprintf(fp, "  Download Rate Limit Threshold: not set\n");
-		} else {
-			fprintf(fp, "  Download Rate Limit Threshold: %llu kb/s\n", client->download_rate);
-
-			if (client->inc_packet_limit == 0) {
-				fprintf(fp, "  Download Packet Rate Limit: Not active\n");
-				fprintf(fp, "  Download Bucket Size: Not active\n");
-			} else {
-				fprintf(fp, "  Download Packet Rate Limit: %llu packets/min\n", client->inc_packet_limit);
-				fprintf(fp, "  Download Bucket Size: %llu packets\n", client->download_bucket_size);
-			}
-		}
-
-
-		if (client->upload_rate == 0) {
-			fprintf(fp, "  Upload Rate Limit Threshold: not set\n");
-		} else {
-			fprintf(fp, "  Upload Rate Limit Threshold: %llu kb/s\n", client->upload_rate);
-
-			if (client->out_packet_limit == 0) {
-				fprintf(fp, "  Upload Packet Rate Limit: Not active\n");
-				fprintf(fp, "  Upload Bucket Size: Not active\n");
-			} else {
-				fprintf(fp, "  Upload Packet Rate Limit: %llu packets/min\n", client->out_packet_limit);
-				fprintf(fp, "  Upload Bucket Size: %llu packets\n", client->upload_bucket_size);
-			}
-		}
-
-		if (client->download_quota == 0) {
-			fprintf(fp, "  Download quota: not set\n");
-		} else {
-			fprintf(fp, "  Download quota: %llu kB\n", client->download_quota);
-		}
-
-		if (client->upload_quota == 0) {
-			fprintf(fp, "  Upload quota: not set\n");
-		} else {
-			fprintf(fp, "  Upload quota: %llu kB\n", client->upload_quota);
-		}
-
-		download_bytes = client->counters.incoming;
-		upload_bytes = client->counters.outgoing;
-		durationsecs = now - client->session_start;
-
-		// prevent divison by 0
-		if (durationsecs < 1) {
-			durationsecs = 1;
-		}
-
-		fprintf(fp, "  Download this session: %llu kB; Session average: %.2f kb/s\n",
-			download_bytes / 1024,
-			((double)download_bytes) / 125 / durationsecs)
-		;
-
-		fprintf(fp, "  Upload this session: %llu kB; Session average: %.2f kb/s\n\n",
-			upload_bytes / 1024,
-			((double)upload_bytes) / 125 / durationsecs)
-		;
-
-		indx++;
+		status_client_table_row(fp, client, now);
 		client = client->next;
 	}
 
 	UNLOCK_CLIENT_LIST();
 
-	fprintf(fp, "====\n");
-	fprintf(fp, "Trusted MAC addresses:\n");
+	fprintf(fp, "\nTrusted MAC addresses\n---------------------\n");
 
 	LOCK_CONFIG();
 
 	if (config->trustedmaclist != NULL) {
-
 		for (trust_mac = config->trustedmaclist; trust_mac != NULL; trust_mac = trust_mac->next) {
-			fprintf(fp, "%s\n", trust_mac->mac);
+			fprintf(fp, "  %s\n", trust_mac->mac);
 		}
 	} else {
-		fprintf(fp, "none\n");
+		fprintf(fp, "  none\n");
 	}
 
 	UNLOCK_CONFIG();
 
-	fprintf(fp, "====\n");
-	fprintf(fp, "Walledgarden FQDNs:\n");
+	fprintf(fp, "\nWalled garden\n-------------\n");
 
-	msg = safe_calloc(SMALL_BUF);
-
-	if (cfg_legacy_list("walledgarden_fqdn_list", 1, msg, SMALL_BUF) == 0) {
-
-		if (strcmp(msg, "") == 0) {
-			fprintf(fp, "none");
-
-		} else {
-			debug(LOG_INFO, "Walledgarden fqdn(s) [ %s ]", msg);
-			fprintf(fp, "%s", msg);
-		}
-	}
+	msg = status_legacy_list("walledgarden_fqdn_list", "none");
+	status_line(fp, "FQDNs:", msg);
 	free(msg);
 
-	fprintf(fp, "\n");
-	fprintf(fp, "\n");
-	fprintf(fp, "Walledgarden Ports:\n");
-
-	msg = safe_calloc(SMALL_BUF);
-
-	if (cfg_legacy_list("walledgarden_port_list", 1, msg, SMALL_BUF) == 0) {
-
-		if (strcmp(msg, "") == 0) {
-			fprintf(fp, "all");
-
-		} else {
-			debug(LOG_INFO, "Walledgarden port(s) [ %s ]", msg);
-			fprintf(fp, "%s", msg);
-		}
-	}
-	fprintf(fp, "\n");
+	msg = status_legacy_list("walledgarden_port_list", "all");
+	status_line(fp, "Ports:", msg);
 	free(msg);
 
-	fprintf(fp, "====\n");
-	fprintf(fp, "Blocklist FQDNs:\n");
+	fprintf(fp, "\nBlocklist\n---------\n");
 
-	msg = safe_calloc(SMALL_BUF);
-
-	if (cfg_legacy_list("blocklist_fqdn_list", 1, msg, SMALL_BUF) == 0) {
-
-		if (strcmp(msg, "") == 0) {
-			fprintf(fp, "none");
-
-		} else {
-			debug(LOG_INFO, "Blocklist fqdn(s) [ %s ]", msg);
-			fprintf(fp, "%s", msg);
-		}
-	}
+	msg = status_legacy_list("blocklist_fqdn_list", "none");
+	status_line(fp, "FQDNs:", msg);
 	free(msg);
 
-	fprintf(fp, "\n");
-	fprintf(fp, "\n");
-	fprintf(fp, "Blocklist Ports:\n");
-
-	msg = safe_calloc(SMALL_BUF);
-
-	if (cfg_legacy_list("blocklist_port_list", 1, msg, SMALL_BUF) == 0) {
-
-		if (strcmp(msg, "") == 0) {
-			fprintf(fp, "all\n");
-
-		} else {
-			debug(LOG_INFO, "Blocklist port(s) [ %s ]", msg);
-			fprintf(fp, "%s\n", msg);
-		}
-	}
-
+	msg = status_legacy_list("blocklist_port_list", "all");
+	status_line(fp, "Ports:", msg);
 	free(msg);
-
-	fprintf(fp, "========\n");
 }
 
 static void
@@ -1646,10 +1982,11 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 }
 
 static void
-ndsctl_json_one(FILE *fp, const char *arg, char *indent)
+ndsctl_json_one(FILE *fp, const char *arg, char *indent, int warn)
 {
 	t_client *client;
 	time_t now;
+
 	now = time(NULL);
 
 	// Update the client's counters so info is current. Hold the list lock for the walk.
@@ -1660,8 +1997,18 @@ ndsctl_json_one(FILE *fp, const char *arg, char *indent)
 
 	if (client) {
 		fprintf(fp, "{\n");
+
+		if (warn) {
+			json_write_deprecation_warning(fp);
+			fputs(",\n", fp);
+		}
+
 		ndsctl_json_client(fp, client, now, indent);
 		fprintf(fp, "}\n");
+	} else if (warn) {
+		fprintf(fp, "{\n");
+		json_write_deprecation_warning(fp);
+		fputs("\n}\n", fp);
 	} else {
 		fprintf(fp, "{}\n");
 	}
@@ -1670,7 +2017,7 @@ ndsctl_json_one(FILE *fp, const char *arg, char *indent)
 }
 
 static void
-ndsctl_json_all(FILE *fp, char *indent)
+ndsctl_json_all(FILE *fp, char *indent, int warn)
 {
 	t_client *client;
 	time_t now;
@@ -1686,7 +2033,14 @@ ndsctl_json_all(FILE *fp, char *indent)
 	LOCK_CLIENT_LIST();
 	firewall_counters_update();
 
-	fprintf(fp, "{\n  \"client_list_length\":\"%d\",\n", get_client_list_length());
+	fprintf(fp, "{\n");
+
+	if (warn) {
+		json_write_deprecation_warning(fp);
+		fputs(",\n", fp);
+	}
+
+	fprintf(fp, "  \"client_list_length\":\"%d\",\n", get_client_list_length());
 
 	client = client_get_first_client();
 
@@ -1739,22 +2093,46 @@ ndsctl_json_all(FILE *fp, char *indent)
 	fprintf(fp, "}\n");
 }
 
+static void
+ndsctl_json_body(FILE *fp, const char *arg, int warn, int legacy_arg_len)
+{
+	char indent[5] = {0};
+	int one;
+
+	if (arg == NULL) {
+		arg = "";
+	}
+
+	debug(LOG_DEBUG, "arg [%s %d]", arg, (int)strlen(arg));
+
+	if (legacy_arg_len) {
+		one = (strlen(arg) > 6);
+	} else {
+		one = (arg[0] != '\0');
+	}
+
+	if (one) {
+		ndsctl_json_one(fp, arg, indent, warn);
+	} else {
+		snprintf(indent, sizeof(indent), "%s", "    ");
+		ndsctl_json_all(fp, indent, warn);
+	}
+}
+
+void
+ndsctl_clients(FILE *fp, const char *arg)
+{
+	// Any non-empty argument selects one client (including short IPv6 such as ::1)
+	ndsctl_json_body(fp, arg, 0, 0);
+}
+
 void
 ndsctl_json(FILE *fp, const char *arg)
 {
-	char indent[5] = {0};
-
-	memset(indent, 0, 5);
-
-	debug(LOG_DEBUG, "arg [%s %d]", arg, strlen(arg));
-
-	if (strlen(arg) > 6) {
-		ndsctl_json_one(fp, arg, indent);
-	} else {
-		snprintf(indent, sizeof(indent), "%s", "    ");
-		ndsctl_json_all(fp, indent);
-	}
+	// Keep the previous "argument longer than 6 characters" rule for one vs all
+	ndsctl_json_body(fp, arg, 1, 1);
 }
+
 
 unsigned short
 rand16(void)

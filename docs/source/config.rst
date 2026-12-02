@@ -47,7 +47,7 @@ Use of this setting is no longer supported and if present is ignored.
 debuglevel - Debug output (0-3)
 *******************************
 
-Default: 1
+Default: 3
 
 Level0
 ======
@@ -55,7 +55,7 @@ Silent (only initial startup, LOG_ERR and LOG_EMERG messages will be seen, other
 
 Level 1
 =======
-LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE (this is the default level).
+LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE
 
 Level 2
 =======
@@ -63,9 +63,9 @@ debuglevel 1  + LOG_INFO
 
 Level 3
 =======
-debuglevel 2 + LOG_DEBUG
+debuglevel 2 + LOG_DEBUG (this is the default level).
 
-``option debuglevel '1'``
+``option debuglevel '3'``
 
 .. _firewall-restart-hook:
 

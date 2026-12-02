@@ -46,9 +46,9 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
     ``/usr/bin/ndsctl debuglevel n``
 
   * debuglevel 0 : Silent (only LOG_ERR and LOG_EMERG messages will be seen, otherwise there will be no logging.)
-  * debuglevel 1 : LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE (this is the default level).
+  * debuglevel 1 : LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE
   * debuglevel 2 : debuglevel 1 + LOG_INFO
-  * debuglevel 3 : debuglevel 2 + LOG_DEBUG
+  * debuglevel 3 : debuglevel 2 + LOG_DEBUG (this is the default level).
 
   With no argument, the current level is printed. A value other than 0 to 3 is refused.
 

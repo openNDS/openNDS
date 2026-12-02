@@ -7,9 +7,9 @@ Logging
 openNDS supports four levels of debugging.
 
   * debuglevel 0 : Silent (only LOG_ERR and LOG_EMERG messages will be seen, otherwise there will be no logging.)
-  * debuglevel 1 : LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE (this is the default level).
+  * debuglevel 1 : LOG_ERR, LOG_EMERG, LOG_WARNING and LOG_NOTICE
   * debuglevel 2 : debuglevel 1 + LOG_INFO
-  * debuglevel 3 : debuglevel 2 + LOG_DEBUG
+  * debuglevel 3 : debuglevel 2 + LOG_DEBUG (this is the default level).
 
   All other levels are undefined and will result in debug level 3 being set.
 
@@ -25,7 +25,7 @@ openNDS supports four levels of debugging.
 
  Messages of type err and notice go to syslog, where you can view them with the logread command, and to the openNDS log. Messages of type info and debug go to the openNDS log only. Read the openNDS log with ``opennds read_log``, or ``opennds read_log -f`` to keep watching it (see :ref:`opennds-log`).
 
- The default level of logging is 1, and is more appropriate for routine use.
+ The default level of logging is 3.
 
  Logging level can also be set with ``opennds debuglevel n`` or ``ndsctl debuglevel n`` (0 to 3). With no argument, the same command prints the current level. A value other than 0 to 3 is refused.
 

@@ -432,7 +432,7 @@ config_init(int argc, char **argv)
 	get_option_from_config(debug_level, STATUS_BUF, "debuglevel");
 
 	// Are we enabled?
-	config.debuglevel = 1;
+	config.debuglevel = 3;
 	sscanf(set_option_str("enabled", DEFAULT_ENABLED, debug_level), "%u", &config.enabled);
 
 	if(config.enabled != 1) {

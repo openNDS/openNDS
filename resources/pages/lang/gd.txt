@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Fàilte
 # %1 = gateway name
+splash.lede=Tha thu ceangailte ri %1. Gus an eadar-lìon a chleachdadh, feumaidh tu gabhail ris na teirmichean seirbheise.
+splash.continue=Gabh ris na teirmichean seirbheise
+splash.terms_link=Leugh na teirmichean seirbheise
 # --- Sign in / login ---
 login.kicker=Clàraich a-steach
 login.title=Rach air loidhne

@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=환영합니다
 # %1 = gateway name
+splash.lede=%1에 연결되어 있습니다. 인터넷을 사용하려면 이용약관에 동의해야 합니다.
+splash.continue=이용약관에 동의
+splash.terms_link=이용약관 읽기
 # --- Sign in / login ---
 login.kicker=로그인
 login.title=인터넷 사용

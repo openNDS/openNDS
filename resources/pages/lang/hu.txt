@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Üdvözöljük
 # %1 = gateway name
+splash.lede=Csatlakozott a(z) %1 hálózathoz. Az internet eléréséhez el kell fogadnia a szolgáltatási feltételeket.
+splash.continue=Fogadja el a szolgáltatási feltételeket
+splash.terms_link=Olvassa el a szolgáltatási feltételeket
 # --- Sign in / login ---
 login.kicker=Bejelentkezés
 login.title=Lépjen online

@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=歡迎
 # %1 = gateway name
+splash.lede=您已連上 %1。要使用網際網路，您必須接受服務條款。
+splash.continue=接受服務條款
+splash.terms_link=閱讀服務條款
 # --- Sign in / login ---
 login.kicker=登入
 login.title=開始上網

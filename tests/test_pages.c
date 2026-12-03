@@ -197,8 +197,9 @@ static void test_splash_terms_link(const char *pages_dir)
 		pages_dict_init(&strings);
 		pages_load_language(pages_dir, codes[i], &strings);
 		link = pages_dict_get(&strings, "splash.terms_link");
-		snprintf(what, sizeof(what), "%s has splash.terms_link (English if not translated)", codes[i]);
-		check(link != NULL && link[0] != '\0', what);
+		snprintf(what, sizeof(what), "%s has splash.terms_link", codes[i]);
+		check(link != NULL && link[0] != '\0'
+			&& (strcmp(codes[i], "en") == 0 || strcmp(link, pages_dict_get(&english, "splash.terms_link")) != 0), what);
 
 		memset(&page, 0, sizeof(page));
 		pages_dict_init(&page.values);
@@ -241,8 +242,9 @@ static void test_status_terms_link(const char *pages_dir)
 		pages_dict_init(&strings);
 		pages_load_language(pages_dir, codes[i], &strings);
 		link = pages_dict_get(&strings, "splash.terms_link");
-		snprintf(what, sizeof(what), "%s status page uses splash.terms_link (English if not translated)", codes[i]);
-		check(link != NULL && link[0] != '\0', what);
+		snprintf(what, sizeof(what), "%s status page uses splash.terms_link", codes[i]);
+		check(link != NULL && link[0] != '\0'
+			&& (strcmp(codes[i], "en") == 0 || strcmp(link, pages_dict_get(&english, "splash.terms_link")) != 0), what);
 
 		memset(&page, 0, sizeof(page));
 		pages_dict_init(&page.values);
@@ -436,7 +438,7 @@ static void test_operator_languages(void)
 
 	pages_dict_init(&strings);
 	pages_load_language_from(PAGES, NULL, "de", &strings);
-	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Accept Terms of Service") == 0, "without the folder, the shipped English fallback");
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Nutzungsbedingungen akzeptieren") == 0, "without the folder, the shipped line");
 	pages_dict_free(&strings);
 
 	pages_languages_from(PAGES, dir, NULL, &langs);
@@ -719,13 +721,6 @@ static void test_language_keys(const char *pages_dir)
 
 			value = pages_dict_get(&found, english.keys[i]);
 			snprintf(what, sizeof(what), "%s has %s", ent->d_name, english.keys[i]);
-			if (strcmp(english.keys[i], "splash.lede") == 0
-					|| strcmp(english.keys[i], "splash.continue") == 0
-					|| strcmp(english.keys[i], "splash.terms_link") == 0) {
-				// These fall back to English; the old wording was removed from the other files
-				continue;
-			}
-
 			if (strcmp(english.keys[i], "login.terms_prefix") == 0
 					|| strcmp(english.keys[i], "login.terms_suffix") == 0) {
 				check(value != NULL, what);

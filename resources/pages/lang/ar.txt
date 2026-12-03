@@ -29,7 +29,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=مرحباً
 # %1 = gateway name
-
+splash.lede=أنت متصل بشبكة %1. للوصول إلى الإنترنت يجب عليك قبول شروط الخدمة.
+splash.continue=قبول شروط الخدمة
+splash.terms_link=قراءة شروط الخدمة
 # --- Sign in / login ---
 login.kicker=تسجيل الدخول
 login.title=الاتصال بالإنترنت

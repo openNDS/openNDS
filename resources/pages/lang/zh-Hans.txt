@@ -22,7 +22,9 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=欢迎
-
+splash.lede=您已连接到 %1。要访问互联网，您必须接受服务条款。
+splash.continue=接受服务条款
+splash.terms_link=阅读服务条款
 # --- Sign in / login ---
 login.kicker=登录
 login.title=上网

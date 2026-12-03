@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Tervetuloa
 # %1 = gateway name
+splash.lede=Olet yhteydessä verkkoon %1. Jotta voit käyttää internetiä, sinun on hyväksyttävä käyttöehdot.
+splash.continue=Hyväksy käyttöehdot
+splash.terms_link=Lue käyttöehdot
 # --- Sign in / login ---
 login.kicker=Kirjaudu
 login.title=Siirry verkkoon

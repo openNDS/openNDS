@@ -22,7 +22,9 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=Benvenuto
-
+splash.lede=Sei connesso a %1. Per accedere a Internet devi accettare i termini di utilizzo.
+splash.continue=Accetta i termini di utilizzo
+splash.terms_link=Leggi i termini di utilizzo
 # --- Sign in / login ---
 login.kicker=Accedi
 login.title=Vai online

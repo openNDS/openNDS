@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Selamat datang
 # %1 = gateway name
+splash.lede=Anda terhubung ke %1. Untuk mengakses Internet, Anda harus menyetujui ketentuan layanan.
+splash.continue=Setujui ketentuan layanan
+splash.terms_link=Baca ketentuan layanan
 # --- Sign in / login ---
 login.kicker=Masuk
 login.title=Mulai daring

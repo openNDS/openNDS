@@ -25,6 +25,9 @@ unit.gb=ГБ
 # --- Welcome / splash ---
 splash.title=Добро пожаловать
 # %1 = gateway name
+splash.lede=Вы подключены к сети %1. Чтобы получить доступ к Интернету, необходимо принять условия обслуживания.
+splash.continue=Принять условия обслуживания
+splash.terms_link=Прочитать условия обслуживания
 # --- Sign in / login ---
 login.kicker=Вход
 login.title=Выход в Интернет

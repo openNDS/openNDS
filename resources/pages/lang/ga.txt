@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Fáilte
 # %1 = gateway name
+splash.lede=Tá tú ceangailte le %1. Chun an t-idirlíon a úsáid, ní mór duit glacadh leis na téarmaí seirbhíse.
+splash.continue=Glac leis na téarmaí seirbhíse
+splash.terms_link=Léigh na téarmaí seirbhíse
 # --- Sign in / login ---
 login.kicker=Sínigh isteach
 login.title=Téigh ar líne

@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Croeso
 # %1 = gateway name
+splash.lede=Rydych wedi cysylltu â %1. I gael mynediad i’r rhyngrwyd, rhaid i chi dderbyn y telerau gwasanaeth.
+splash.continue=Derbyn y telerau gwasanaeth
+splash.terms_link=Darllen y telerau gwasanaeth
 # --- Sign in / login ---
 login.kicker=Mewngofnodi
 login.title=Mynd ar-lein

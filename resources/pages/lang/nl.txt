@@ -22,7 +22,9 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=Welkom
-
+splash.lede=U bent verbonden met %1. Om internet te gebruiken moet u akkoord gaan met de gebruiksvoorwaarden.
+splash.continue=Gebruiksvoorwaarden accepteren
+splash.terms_link=Gebruiksvoorwaarden lezen
 # --- Sign in / login ---
 login.kicker=Aanmelden
 login.title=Online gaan

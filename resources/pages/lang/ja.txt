@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=ようこそ
 # %1 = gateway name
+splash.lede=%1 に接続しています。インターネットを使うには、利用規約に同意する必要があります。
+splash.continue=利用規約に同意する
+splash.terms_link=利用規約を読む
 # --- Sign in / login ---
 login.kicker=サインイン
 login.title=オンラインになる

@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=स्वागत है
 # %1 = gateway name
+splash.lede=आप %1 से जुड़े हैं। इंटरनेट इस्तेमाल करने के लिए आपको सेवा की शर्तों को स्वीकार करना होगा।
+splash.continue=सेवा की शर्तें स्वीकार करें
+splash.terms_link=सेवा की शर्तें पढ़ें
 # --- Sign in / login ---
 login.kicker=साइन इन
 login.title=ऑनलाइन हों

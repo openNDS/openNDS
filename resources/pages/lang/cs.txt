@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Vítejte
 # %1 = gateway name
+splash.lede=Jste připojeni k síti %1. Pro přístup k internetu musíte přijmout podmínky služby.
+splash.continue=Přijmout podmínky služby
+splash.terms_link=Přečíst podmínky služby
 # --- Sign in / login ---
 login.kicker=Přihlášení
 login.title=Přejít online

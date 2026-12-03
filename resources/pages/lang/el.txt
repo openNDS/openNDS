@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Καλώς ήρθατε
 # %1 = gateway name
+splash.lede=Είστε συνδεδεμένοι στο %1. Για πρόσβαση στο διαδίκτυο πρέπει να αποδεχτείτε τους όρους υπηρεσίας.
+splash.continue=Αποδεχτείτε τους όρους υπηρεσίας
+splash.terms_link=Διαβάστε τους όρους υπηρεσίας
 # --- Sign in / login ---
 login.kicker=Σύνδεση
 login.title=Συνδεθείτε στο διαδίκτυο

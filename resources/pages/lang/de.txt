@@ -25,7 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Willkommen
 # %1 = gateway name
-
+splash.lede=Sie sind mit %1 verbunden. Um auf das Internet zuzugreifen, müssen Sie den Nutzungsbedingungen zustimmen.
+splash.continue=Nutzungsbedingungen akzeptieren
+splash.terms_link=Nutzungsbedingungen lesen
 # --- Sign in / login ---
 login.kicker=Anmeldung
 login.title=Online gehen

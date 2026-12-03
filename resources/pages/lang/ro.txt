@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Bun venit
 # %1 = gateway name
+splash.lede=Sunteți conectat la %1. Pentru a accesa internetul, trebuie să acceptați termenii și condițiile.
+splash.continue=Acceptați termenii și condițiile
+splash.terms_link=Citiți termenii și condițiile
 # --- Sign in / login ---
 login.kicker=Autentificare
 login.title=Intrați online

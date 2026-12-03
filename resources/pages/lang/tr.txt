@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Hoş geldiniz
 # %1 = gateway name
+splash.lede=%1 ağına bağlandınız. İnternet’e erişmek için hizmet koşullarını kabul etmelisiniz.
+splash.continue=Hizmet koşullarını kabul edin
+splash.terms_link=Hizmet koşullarını okuyun
 # --- Sign in / login ---
 login.kicker=Oturum aç
 login.title=Çevrimiçi ol

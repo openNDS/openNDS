@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Välkommen
 # %1 = gateway name
+splash.lede=Du är ansluten till %1. För att få tillgång till internet måste du godkänna användarvillkoren.
+splash.continue=Godkänn användarvillkoren
+splash.terms_link=Läs användarvillkoren
 # --- Sign in / login ---
 login.kicker=Logga in
 login.title=Kom online

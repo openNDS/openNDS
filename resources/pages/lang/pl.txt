@@ -24,7 +24,9 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=Witamy
-
+splash.lede=Połączono z siecią %1. Aby uzyskać dostęp do Internetu, musisz zaakceptować regulamin.
+splash.continue=Zaakceptuj regulamin
+splash.terms_link=Przeczytaj regulamin
 # --- Sign in / login ---
 login.kicker=Logowanie
 login.title=Przejdź online

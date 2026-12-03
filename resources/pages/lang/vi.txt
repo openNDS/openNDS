@@ -25,6 +25,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Xin chào
 # %1 = gateway name
+splash.lede=Bạn đã kết nối với %1. Để truy cập Internet, bạn phải đồng ý với điều khoản dịch vụ.
+splash.continue=Đồng ý với điều khoản dịch vụ
+splash.terms_link=Đọc điều khoản dịch vụ
 # --- Sign in / login ---
 login.kicker=Đăng nhập
 login.title=Lên mạng

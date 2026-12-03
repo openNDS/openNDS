@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Üdvözöljük
 # %1 = gateway name
-splash.lede=Csatlakozott a(z) %1 hálózathoz. Az internet eléréséhez nyomja meg a Folytatás gombot.
-splash.continue=Folytatás
-splash.terms_link=Szolgáltatási feltételek
 # --- Sign in / login ---
 login.kicker=Bejelentkezés
 login.title=Lépjen online
@@ -60,7 +57,6 @@ status.data_of=%1 / %2
 status.data_total=%1 felhasználva
 status.no_limit=Nincs korlát
 status.logout=Kijelentkezés
-status.terms_link=Szolgáltatási feltételek
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Üdvözöljük
 welcome.title=Online van

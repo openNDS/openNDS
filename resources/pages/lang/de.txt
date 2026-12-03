@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Willkommen
 # %1 = gateway name
-splash.lede=Sie sind mit %1 verbunden. Drücken Sie auf Weiter, um online zu gehen.
-splash.continue=Weiter
-splash.terms_link=Nutzungsbedingungen
 
 # --- Sign in / login ---
 login.kicker=Anmeldung
@@ -63,7 +60,6 @@ status.data_of=%1 von %2
 status.data_total=%1 verbraucht
 status.no_limit=Unbegrenzt
 status.logout=Abmelden
-status.terms_link=Nutzungsbedingungen
 
 # --- Please wait ---
 wait.kicker=Bitte warten

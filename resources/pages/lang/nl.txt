@@ -22,9 +22,6 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=Welkom
-splash.lede=U bent verbonden met %1. Druk op Doorgaan om online te gaan.
-splash.continue=Doorgaan
-splash.terms_link=Gebruiksvoorwaarden
 
 # --- Sign in / login ---
 login.kicker=Aanmelden
@@ -55,7 +52,6 @@ status.data_of=%1 van %2
 status.data_total=%1 verbruikt
 status.no_limit=Onbeperkt
 status.logout=Afmelden
-status.terms_link=Gebruiksvoorwaarden
 
 # --- Please wait ---
 wait.kicker=Even geduld

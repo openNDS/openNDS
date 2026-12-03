@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Vítejte
 # %1 = gateway name
-splash.lede=Jste připojeni k síti %1. Stiskněte Pokračovat, abyste se dostali online.
-splash.continue=Pokračovat
-splash.terms_link=Podmínky služby
 # --- Sign in / login ---
 login.kicker=Přihlášení
 login.title=Přejít online
@@ -60,7 +57,6 @@ status.data_of=%1 z %2
 status.data_total=Spotřebováno %1
 status.no_limit=Bez omezení
 status.logout=Odhlásit se
-status.terms_link=Podmínky služby
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Vítejte
 welcome.title=Jste online

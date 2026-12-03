@@ -22,9 +22,6 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=欢迎
-splash.lede=您已连接到 %1。请按“继续”上网。
-splash.continue=继续
-splash.terms_link=服务条款
 
 # --- Sign in / login ---
 login.kicker=登录
@@ -55,7 +52,6 @@ status.data_of=%1，共 %2
 status.data_total=已使用 %1
 status.no_limit=无限制
 status.logout=退出
-status.terms_link=服务条款
 
 # --- Please wait ---
 wait.kicker=请稍候

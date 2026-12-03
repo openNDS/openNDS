@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=स्वागत है
 # %1 = gateway name
-splash.lede=आप %1 से जुड़े हैं। ऑनलाइन होने के लिए जारी रखें दबाएँ।
-splash.continue=जारी रखें
-splash.terms_link=सेवा की शर्तें
 # --- Sign in / login ---
 login.kicker=साइन इन
 login.title=ऑनलाइन हों
@@ -60,7 +57,6 @@ status.data_of=%2 में से %1
 status.data_total=%1 उपयोग हुआ
 status.no_limit=कोई सीमा नहीं
 status.logout=लॉग आउट
-status.terms_link=सेवा की शर्तें
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=स्वागत है
 welcome.title=आप ऑनलाइन हैं

@@ -11,8 +11,8 @@
 #     Write a literal backslash as \\. Write a literal percent as %%.
 #   - %1, %2, ... are ordered slots; the translator may reorder them.
 #   - Values are plain text. The page generator HTML-escapes them.
-#     Do not put HTML markup in a value. For a link, use the
-#     prefix / link / suffix keys (see login.terms_*).
+#     Do not put HTML markup in a value. For a sentence around a
+#     phrase, use the prefix / link / suffix keys (see login.terms_*).
 #
 # Missing keys in other files fall back to this one.
 # Meta: lang (BCP 47), dir (ltr or rtl), name (name of this language).
@@ -41,9 +41,9 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Welcome
 # %1 = gateway name
-splash.lede=You are connected to %1. Press Continue to go online.
-splash.continue=Continue
-splash.terms_link=Terms of service
+splash.lede=You are connected to %1. To access the Internet you must accept the Terms of Service.
+splash.continue=Accept Terms of Service
+splash.terms_link=Read Terms of Service
 
 # --- Sign in / login ---
 login.kicker=Sign in
@@ -53,8 +53,8 @@ login.lede=Enter your details to access the Internet on %1.
 login.username=Username
 login.email=Email
 login.password=Password
-# Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
-# on the prefix so the link does not run into the previous word.
+# Agreement sentence, shown as plain text: prefix + link + suffix.
+# Keep the trailing space on the prefix so the words do not run together.
 login.terms_prefix=I agree to the 
 login.terms_link=terms of use
 login.terms_suffix=.
@@ -82,7 +82,6 @@ status.data_total=%1 used
 # Added for openNDS: shown as the time left when the session has no time limit
 status.no_limit=No limit
 status.logout=Log out
-status.terms_link=Terms of service
 
 # --- Welcome after login (added for openNDS) ---
 # Shown once after a built-in login. %1 = gateway name in lede, the web address in origin

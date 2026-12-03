@@ -175,7 +175,7 @@ static int compare_page(const char *pages_dir, const char *code, const char *nam
 	return same;
 }
 
-/* The click to continue page links to the terms of service, in every language shipped */
+/* The click to continue page has a Read Terms of Service button, in every language shipped */
 static void test_splash_terms_link(const char *pages_dir)
 {
 	const char *codes[] = {"en", "ar", "de", "es", "fr", "it", "nl", "pl", "pt", "zh-Hans"};
@@ -197,9 +197,8 @@ static void test_splash_terms_link(const char *pages_dir)
 		pages_dict_init(&strings);
 		pages_load_language(pages_dir, codes[i], &strings);
 		link = pages_dict_get(&strings, "splash.terms_link");
-		snprintf(what, sizeof(what), "%s has splash.terms_link, translated", codes[i]);
-		check(link != NULL && link[0] != '\0'
-			&& (strcmp(codes[i], "en") == 0 || strcmp(link, pages_dict_get(&english, "splash.terms_link")) != 0), what);
+		snprintf(what, sizeof(what), "%s has splash.terms_link (English if not translated)", codes[i]);
+		check(link != NULL && link[0] != '\0', what);
 
 		memset(&page, 0, sizeof(page));
 		pages_dict_init(&page.values);
@@ -209,8 +208,8 @@ static void test_splash_terms_link(const char *pages_dir)
 		page.offered = &langs;
 		sample_values(&page, "splash");
 		html = pages_render_page(&page);
-		snprintf(want, sizeof(want), "<p class=\"terms-link\"><a href=\"terms.html\">%s</a></p>", link ? link : "");
-		snprintf(what, sizeof(what), "%s splash page links to the terms of service", codes[i]);
+		snprintf(want, sizeof(want), "<a class=\"btn\" href=\"terms.html\">%s</a>", link ? link : "");
+		snprintf(what, sizeof(what), "%s splash page has a Read Terms of Service button", codes[i]);
 		check(html != NULL && strstr(html, want) != NULL, what);
 		free(html);
 		pages_dict_free(&page.values);
@@ -220,7 +219,7 @@ static void test_splash_terms_link(const char *pages_dir)
 	pages_dict_free(&english);
 }
 
-/* The status page links to the terms of service, in every language shipped */
+/* The status page has a Read Terms of Service button, in every language shipped */
 static void test_status_terms_link(const char *pages_dir)
 {
 	const char *codes[] = {"en", "ar", "de", "es", "fr", "it", "nl", "pl", "pt", "zh-Hans"};
@@ -241,10 +240,9 @@ static void test_status_terms_link(const char *pages_dir)
 	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
 		pages_dict_init(&strings);
 		pages_load_language(pages_dir, codes[i], &strings);
-		link = pages_dict_get(&strings, "status.terms_link");
-		snprintf(what, sizeof(what), "%s has status.terms_link, translated", codes[i]);
-		check(link != NULL && link[0] != '\0'
-			&& (strcmp(codes[i], "en") == 0 || strcmp(link, pages_dict_get(&english, "status.terms_link")) != 0), what);
+		link = pages_dict_get(&strings, "splash.terms_link");
+		snprintf(what, sizeof(what), "%s status page uses splash.terms_link (English if not translated)", codes[i]);
+		check(link != NULL && link[0] != '\0', what);
 
 		memset(&page, 0, sizeof(page));
 		pages_dict_init(&page.values);
@@ -254,8 +252,8 @@ static void test_status_terms_link(const char *pages_dir)
 		page.offered = &langs;
 		sample_values(&page, "status");
 		html = pages_render_page(&page);
-		snprintf(want, sizeof(want), "<p class=\"terms-link\"><a href=\"terms.html\">%s</a></p>", link ? link : "");
-		snprintf(what, sizeof(what), "%s status page links to the terms of service", codes[i]);
+		snprintf(want, sizeof(want), "<a class=\"btn\" href=\"terms.html\">%s</a>", link ? link : "");
+		snprintf(what, sizeof(what), "%s status page has a Read Terms of Service button", codes[i]);
 		check(html != NULL && strstr(html, want) != NULL, what);
 		free(html);
 		pages_dict_free(&page.values);
@@ -427,7 +425,7 @@ static void test_operator_languages(void)
 	pages_dict_init(&strings);
 	check(pages_load_language_from(PAGES, dir, "eo", &strings) == 0, "a new language loads");
 	check(strcmp(pages_dict_get(&strings, "splash.title"), "Bonvenon") == 0, "its lines are used");
-	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Continue") == 0, "a missing line is English");
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Accept Terms of Service") == 0, "a missing line is English");
 	pages_dict_free(&strings);
 
 	pages_dict_init(&strings);
@@ -438,7 +436,7 @@ static void test_operator_languages(void)
 
 	pages_dict_init(&strings);
 	pages_load_language_from(PAGES, NULL, "de", &strings);
-	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Weiter") == 0, "without the folder, the shipped line");
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Accept Terms of Service") == 0, "without the folder, the shipped English fallback");
 	pages_dict_free(&strings);
 
 	pages_languages_from(PAGES, dir, NULL, &langs);
@@ -452,7 +450,7 @@ static void test_operator_languages(void)
 	sample_values(&page, "splash");
 	html = pages_render_page(&page);
 	check(html != NULL && strstr(html, "<html lang=\"he\" dir=\"rtl\">") != NULL, "the page of a new right to left language");
-	check(html != NULL && strstr(html, "ברוכים הבאים") != NULL && strstr(html, ">Terms of service</a>") != NULL,
+	check(html != NULL && strstr(html, "ברוכים הבאים") != NULL && strstr(html, ">Read Terms of Service</a>") != NULL,
 		"with its lines and English for the rest");
 	check(html != NULL && strstr(html, "<option value=\"eo\" lang=\"eo\" dir=\"ltr\">Esperanto</option>") != NULL, "the picker shows the new language's name");
 	free(html);
@@ -721,6 +719,13 @@ static void test_language_keys(const char *pages_dir)
 
 			value = pages_dict_get(&found, english.keys[i]);
 			snprintf(what, sizeof(what), "%s has %s", ent->d_name, english.keys[i]);
+			if (strcmp(english.keys[i], "splash.lede") == 0
+					|| strcmp(english.keys[i], "splash.continue") == 0
+					|| strcmp(english.keys[i], "splash.terms_link") == 0) {
+				// These fall back to English; the old wording was removed from the other files
+				continue;
+			}
+
 			if (strcmp(english.keys[i], "login.terms_prefix") == 0
 					|| strcmp(english.keys[i], "login.terms_suffix") == 0) {
 				check(value != NULL, what);

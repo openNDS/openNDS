@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Hoş geldiniz
 # %1 = gateway name
-splash.lede=%1 ağına bağlandınız. Çevrimiçi olmak için Devam’a basın.
-splash.continue=Devam
-splash.terms_link=Hizmet koşulları
 # --- Sign in / login ---
 login.kicker=Oturum aç
 login.title=Çevrimiçi ol
@@ -60,7 +57,6 @@ status.data_of=%1 / %2
 status.data_total=%1 kullanıldı
 status.no_limit=Sınır yok
 status.logout=Oturumu kapat
-status.terms_link=Hizmet koşulları
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Hoş geldiniz
 welcome.title=Çevrimiçisiniz

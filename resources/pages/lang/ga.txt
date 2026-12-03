@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Fáilte
 # %1 = gateway name
-splash.lede=Tá tú ceangailte le %1. Brúigh Lean ar aghaidh chun dul ar líne.
-splash.continue=Lean ar aghaidh
-splash.terms_link=Téarmaí seirbhíse
 # --- Sign in / login ---
 login.kicker=Sínigh isteach
 login.title=Téigh ar líne
@@ -60,7 +57,6 @@ status.data_of=%1 as %2
 status.data_total=%1 úsáidte
 status.no_limit=Gan teorainn
 status.logout=Logáil amach
-status.terms_link=Téarmaí seirbhíse
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Fáilte
 welcome.title=Tá tú ar líne

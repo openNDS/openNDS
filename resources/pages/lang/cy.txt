@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Croeso
 # %1 = gateway name
-splash.lede=Rydych wedi cysylltu â %1. Pwyswch Parhau i fynd ar-lein.
-splash.continue=Parhau
-splash.terms_link=Telerau gwasanaeth
 # --- Sign in / login ---
 login.kicker=Mewngofnodi
 login.title=Mynd ar-lein
@@ -60,7 +57,6 @@ status.data_of=%1 o %2
 status.data_total=%1 wedi’i ddefnyddio
 status.no_limit=Dim terfyn
 status.logout=Allgofnodi
-status.terms_link=Telerau gwasanaeth
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Croeso
 welcome.title=Rydych ar-lein

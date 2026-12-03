@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Xin chào
 # %1 = gateway name
-splash.lede=Bạn đã kết nối với %1. Nhấn Tiếp tục để lên mạng.
-splash.continue=Tiếp tục
-splash.terms_link=Điều khoản dịch vụ
 # --- Sign in / login ---
 login.kicker=Đăng nhập
 login.title=Lên mạng
@@ -60,7 +57,6 @@ status.data_of=%1 / %2
 status.data_total=Đã dùng %1
 status.no_limit=Không giới hạn
 status.logout=Đăng xuất
-status.terms_link=Điều khoản dịch vụ
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Xin chào
 welcome.title=Bạn đang trực tuyến

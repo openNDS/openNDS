@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=환영합니다
 # %1 = gateway name
-splash.lede=%1에 연결되어 있습니다. 인터넷을 사용하려면 계속을 누르세요.
-splash.continue=계속
-splash.terms_link=이용약관
 # --- Sign in / login ---
 login.kicker=로그인
 login.title=인터넷 사용
@@ -60,7 +57,6 @@ status.data_of=%2 중 %1
 status.data_total=%1 사용
 status.no_limit=제한 없음
 status.logout=로그아웃
-status.terms_link=이용약관
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=환영합니다
 welcome.title=온라인입니다

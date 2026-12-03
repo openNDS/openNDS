@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=ようこそ
 # %1 = gateway name
-splash.lede=%1 に接続しています。インターネットを使うには「続ける」を押してください。
-splash.continue=続ける
-splash.terms_link=利用規約
 # --- Sign in / login ---
 login.kicker=サインイン
 login.title=オンラインになる
@@ -60,7 +57,6 @@ status.data_of=%2 中 %1
 status.data_total=%1 使用
 status.no_limit=制限なし
 status.logout=ログアウト
-status.terms_link=利用規約
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=ようこそ
 welcome.title=オンラインです

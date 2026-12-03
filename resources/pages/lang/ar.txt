@@ -29,9 +29,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=مرحباً
 # %1 = gateway name
-splash.lede=أنت متصل بشبكة %1. اضغط على متابعة للاتصال بالإنترنت.
-splash.continue=متابعة
-splash.terms_link=شروط الخدمة
 
 # --- Sign in / login ---
 login.kicker=تسجيل الدخول
@@ -67,7 +64,6 @@ status.data_of=%1 من %2
 status.data_total=تم استخدام %1
 status.no_limit=غير محدود
 status.logout=تسجيل الخروج
-status.terms_link=شروط الخدمة
 
 # --- Please wait ---
 wait.kicker=يرجى الانتظار

@@ -147,8 +147,14 @@ img, svg { max-width: 100%; height: auto; }
 
 /* 16px input text stops iOS zooming on focus */
 .form { margin: 0; }
-.terms-link { margin: 1rem 0 0; text-align: center; }
 .btn-row { margin: 0 0 .7rem; }
+
+/* Gap between stacked full-width buttons (Accept / Read Terms, checkbox / Read Terms / Sign in, Log out / Read Terms) */
+.form + .btn,
+.check + .btn,
+.btn + .btn {
+  margin-top: 1rem;
+}
 
 /* openNDS: branding options (brand_text, brand_link) */
 .brand__text { margin: -.4rem 0 1.1rem; font-size: .95rem; }
@@ -200,7 +206,7 @@ img, svg { max-width: 100%; height: auto; }
   align-items: flex-start;
   gap: .65rem;
   min-height: 44px;
-  margin: .15rem 0 1.15rem;
+  margin: .15rem 0 0;
 }
 
 .check input {

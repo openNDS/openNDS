@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Fàilte
 # %1 = gateway name
-splash.lede=Tha thu ceangailte ri %1. Brùth Air adhart gus a dhol air loidhne.
-splash.continue=Air adhart
-splash.terms_link=Teirmichean seirbheise
 # --- Sign in / login ---
 login.kicker=Clàraich a-steach
 login.title=Rach air loidhne
@@ -60,7 +57,6 @@ status.data_of=%1 de %2
 status.data_total=%1 air a chleachdadh
 status.no_limit=Gun chrìoch
 status.logout=Clàraich a-mach
-status.terms_link=Teirmichean seirbheise
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Fàilte
 welcome.title=Tha thu air loidhne

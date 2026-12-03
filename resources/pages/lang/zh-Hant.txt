@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=歡迎
 # %1 = gateway name
-splash.lede=您已連上 %1。請按「繼續」以上網。
-splash.continue=繼續
-splash.terms_link=服務條款
 # --- Sign in / login ---
 login.kicker=登入
 login.title=開始上網
@@ -60,7 +57,6 @@ status.data_of=%2 中的 %1
 status.data_total=已使用 %1
 status.no_limit=沒有限制
 status.logout=登出
-status.terms_link=服務條款
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=歡迎
 welcome.title=您已上網

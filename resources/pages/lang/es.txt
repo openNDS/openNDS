@@ -22,9 +22,6 @@ unit.gb=GB
 
 # --- Welcome / splash ---
 splash.title=Bienvenido
-splash.lede=Está conectado a %1. Pulse Continuar para acceder a Internet.
-splash.continue=Continuar
-splash.terms_link=Términos de uso
 
 # --- Sign in / login ---
 login.kicker=Iniciar sesión
@@ -55,7 +52,6 @@ status.data_of=%1 de %2
 status.data_total=%1 usados
 status.no_limit=Sin límite
 status.logout=Cerrar sesión
-status.terms_link=Términos de uso
 
 # --- Please wait ---
 wait.kicker=Espere

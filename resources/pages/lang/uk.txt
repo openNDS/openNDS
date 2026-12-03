@@ -25,9 +25,6 @@ unit.gb=ГБ
 # --- Welcome / splash ---
 splash.title=Ласкаво просимо
 # %1 = gateway name
-splash.lede=Ви під’єднані до мережі %1. Натисніть «Продовжити», щоб вийти в Інтернет.
-splash.continue=Продовжити
-splash.terms_link=Умови обслуговування
 # --- Sign in / login ---
 login.kicker=Вхід
 login.title=Вихід в Інтернет
@@ -60,7 +57,6 @@ status.data_of=%1 з %2
 status.data_total=Використано %1
 status.no_limit=Без обмеження
 status.logout=Вийти
-status.terms_link=Умови обслуговування
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Ласкаво просимо
 welcome.title=Ви в мережі

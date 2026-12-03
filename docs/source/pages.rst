@@ -5,13 +5,13 @@ openNDS v12 makes its own portal pages. No script is run for them.
 
 The pages are:
 
-* **Welcome** (login_option_enabled 1): a Continue button and, under it, a link to the terms of service. The template is templates/splash.html.
-* **Login** (login_option_enabled 2): asks for a name and an email address, and for agreement to the terms of service.
+* **Welcome** (login_option_enabled 1): an Accept Terms of Service button and, under it, a Read Terms of Service button. The template is templates/splash.html.
+* **Login** (login_option_enabled 2): asks for a name and an email address, a required checkbox agreeing to the terms of service, and a Read Terms of Service button (not a form submit) between the checkbox and Sign in.
 * **Terms of Service**: the venue's terms, with a button back to the welcome or login page, or to the status page if the visitor is already logged in.
 * **Wait**: shown for two seconds after a successful login. It then moves on to the online page by itself, without JavaScript.
 * **Online**: shown once, after the wait page. It tells the visitor they are online. A Continue button takes them to the web page they first asked for (shown only when that was a plain http or https address), and a second button opens the status page. The template is templates/welcome.html.
 * **Error**: shown if a login is refused, for example by a custom binauth script.
-* **Status**: shows the time left, the data downloaded and uploaded (a bar in the row when that direction has a quota; otherwise the amount, in KB when it is under 1 MB), a Terms of service link, and a Log out button. Visitors can open it at any time at http://status.client (or the gatewayfqdn you set). A "More details" section, closed until tapped, shows the device's address and MAC, when it logged in, when the session ends, the speed limits, the current speed and the data allowance for download and upload. It needs no JavaScript.
+* **Status**: shows the time left, the data downloaded and uploaded (a bar in the row when that direction has a quota; otherwise the amount, in KB when it is under 1 MB), a Log out button and, under it, a Read Terms of Service button. Visitors can open it at any time at http://status.client (or the gatewayfqdn you set). A "More details" section, closed until tapped, shows the device's address and MAC, when it logged in, when the session ends, the speed limits, the current speed and the data allowance for download and upload. It needs no JavaScript.
 * **511 (please log in)**: shown to a visitor who is not logged in and asks for the status page or an old login link. Its Continue button starts the login again.
 * **Portal configuration pending**: only with FAS enrolment (:doc:`enrol`), shown to visitors while the router waits for the FAS to approve it, with the pairing code that staff on site read from a phone. HTTP 503. The template is templates/pending.html.
 
@@ -66,7 +66,7 @@ Your own language files go in /etc/opennds/lang/. openNDS reads them as well as 
 
    New languages are listed in the picker together with the shipped ones: left to right languages (dir=ltr) in alphabetical order by language code, then right to left languages (dir=rtl) in alphabetical order by language code. A file you add or change is read for each page, so a change to the text shows without a restart.
 
-A file in /etc/opennds/lang/ with the code of a shipped language changes that language: its lines are read after the shipped file, so you only need the lines you want to change. For example /etc/opennds/lang/en.txt with ``splash.continue=Get online`` changes the English Continue button, and every other language that has no translation of that line.
+A file in /etc/opennds/lang/ with the code of a shipped language changes that language: its lines are read after the shipped file, so you only need the lines you want to change. For example /etc/opennds/lang/en.txt with ``splash.continue=Get online`` changes the English Accept Terms of Service button, and every other language that has no translation of that line.
 
 Terms of Service
 ****************

@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Velkommen
 # %1 = gateway name
-splash.lede=Du er koblet til %1. Trykk Fortsett for å gå på nettet.
-splash.continue=Fortsett
-splash.terms_link=Vilkår for bruk
 # --- Sign in / login ---
 login.kicker=Logg inn
 login.title=Gå på nettet
@@ -60,7 +57,6 @@ status.data_of=%1 av %2
 status.data_total=%1 brukt
 status.no_limit=Ingen grense
 status.logout=Logg ut
-status.terms_link=Vilkår for bruk
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Velkommen
 welcome.title=Du er på nettet

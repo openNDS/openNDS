@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Tervetuloa
 # %1 = gateway name
-splash.lede=Olet yhteydessä verkkoon %1. Siirry verkkoon painamalla Jatka.
-splash.continue=Jatka
-splash.terms_link=Käyttöehdot
 # --- Sign in / login ---
 login.kicker=Kirjaudu
 login.title=Siirry verkkoon
@@ -60,7 +57,6 @@ status.data_of=%1 / %2
 status.data_total=%1 käytetty
 status.no_limit=Ei rajaa
 status.logout=Kirjaudu ulos
-status.terms_link=Käyttöehdot
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Tervetuloa
 welcome.title=Olet verkossa

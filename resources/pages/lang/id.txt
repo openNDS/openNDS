@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Selamat datang
 # %1 = gateway name
-splash.lede=Anda terhubung ke %1. Tekan Lanjutkan untuk daring.
-splash.continue=Lanjutkan
-splash.terms_link=Ketentuan layanan
 # --- Sign in / login ---
 login.kicker=Masuk
 login.title=Mulai daring
@@ -60,7 +57,6 @@ status.data_of=%1 dari %2
 status.data_total=%1 terpakai
 status.no_limit=Tanpa batas
 status.logout=Keluar
-status.terms_link=Ketentuan layanan
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Selamat datang
 welcome.title=Anda sedang daring

@@ -29,8 +29,9 @@
         </div>
         <label class="check">
           <input type="checkbox" name="terms" value="yes" required>
-          <span>{{t:login.terms_prefix}}<a href="{{v:terms_url}}">{{t:login.terms_link}}</a>{{t:login.terms_suffix}}</span>
+          <span>{{t:login.terms_prefix}}{{t:login.terms_link}}{{t:login.terms_suffix}}</span>
         </label>
+        <a class="btn" href="{{v:terms_url}}">{{t:splash.terms_link}}</a>
         <button class="btn" type="submit">{{t:login.submit}}</button>
       </form>
     </main>

@@ -14,3 +14,11 @@
 /tests/test_fasapi
 /tests/test_enrol
 /tests/test_fetch
+/tests/test_binauth
+/tests/test_session
+/tests/test_debuglevel
+/tests/test_json_fmt
+/tests/test_dns
+/tests/test_fw
+/tests/test_net
+/tests/test_remotes

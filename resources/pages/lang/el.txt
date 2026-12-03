@@ -25,9 +25,6 @@ unit.gb=GB
 # --- Welcome / splash ---
 splash.title=Καλώς ήρθατε
 # %1 = gateway name
-splash.lede=Είστε συνδεδεμένοι στο %1. Πατήστε Συνέχεια για να συνδεθείτε στο διαδίκτυο.
-splash.continue=Συνέχεια
-splash.terms_link=Όροι υπηρεσίας
 # --- Sign in / login ---
 login.kicker=Σύνδεση
 login.title=Συνδεθείτε στο διαδίκτυο
@@ -60,7 +57,6 @@ status.data_of=%1 από %2
 status.data_total=Χρησιμοποιήθηκαν %1
 status.no_limit=Χωρίς όριο
 status.logout=Αποσύνδεση
-status.terms_link=Όροι υπηρεσίας
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Καλώς ήρθατε
 welcome.title=Είστε συνδεδεμένοι

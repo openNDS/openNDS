@@ -33,10 +33,10 @@ login.username=用户名
 login.email=电子邮箱
 login.password=密码
 login.terms_prefix=我同意
-login.terms_link=使用条款
+login.terms_link=服务条款
 login.terms_suffix=。
 login.submit=登录
-login.terms_heading=使用条款
+login.terms_heading=服务条款
 login.terms_body=这是用于演示的条款占位文本。请替换为运营商的使用条件、合理使用政策以及在授予访问权限前必须接受的隐私声明。
 
 # --- Status / CPI ---

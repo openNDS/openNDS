@@ -38,10 +38,10 @@ login.email=Email
 login.password=Kata sandi
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Saya menyetujui 
-login.terms_link=ketentuan penggunaan
+login.terms_link=ketentuan layanan
 login.terms_suffix=.
 login.submit=Masuk
-login.terms_heading=Ketentuan penggunaan
+login.terms_heading=Ketentuan layanan
 login.terms_body=Ini adalah teks ketentuan placeholder untuk pratinjau. Ganti dengan syarat operator, kebijakan penggunaan wajar, dan pemberitahuan privasi yang harus disetujui sebelum akses diberikan.
 # --- Status / CPI (user portal) ---
 status.kicker=Status

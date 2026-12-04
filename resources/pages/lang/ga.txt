@@ -38,10 +38,10 @@ login.email=Ríomhphost
 login.password=Focal faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Aontaím leis na 
-login.terms_link=téarmaí úsáide
+login.terms_link=téarmaí seirbhíse
 login.terms_suffix=.
 login.submit=Sínigh isteach
-login.terms_heading=Téarmaí úsáide
+login.terms_heading=Téarmaí seirbhíse
 login.terms_body=Is téacs téarmaí sealadach é seo don mhúnla. Cuir téarmaí an oibreora, polasaí úsáide cothroime agus aon fhógra príobháideachais nach mór a ghlacadh sula dtugtar rochtain ina ionad.
 # --- Status / CPI (user portal) ---
 status.kicker=Stádas

@@ -38,10 +38,10 @@ login.email=E-posta
 login.password=Parola
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=
-login.terms_link=kullanım koşullarını
+login.terms_link=hizmet koşullarını
 login.terms_suffix= kabul ediyorum.
 login.submit=Oturum aç
-login.terms_heading=Kullanım koşulları
+login.terms_heading=Hizmet koşulları
 login.terms_body=Bu, taslak için yer tutucu bir metindir. Erişim verilmeden önce kabul edilmesi gereken işletmeci koşulları, adil kullanım politikası ve gizlilik bildirimi ile değiştirin.
 # --- Status / CPI (user portal) ---
 status.kicker=Durum

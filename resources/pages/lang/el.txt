@@ -38,10 +38,10 @@ login.email=Email
 login.password=Κωδικός
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Συμφωνώ με τους 
-login.terms_link=όρους χρήσης
+login.terms_link=όρους υπηρεσίας
 login.terms_suffix=.
 login.submit=Σύνδεση
-login.terms_heading=Όροι χρήσης
+login.terms_heading=Όροι υπηρεσίας
 login.terms_body=Αυτό είναι κείμενο όρων για το προσχέδιο. Αντικαταστήστε το με τους όρους του διαχειριστή, την πολιτική εύλογης χρήσης και οποιαδήποτε δήλωση απορρήτου πρέπει να γίνει αποδεκτή πριν από την παροχή πρόσβασης.
 # --- Status / CPI (user portal) ---
 status.kicker=Κατάσταση

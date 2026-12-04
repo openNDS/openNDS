@@ -38,10 +38,10 @@ login.email=Эл. почта
 login.password=Пароль
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Я соглашаюсь с 
-login.terms_link=условиями использования
+login.terms_link=условиями обслуживания
 login.terms_suffix=.
 login.submit=Войти
-login.terms_heading=Условия использования
+login.terms_heading=Условия обслуживания
 login.terms_body=Это образец текста условий для макета. Замените его условиями оператора, правилами справедливого использования и уведомлением о конфиденциальности, с которым нужно согласиться до предоставления доступа.
 # --- Status / CPI (user portal) ---
 status.kicker=Состояние

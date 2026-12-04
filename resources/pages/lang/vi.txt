@@ -38,10 +38,10 @@ login.email=Email
 login.password=Mật khẩu
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tôi đồng ý với 
-login.terms_link=điều khoản sử dụng
+login.terms_link=điều khoản dịch vụ
 login.terms_suffix=.
 login.submit=Đăng nhập
-login.terms_heading=Điều khoản sử dụng
+login.terms_heading=Điều khoản dịch vụ
 login.terms_body=Đây là văn bản điều khoản tạm cho bản mẫu. Hãy thay bằng điều kiện của nhà khai thác, chính sách sử dụng hợp lý và thông báo quyền riêng tư phải được chấp nhận trước khi cấp quyền truy cập.
 # --- Status / CPI (user portal) ---
 status.kicker=Trạng thái

@@ -38,10 +38,10 @@ login.email=Ел. пошта
 login.password=Пароль
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Я погоджуюся з 
-login.terms_link=умовами використання
+login.terms_link=умовами обслуговування
 login.terms_suffix=.
 login.submit=Увійти
-login.terms_heading=Умови використання
+login.terms_heading=Умови обслуговування
 login.terms_body=Це зразок тексту умов для макета. Замініть його умовами оператора, правилами справедливого використання та повідомленням про конфіденційність, з яким потрібно погодитися перед наданням доступу.
 # --- Status / CPI (user portal) ---
 status.kicker=Стан

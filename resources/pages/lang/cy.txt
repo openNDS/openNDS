@@ -38,10 +38,10 @@ login.email=E-bost
 login.password=Cyfrinair
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Rwy’n cytuno â’r 
-login.terms_link=telerau defnydd
+login.terms_link=telerau gwasanaeth
 login.terms_suffix=.
 login.submit=Mewngofnodi
-login.terms_heading=Telerau defnydd
+login.terms_heading=Telerau gwasanaeth
 login.terms_body=Dyma destun telerau dros dro ar gyfer y prototeip. Amnewidiwch ef â thelerau’r gweithredwr, polisi defnydd teg, ac unrhyw hysbysiad preifatrwydd y mae’n rhaid ei dderbyn cyn caniatáu mynediad.
 # --- Status / CPI (user portal) ---
 status.kicker=Statws

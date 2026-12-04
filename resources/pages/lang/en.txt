@@ -56,10 +56,10 @@ login.password=Password
 # Agreement sentence, shown as plain text: prefix + link + suffix.
 # Keep the trailing space on the prefix so the words do not run together.
 login.terms_prefix=I agree to the 
-login.terms_link=terms of use
+login.terms_link=terms of service
 login.terms_suffix=.
 login.submit=Sign in
-login.terms_heading=Terms of use
+login.terms_heading=Terms of service
 login.terms_body=This is placeholder terms text for the mockup. Replace it with the operator’s conditions, fair-use policy and any privacy notice that must be accepted before access is granted.
 
 # --- Status / CPI (user portal) ---

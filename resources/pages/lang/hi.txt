@@ -38,10 +38,10 @@ login.email=ईमेल
 login.password=पासवर्ड
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=मैं 
-login.terms_link=उपयोग की शर्तों
+login.terms_link=सेवा की शर्तों
 login.terms_suffix= से सहमत हूँ।
 login.submit=साइन इन
-login.terms_heading=उपयोग की शर्तें
+login.terms_heading=सेवा की शर्तें
 login.terms_body=यह मॉकअप के लिए अस्थायी शर्तों का पाठ है। इसे संचालक की शर्तों, उचित उपयोग नीति और गोपनीयता सूचना से बदलें, जिन्हें पहुँच देने से पहले स्वीकार करना आवश्यक है।
 # --- Status / CPI (user portal) ---
 status.kicker=स्थिति

@@ -38,10 +38,10 @@ login.email=E-mail
 login.password=Parolă
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Sunt de acord cu 
-login.terms_link=termenii de utilizare
+login.terms_link=termenii și condițiile
 login.terms_suffix=.
 login.submit=Autentificare
-login.terms_heading=Termeni de utilizare
+login.terms_heading=Termeni și condiții
 login.terms_body=Acesta este un text provizoriu al termenilor pentru machetă. Înlocuiți-l cu condițiile operatorului, politica de utilizare rezonabilă și orice notă de confidențialitate care trebuie acceptată înainte de acordarea accesului.
 # --- Status / CPI (user portal) ---
 status.kicker=Stare

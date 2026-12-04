@@ -38,10 +38,10 @@ login.email=Post-d
 login.password=Facal-faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tha mi ag aontachadh ris na 
-login.terms_link=teirmichean cleachdaidh
+login.terms_link=teirmichean seirbheise
 login.terms_suffix=.
 login.submit=Clàraich a-steach
-login.terms_heading=Teirmichean cleachdaidh
+login.terms_heading=Teirmichean seirbheise
 login.terms_body=Seo teacsa teirmichean sealach airson an dealbhaidh. Cuir na teirmichean aig an ghnìomhaiche, poileasaidh cleachdadh cothromach agus fios preribheachd sam bith a dh’fheumar gabhail ris mus tèid inntrigeadh a thoirt seachad na àite.
 # --- Status / CPI (user portal) ---
 status.kicker=Staid

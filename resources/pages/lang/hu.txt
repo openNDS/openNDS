@@ -38,10 +38,10 @@ login.email=E-mail
 login.password=Jelszó
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Elfogadom a 
-login.terms_link=használati feltételeket
+login.terms_link=szolgáltatási feltételeket
 login.terms_suffix=.
 login.submit=Bejelentkezés
-login.terms_heading=Használati feltételek
+login.terms_heading=Szolgáltatási feltételek
 login.terms_body=Ez a feltételek helyőrző szövege a látványtervhez. Cserélje le az üzemeltető feltételeire, a méltányos használat szabályaira és a hozzáférés előtt elfogadandó adatvédelmi tájékoztatóra.
 # --- Status / CPI (user portal) ---
 status.kicker=Állapot

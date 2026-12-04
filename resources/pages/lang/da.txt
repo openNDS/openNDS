@@ -38,10 +38,10 @@ login.email=E-mail
 login.password=Adgangskode
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Jeg accepterer 
-login.terms_link=brugsvilkårene
+login.terms_link=servicevilkårene
 login.terms_suffix=.
 login.submit=Log ind
-login.terms_heading=Brugsvilkår
+login.terms_heading=Servicevilkår
 login.terms_body=Dette er pladsholdertekst til vilkår i skitsen. Erstat den med operatørens betingelser, politik for rimelig brug og en eventuel privatlivserklæring, der skal accepteres, før der gives adgang.
 # --- Status / CPI (user portal) ---
 status.kicker=Status

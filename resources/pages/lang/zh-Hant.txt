@@ -38,10 +38,10 @@ login.email=電子郵件
 login.password=密碼
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=我同意
-login.terms_link=使用條款
+login.terms_link=服務條款
 login.terms_suffix=。
 login.submit=登入
-login.terms_heading=使用條款
+login.terms_heading=服務條款
 login.terms_body=這是供預覽用的條款範例文字。請改為營運者的條件、公平使用政策，以及在允許連線前必須同意的隱私權聲明。
 # --- Status / CPI (user portal) ---
 status.kicker=狀態

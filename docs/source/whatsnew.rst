@@ -27,6 +27,7 @@ opennds (12.0.0)
   * Add - login_option_enabled 4, trusted only: a built-in Access Denied page that never logs a client in (saved sessions are not restored and preemptive authentication is ignored; trustedmac and ndsctl auth still work) [bluewavenet]
   * Remove - the ThemeSpec scripts theme_trusted_only.sh and theme_allow_all.sh; login_option_enabled 4 and 1 replace them [bluewavenet]
   * Remove - ip_range from opennds status and opennds status table; option gateway_iprange is still read, so old configurations load, but has no effect [bluewavenet]
+  * Add - the login page checkbox says terms of service, matching the terms page, in English and in the other languages whose terms page already used that wording [bluewavenet]
   * Add - the built-in splash, login and status pages use Accept Terms of Service and Read Terms of Service buttons in place of Continue and a low-profile terms link [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)

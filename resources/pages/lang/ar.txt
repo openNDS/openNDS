@@ -43,11 +43,11 @@ login.password=كلمة المرور
 # Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
 # on the prefix so the link does not run into the previous word.
 login.terms_prefix=أوافق على 
-login.terms_link=شروط الاستخدام
+login.terms_link=شروط الخدمة
 login.terms_suffix=.
 login.submit=تسجيل الدخول
-login.terms_heading=شروط الاستخدام
-login.terms_body=هذا نص تجريبي لشروط الاستخدام. استبدله بشروط المشغّل وسياسة الاستخدام العادل وإشعار الخصوصية التي يجب قبولها قبل منح الوصول.
+login.terms_heading=شروط الخدمة
+login.terms_body=هذا نص تجريبي لشروط الخدمة. استبدله بشروط المشغّل وسياسة الاستخدام العادل وإشعار الخصوصية التي يجب قبولها قبل منح الوصول.
 
 # --- Status / CPI (user portal) ---
 status.kicker=الحالة

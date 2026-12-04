@@ -38,10 +38,10 @@ login.email=E-mail
 login.password=Heslo
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Souhlasím s 
-login.terms_link=podmínkami použití
+login.terms_link=podmínkami služby
 login.terms_suffix=.
 login.submit=Přihlásit se
-login.terms_heading=Podmínky použití
+login.terms_heading=Podmínky služby
 login.terms_body=Toto je ukázkový text podmínek pro návrh. Nahraďte jej podmínkami provozovatele, zásadami přiměřeného užívání a případným oznámením o ochraně soukromí, které je nutné přijmout před poskytnutím přístupu.
 # --- Status / CPI (user portal) ---
 status.kicker=Stav

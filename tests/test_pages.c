@@ -1063,8 +1063,12 @@ static void test_denied_page(void)
 		check(html != NULL && strstr(html, "<h1 class=\"title\">Access Denied</h1>") != NULL, what);
 		snprintf(what, sizeof(what), "%s denied page has the body", codes[i]);
 		check(html != NULL && strstr(html, "You are not authorised to access the Internet on this network") != NULL, what);
-		snprintf(what, sizeof(what), "%s denied page keeps the language picker", codes[i]);
-		check(html != NULL && strstr(html, "class=\"langform") != NULL, what);
+		snprintf(what, sizeof(what), "%s denied page has no language picker", codes[i]);
+		check(html != NULL && strstr(html, "class=\"langform") == NULL && strstr(html, "name=\"lang\"") == NULL, what);
+		if (strcmp(codes[i], "en") == 0) {
+			check(html != NULL && strstr(html, "<html lang=\"en\" dir=\"ltr\">") != NULL, "English denied page is lang=en dir=ltr");
+			check(html != NULL && strstr(html, "Wi-Fi access provided by") != NULL, "English denied page has the English footer");
+		}
 		snprintf(what, sizeof(what), "%s denied page has no login control", codes[i]);
 		check(html != NULL && strstr(html, "class=\"btn\"") == NULL && strstr(html, "continue") == NULL
 			&& strstr(html, "type=\"password\"") == NULL && strstr(html, "name=\"username\"") == NULL, what);

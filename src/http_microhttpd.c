@@ -1224,8 +1224,9 @@ static int show_pending(struct MHD_Connection *connection, t_client *client)
  * @brief show_trusted_only - login_option_enabled 4: the access denied page
  *
  * The portal never authenticates a client in this mode. Trusted MAC addresses
- * do not come here: they bypass the portal. The attempt is logged as the
- * trusted only ThemeSpec did (a language change is not logged again).
+ * do not come here: they bypass the portal. The attempt is logged once per
+ * request that has no lang= argument, so a crafted lang= is not a second log
+ * line. There is no language picker; the page is always English.
  */
 static int show_trusted_only(struct MHD_Connection *connection, t_client *client)
 {

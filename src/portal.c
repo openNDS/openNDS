@@ -619,8 +619,8 @@ char *portal_error_page(t_client *client)
 	return login_again_page(lang, "error");
 }
 
-/* The access denied page: no button, and the language form shows it again in another language */
-static char *denied_page(const char *lang)
+/* The access denied page: always English, no language picker and no login control */
+static char *denied_page(void)
 {
 	struct portal_page spec;
 	char root_url[256];
@@ -631,24 +631,22 @@ static char *denied_page(const char *lang)
 	spec.name = "denied";
 	spec.form_action = root_url;
 	spec.lang_form_action = root_url;
-	return build(lang ? lang : "", &spec);
+	return build("en", &spec);
 }
 
 char *portal_denied_page(t_client *client)
 {
-	char lang[PAGES_CODE_MAX];
-
-	client_lang(client, lang, sizeof(lang));
-	return denied_page(lang);
+	(void)client;
+	return denied_page();
 }
 
 char *portal_511_page(const char *lang)
 {
 	s_config *config = config_get_config();
 
-	// Trusted only: there is nothing to log in to, so the 511 page is the access denied page
+	// Trusted only: there is nothing to log in to, so the 511 page is the access denied page, in English
 	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
-		return denied_page(lang);
+		return denied_page();
 	}
 
 	return login_again_page(lang ? lang : "", "splash");

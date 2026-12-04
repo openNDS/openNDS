@@ -7,13 +7,34 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``/usr/bin/ndsctl status``
 
-    The same command is ``opennds status``. Besides the IPv4 web server, the ``gateway`` object has the address IPv6 clients are sent to (``gatewayaddress6``) and its kind (``gatewayaddress6_kind``: global, router ULA, other ULA or none). See :doc:`traffic`.
+    The same command is ``opennds status``. The ``gateway`` object starts with these fields, in this order. Every value is a quoted string, and a value that is not known is an empty string (never ``null``):
+
+    * ``version``: the openNDS version, such as ``12.0.0beta``.
+    * ``package_version``: the version of the package that was installed, such as ``12.0.0~7283-r1`` (the OpenWrt package version and release). If the build did not set it, it is the same as ``version``.
+    * ``build_commit``: the short (7 character) git commit the binary was built from, or ``""`` if that was not known when it was built.
+    * ``pid``: the process id of the running daemon.
+    * ``crypto``: the crypto library the daemon uses (mbedtls or openssl) and its version.
+    * ``running_sha256``: the SHA-256 of the daemon binary that is running. It is taken once, when the daemon starts.
+    * ``installed_sha256``: the SHA-256 of ``/usr/bin/opennds`` as it is now. It is taken again only when the size or modification time of that file changes, and is ``""`` if the file cannot be read.
+    * ``restart_needed``: ``"1"`` only if both hashes are known and they differ, so a new openNDS binary has been installed and the running daemon should be restarted. Otherwise ``"0"``. It looks at the daemon binary only, not at scripts, pages or the configuration.
+    * ``enabled`` and ``auto_run``: ``"1"`` or ``"0"``, as the options are set in ``/etc/config/opennds`` now (they are read again each time, so a change shows before openNDS is restarted; ``enabled`` is only acted on when openNDS starts, and ``auto_run`` only while openNDS waits to be started). The defaults are ``enabled`` 1 and ``auto_run`` 0.
+    * ``portal_type``: how clients are given their login page. ``local``: the built-in pages or a ThemeSpec on this router (``login_option_enabled`` 1 or more, including the default click to continue page, and also when ``login_option_enabled`` replaces a configured FAS). ``local_fas``: a FAS (forwarding authentication service) that runs on this router. ``external``: a FAS on another host.
+    * ``login_option``: the value of option ``login_option_enabled``, as a decimal string (``"0"``, ``"1"``, ``"2"`` or ``"3"``).
+    * ``label_mac``: the MAC address printed on the label of the device, in lowercase ``xx:xx:xx:xx:xx:xx``, or ``""`` if it cannot be found. It is not the current MAC address of the gateway interface. See below.
+
+    ``ip_range`` is no longer in the status. The option ``gateway_iprange`` is still accepted in an old configuration, but it has no effect on the firewall.
+
+    The ``fas`` object (Secure Level, URL, gateway hash and enrolment) is shown only when a FAS is really in use: ``login_option_enabled`` is 0 and a FAS port is set. Otherwise ``fas`` is the string ``"Disabled"``. When ``login_option_enabled`` is more than 0, a configured FAS port of 443 is overridden by the daemon to the gateway port, but clients are given the local pages, so the status does not show a FAS.
+
+    The label MAC address is looked for in this order, and the first valid address that is not all zero is used: the device tree (the node named by ``aliases/label-mac-device`` under ``/sys/firmware/devicetree/base``, then ``/proc/device-tree``; its ``mac-address``, else its ``local-mac-address``); ``label_macaddr`` in the ``system`` section of ``/etc/board.json``; option ``label_macaddr`` in the first ``system`` section of ``/etc/config/system``; the permanent MAC address of the WAN device (``network.wan.device``); the permanent MAC address of the first of ``eth1``, ``eth0``, ``lan0`` and ``lan1`` that has a universally administered address; and last the permanent MAC address of the first Ethernet interface. A permanent address is the one the hardware reports, or the sysfs address when the kernel did not assign it at run time. It is read directly: no shell and no ``ip`` command are used.
+
+    Besides the IPv4 web server, the ``gateway`` object has the address IPv6 clients are sent to (``gatewayaddress6``) and its kind (``gatewayaddress6_kind``: global, router ULA, other ULA or none). See :doc:`traffic`.
 
 * To print the same status as a human-readable table (labels and values aligned; one compact line per client, with extra detail lines when needed):
 
     ``/usr/bin/ndsctl status table``
 
-    IPv6 client addresses are shown on an ``IPv6:`` detail line.
+    The table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line.
 
 * To print to stdout the list of clients and trusted devices in json format:
 

@@ -28,13 +28,35 @@ LDLIBS=-lmicrohttpd $(OPENWRT_LIBS) $(CRYPTO_LIBS)
 
 STRIP=yes
 
+# The package version (for example 12.0.0~7283-r1) and the short git commit shown by "opennds status".
+# Both are optional and a build never fails for want of them: without them the status shows the
+# version for the package version, and nothing for the commit. The OpenWrt package sets the package version.
+# The commit is, in this order: OPENNDS_BUILD_COMMIT if set, the first 7 characters of the file
+# .build_commit (put there when a source archive is made, as git is not needed), the short commit of a
+# git checkout in this directory.
+OPENNDS_PACKAGE_VERSION?=
+ifeq ($(origin OPENNDS_BUILD_COMMIT),undefined)
+OPENNDS_BUILD_COMMIT:=$(shell head -n 1 .build_commit 2>/dev/null | tr -cd '0-9A-Za-z' | cut -c1-7)
+endif
+ifeq ($(OPENNDS_BUILD_COMMIT),)
+OPENNDS_BUILD_COMMIT:=$(shell test -e .git && git rev-parse --short=7 HEAD 2>/dev/null)
+endif
+
+NDS_DEFS=
+ifneq ($(OPENNDS_PACKAGE_VERSION),)
+NDS_DEFS+=-DOPENNDS_PACKAGE_VERSION=\"$(OPENNDS_PACKAGE_VERSION)\"
+endif
+ifneq ($(OPENNDS_BUILD_COMMIT),)
+NDS_DEFS+=-DOPENNDS_BUILD_COMMIT=\"$(OPENNDS_BUILD_COMMIT)\"
+endif
+
 NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 	src/debug.o src/firewall.o src/main.o src/http_microhttpd.o src/http_microhttpd_utils.o \
 	src/ndsctl_thread.o src/gateway.o src/portal.o src/fas.o src/enrol.o src/safe.o src/util.o
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o \
-	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/enrol.o src/lib/fetch.o src/lib/remotes.o src/lib/fw.o src/lib/crypto.o $(CRYPTO_OBJ)
+	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/enrol.o src/lib/fetch.o src/lib/remotes.o src/lib/fw.o src/lib/labelmac.o src/lib/ident.o src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -42,7 +64,7 @@ NDS_LIB=src/lib/libnds.a
 all: opennds ndsctl
 
 %.o : %.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(NDS_DEFS) -c $< -o $@
 
 $(NDS_LIB): $(NDS_LIB_OBJS)
 	rm -f $@
@@ -63,7 +85,7 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 TEST_RUN?=
 TEST_UCI?=0
 TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_debuglevel tests/test_json_fmt tests/test_crypto tests/test_faskey \
-	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_enrol tests/test_remotes
+	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_enrol tests/test_remotes tests/test_labelmac tests/test_ident
 
 ifeq ($(TEST_UCI),1)
 TESTS+=tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw
@@ -105,6 +127,12 @@ tests/test_pages: tests/test_pages.c src/lib/pages.c
 
 tests/test_remotes: tests/test_remotes.c src/lib/remotes.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
+
+tests/test_labelmac: tests/test_labelmac.c src/lib/labelmac.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
+
+tests/test_ident: tests/test_ident.c src/lib/ident.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)
 
 tests/test_crypto: tests/test_crypto.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)

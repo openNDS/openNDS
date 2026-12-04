@@ -496,6 +496,7 @@ config_init(int argc, char **argv)
 		debug(LOG_WARNING, "brand_link [%s] is not an http(s) address, so it is not shown", config.brand_link);
 	}
 	config.gw_interface = set_option_str("gatewayinterface", DEFAULT_GATEWAYINTERFACE, debug_level);
+	// Still read so that old configs load: it has no effect on the firewall and is not in the status
 	config.gw_iprange = set_option_str("gateway_iprange", DEFAULT_GATEWAY_IPRANGE, debug_level);
 	config.fas_key = set_option_str("faskey", DEFAULT_FASKEY, debug_level);
 	config.log_mountpoint = set_option_str("log_mountpoint", DEFAULT_LOG_MOUNTPOINT, debug_level);

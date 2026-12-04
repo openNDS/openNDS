@@ -104,6 +104,16 @@ endef
 
 MAKE_FLAGS += CRYPTO_BACKEND=$(BUILD_VARIANT)
 
+# The package version, such as 12.0.0~7283-r1, is shown by "opennds status".
+MAKE_FLAGS += OPENNDS_PACKAGE_VERSION=$(PKG_VERSION)-r$(PKG_RELEASE)
+
+# The short git commit shown by "opennds status" is the first 7 characters of the file .build_commit
+# in the source archive, which the top level Makefile reads. To give it another way, set
+# OPENNDS_BUILD_COMMIT in the environment or on the make command line. If it is not known, the build goes on without it.
+ifneq ($(OPENNDS_BUILD_COMMIT),)
+MAKE_FLAGS += OPENNDS_BUILD_COMMIT=$(OPENNDS_BUILD_COMMIT)
+endif
+
 define Package/opennds/install
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_DIR) $(1)/etc/opennds/htdocs/images

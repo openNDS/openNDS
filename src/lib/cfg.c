@@ -289,6 +289,45 @@ int cfg_find_section(const char *package, const char *type, const char *option, 
 	return rc;
 }
 
+int cfg_get_section_option(const char *package, const char *section, const char *option, char *out, size_t out_size)
+{
+	struct uci_context *ctx;
+	struct uci_package *pkg = NULL;
+	struct uci_section *s;
+	struct uci_option *o;
+	int rc = 1;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+	ctx = open_context(NULL);
+
+	if (ctx == NULL) {
+		return -1;
+	}
+
+	if (uci_load(ctx, package, &pkg) != UCI_OK) {
+		uci_free_context(ctx);
+		return -1;
+	}
+
+	s = named_section(ctx, pkg, section);
+
+	if (s != NULL) {
+		o = uci_lookup_option(ctx, s, option);
+
+		if (o != NULL && o->type == UCI_TYPE_STRING) {
+			rc = copy_value(o->v.string, out, out_size);
+		}
+	}
+
+	uci_unload(ctx, pkg);
+	uci_free_context(ctx);
+	return rc;
+}
+
 int cfg_get_section_list(const char *package, const char *section, const char *list, const char *sep, char *out, size_t out_size)
 {
 	struct uci_context *ctx;

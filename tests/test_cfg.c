@@ -152,6 +152,17 @@ int main(void)
 	check(cfg_get_list("opennds", "opennds", "blocklist_fqdn_list", " ", out, sizeof(out)) == 1 && out[0] == '\0', "an unset list is 1");
 	check(cfg_get_list("opennds", "opennds", "trustedmac", " ", tiny, sizeof(tiny)) == -1, "a short list buffer is an error");
 
+	// An option of a section by name, as network.wan.device is read
+	check(cfg_get_section_option("opennds", "second", "gatewayname", out, sizeof(out)) == 0 && strcmp(out, "Second") == 0,
+		"an option of a named section");
+	check(cfg_get_section_option("opennds", "setup", "enabled", out, sizeof(out)) == 0 && strcmp(out, "1") == 0,
+		"an option of another named section");
+	check(cfg_get_section_option("opennds", "nosuch", "gatewayname", out, sizeof(out)) == 1 && out[0] == '\0',
+		"a section that is not there is 1");
+	check(cfg_get_section_option("opennds", "second", "enabled", out, sizeof(out)) == 1, "an option that is not set is 1");
+	check(cfg_get_section_option("opennds", "setup", "trustedmac", out, sizeof(out)) == 1, "a list is not an option");
+	check(cfg_get_section_option("opennds", "setup", "gatewayname", tiny, sizeof(tiny)) == -1, "a short buffer is an error");
+
 	// Pending changes are read, as uci get and uci export show them
 	set_pending("opennds.setup.gatewayname=Pending Name");
 	check(cfg_get_option("opennds", "opennds", "gatewayname", out, sizeof(out)) == 0 && strcmp(out, "Pending Name") == 0,

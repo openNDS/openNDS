@@ -218,7 +218,7 @@ typedef struct {
 	char *url_encoded_gw_name;				//@brief url encoded name of the gateway used as variable in Preauth
 	char *gw_interface;					//@brief Interface we will manage
 	char *ext_gateway;					//@brief The interfaces and IP addresses of upstream gateways
-	char *gw_iprange;					//@brief IP range on gw_interface we will manage
+	char *gw_iprange;					//@brief gateway_iprange, still read so that old configs load. It does not change the firewall or the status.
 	char *gw_ip;						//@brief Internal IP (v4 or v6) for our web server
 	char *gw_address;					//@brief Internal IP with port for our web server
 	char *gw_ip6;						//@brief The gateway interface's IPv6 address for IPv6 clients, or NULL

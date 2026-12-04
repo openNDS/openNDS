@@ -82,6 +82,8 @@
 #include "json_fmt.h"
 #include "lib/crypto.h"
 #include "lib/cfg.h"
+#include "lib/ident.h"
+#include "lib/labelmac.h"
 #include "lib/net.h"
 #include "lib/clientif.h"
 #include "lib/spawn.h"
@@ -1443,12 +1445,103 @@ ndsctl_write_trusted_array(FILE *fp)
 	UNLOCK_CONFIG();
 }
 
+/* The package version, such as 12.0.0~7283-r1, and the short git commit, are set by the build
+ * with -DOPENNDS_PACKAGE_VERSION and -DOPENNDS_BUILD_COMMIT. Without them, the version, and nothing. */
+#ifndef OPENNDS_PACKAGE_VERSION
+#define OPENNDS_PACKAGE_VERSION VERSION
+#endif
+
+#ifndef OPENNDS_BUILD_COMMIT
+#define OPENNDS_BUILD_COMMIT ""
+#endif
+
+/* The hashes of the running and the installed daemon binary, and the label MAC. See lib/ident.h */
+static struct ident_binary status_binary;
+static pthread_mutex_t status_ident_mutex = PTHREAD_MUTEX_INITIALIZER;
+static char status_label_mac[LABEL_MAC_TEXT_SIZE];
+
+void
+ndsctl_status_identity_init(void)
+{
+	pthread_mutex_lock(&status_ident_mutex);
+	ident_binary_init(&status_binary, "/proc/self/exe", IDENT_INSTALLED_PATH);
+	pthread_mutex_unlock(&status_ident_mutex);
+}
+
+/* An option as it is set now, 1 only if it is 1. Not set is the default, anything but a number is 0, as at start. */
+static int
+status_option_is_one(const char *option, unsigned int default_value)
+{
+	char value[64];
+	unsigned int number = 0;
+
+	if (get_option_from_config(value, sizeof(value), option) != 0 || value[0] == '\0') {
+		return default_value == 1;
+	}
+
+	sscanf(value, "%u", &number);
+	return number == 1;
+}
+
+/* The identity of the daemon and the way clients are served, as shown at the top of the status */
+static void
+status_identity(struct ident_report *report, char *running, char *installed, char *label_mac, size_t hash_size)
+{
+	s_config *config = config_get_config();
+	char wan_device[64];
+
+	pthread_mutex_lock(&status_ident_mutex);
+	ident_binary_refresh(&status_binary, IDENT_INSTALLED_PATH);
+	snprintf(running, hash_size, "%s", status_binary.running);
+	snprintf(installed, hash_size, "%s", status_binary.installed);
+
+	if (status_label_mac[0] == '\0') {
+		wan_device[0] = '\0';
+		cfg_get_section_option("network", "wan", "device", wan_device, sizeof(wan_device));
+		label_mac_lookup("", wan_device, status_label_mac, sizeof(status_label_mac), NULL, 0);
+	}
+
+	snprintf(label_mac, LABEL_MAC_TEXT_SIZE, "%s", status_label_mac);
+	pthread_mutex_unlock(&status_ident_mutex);
+
+	report->version = VERSION;
+	report->package_version = OPENNDS_PACKAGE_VERSION;
+	report->build_commit = OPENNDS_BUILD_COMMIT;
+	report->pid = (long)getpid();
+	report->crypto = crypto_backend();
+	report->running_sha256 = running;
+	report->installed_sha256 = installed;
+	report->restart_needed = ident_restart_needed(running, installed);
+	report->enabled = status_option_is_one("enabled", 1);
+	report->auto_run = status_option_is_one("auto_run", 0);
+	report->portal_type = ident_portal_type(config->login_option_enabled, config->builtin_login, config->fas_port, config->fas_remoteip, config->gw_ip);
+	report->login_option = config->login_option_enabled;
+	report->label_mac = label_mac;
+}
+
+/* FAS is in use only when login_option_enabled is 0 and a FAS port is set.
+ * When login_option is more than 0, main.c may still have set fas_port (for
+ * example overriding 443 to the gateway port), but clients are given the local pages. */
+static int
+status_fas_in_use(const s_config *config)
+{
+	if (config->login_option_enabled == 0 && config->fas_port != 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 static void
 ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 {
 	s_config *config;
 	char durationbuf[64];
 	char enrol_text[1024];
+	char running_hash[CRYPTO_SHA256_HEX_SIZE];
+	char installed_hash[CRYPTO_SHA256_HEX_SIZE];
+	char label_mac[LABEL_MAC_TEXT_SIZE];
+	struct ident_report report;
 	const char *mhdversion;
 	int watchdog = 0;
 	int routercheck;
@@ -1457,16 +1550,16 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 	config = config_get_config();
 	mhdversion = MHD_get_version();
 	format_duration(0, uptimesecs, durationbuf);
+	status_identity(&report, running_hash, installed_hash, label_mac, sizeof(running_hash));
 
 	fprintf(fp, "  \"gateway\":{\n");
-	json_prop_string(fp, "    ", "version", VERSION, 1);
+	ident_write_json(fp, "    ", &report);
 	json_prop_string(fp, "    ", "uptime", durationbuf, 1);
 	json_prop_fmt(fp, "    ", "uptime_seconds", 1, "%lu", uptimesecs);
 	json_prop_string(fp, "    ", "gatewayname", config->gw_name, 1);
 	json_prop_fmt(fp, "    ", "debuglevel", 1, "%d", config->debuglevel);
 	json_prop_string(fp, "    ", "gatewayfqdn", config->gw_fqdn, 1);
 	json_prop_string(fp, "    ", "gatewayinterface", config->gw_interface, 1);
-	json_prop_string(fp, "    ", "ip_range", config->gw_iprange, 1);
 
 	routercheck = check_routing(watchdog);
 	json_prop_string(fp, "    ", "upstream_gateways", config->ext_gateway, 1);
@@ -1504,7 +1597,7 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 		json_prop_string(fp, "    ", "themespec", "Disabled", 1);
 	}
 
-	if (config->fas_port) {
+	if (status_fas_in_use(config)) {
 		fprintf(fp, "    \"fas\":{\n");
 		json_prop_fmt(fp, "      ", "secure_level", 1, "%u", config->fas_secure_enabled);
 		json_prop_string(fp, "      ", "url", config->fas_url, 1);
@@ -1638,6 +1731,10 @@ ndsctl_status_table(FILE *fp)
 {
 	char enrol_text[1024];
 	char durationbuf[64];
+	char running_hash[CRYPTO_SHA256_HEX_SIZE];
+	char installed_hash[CRYPTO_SHA256_HEX_SIZE];
+	char label_mac[LABEL_MAC_TEXT_SIZE];
+	struct ident_report report;
 	s_config *config;
 	t_client *client;
 	unsigned int uploadburst = 0;
@@ -1669,13 +1766,26 @@ ndsctl_status_table(FILE *fp)
 	fprintf(fp, "openNDS Status\n");
 	fprintf(fp, "==============\n\n");
 
-	status_line(fp, "Version:", VERSION);
+	status_identity(&report, running_hash, installed_hash, label_mac, sizeof(running_hash));
+
+	status_line(fp, "Version:", report.version);
+	status_line(fp, "Package version:", report.package_version);
+	status_line(fp, "Build commit:", report.build_commit);
+	status_linef(fp, "PID:", "%ld", report.pid);
+	status_line(fp, "Crypto:", report.crypto);
+	status_line(fp, "Running SHA-256:", report.running_sha256);
+	status_line(fp, "Installed SHA-256:", report.installed_sha256);
+	status_line(fp, "Restart needed:", report.restart_needed ? "1" : "0");
+	status_line(fp, "Enabled:", report.enabled ? "1" : "0");
+	status_line(fp, "Auto run:", report.auto_run ? "1" : "0");
+	status_line(fp, "Portal type:", report.portal_type);
+	status_linef(fp, "Login option:", "%d", report.login_option);
+	status_line(fp, "Label MAC:", report.label_mac);
 	status_line(fp, "Uptime:", durationbuf);
 	status_line(fp, "Gateway Name:", config->gw_name);
 	status_linef(fp, "Debug Level:", "%d", config->debuglevel);
 	status_line(fp, "Gateway FQDN:", config->gw_fqdn);
 	status_line(fp, "Managed interface:", config->gw_interface);
-	status_line(fp, "IP address range:", config->gw_iprange);
 
 	routercheck = check_routing(watchdog);
 
@@ -1717,7 +1827,7 @@ ndsctl_status_table(FILE *fp)
 		status_line(fp, "ThemeSpec:", "Disabled");
 	}
 
-	if (config->fas_port) {
+	if (status_fas_in_use(config)) {
 		status_linef(fp, "FAS:", "Secure Level %u, URL: %s",
 			config->fas_secure_enabled, config->fas_url);
 

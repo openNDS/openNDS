@@ -29,6 +29,13 @@ void cfg_set_dirs(const char *confdir, const char *savedir);
  */
 int cfg_get_option(const char *package, const char *type, const char *option, char *out, size_t out_size);
 
+/** @brief Read an option from a section by name, such as network.wan.device
+ *
+ * Returns 0 if the option is set, 1 if it is not (or is a list, or there is
+ * no such section), -1 on error (including a value too long for out).
+ */
+int cfg_get_section_option(const char *package, const char *section, const char *option, char *out, size_t out_size);
+
 /** @brief Read a list from the first section of a type, its values joined with sep
  *
  * Only a list counts: a plain option of that name gives nothing, as in v11.

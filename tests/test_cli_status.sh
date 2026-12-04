@@ -81,7 +81,7 @@ start
 
 # status: JSON with a gateway object, no Warning key
 if ! python3 - "$B" << 'PY'
-import json, sys
+import json, re, sys
 path = "/tmp/opennds-cli-status.json"
 with open(path) as f:
     data = json.load(f)
@@ -98,9 +98,47 @@ if "Warning" in data:
 if "gateway" not in data or not isinstance(data["gateway"], dict):
     fail("status is missing a gateway object")
 else:
+    gateway = data["gateway"]
     for key in ("version", "uptime", "gatewayname", "debuglevel", "gatewayinterface"):
-        if key not in data["gateway"]:
+        if key not in gateway:
             fail("gateway is missing " + key)
+    # The identity values come first, in this order
+    first = ["version", "package_version", "build_commit", "pid", "crypto", "running_sha256",
+             "installed_sha256", "restart_needed", "enabled", "auto_run", "portal_type", "login_option", "label_mac", "uptime"]
+    if list(gateway.keys())[:len(first)] != first:
+        fail("gateway keys do not start with " + ", ".join(first))
+    if "ip_range" in gateway:
+        fail("gateway must not have ip_range")
+    # Every value is a quoted string, except the fas object, which holds strings
+    for key, value in gateway.items():
+        if key == "fas" and isinstance(value, dict):
+            for fkey, fvalue in value.items():
+                if not isinstance(fvalue, str):
+                    fail("gateway fas " + fkey + " is not a string")
+        elif not isinstance(value, str):
+            fail("gateway " + key + " is not a string")
+    if not gateway.get("pid", "").isdigit():
+        fail("gateway pid is not a number in a string")
+    if gateway.get("portal_type") not in ("local", "local_fas", "external"):
+        fail("gateway portal_type is not local, local_fas or external")
+    if gateway.get("login_option") not in ("0", "1", "2", "3"):
+        fail("gateway login_option is not 0, 1, 2 or 3")
+    if gateway.get("login_option") != "0":
+        if gateway.get("fas") != "Disabled":
+            fail("gateway fas is shown when login_option is not 0")
+    elif not (gateway.get("fas") == "Disabled" or isinstance(gateway.get("fas"), dict)):
+        fail("gateway fas is neither Disabled nor an object")
+    for key in ("restart_needed", "enabled", "auto_run"):
+        if gateway.get(key) not in ("0", "1"):
+            fail("gateway " + key + " is not 0 or 1")
+    for key in ("running_sha256", "installed_sha256"):
+        value = gateway.get(key, "x")
+        if value != "" and not re.fullmatch("[0-9a-f]{64}", value):
+            fail("gateway " + key + " is not empty or a SHA-256")
+    if not re.fullmatch("([0-9a-f]{2}:){5}[0-9a-f]{2}|", gateway.get("label_mac", "x")):
+        fail("gateway label_mac is not empty or a lowercase MAC address")
+    if gateway.get("restart_needed") == "1" and (gateway.get("running_sha256") == "" or gateway.get("installed_sha256") == ""):
+        fail("restart_needed is 1 with an unknown hash")
 if "totals" not in data or not isinstance(data["totals"], dict):
     fail("status is missing a totals object")
 if "client_list_length" not in data:
@@ -133,6 +171,32 @@ if grep -q "openNDS Status" /tmp/opennds-cli-status-table.txt \
 	echo "ok   status table has aligned status headings"
 else
 	echo "FAIL status table is missing expected headings"
+	fail=1
+fi
+
+for heading in "Package version:" "Build commit:" "PID:" "Crypto:" "Running SHA-256:" "Installed SHA-256:" \
+	"Restart needed:" "Enabled:" "Auto run:" "Portal type:" "Login option:" "Label MAC:"; do
+	if grep -q "^$heading" /tmp/opennds-cli-status-table.txt; then
+		echo "ok   status table has $heading"
+	else
+		echo "FAIL status table is missing $heading"
+		fail=1
+	fi
+done
+
+if grep -q "IP address range" /tmp/opennds-cli-status-table.txt; then
+	echo "FAIL status table still has IP address range"
+	fail=1
+else
+	echo "ok   status table has no IP address range"
+fi
+
+# This runtime config uses login_option_enabled 1, so FAS must not be shown even if fas_port was set
+if grep -q "^Login option:.* 1" /tmp/opennds-cli-status-table.txt \
+	&& grep -q "^FAS:.*Disabled" /tmp/opennds-cli-status-table.txt; then
+	echo "ok   status table shows FAS Disabled when login_option is 1"
+else
+	echo "FAIL status table should show FAS Disabled when login_option is 1"
 	fail=1
 fi
 

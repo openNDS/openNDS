@@ -851,6 +851,9 @@ main_loop(int argc, char **argv)
 		exit(1);
 	}
 
+	// The hash of the running daemon binary, for the status
+	ndsctl_status_identity_init();
+
 	// libuclient (FAS requests) and libubus share uloop. Set it up before any thread starts.
 	if (fetch_init() != 0) {
 		debug(LOG_ERR, "Unable to set up uloop - exiting");

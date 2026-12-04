@@ -22,3 +22,6 @@
 /tests/test_fw
 /tests/test_net
 /tests/test_remotes
+/tests/test_labelmac
+/tests/test_ident
+/.build_commit

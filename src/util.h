@@ -125,6 +125,11 @@ void mac_without_colons(const char *mac, char *out, size_t out_size);
 char *get_uptime_string(char buf[64]);
 
 /*
+ * @brief Hashes the running and installed daemon binary once, at daemon start, for the status
+ */
+void ndsctl_status_identity_init(void);
+
+/*
  * @brief Writes the status of the opennds process as JSON
  */
 void ndsctl_status(FILE *fp);

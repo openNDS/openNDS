@@ -453,7 +453,9 @@ setup_from_config(void)
 	routercheck = check_routing(watchdog);
 
 	// Warn if Preemptive Authentication is enabled
-	if (config->allow_preemptive_authentication == 1) {
+	if (config->allow_preemptive_authentication == 1 && config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+		debug(LOG_NOTICE, "Preemptive authentication is ignored in trusted only mode (login_option_enabled 4)");
+	} else if (config->allow_preemptive_authentication == 1) {
 		debug(LOG_NOTICE, "Preemptive authentication is enabled");
 	}
 
@@ -590,7 +592,9 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
 
 	// Check if login script or custom preauth script is enabled
-	// Modes 1 and 2 (and mode 0 without a FAS) use the built-in pages. Mode 3 runs a themespec with the legacy helper.
+	// Modes 1, 2 and 4 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
+	// 2 name and email, 4 trusted only (an access denied page, nobody is logged in by the portal).
+	// Mode 3 runs a themespec with the legacy helper.
 	if (config->login_option_enabled >= 1) {
 		debug(LOG_NOTICE, "Login option is Enabled using mode %d.\n", config->login_option_enabled);
 		config->preauth = safe_strdup(libscript);
@@ -599,6 +603,8 @@ setup_from_config(void)
 			config->builtin_login = 1;
 		} else if (config->login_option_enabled == 2) {
 			config->builtin_login = 2;
+		} else if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+			config->builtin_login = LOGIN_OPTION_TRUSTED_ONLY;
 		}
 
 	} else if (config->login_option_enabled == 0 && config->fas_port == 0 && config->preauth == NULL) {
@@ -646,8 +652,9 @@ setup_from_config(void)
 	// fas_hid only says hid mode is available; the name is kept from v11
 	config->fas_hid = safe_strdup("sha256sum");
 
-	// If fasport not set, override any FAS configuration
-	if (config->fas_port == 443 && config->login_option_enabled > 0) {
+	// If fasport not set, override any FAS configuration.
+	// Trusted only (4) never uses a FAS, so it is always served by the router whatever fasport is.
+	if ((config->fas_port == 443 && config->login_option_enabled > 0) || config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
 		debug(LOG_NOTICE, "Preauth is Enabled - Overriding FAS configuration.\n");
 		debug(LOG_INFO, "Preauth Script is %s\n", config->preauth);
 

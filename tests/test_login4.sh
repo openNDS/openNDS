@@ -1,0 +1,192 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Runtime checks for login_option_enabled 4 (trusted only): the portal shows an
+# access denied page and never authenticates a client, while ndsctl auth works.
+# Usage: tests/test_login4.sh [path-to-build-dir]
+# Run inside the test network (unshare -rnm sh tests/net-setup.sh ...), with a
+# config that has login_option_enabled '4' and allow_preemptive_authentication '1'
+# (see test_cli_status.sh for the build dir). Starts the daemon, makes one test
+# client, checks each way a client could be logged in, and stops the daemon.
+
+set -u
+
+B=${1:-/tmp/nds-quick-mbedtls}
+R="$B/run"
+G=http://192.168.50.1:2050
+MAC=02:00:00:00:00:20
+fail=0
+
+cd "$B" || exit 1
+NDSCTL="$R ./ndsctl"
+OPENNDS="$R ./opennds"
+O=/tmp/opennds-login4-out
+rm -rf "$O"
+mkdir -p "$O"
+
+ok() {
+	if [ "$1" = "$2" ]; then
+		echo "ok   $3"
+	else
+		echo "FAIL $3 (got [$1], want [$2])"
+		fail=1
+	fi
+}
+
+has() {
+	if grep -q -- "$2" "$1"; then
+		echo "ok   $3"
+	else
+		echo "FAIL $3"
+		fail=1
+	fi
+}
+
+hasnt() {
+	if grep -q -- "$2" "$1"; then
+		echo "FAIL $3"
+		fail=1
+	else
+		echo "ok   $3"
+	fi
+}
+
+client_state() {
+	$NDSCTL clients "$MAC" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p'
+}
+
+# One test client in its own network namespace, on the gateway bridge
+unshare -n sleep 300 &
+clpid=$!
+sleep 0.5
+ip link add cl0 type veth peer name cl0p
+ip link set cl0p master br-test
+ip link set cl0p up
+ip link set cl0 netns $clpid
+nsenter -t $clpid -n ip link set lo up
+nsenter -t $clpid -n ip link set cl0 address $MAC
+nsenter -t $clpid -n ip link set cl0 up
+nsenter -t $clpid -n ip addr add 192.168.50.20/24 dev cl0
+C="nsenter -t $clpid -n curl -s -A TestAgent/1.0 --resolve status.client:2050:192.168.50.1 --resolve status.client:80:192.168.50.1"
+
+$OPENNDS -f > /dev/null 2>&1 &
+pid=$!
+i=0
+while [ "$i" -lt 30 ]; do
+	if $NDSCTL status > /dev/null 2>&1; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+sleep 3
+
+stop() {
+	$NDSCTL stop > /dev/null 2>&1 || true
+	wait "$pid" 2>/dev/null || true
+	kill "$clpid" 2>/dev/null || true
+}
+
+echo "=== CPD still redirects an untrusted client"
+url=$($C -o /dev/null -w '%{redirect_url}' -H "Host: example.com" "$G/some/page")
+case "$url" in
+	*opennds_preauth*fas=*)
+		echo "ok   a request for another host is redirected to the portal"
+		;;
+	*)
+		echo "FAIL a request for another host is redirected to the portal (got [$url])"
+		fail=1
+		;;
+esac
+fas=$(echo "$url" | sed -n 's/.*[?&]fas=\([^&]*\).*/\1/p' | sed 's/%3[dD]/=/g')
+
+echo "=== the access denied page"
+$C -D $O/h1 -o $O/denied.html "$url"
+has $O/h1 "200 OK" "denied page is 200"
+has $O/denied.html "<h1 class=\"title\">Access Denied</h1>" "title Access Denied"
+has $O/denied.html "You are not authorised to access the Internet on this network" "body text"
+has $O/denied.html "<html lang=\"en\" dir=\"ltr\">" "English by default"
+has $O/denied.html "class=\"langform" "the language picker is kept"
+hasnt $O/denied.html "continue" "no continue field"
+hasnt $O/denied.html "clicked" "no clicked value"
+hasnt $O/denied.html "class=\"btn\"" "no button"
+hasnt $O/denied.html "name=\"username\"" "no sign in fields"
+hasnt $O/denied.html "{{" "no placeholders left"
+ok "$(client_state)" "Preauthenticated" "the client is not logged in by the page"
+
+echo "=== a language change shows the page again, still denied"
+$C -o $O/de.html "$G/opennds_preauth/?fas=$fas&lang=de"
+has $O/de.html "<html lang=\"de\" dir=\"ltr\">" "German page"
+has $O/de.html "Access Denied" "other languages fall back to the English words"
+
+echo "=== crafted requests do not log in"
+$C -o $O/c1.html "$G/opennds_preauth/?fas=$fas&continue=clicked"
+has $O/c1.html "Access Denied" "continue=clicked gives the denied page"
+ok "$(client_state)" "Preauthenticated" "continue=clicked did not log in"
+
+$C -o $O/c2.html "$G/opennds_preauth/?fas=$fas&continue=clicked&username=a&email=a@example.com&terms=yes"
+has $O/c2.html "Access Denied" "a login form post gives the denied page"
+ok "$(client_state)" "Preauthenticated" "a form post did not log in"
+
+$C -o $O/c3.html "$G/opennds_preauth/?continue=clicked"
+has $O/c3.html "Access Denied" "no fas value gives the denied page"
+
+token=$($NDSCTL clients "$MAC" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+$C -D $O/h4 -o $O/c4.html "$G/opennds_auth/?tok=$token&redir=http://example.com/"
+has $O/c4.html "Access Denied" "a valid token on the auth directory gives the denied page"
+ok "$(client_state)" "Preauthenticated" "the token did not log in"
+
+$C -D $O/h5 -o $O/c5.html "$G/"
+has $O/h5 "511" "the gateway address gives 511"
+has $O/c5.html "Access Denied" "the 511 page is the denied page"
+hasnt $O/c5.html "class=\"btn\"" "the 511 page has no button"
+
+echo "=== the attempts are logged"
+# The log is in the tmpfs mountpoint: /tmp, /run or /var, whichever the daemon chose
+log=$(find /run /tmp /var -name ndslog.log 2>/dev/null | head -n 1)
+if [ -n "$log" ] && grep -q "trusted-only, status=denied, mac=$MAC, ip=192.168.50.20, client_type=" "$log"; then
+	echo "ok   the denied attempt is in ndslog with mac, ip and client_type"
+else
+	echo "FAIL the denied attempt is in ndslog"
+	fail=1
+fi
+
+echo "=== status"
+$NDSCTL status > $O/status.json
+python3 - "$O/status.json" << 'PY'
+import json, sys
+g = json.load(open(sys.argv[1]))["gateway"]
+bad = []
+if g.get("login_option") != "4":
+    bad.append("login_option is not 4")
+if g.get("portal_type") != "local":
+    bad.append("portal_type is not local")
+if g.get("fas") != "Disabled":
+    bad.append("fas is not Disabled")
+print("ok   status shows login_option 4, portal_type local and fas Disabled" if not bad else "FAIL " + ", ".join(bad))
+sys.exit(1 if bad else 0)
+PY
+if [ $? -ne 0 ]; then
+	fail=1
+fi
+
+echo "=== preemptive authentication is ignored"
+$NDSCTL auth 02:00:00:00:00:99 > $O/pre.txt 2>&1
+ok "$($NDSCTL clients 02:00:00:00:00:99 | tr -d ' \n')" "{}" "an unknown MAC is not added and authenticated"
+
+echo "=== ndsctl auth still works for a client on the list"
+$NDSCTL auth "$MAC" > /dev/null 2>&1
+sleep 2
+ok "$(client_state)" "Authenticated" "ndsctl auth authenticates the client"
+$C -o $O/status.html "$G/opennds_preauth/?fas=$fas&lang=en"
+hasnt $O/status.html "Access Denied" "an authenticated client is not shown the denied page"
+has $O/status.html "You are online" "an authenticated client gets the status page"
+$NDSCTL deauth "$MAC" > /dev/null 2>&1
+
+stop
+
+if [ "$fail" -ne 0 ]; then
+	echo "test_login4: FAILED"
+	exit 1
+fi
+
+echo "test_login4: all checks passed"

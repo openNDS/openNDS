@@ -19,7 +19,7 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
     * ``restart_needed``: ``"1"`` only if both hashes are known and they differ, so a new openNDS binary has been installed and the running daemon should be restarted. Otherwise ``"0"``. It looks at the daemon binary only, not at scripts, pages or the configuration.
     * ``enabled`` and ``auto_run``: ``"1"`` or ``"0"``, as the options are set in ``/etc/config/opennds`` now (they are read again each time, so a change shows before openNDS is restarted; ``enabled`` is only acted on when openNDS starts, and ``auto_run`` only while openNDS waits to be started). The defaults are ``enabled`` 1 and ``auto_run`` 0.
     * ``portal_type``: how clients are given their login page. ``local``: the built-in pages or a ThemeSpec on this router (``login_option_enabled`` 1 or more, including the default click to continue page, and also when ``login_option_enabled`` replaces a configured FAS). ``local_fas``: a FAS (forwarding authentication service) that runs on this router. ``external``: a FAS on another host.
-    * ``login_option``: the value of option ``login_option_enabled``, as a decimal string (``"0"``, ``"1"``, ``"2"`` or ``"3"``).
+    * ``login_option``: the value of option ``login_option_enabled``, as a decimal string (``"0"`` to ``"4"``).
     * ``label_mac``: the MAC address printed on the label of the device, in lowercase ``xx:xx:xx:xx:xx:xx``, or ``""`` if it cannot be found. It is not the current MAC address of the gateway interface. See below.
 
     ``ip_range`` is no longer in the status. The option ``gateway_iprange`` is still accepted in an old configuration, but it has no effect on the firewall.

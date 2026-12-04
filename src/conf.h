@@ -72,6 +72,9 @@
 #define DEFAULT_MAX_PAGE_SIZE "10240"
 #define DEFAULT_FASPORT "443"
 #define DEFAULT_LOGIN_OPTION_ENABLED "1"
+
+/* login_option_enabled 4: trusted only. Built-in page, nobody is logged in by the portal. */
+#define LOGIN_OPTION_TRUSTED_ONLY 4
 #define DEFAULT_MAX_LOG_ENTRIES "500"
 #define DEFAULT_USE_OUTDATED_MHD "0"
 #define DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION "1"
@@ -244,11 +247,11 @@ typedef struct {
 	char *brand_text;					//@brief A line of text under the header of the built-in pages, or ""
 	char *brand_link;					//@brief An http(s) link in the footer of the built-in pages, or ""
 	char *brand_link_text;					//@brief The text of brand_link, or "" for the address itself
-	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email
+	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email, 4 trusted only (access denied page, no login)
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on
 	unsigned int fas_port;					//@brief Port the fas server will run on
-	int login_option_enabled;				//@brief Use default PreAuth Login script
+	int login_option_enabled;				//@brief 0 FAS or click to continue, 1 click to continue, 2 name and email, 3 ThemeSpec, 4 trusted only
 	unsigned long long int max_log_entries;			//@brief set the maximum number of log entries
 	int use_outdated_mhd;					//@brief Use outdated libmicrohttpd
 	unsigned long long int max_page_size;			//@brief Max page size to be served by libmicrohttpd

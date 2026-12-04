@@ -619,8 +619,38 @@ char *portal_error_page(t_client *client)
 	return login_again_page(lang, "error");
 }
 
+/* The access denied page: no button, and the language form shows it again in another language */
+static char *denied_page(const char *lang)
+{
+	struct portal_page spec;
+	char root_url[256];
+
+	portal_url(root_url, sizeof(root_url), NULL);
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "denied";
+	spec.form_action = root_url;
+	spec.lang_form_action = root_url;
+	return build(lang ? lang : "", &spec);
+}
+
+char *portal_denied_page(t_client *client)
+{
+	char lang[PAGES_CODE_MAX];
+
+	client_lang(client, lang, sizeof(lang));
+	return denied_page(lang);
+}
+
 char *portal_511_page(const char *lang)
 {
+	s_config *config = config_get_config();
+
+	// Trusted only: there is nothing to log in to, so the 511 page is the access denied page
+	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
+		return denied_page(lang);
+	}
+
 	return login_again_page(lang ? lang : "", "splash");
 }
 

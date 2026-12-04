@@ -274,6 +274,7 @@ static int restore_from_authlog(time_t now)
 /* Queue the sessions saved by the last run (auth_restore) */
 void auth_restore_sessions(void)
 {
+	s_config *config = config_get_config();
 	struct session_record *records = NULL;
 	struct session_auth auth;
 	char path[600];
@@ -282,6 +283,12 @@ void auth_restore_sessions(void)
 	int queued = 0;
 	int rc;
 	int i;
+
+	// Trusted only: the portal logs nobody in, so no session is restored either
+	if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+		debug(LOG_NOTICE, "Trusted only mode (login_option_enabled 4): saved sessions are not restored");
+		return;
+	}
 
 	rc = session_store_read(log_path(SESSION_STORE, path, sizeof(path)), &records, &count);
 
@@ -334,6 +341,12 @@ client_auth(const struct session_auth *entry)
 	int state;
 
 	debug(LOG_DEBUG, "Entering client_auth [%s] seconds [%lld] restore [%d]", entry->mac, entry->seconds, entry->restore);
+
+	// Trusted only: the queue (restore, preemptivemac) logs nobody in
+	if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+		debug(LOG_DEBUG, "Trusted only mode: [%s] is not authenticated from the queue", entry->mac);
+		return;
+	}
 
 	if (entry->seconds > 0) {
 		seconds = entry->seconds;
@@ -821,6 +834,11 @@ static void queue_preemptive_macs(void)
 	char *line;
 	int authed;
 	int rc;
+
+	// Trusted only: preemptivemac is ignored
+	if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+		return;
+	}
 
 	list = safe_calloc(STATUS_BUF * 64);
 	rc = cfg_get_list("opennds", "opennds", "preemptivemac", "\n", list, STATUS_BUF * 64);

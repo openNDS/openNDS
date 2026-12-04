@@ -107,6 +107,10 @@ error.title=Something went wrong
 error.lede=%1 could not authorise this device. You can try again, or ask the network operator for help if this keeps happening.
 error.retry=Try again
 
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Access Denied
+denied.lede=You are not authorised to access the Internet on this network
+
 # --- Language selector ---
 ui.language=Language
 ui.language_go=Go

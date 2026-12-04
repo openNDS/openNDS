@@ -58,6 +58,9 @@ char *portal_login_page(t_client *client, const char *fas);
 /** @brief The terms of service page. Back returns to the login page, or to the status page when fas is NULL (already logged in). */
 char *portal_terms_page(t_client *client, const char *fas);
 
+/** @brief The access denied page (login_option_enabled 4, trusted only). It has no login control. */
+char *portal_denied_page(t_client *client);
+
 /** @brief The status page: time left, data used and Log out */
 char *portal_status_page(t_client *client);
 

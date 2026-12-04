@@ -85,6 +85,7 @@ static int send_page(struct MHD_Connection *connection, char *html, unsigned int
 static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client);
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client);
 static int show_pending(struct MHD_Connection *connection, t_client *client);
+static int show_trusted_only(struct MHD_Connection *connection, t_client *client);
 
 struct MHD_Daemon * webserver = NULL;
 
@@ -676,6 +677,11 @@ static int authenticate_client(struct MHD_Connection *connection,
 	char *querystr;
 	const char *custom;
 
+	// Trusted only: the portal never authenticates a client
+	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
+		return send_error(connection, 403);
+	}
+
 	client->window_counter = 0;
 	client->rate_exceeded = 0;
 	client->initial_loop = 0;
@@ -1214,6 +1220,34 @@ static int show_pending(struct MHD_Connection *connection, t_client *client)
 	return send_page(connection, portal_pending_page(client, code), MHD_HTTP_SERVICE_UNAVAILABLE, NULL);
 }
 
+/**
+ * @brief show_trusted_only - login_option_enabled 4: the access denied page
+ *
+ * The portal never authenticates a client in this mode. Trusted MAC addresses
+ * do not come here: they bypass the portal. The attempt is logged as the
+ * trusted only ThemeSpec did (a language change is not logged again).
+ */
+static int show_trusted_only(struct MHD_Connection *connection, t_client *client)
+{
+	const char *lang;
+	const char *user_agent = NULL;
+	char loginfo[1024];
+
+	lang = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang");
+
+	if (lang == NULL) {
+		MHD_get_connection_values(connection, MHD_HEADER_KIND, get_user_agent_callback, &user_agent);
+		snprintf(loginfo, sizeof(loginfo), "trusted-only, status=denied, mac=%s, ip=%s, client_type=%s, ua=%s",
+			client->mac,
+			client->ip,
+			client->client_type ? client->client_type : "cpd_can",
+			user_agent ? user_agent : "");
+		write_ndslog(NULL, loginfo, 0);
+	}
+
+	return send_page(connection, portal_denied_page(client), MHD_HTTP_OK, NULL);
+}
+
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client)
 {
 	const char *welcome;
@@ -1382,6 +1416,11 @@ static int builtin_auth(t_client *client, const char *custom)
 		return -1;
 	}
 
+	// Trusted only: the portal never logs a client in
+	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
+		return -1;
+	}
+
 	LOCK_CLIENT_LIST();
 
 	if (client->dead == 0 && client->fw_connection_state == FW_MARK_PREAUTHENTICATED) {
@@ -1424,6 +1463,11 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 	char loginfo[1024];
 	char status_url[256];
 	int rc;
+
+	// Trusted only: a hand made continue=clicked request must not log anyone in
+	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
+		return show_trusted_only(connection, client);
+	}
 
 	custom[0] = '\0';
 
@@ -1478,7 +1522,7 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 /**
  * @brief show_builtin_preauth - the built-in click to continue and login pages
  *
- * Used for login_option_enabled 1 and 2 (and 0 without a FAS). The query is:
+ * Used for login_option_enabled 1 and 2 (and 0 without a FAS), and 4 (access denied for every request). The query is:
  *  fas=...                     the welcome or login page
  *  fas=...&terms=yes           the terms of service
  *  fas=...&continue=clicked    log in (with username, email and terms=yes for the login page)
@@ -1486,6 +1530,7 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
  */
 static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client)
 {
+	s_config *config = config_get_config();
 	const char *fas;
 	const char *cont;
 	const char *terms;
@@ -1498,6 +1543,11 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 
 	if (state == FW_MARK_AUTHENTICATED || state == FW_MARK_TRUSTED) {
 		return show_builtin_status(connection, client);
+	}
+
+	// Trusted only: every request, with any query, gets the access denied page
+	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
+		return show_trusted_only(connection, client);
 	}
 
 	fas = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "fas");
@@ -1739,6 +1789,11 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 	// request is directed to us, check if client wants to be authenticated
 	if (check_authdir_match(url, config->authdir)) {
 		debug(LOG_DEBUG, "authdir url detected: %s", url);
+
+		// Trusted only: a token, valid or not, never logs a client in
+		if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
+			return show_trusted_only(connection, client);
+		}
 
 		redirect_url = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "redir");
 

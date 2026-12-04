@@ -121,8 +121,8 @@ else:
         fail("gateway pid is not a number in a string")
     if gateway.get("portal_type") not in ("local", "local_fas", "external"):
         fail("gateway portal_type is not local, local_fas or external")
-    if gateway.get("login_option") not in ("0", "1", "2", "3"):
-        fail("gateway login_option is not 0, 1, 2 or 3")
+    if gateway.get("login_option") not in ("0", "1", "2", "3", "4"):
+        fail("gateway login_option is not 0, 1, 2, 3 or 4")
     if gateway.get("login_option") != "0":
         if gateway.get("fas") != "Disabled":
             fail("gateway fas is shown when login_option is not 0")

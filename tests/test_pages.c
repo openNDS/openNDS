@@ -719,6 +719,11 @@ static void test_language_keys(const char *pages_dir)
 		for (i = 0; i < english.count; i++) {
 			const char *value;
 
+			// The access denied page (login_option_enabled 4) is not translated yet: other languages show the English words
+			if (strncmp(english.keys[i], "denied.", 7) == 0 && strcmp(ent->d_name, "en.txt") != 0) {
+				continue;
+			}
+
 			value = pages_dict_get(&found, english.keys[i]);
 			snprintf(what, sizeof(what), "%s has %s", ent->d_name, english.keys[i]);
 			if (strcmp(english.keys[i], "login.terms_prefix") == 0
@@ -1032,6 +1037,45 @@ static void test_terms_page(void)
 	pages_dict_free(&page.values);
 }
 
+/* The access denied page (login_option_enabled 4): English words in every language, no way to log in */
+static void test_denied_page(void)
+{
+	const char *codes[] = {"en", "de", "ar"};
+	struct pages_langs langs;
+	struct pages_page page;
+	char what[128];
+	char *html;
+	size_t i;
+
+	pages_languages(PAGES, NULL, &langs);
+
+	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+		memset(&page, 0, sizeof(page));
+		pages_dict_init(&page.values);
+		page.pages_dir = PAGES;
+		page.name = "denied";
+		page.code = codes[i];
+		page.offered = &langs;
+		sample_values(&page, "denied");
+		html = pages_render_page(&page);
+
+		snprintf(what, sizeof(what), "%s denied page has the title", codes[i]);
+		check(html != NULL && strstr(html, "<h1 class=\"title\">Access Denied</h1>") != NULL, what);
+		snprintf(what, sizeof(what), "%s denied page has the body", codes[i]);
+		check(html != NULL && strstr(html, "You are not authorised to access the Internet on this network") != NULL, what);
+		snprintf(what, sizeof(what), "%s denied page keeps the language picker", codes[i]);
+		check(html != NULL && strstr(html, "class=\"langform") != NULL, what);
+		snprintf(what, sizeof(what), "%s denied page has no login control", codes[i]);
+		check(html != NULL && strstr(html, "class=\"btn\"") == NULL && strstr(html, "continue") == NULL
+			&& strstr(html, "type=\"password\"") == NULL && strstr(html, "name=\"username\"") == NULL, what);
+		snprintf(what, sizeof(what), "%s denied page has no placeholders left", codes[i]);
+		check(html != NULL && strstr(html, "{{") == NULL, what);
+
+		free(html);
+		pages_dict_free(&page.values);
+	}
+}
+
 int main(void)
 {
 	const char *previews = getenv("PAGES_PREVIEWS");
@@ -1047,6 +1091,7 @@ int main(void)
 	test_status_details();
 	test_hidden_fields();
 	test_terms_page();
+	test_denied_page();
 	test_welcome_page();
 	test_link_ok();
 	test_branding();

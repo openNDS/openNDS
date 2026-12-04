@@ -629,7 +629,7 @@ ndsctl_auth_request(const char *arg)
 	id = client ? client->id : 0;
 	debug(LOG_DEBUG, "client id: [%d]", id);
 
-	if (!id  && config->allow_preemptive_authentication == 1) {
+	if (!id && config->allow_preemptive_authentication == 1 && config->login_option_enabled != LOGIN_OPTION_TRUSTED_ONLY) {
 		// Client is neither preauthenticated nor authenticated
 		// If Preemptive authentication is enabled we should try to auth by mac
 		debug(LOG_DEBUG, "Client is not in client list.");

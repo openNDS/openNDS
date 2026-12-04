@@ -157,6 +157,8 @@ int main(void)
 	check(strcmp(ident_portal_type(1, 1, 0, NULL, "192.168.1.1"), "local") == 0, "login_option_enabled 1 is local");
 	check(strcmp(ident_portal_type(2, 2, 0, NULL, "192.168.1.1"), "local") == 0, "login_option_enabled 2 is local");
 	check(strcmp(ident_portal_type(3, 3, 2080, "192.168.1.1", "192.168.1.1"), "local") == 0, "a ThemeSpec is local");
+	check(strcmp(ident_portal_type(4, 4, 2050, "192.168.1.1", "192.168.1.1"), "local") == 0, "trusted only (4) is local");
+	check(strcmp(ident_portal_type(4, 4, 80, "203.0.113.5", "192.168.1.1"), "local") == 0, "trusted only (4) with an outside fasport is still local");
 	check(strcmp(ident_portal_type(0, 1, 0, NULL, "192.168.1.1"), "local") == 0, "click to continue is local");
 	check(strcmp(ident_portal_type(1, 1, 443, "192.168.1.1", "192.168.1.1"), "local") == 0, "login_option overriding a FAS is local");
 	check(strcmp(ident_portal_type(0, 0, 0, NULL, "192.168.1.1"), "local") == 0, "no FAS port and no login is local");

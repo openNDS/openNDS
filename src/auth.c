@@ -74,9 +74,10 @@ extern pthread_mutex_t config_mutex;
 // Count number of authentications
 unsigned int authenticated_since_start = 0;
 
-/* Saved sessions are not written until the sessions saved by the last run
- * have been queued and tried, so a quick restart does not lose them. They
- * are not written again once the clients are logged out for a shutdown.
+/* Saved sessions are not written until the first checkinterval has run,
+ * so a quick restart does not lose the sessions saved by the last run.
+ * Later writes include still-pending restores. They are not written again
+ * once the clients are logged out for a shutdown.
  */
 static int sessions_ready = 0;
 
@@ -116,21 +117,29 @@ static void save_sessions(void)
 	s_config *config = config_get_config();
 	struct session_record *records;
 	struct session_record *record;
+	struct session_record *pending;
 	t_client *client;
 	char path[600];
 	char logdir[512];
+	time_t now;
 	int count = 0;
 	int size = 0;
+	int npending;
+	int copied;
+	int i;
+	int j;
 
 	if (sessions_ready == 0 || sessions_frozen == 1) {
 		return;
 	}
 
+	npending = session_pending_count();
+
 	for (client = client_get_first_client(); client != NULL; client = client->next) {
 		size++;
 	}
 
-	records = calloc((size_t)size + 1, sizeof(*records));
+	records = calloc((size_t)size + (size_t)npending + 1, sizeof(*records));
 
 	if (records == NULL) {
 		debug(LOG_ERR, "Out of memory saving sessions");
@@ -163,6 +172,37 @@ static void save_sessions(void)
 		}
 
 		count++;
+	}
+
+	// Still-pending restores stay in the same store so a later restart can retry them
+	if (npending > 0) {
+		pending = calloc((size_t)npending, sizeof(*pending));
+
+		if (pending != NULL) {
+			now = time(NULL);
+			copied = session_pending_copy(pending, npending);
+
+			for (i = 0; i < copied; i++) {
+				if (!session_pending_keep(&pending[i], now, 0)) {
+					continue;
+				}
+
+				for (j = 0; j < count; j++) {
+					if (strcasecmp(records[j].mac, pending[i].mac) == 0) {
+						break;
+					}
+				}
+
+				if (j < count) {
+					continue;
+				}
+
+				records[count] = pending[i];
+				count++;
+			}
+
+			free(pending);
+		}
 	}
 
 	if (log_logdir(config->tmpfsmountpoint, config->log_mountpoint, logdir, sizeof(logdir)) == 0) {
@@ -212,6 +252,7 @@ static int restore_from_authlog(time_t now)
 {
 	s_config *config = config_get_config();
 	struct session_auth auth;
+	struct session_record rec;
 	char authlog[600];
 	char binauthlog[600];
 	char line[256];
@@ -246,8 +287,6 @@ static int restore_from_authlog(time_t now)
 			if (left < SESSION_MIN_LEFT) {
 				continue;
 			}
-
-			auth.seconds = left;
 		}
 
 		session_last_method(binauthlog, auth.mac, method, sizeof(method));
@@ -262,7 +301,16 @@ static int restore_from_authlog(time_t now)
 		auth.download_quota = config->download_quota;
 		snprintf(auth.custom, sizeof(auth.custom), "%s", SESSION_RESTORE_V11_CUSTOM);
 
-		if (session_queue_push(&auth) == 0) {
+		memset(&rec, 0, sizeof(rec));
+		snprintf(rec.mac, sizeof(rec.mac), "%s", auth.mac);
+		rec.session_end = session_end;
+		rec.upload_rate = auth.upload_rate;
+		rec.download_rate = auth.download_rate;
+		rec.upload_quota = auth.upload_quota;
+		rec.download_quota = auth.download_quota;
+		snprintf(rec.custom, sizeof(rec.custom), "%s", auth.custom);
+
+		if (session_pending_add(&rec) == 0) {
 			count++;
 		}
 	}
@@ -271,12 +319,13 @@ static int restore_from_authlog(time_t now)
 	return count;
 }
 
-/* Queue the sessions saved by the last run (auth_restore) */
+/* Hold the sessions saved by the last run, and retry them each
+ * checkinterval until the client is active or the session is no longer valid.
+ */
 void auth_restore_sessions(void)
 {
 	s_config *config = config_get_config();
 	struct session_record *records = NULL;
-	struct session_auth auth;
 	char path[600];
 	time_t now = time(NULL);
 	int count = 0;
@@ -294,7 +343,7 @@ void auth_restore_sessions(void)
 
 	if (rc == 1) {
 		queued = restore_from_authlog(now);
-		debug(LOG_NOTICE, "No saved sessions, [%d] client(s) queued from the authlog", queued);
+		debug(LOG_NOTICE, "No saved sessions, [%d] client(s) held from the authlog", queued);
 		return;
 	}
 
@@ -308,17 +357,13 @@ void auth_restore_sessions(void)
 			continue;
 		}
 
-		if (session_record_to_auth(&records[i], now, &auth) != 0) {
-			continue;
-		}
-
-		if (session_queue_push(&auth) == 0) {
+		if (session_pending_add(&records[i]) == 0) {
 			queued++;
 		}
 	}
 
 	free(records);
-	debug(LOG_NOTICE, "[%d] saved session(s) queued for restore", queued);
+	debug(LOG_NOTICE, "[%d] saved session(s) held to restore when the client is active", queued);
 }
 
 /* Authenticate a client from the pre-emptive auth queue.
@@ -351,7 +396,8 @@ client_auth(const struct session_auth *entry)
 		seconds = entry->seconds;
 	}
 
-	// A UCI preemptivemac or a restored session is honoured only while the client is active
+	// A UCI preemptivemac or a restored session is honoured only while the client is active.
+	// A restored session that is not active stays pending and is tried again next checkinterval.
 	if (!client_active_on_gateway(entry->mac, ip, sizeof(ip), mac, sizeof(mac))) {
 		debug(LOG_DEBUG, "Client [%s] is not active on the gateway interface", entry->mac);
 		return;
@@ -403,6 +449,16 @@ client_auth(const struct session_auth *entry)
 
 		auth_client_auth_nolock(id, "preemptive_auth", entry->custom);
 		client->restored = 0;
+
+		if (entry->restore) {
+			session_pending_remove(entry->mac);
+		}
+	} else if (entry->restore) {
+		if (client->fw_connection_state == FW_MARK_AUTHENTICATED
+				|| client->fw_connection_state == FW_MARK_AUTH_BLOCKED) {
+			// Already authenticated another way: do not restore again
+			session_pending_remove(entry->mac);
+		}
 	}
 
 	UNLOCK_CLIENT_LIST();
@@ -886,6 +942,67 @@ static void queue_preemptive_macs(void)
 	free(list);
 }
 
+/* Retry saved sessions that are still valid. Expired sessions and MACs
+ * already authenticated another way are dropped. The rest are queued;
+ * client_auth restores them if they are active, otherwise they stay pending.
+ */
+static void queue_pending_restores(void)
+{
+	struct session_record *records;
+	struct session_auth auth;
+	t_client *client;
+	time_t now;
+	int npending;
+	int count;
+	int authed;
+	int i;
+
+	npending = session_pending_count();
+
+	if (npending == 0) {
+		return;
+	}
+
+	records = calloc((size_t)npending, sizeof(*records));
+
+	if (records == NULL) {
+		debug(LOG_ERR, "Out of memory reading pending sessions");
+		return;
+	}
+
+	now = time(NULL);
+	count = session_pending_copy(records, npending);
+
+	for (i = 0; i < count; i++) {
+		authed = 0;
+
+		LOCK_CLIENT_LIST();
+		client = client_list_find_by_mac(records[i].mac);
+
+		if (client != NULL && client->fw_connection_state != FW_MARK_PREAUTHENTICATED) {
+			authed = 1;
+		}
+
+		UNLOCK_CLIENT_LIST();
+
+		if (!session_pending_keep(&records[i], now, authed)) {
+			session_pending_remove(records[i].mac);
+			continue;
+		}
+
+		if (session_record_to_auth(&records[i], now, &auth) != 0) {
+			session_pending_remove(records[i].mac);
+			continue;
+		}
+
+		if (session_queue_push(&auth) != 0) {
+			debug(LOG_WARNING, "Pre-emptive auth queue is full, pending session [%s] not queued", records[i].mac);
+		}
+	}
+
+	free(records);
+}
+
 /* If option log_mountpoint was refused (it is on the router's flash, or not a mountpoint),
  * warn every LOG_WARN_EVERY_CHECKS checkintervals. The first warning was at startup.
  */
@@ -1344,10 +1461,12 @@ fw_refresh_client_list(void)
 
 	UNLOCK_CLIENT_LIST();
 
-	// Queue the clients in the preemptivemac list, then authenticate the queue.
+	// Queue the clients in the preemptivemac list and any still-pending
+	// saved sessions, then authenticate the queue.
 	// Not while openNDS is stopping: the clients have just been deauthenticated.
 	if (!opennds_shutdown_requested()) {
 		queue_preemptive_macs();
+		queue_pending_restores();
 
 		while (session_queue_pop(&entry) == 1) {
 			client_auth(&entry);
@@ -1356,7 +1475,7 @@ fw_refresh_client_list(void)
 
 	debug(LOG_DEBUG, "done with preemptive_auth checks");
 
-	// The sessions saved by the last run have now been tried
+	// The first check has run: later saves can include live and still-pending sessions
 	if (sessions_ready == 0) {
 		LOCK_CLIENT_LIST();
 		sessions_ready = 1;

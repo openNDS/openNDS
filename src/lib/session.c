@@ -1302,6 +1302,163 @@ int session_queue_allowed(int trusted_only, int restore, int is_preemptive_mac)
 	return 1;
 }
 
+/* Saved sessions waiting for the client to become active */
+struct pending_node {
+	struct session_record record;
+	struct pending_node *next;
+};
+
+static struct pending_node *pending_head = NULL;
+static int pending_count = 0;
+static pthread_mutex_t pending_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+int session_pending_keep(const struct session_record *record, time_t now, int already_authenticated)
+{
+	struct session_auth auth;
+
+	if (already_authenticated) {
+		return 0;
+	}
+
+	if (session_record_to_auth(record, now, &auth) != 0) {
+		return 0;
+	}
+
+	return 1;
+}
+
+int session_pending_add(const struct session_record *record)
+{
+	struct pending_node *node;
+	struct pending_node *last = NULL;
+	struct session_auth auth;
+
+	if (record == NULL || !is_mac(record->mac)) {
+		return -1;
+	}
+
+	if (session_record_to_auth(record, time(NULL), &auth) != 0) {
+		return -1;
+	}
+
+	pthread_mutex_lock(&pending_mutex);
+
+	for (node = pending_head; node != NULL; node = node->next) {
+		if (strcasecmp(node->record.mac, record->mac) == 0) {
+			node->record = *record;
+			pthread_mutex_unlock(&pending_mutex);
+			return 0;
+		}
+
+		last = node;
+	}
+
+	if (pending_count >= SESSION_QUEUE_MAX) {
+		pthread_mutex_unlock(&pending_mutex);
+		return -1;
+	}
+
+	node = malloc(sizeof(*node));
+
+	if (node == NULL) {
+		pthread_mutex_unlock(&pending_mutex);
+		return -1;
+	}
+
+	node->record = *record;
+	node->next = NULL;
+
+	if (last == NULL) {
+		pending_head = node;
+	} else {
+		last->next = node;
+	}
+
+	pending_count++;
+	pthread_mutex_unlock(&pending_mutex);
+	return 0;
+}
+
+void session_pending_remove(const char *mac)
+{
+	struct pending_node *node;
+	struct pending_node *prev = NULL;
+
+	if (mac == NULL) {
+		return;
+	}
+
+	pthread_mutex_lock(&pending_mutex);
+
+	for (node = pending_head; node != NULL; node = node->next) {
+		if (strcasecmp(node->record.mac, mac) == 0) {
+			if (prev == NULL) {
+				pending_head = node->next;
+			} else {
+				prev->next = node->next;
+			}
+
+			pending_count--;
+			pthread_mutex_unlock(&pending_mutex);
+			free(node);
+			return;
+		}
+
+		prev = node;
+	}
+
+	pthread_mutex_unlock(&pending_mutex);
+}
+
+int session_pending_count(void)
+{
+	int count;
+
+	pthread_mutex_lock(&pending_mutex);
+	count = pending_count;
+	pthread_mutex_unlock(&pending_mutex);
+	return count;
+}
+
+void session_pending_clear(void)
+{
+	struct pending_node *node;
+	struct pending_node *next;
+
+	pthread_mutex_lock(&pending_mutex);
+	node = pending_head;
+	pending_head = NULL;
+	pending_count = 0;
+	pthread_mutex_unlock(&pending_mutex);
+
+	while (node != NULL) {
+		next = node->next;
+		free(node);
+		node = next;
+	}
+}
+
+int session_pending_copy(struct session_record *out, int max)
+{
+	struct pending_node *node;
+	int count = 0;
+	int i = 0;
+
+	pthread_mutex_lock(&pending_mutex);
+
+	for (node = pending_head; node != NULL; node = node->next) {
+		if (out != NULL && i < max) {
+			out[i] = node->record;
+			i++;
+		}
+
+		count++;
+	}
+
+	pthread_mutex_unlock(&pending_mutex);
+	return count;
+}
+
 int session_quota_left(unsigned long long quota, unsigned long long used_bytes, unsigned long long *left)
 {
 	unsigned long long used_kb = used_bytes / 1024;

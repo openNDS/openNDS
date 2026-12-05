@@ -31,7 +31,7 @@ opennds (12.0.0)
   * Add - the login page checkbox says terms of service, matching the terms page, in English and in the other languages whose terms page already used that wording [bluewavenet]
   * Add - the built-in splash, login and status pages use Accept Terms of Service and Read Terms of Service buttons in place of Continue and a low-profile terms link [bluewavenet]
   * Fix - the login page keeps the typed name, email and terms tick when Read Terms of Service is opened and Back is pressed [bluewavenet]
-  * Fix - UCI preemptivemac is honoured in login_option_enabled 4, and only while the client is active on the gateway interface (IPv4 or IPv6 neighbour); a DHCP lease is not required; saved sessions stay unrestored in that mode, and in other modes a saved session is restored only if the client is active [bluewavenet]
+  * Fix - UCI preemptivemac is honoured in login_option_enabled 4, and only while the client is active on the gateway interface (IPv4 or IPv6 neighbour); a DHCP lease is not required; saved sessions stay unrestored in that mode; in other modes a saved session is restored when the client is active, and is retried each checkinterval until then or until the session is no longer valid [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

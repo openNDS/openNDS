@@ -245,7 +245,8 @@ else
 fi
 
 echo "=== a saved session is still ignored in mode 4"
-# The client is active, so other modes would restore it; mode 4 must not.
+# The client is active, so other modes would restore it (and would retry
+# each checkinterval if it were not). Mode 4 must not restore it at all.
 ip neigh replace 192.168.50.22 lladdr $PM_SAVED dev br-test nud permanent
 log=$(find /run /tmp /var -name ndslog.log 2>/dev/null | head -n 1)
 if [ -n "$log" ]; then

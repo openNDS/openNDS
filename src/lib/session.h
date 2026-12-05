@@ -174,6 +174,40 @@ int session_queue_length(void);
 /** @brief Empty the queue */
 void session_queue_clear(void);
 
+/** @brief Hold a saved session until the client is active or the session ends
+ *
+ * Retried each checkinterval, like the UCI preemptivemac list. One entry
+ * per mac: a new one replaces the old. A session with no end time stays
+ * until the client appears or is authenticated another way. The list is
+ * limited to SESSION_QUEUE_MAX entries. Returns 0, or -1 if the mac is
+ * invalid, the session has ended, or the list is full.
+ */
+int session_pending_add(const struct session_record *record);
+
+/** @brief Remove a pending session, if it is there */
+void session_pending_remove(const char *mac);
+
+/** @brief The number of pending sessions */
+int session_pending_count(void);
+
+/** @brief Empty the pending list */
+void session_pending_clear(void);
+
+/** @brief Copy pending sessions into out (up to max)
+ *
+ * Returns the number in the list, which may be greater than max.
+ */
+int session_pending_copy(struct session_record *out, int max);
+
+/** @brief Should this pending session still be retried?
+ *
+ * Returns 0 if the MAC is already authenticated, or if the session has
+ * ended or has less than SESSION_MIN_LEFT seconds left. Otherwise 1.
+ * A session with no end time (session_end 0) is kept while it is not
+ * already authenticated.
+ */
+int session_pending_keep(const struct session_record *record, time_t now, int already_authenticated);
+
 /** @brief May a queued authentication run?
  *
  * trusted_only is 1 when login_option_enabled is 4. In that mode only a

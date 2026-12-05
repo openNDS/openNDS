@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <arpa/inet.h>
@@ -313,6 +314,47 @@ int main(void)
 	check(session_record_to_auth(&records[0], 5000 - 600, &auth) == 0 && auth.seconds == 600 && auth.restore == 1, "the time left is restored to the second");
 	check(auth.upload_rate == 100 && auth.download_rate == 200 && auth.upload_quota == 300 && auth.download_quota == 400 && strcmp(auth.custom, "Y3VzdG9t") == 0, "the client's own rates, quotas left and custom string");
 	check(session_record_to_auth(&records[1], 99999, &auth) == 0 && auth.seconds == 0, "a session without an end has no end");
+
+	// pending saved sessions, retried until the client is active
+	session_pending_clear();
+	check(session_pending_count() == 0, "the pending list starts empty");
+	check(session_pending_add(NULL) == -1, "a missing record is refused");
+	check(session_pending_keep(&records[0], 5000 - 600, 0) == 1, "a valid unused session stays pending");
+	check(session_pending_keep(&records[0], 5000 - 600, 1) == 0, "an already authenticated MAC is not restored again");
+	check(session_pending_keep(&records[0], 5000 - 59, 0) == 0, "a session that expires while pending is discarded");
+	check(session_pending_keep(&records[1], 99999, 0) == 1, "a session with no end time stays pending");
+	check(session_pending_keep(&records[1], 99999, 1) == 0, "a session with no end time is dropped once authenticated");
+	check(session_pending_keep(&records[0], 5000 - 300, 0) == 1, "an inactive session is still pending later");
+	check(session_record_to_auth(&records[0], 5000 - 300, &auth) == 0 && auth.seconds == 300 && auth.restore == 1, "the remaining time is used when the client becomes active");
+
+	{
+		struct session_record live;
+		struct session_record open_ended;
+		struct session_record held[2];
+
+		memset(&live, 0, sizeof(live));
+		snprintf(live.mac, sizeof(live.mac), "aa:bb:cc:dd:ee:01");
+		live.session_end = (long long)time(NULL) + 3600;
+		live.upload_rate = 100;
+		memset(&open_ended, 0, sizeof(open_ended));
+		snprintf(open_ended.mac, sizeof(open_ended.mac), "aa:bb:cc:dd:ee:02");
+		check(session_pending_add(&live) == 0 && session_pending_count() == 1, "a saved session is held pending");
+		check(session_pending_add(&live) == 0 && session_pending_count() == 1, "a second add of the same mac replaces the first");
+		memset(held, 0, sizeof(held));
+		check(session_pending_add(&open_ended) == 0 && session_pending_count() == 2, "a second mac is also held");
+		check(session_pending_copy(held, 1) == 2, "copy reports the full count");
+		check(strcmp(held[0].mac, "aa:bb:cc:dd:ee:01") == 0 && held[1].mac[0] == '\0', "only max records are copied");
+		session_pending_remove(live.mac);
+		memset(held, 0, sizeof(held));
+		check(session_pending_count() == 1 && session_pending_copy(held, 2) == 1 && strcmp(held[0].mac, "aa:bb:cc:dd:ee:02") == 0, "removing a restored session leaves the others");
+		session_pending_remove(open_ended.mac);
+		live.session_end = (long long)time(NULL) - 10;
+		check(session_pending_add(&live) == -1, "an already ended session is not held");
+		live.session_end = (long long)time(NULL) + 3600;
+		check(session_pending_add(&live) == 0, "a valid session can be held again");
+		session_pending_clear();
+		check(session_pending_count() == 0, "clear the pending list");
+	}
 
 	// trusted only: only a UCI preemptivemac is honoured from the queue
 	check(session_queue_allowed(0, 1, 0) == 1, "other modes: a restored session is allowed");

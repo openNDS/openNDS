@@ -133,6 +133,10 @@ $C -o $O/c2.html "$G/opennds_preauth/?fas=$fas&continue=clicked&username=a&email
 has $O/c2.html "Access Denied" "a login form post gives the denied page"
 ok "$(client_state)" "Preauthenticated" "a form post did not log in"
 
+$C -o $O/c2b.html "$G/opennds_preauth/?fas=$fas&continue=clicked&username=a&email=a@example.com&terms=yes&show_terms=yes"
+has $O/c2b.html "Access Denied" "show_terms=yes gives the denied page"
+ok "$(client_state)" "Preauthenticated" "show_terms=yes did not log in"
+
 $C -o $O/c3.html "$G/opennds_preauth/?continue=clicked"
 has $O/c3.html "Access Denied" "no fas value gives the denied page"
 

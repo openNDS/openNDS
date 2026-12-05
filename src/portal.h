@@ -52,11 +52,21 @@ const char *portal_fas_url(void);
  * The caller frees the result. The caller must not hold the client list lock.
  */
 
+/** @brief Values typed on the login page, carried to the terms page and back.
+ * username and email are NULL or already checked (field_ok). agreed is 1 if the terms box was ticked.
+ * A NULL form pointer is the same as empty fields.
+ */
+struct portal_login_form {
+	const char *username;
+	const char *email;
+	int agreed;
+};
+
 /** @brief The click to continue page (builtin_login 1) or the login page (2) */
-char *portal_login_page(t_client *client, const char *fas);
+char *portal_login_page(t_client *client, const char *fas, const struct portal_login_form *form);
 
 /** @brief The terms of service page. Back returns to the login page, or to the status page when fas is NULL (already logged in). */
-char *portal_terms_page(t_client *client, const char *fas);
+char *portal_terms_page(t_client *client, const char *fas, const struct portal_login_form *form);
 
 /** @brief The access denied page (login_option_enabled 4, trusted only). It has no login control. */
 char *portal_denied_page(t_client *client);

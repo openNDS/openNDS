@@ -265,6 +265,83 @@ static void test_status_terms_link(const char *pages_dir)
 	pages_dict_free(&english);
 }
 
+/* The login page has a Read Terms of Service submit button, in every language shipped */
+static void test_login_terms_button(const char *pages_dir)
+{
+	const char *codes[] = {"en", "ar", "de", "es", "fr", "it", "nl", "pl", "pt", "zh-Hans"};
+	struct pages_dict strings;
+	struct pages_dict english;
+	struct pages_langs langs;
+	struct pages_page page;
+	const char *link;
+	char want[512];
+	char what[128];
+	char *html;
+	size_t i;
+
+	pages_dict_init(&english);
+	pages_load_language(pages_dir, "en", &english);
+	pages_languages(pages_dir, NULL, &langs);
+
+	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+		pages_dict_init(&strings);
+		pages_load_language(pages_dir, codes[i], &strings);
+		link = pages_dict_get(&strings, "splash.terms_link");
+		snprintf(what, sizeof(what), "%s has splash.terms_link", codes[i]);
+		check(link != NULL && link[0] != '\0'
+			&& (strcmp(codes[i], "en") == 0 || strcmp(link, pages_dict_get(&english, "splash.terms_link")) != 0), what);
+
+		memset(&page, 0, sizeof(page));
+		pages_dict_init(&page.values);
+		page.pages_dir = pages_dir;
+		page.name = "login";
+		page.code = codes[i];
+		page.offered = &langs;
+		sample_values(&page, "login");
+		html = pages_render_page(&page);
+		snprintf(want, sizeof(want),
+			"<button class=\"btn\" type=\"submit\" name=\"show_terms\" value=\"yes\" formnovalidate>%s</button>",
+			link ? link : "");
+		snprintf(what, sizeof(what), "%s login page has a Read Terms of Service submit button", codes[i]);
+		check(html != NULL && strstr(html, want) != NULL, what);
+		snprintf(what, sizeof(what), "%s login page does not use a terms link", codes[i]);
+		check(html != NULL && strstr(html, "<a class=\"btn\" href=\"terms.html\">") == NULL, what);
+		free(html);
+		pages_dict_free(&page.values);
+		pages_dict_free(&strings);
+	}
+
+	pages_dict_free(&english);
+}
+
+/* Prefill values on the login page are HTML-escaped and not isolated */
+static void test_login_prefill(const char *pages_dir)
+{
+	struct pages_langs langs;
+	struct pages_page page;
+	char *html;
+
+	pages_languages(pages_dir, NULL, &langs);
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = pages_dir;
+	page.name = "login";
+	page.code = "en";
+	page.offered = &langs;
+	sample_values(&page, "login");
+	pages_dict_set(&page.values, "username", "Ann <b>\"&'");
+	pages_dict_set(&page.values, "email", "ann@example.com");
+	pages_dict_set(&page.values, "terms_checked", " checked");
+	html = pages_render_page(&page);
+	check(html && strstr(html, "value=\"Ann &lt;b&gt;&quot;&amp;&#x27;\" required") != NULL, "login prefill: username escaped");
+	check(html && strstr(html, "<b>") == NULL && strstr(html, "Ann <b>") == NULL, "login prefill: no raw markup");
+	check(html && strstr(html, "\xe2\x81\xa8" "Ann") == NULL, "login prefill: username is not isolated");
+	check(html && strstr(html, "value=\"ann@example.com\" required") != NULL, "login prefill: email");
+	check(html && strstr(html, "name=\"terms\" value=\"yes\" required checked>") != NULL, "login prefill: checkbox ticked");
+	free(html);
+	pages_dict_free(&page.values);
+}
+
 static void test_previews(const char *previews, int all)
 {
 	static const char *const pages[] = {"splash", "login", "terms", "status", "wait", "error", NULL};
@@ -497,6 +574,14 @@ static void test_render(void)
 
 	out = pages_render("{{t:plain}}|{{t:missing.key}}|{{v:nothing}}|{{v:asset_prefix}}|{{v:lang_options}}", &strings, &values);
 	check(out && strcmp(out, "a&lt;b|missing.key||/x?a=1&amp;b=2|<option>") == 0, "render: escape, missing key, bare and trusted values");
+	free(out);
+
+	pages_dict_set(&values, "username", "a<b&\"'");
+	pages_dict_set(&values, "email", "x@y.com");
+	pages_dict_set(&values, "terms_checked", " checked");
+	out = pages_render("value=\"{{v:username}}\" value=\"{{v:email}}\" required{{v:terms_checked}}", &strings, &values);
+	check(out && strcmp(out, "value=\"a&lt;b&amp;&quot;&#x27;\" value=\"x@y.com\" required checked") == 0,
+		"render: login field values are escaped and not isolated");
 	free(out);
 
 	out = pages_render("{{t:hello:v:name}}", &strings, &values);
@@ -1103,6 +1188,8 @@ int main(void)
 	test_previews("tests/pages/previews", 0);
 	test_splash_terms_link(PAGES);
 	test_status_terms_link(PAGES);
+	test_login_terms_button(PAGES);
+	test_login_prefill(PAGES);
 	test_operator_languages();
 	test_fallback_preview("tests/pages/previews");
 

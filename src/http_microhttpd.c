@@ -1263,7 +1263,7 @@ static int show_builtin_status(struct MHD_Connection *connection, t_client *clie
 	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
 
 	if (terms != NULL && strcmp(terms, "yes") == 0) {
-		return send_page(connection, portal_terms_page(client, NULL), MHD_HTTP_OK, NULL);
+		return send_page(connection, portal_terms_page(client, NULL, NULL), MHD_HTTP_OK, NULL);
 	}
 
 	return send_page(connection, portal_status_page(client), MHD_HTTP_OK, NULL);
@@ -1399,6 +1399,35 @@ static int field_ok(const char *value, size_t max_len)
 	return 1;
 }
 
+/* Username, email and the terms tick from the query, after the same checks as builtin_login */
+static void login_form_from_query(struct MHD_Connection *connection, struct portal_login_form *form)
+{
+	const char *username;
+	const char *email;
+	const char *terms;
+	const char *agreed;
+
+	memset(form, 0, sizeof(*form));
+
+	username = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "username");
+	email = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "email");
+	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
+	agreed = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "agreed");
+
+	if (field_ok(username, 64)) {
+		form->username = username;
+	}
+
+	if (field_ok(email, 128)) {
+		form->email = email;
+	}
+
+	if ((terms != NULL && strcmp(terms, "yes") == 0)
+			|| (agreed != NULL && strcmp(agreed, "yes") == 0)) {
+		form->agreed = 1;
+	}
+}
+
 /**
  * @brief builtin_auth - log in a client from a built-in page
  *
@@ -1480,8 +1509,11 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 		// The browser checks these too, so this is only for a hand made request
 		if (!field_ok(username, 64) || !field_ok(email, 128) || strchr(email, '@') == NULL
 				|| terms == NULL || strcmp(terms, "yes") != 0) {
+			struct portal_login_form form;
+
 			debug(LOG_INFO, "Login from [%s] is missing a name, email or the terms", client->mac);
-			return send_page(connection, portal_login_page(client, fas), MHD_HTTP_OK, NULL);
+			login_form_from_query(connection, &form);
+			return send_page(connection, portal_login_page(client, fas, &form), MHD_HTTP_OK, NULL);
 		}
 
 		// BinAuth gets the name and email in the custom string, as with the v11 login themespec
@@ -1525,16 +1557,19 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
  *
  * Used for login_option_enabled 1 and 2 (and 0 without a FAS), and 4 (access denied for every request). The query is:
  *  fas=...                     the welcome or login page
- *  fas=...&terms=yes           the terms of service
+ *  fas=...&terms=yes           the terms of service (splash and status still use this link)
+ *  fas=...&show_terms=yes      the terms of service from the login form (name and email are kept)
  *  fas=...&continue=clicked    log in (with username, email and terms=yes for the login page)
  *  fas=...&lang=xx             the same page in another language
  */
 static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client)
 {
 	s_config *config = config_get_config();
+	struct portal_login_form form;
 	const char *fas;
 	const char *cont;
 	const char *terms;
+	const char *show_terms;
 	const char *lang;
 	unsigned int state;
 
@@ -1561,7 +1596,14 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 
 	cont = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "continue");
 	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
+	show_terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "show_terms");
 	lang = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang");
+	login_form_from_query(connection, &form);
+
+	// Read Terms of Service from the login form also sends continue=clicked, so this comes first
+	if (show_terms != NULL && strcmp(show_terms, "yes") == 0) {
+		return send_page(connection, portal_terms_page(client, fas, &form), MHD_HTTP_OK, NULL);
+	}
 
 	// The language form only shows the page again
 	if (lang == NULL && cont != NULL && strcmp(cont, "clicked") == 0) {
@@ -1569,10 +1611,10 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 	}
 
 	if (terms != NULL && strcmp(terms, "yes") == 0) {
-		return send_page(connection, portal_terms_page(client, fas), MHD_HTTP_OK, NULL);
+		return send_page(connection, portal_terms_page(client, fas, &form), MHD_HTTP_OK, NULL);
 	}
 
-	return send_page(connection, portal_login_page(client, fas), MHD_HTTP_OK, NULL);
+	return send_page(connection, portal_login_page(client, fas, &form), MHD_HTTP_OK, NULL);
 }
 
 /**

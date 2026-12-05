@@ -21,11 +21,11 @@
         <!-- openNDS: hidden FAS / auth fields are inserted here -->
         <div class="field">
           <label for="username">Username</label>
-          <input class="input" type="text" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <input class="input" type="text" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="" required>
         </div>
         <div class="field">
           <label for="email">Email</label>
-          <input class="input" type="email" id="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required>
+          <input class="input" type="email" id="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" value="" required>
         </div>
         <div class="field">
           <label for="password">Password</label>
@@ -35,7 +35,7 @@
           <input type="checkbox" name="terms" value="yes" required>
           <span>I agree to the terms of service.</span>
         </label>
-        <a class="btn" href="terms.html">Read Terms of Service</a>
+        <button class="btn" type="submit" name="show_terms" value="yes" formnovalidate>Read Terms of Service</button>
         <button class="btn" type="submit">Sign in</button>
       </form>
     </main>

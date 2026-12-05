@@ -56,6 +56,9 @@ static const char *const BARE_VALUES[] = {
 	"code_hidden",
 	"logo_url",
 	"banner_url",
+	"username",
+	"email",
+	"terms_checked",
 	NULL
 };
 

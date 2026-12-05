@@ -30,6 +30,7 @@ opennds (12.0.0)
   * Remove - ip_range from opennds status and opennds status table; option gateway_iprange is still read, so old configurations load, but has no effect [bluewavenet]
   * Add - the login page checkbox says terms of service, matching the terms page, in English and in the other languages whose terms page already used that wording [bluewavenet]
   * Add - the built-in splash, login and status pages use Accept Terms of Service and Read Terms of Service buttons in place of Continue and a low-profile terms link [bluewavenet]
+  * Fix - the login page keeps the typed name, email and terms tick when Read Terms of Service is opened and Back is pressed [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

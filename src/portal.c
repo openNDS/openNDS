@@ -43,6 +43,9 @@ struct portal_page {
 	const char *hidden_lang;
 	const char *continue_url;
 	const char *pairing_code;
+	const char *username;
+	const char *email;
+	int agreed;
 	const struct pages_status *status;
 };
 
@@ -324,6 +327,28 @@ static char *add_hidden(char *fields, const char *name, const char *value)
 	return joined;
 }
 
+/* Carry the typed login fields as hidden inputs (Back, or a language change) */
+static char *add_login_hidden(char *fields, const struct portal_login_form *form)
+{
+	if (form == NULL) {
+		return fields;
+	}
+
+	if (form->username != NULL && form->username[0] != '\0') {
+		fields = add_hidden(fields, "username", form->username);
+	}
+
+	if (form->email != NULL && form->email[0] != '\0') {
+		fields = add_hidden(fields, "email", form->email);
+	}
+
+	if (form->agreed) {
+		fields = add_hidden(fields, "agreed", "yes");
+	}
+
+	return fields;
+}
+
 /* Build a page in the remembered language (or the default) */
 static char *build(const char *remembered, const struct portal_page *spec)
 {
@@ -363,6 +388,9 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	pages_dict_set(&page.values, "form_action", spec->form_action ? spec->form_action : asset_prefix);
 	pages_dict_set(&page.values, "lang_form_action", spec->lang_form_action ? spec->lang_form_action : asset_prefix);
 	pages_dict_set(&page.values, "terms_url", spec->terms_url ? spec->terms_url : "");
+	pages_dict_set(&page.values, "username", spec->username ? spec->username : "");
+	pages_dict_set(&page.values, "email", spec->email ? spec->email : "");
+	pages_dict_set(&page.values, "terms_checked", spec->agreed ? " checked" : "");
 	pages_dict_set(&page.values, "operator_name", config->terms_operator ? config->terms_operator : "");
 	pages_dict_set(&page.values, "contact_email", config->terms_email ? config->terms_email : "");
 	pages_dict_set(&page.values, "data_retention", config->terms_retention ? config->terms_retention : "");
@@ -396,7 +424,7 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	return html;
 }
 
-char *portal_login_page(t_client *client, const char *fas)
+char *portal_login_page(t_client *client, const char *fas, const struct portal_login_form *form)
 {
 	s_config *config = config_get_config();
 	struct portal_page spec;
@@ -420,6 +448,7 @@ char *portal_login_page(t_client *client, const char *fas)
 	hidden_main = add_hidden(NULL, "fas", fas);
 	hidden_main = add_hidden(hidden_main, "continue", "clicked");
 	hidden_lang = add_hidden(NULL, "fas", fas);
+	hidden_lang = add_login_hidden(hidden_lang, form);
 
 	memset(&spec, 0, sizeof(spec));
 
@@ -435,6 +464,12 @@ char *portal_login_page(t_client *client, const char *fas)
 	spec.hidden_main = hidden_main;
 	spec.hidden_lang = hidden_lang;
 
+	if (form != NULL) {
+		spec.username = form->username;
+		spec.email = form->email;
+		spec.agreed = form->agreed;
+	}
+
 	client_lang(client, lang, sizeof(lang));
 	html = build(lang, &spec);
 	free(terms_url);
@@ -443,7 +478,7 @@ char *portal_login_page(t_client *client, const char *fas)
 	return html;
 }
 
-char *portal_terms_page(t_client *client, const char *fas)
+char *portal_terms_page(t_client *client, const char *fas, const struct portal_login_form *form)
 {
 	s_config *config = config_get_config();
 	struct portal_page spec;
@@ -463,8 +498,10 @@ char *portal_terms_page(t_client *client, const char *fas)
 	if (fas != NULL && fas[0] != '\0') {
 		// Back returns to the login page; a language change shows the terms again
 		hidden_main = add_hidden(NULL, "fas", fas);
+		hidden_main = add_login_hidden(hidden_main, form);
 		hidden_lang = add_hidden(NULL, "fas", fas);
 		hidden_lang = add_hidden(hidden_lang, "terms", "yes");
+		hidden_lang = add_login_hidden(hidden_lang, form);
 		spec.form_action = preauth_url;
 		spec.lang_form_action = preauth_url;
 	} else {

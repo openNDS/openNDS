@@ -116,6 +116,16 @@ int spawn_background(char *const argv[]);
 int get_client_interface(char* clientif, int clientif_len, const char *climac);
 int get_client_address(const char *key, char *out, size_t out_size);
 int get_interface_by_ip(const char *ip, char *ifname, size_t ifname_size);
+
+/** @brief Is mac currently active on the gateway interface?
+ *
+ * 1 if the neighbour table has an IPv4 or IPv6 entry for mac in a usable
+ * state (not FAILED, INCOMPLETE or PROBE; the same as get_client_address)
+ * and that address is reached via the gateway interface. ip and found_mac
+ * (if not NULL) receive the address and MAC. A DHCP lease is not required.
+ */
+int client_active_on_gateway(const char *mac, char *ip, size_t ip_size, char *found_mac, size_t mac_size);
+
 int dhcp_lease_check(const char *key);
 void mac_without_colons(const char *mac, char *out, size_t out_size);
 

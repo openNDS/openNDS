@@ -629,9 +629,10 @@ ndsctl_auth_request(const char *arg)
 	id = client ? client->id : 0;
 	debug(LOG_DEBUG, "client id: [%d]", id);
 
-	if (!id && config->allow_preemptive_authentication == 1 && config->login_option_enabled != LOGIN_OPTION_TRUSTED_ONLY) {
-		// Client is neither preauthenticated nor authenticated
-		// If Preemptive authentication is enabled we should try to auth by mac
+	if (!id && config->allow_preemptive_authentication == 1) {
+		// Client is neither preauthenticated nor authenticated.
+		// Try to add them by mac if they are active on the gateway.
+		// In trusted only mode, only a UCI preemptivemac is added this way.
 		debug(LOG_DEBUG, "Client is not in client list.");
 		// Get the client ip and mac from the neighbour table
 		msg = safe_calloc(64);
@@ -656,17 +657,23 @@ ndsctl_auth_request(const char *arg)
 					if (strcmp(config->gw_interface, msg2) == 0) {
 						debug(LOG_DEBUG, "Pre-emptive Authentication: Client [%s] is on our subnet using interface [%s]", ipclient, msg2);
 
-						client = client_list_add_client(macclient, ipclient);
+						if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY
+								&& !auth_is_preemptive_mac(macclient)) {
+							debug(LOG_DEBUG, "Trusted only mode: an unknown MAC [%s] is not added", macclient);
+							id = 0;
+						} else {
+							client = client_list_add_client(macclient, ipclient);
 
-						if (client) {
-							id = client ? client->id : 0;
-							debug(LOG_DEBUG, "client id: [%d]", id);
-							free(client->client_type);
-							client->client_type = safe_strdup("preemptive");
+							if (client) {
+								id = client ? client->id : 0;
+								debug(LOG_DEBUG, "client id: [%d]", id);
+								free(client->client_type);
+								client->client_type = safe_strdup("preemptive");
 
-							// log the preemptive authentication
-							snprintf(loginfo, sizeof(loginfo), "mac=%s, ip=%s, client_type=%s", macclient, ipclient, client->client_type);
-							write_ndslog(NULL, loginfo, 0);
+								// log the preemptive authentication
+								snprintf(loginfo, sizeof(loginfo), "mac=%s, ip=%s, client_type=%s", macclient, ipclient, client->client_type);
+								write_ndslog(NULL, loginfo, 0);
+							}
 						}
 
 					} else {

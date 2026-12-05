@@ -301,6 +301,14 @@ int main(void)
 	check(auth.upload_rate == 100 && auth.download_rate == 200 && auth.upload_quota == 300 && auth.download_quota == 400 && strcmp(auth.custom, "Y3VzdG9t") == 0, "the client's own rates, quotas left and custom string");
 	check(session_record_to_auth(&records[1], 99999, &auth) == 0 && auth.seconds == 0, "a session without an end has no end");
 
+	// trusted only: only a UCI preemptivemac is honoured from the queue
+	check(session_queue_allowed(0, 1, 0) == 1, "other modes: a restored session is allowed");
+	check(session_queue_allowed(0, 0, 1) == 1, "other modes: a UCI preemptivemac is allowed");
+	check(session_queue_allowed(1, 1, 0) == 0, "trusted only: a saved session is not restored");
+	check(session_queue_allowed(1, 1, 1) == 0, "trusted only: a saved session is not restored even if the MAC is also in the UCI list");
+	check(session_queue_allowed(1, 0, 1) == 1, "trusted only: a UCI preemptivemac is honoured");
+	check(session_queue_allowed(1, 0, 0) == 0, "trusted only: a queue entry that is not a UCI preemptivemac is ignored");
+
 	// v11 authlog
 	check(session_authlog_parse("YWE6YmI6Y2M6ZGQ6ZWU6MDE=1764460800", out, sizeof(out), &end) == 0 && strcmp(out, "aa:bb:cc:dd:ee:01") == 0 && end == 1764460800, "a v11 authlog line");
 	check(session_authlog_parse("YWE6YmI6Y2M6ZGQ6ZWU6MDE=0\n", out, sizeof(out), &end) == 0 && end == 0, "a v11 authlog line without an end");

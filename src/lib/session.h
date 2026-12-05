@@ -166,6 +166,14 @@ int session_queue_length(void);
 /** @brief Empty the queue */
 void session_queue_clear(void);
 
+/** @brief May a queued authentication run?
+ *
+ * trusted_only is 1 when login_option_enabled is 4. In that mode only a
+ * UCI preemptivemac is honoured; a saved session (restore) is not.
+ * In other modes every queued entry is allowed; activity is checked later.
+ */
+int session_queue_allowed(int trusted_only, int restore, int is_preemptive_mac);
+
 /** @brief The quota left after used_bytes, in kB
  *
  * Returns 0 with left set (0 when there is no quota), or 1 if the quota

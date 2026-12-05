@@ -50,6 +50,9 @@ void auth_client_deauth_authenticated(const char *reason);
 /** @brief Queue the sessions saved by the last run, so they are restored (auth_restore) */
 void auth_restore_sessions(void);
 
+/** @brief 1 if mac is in the UCI preemptivemac list */
+int auth_is_preemptive_mac(const char *mac);
+
 struct binauth_result;
 
 /** @brief Run the built-in BinAuth. argv is the BinAuth arguments, method first.

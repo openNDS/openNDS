@@ -647,6 +647,50 @@ int get_interface_by_ip(const char *ip, char *ifname, size_t ifname_size)
 	return 0;
 }
 
+int client_active_on_gateway(const char *mac, char *ip, size_t ip_size, char *found_mac, size_t mac_size)
+{
+	s_config *config = config_get_config();
+	char found_ip[NET_ADDR_SIZE];
+	char found[NET_MAC_SIZE];
+	char ifname[IF_NAMESIZE];
+	int state;
+
+	if (ip != NULL && ip_size > 0) {
+		ip[0] = '\0';
+	}
+
+	if (found_mac != NULL && mac_size > 0) {
+		found_mac[0] = '\0';
+	}
+
+	if (mac == NULL || mac[0] == '\0' || config->gw_interface == NULL || config->gw_interface[0] == '\0') {
+		return 0;
+	}
+
+	state = net_neigh_find(mac, found_ip, sizeof(found_ip), found, sizeof(found));
+
+	if ((state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) || found[0] == '\0') {
+		return 0;
+	}
+
+	ifname[0] = '\0';
+	get_interface_by_ip(found_ip, ifname, sizeof(ifname));
+
+	if (ifname[0] == '\0' || strcmp(config->gw_interface, ifname) != 0) {
+		return 0;
+	}
+
+	if (ip != NULL && ip_size > 0) {
+		snprintf(ip, ip_size, "%s", found_ip);
+	}
+
+	if (found_mac != NULL && mac_size > 0) {
+		snprintf(found_mac, mac_size, "%s", found);
+	}
+
+	return 1;
+}
+
 /* As libopennds.sh dhcpcheck: was ip (or a mac) given a DHCP lease?
  * Uses option dhcp_leases_file if set, otherwise the usual dnsmasq lease files.
  * Returns 0 if it was, 1 if not.

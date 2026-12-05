@@ -1,7 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Runtime checks for login_option_enabled 4 (trusted only): the portal shows an
-# access denied page and never authenticates a client, while ndsctl auth works.
+# access denied page and never authenticates a client from the portal or from a
+# saved session. trustedmac and a UCI preemptivemac that is active on the
+# gateway interface are honoured. ndsctl auth of a listed client works; an
+# unknown MAC is not added unless it is a UCI preemptivemac and is active.
 # Usage: tests/test_login4.sh [path-to-build-dir]
 # Run inside the test network (unshare -rnm sh tests/net-setup.sh ...), with a
 # config that has login_option_enabled '4' and allow_preemptive_authentication '1'
@@ -179,7 +182,7 @@ if [ $? -ne 0 ]; then
 	fail=1
 fi
 
-echo "=== preemptive authentication is ignored"
+echo "=== ndsctl auth of an unknown MAC stays blocked"
 $NDSCTL auth 02:00:00:00:00:99 > $O/pre.txt 2>&1
 ok "$($NDSCTL clients 02:00:00:00:00:99 | tr -d ' \n')" "{}" "an unknown MAC is not added and authenticated"
 
@@ -191,6 +194,92 @@ $C -o $O/status.html "$G/opennds_preauth/?fas=$fas&lang=en"
 hasnt $O/status.html "Access Denied" "an authenticated client is not shown the denied page"
 has $O/status.html "You are online" "an authenticated client gets the status page"
 $NDSCTL deauth "$MAC" > /dev/null 2>&1
+
+echo "=== UCI preemptivemac: inactive, IPv4-active and IPv6-active"
+CFG=/etc/config/opennds
+PM_V4=02:00:00:00:00:21
+PM_V6=02:00:00:00:00:23
+PM_OFF=02:00:00:00:00:24
+PM_SAVED=02:00:00:00:00:22
+if [ -f "$CFG" ]; then
+	cat >> "$CFG" << 'UCI'
+	list preemptivemac 'mac=02:00:00:00:00:21;sessiontimeout=30;uploadrate=100;downloadrate=200;uploadquota=1000;downloadquota=2000'
+	list preemptivemac 'mac=02:00:00:00:00:23;sessiontimeout=15;uploadrate=50;downloadrate=80;uploadquota=500;downloadquota=800'
+	list preemptivemac 'mac=02:00:00:00:00:24;sessiontimeout=10;uploadrate=10;downloadrate=10;uploadquota=10;downloadquota=10'
+UCI
+	# IPv4 neighbour on the gateway interface (no DHCP lease)
+	ip neigh replace 192.168.50.21 lladdr $PM_V4 dev br-test nud permanent
+	# IPv6 only: no IPv4 neighbour, so the lookup uses the global IPv6 entry
+	ip -6 neigh replace 2001:db8:50::23 lladdr $PM_V6 dev br-test nud reachable
+	# PM_OFF is in the list but has no neighbour entry
+	# Wait for the watchdog (default checkinterval is 15 seconds)
+	i=0
+	while [ "$i" -lt 40 ]; do
+		if $NDSCTL clients "$PM_V4" 2>/dev/null | grep -q '"state":"Authenticated"'; then
+			break
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	ok "$( $NDSCTL clients "$PM_OFF" | tr -d ' \n')" "{}" "a UCI preemptivemac with no neighbour is not authenticated"
+	ok "$( $NDSCTL clients "$PM_V4" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p')" "Authenticated" "an IPv4-active UCI preemptivemac is authenticated"
+	$NDSCTL clients "$PM_V4" > $O/pm4.json
+	has $O/pm4.json '"upload_rate_limit_threshold":"100"' "IPv4 preemptivemac upload rate 100"
+	has $O/pm4.json '"download_rate_limit_threshold":"200"' "IPv4 preemptivemac download rate 200"
+	has $O/pm4.json '"upload_quota":"1000"' "IPv4 preemptivemac upload quota 1000"
+	has $O/pm4.json '"download_quota":"2000"' "IPv4 preemptivemac download quota 2000"
+	ok "$( $NDSCTL clients "$PM_V6" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p')" "Authenticated" "an IPv6-active UCI preemptivemac is authenticated"
+	$NDSCTL clients "$PM_V6" > $O/pm6.json
+	has $O/pm6.json '"upload_rate_limit_threshold":"50"' "IPv6 preemptivemac upload rate 50"
+	has $O/pm6.json '"download_rate_limit_threshold":"80"' "IPv6 preemptivemac download rate 80"
+	log=$(find /run /tmp /var -name ndslog.log 2>/dev/null | head -n 1)
+	if [ -n "$log" ] && grep -q "mac=$PM_V4, ip=192.168.50.21, client_type=preemptive" "$log"; then
+		echo "ok   the IPv4 preemptive auth is in ndslog"
+	else
+		echo "FAIL the IPv4 preemptive auth is in ndslog"
+		fail=1
+	fi
+else
+	echo "FAIL /etc/config/opennds is not available, so the UCI preemptivemac checks were not run"
+	fail=1
+fi
+
+echo "=== a saved session is still ignored in mode 4"
+# The client is active, so other modes would restore it; mode 4 must not.
+ip neigh replace 192.168.50.22 lladdr $PM_SAVED dev br-test nud permanent
+log=$(find /run /tmp /var -name ndslog.log 2>/dev/null | head -n 1)
+if [ -n "$log" ]; then
+	logdir=$(dirname "$log")
+	end=$(($(date +%s) + 86400))
+	echo "$PM_SAVED $end 111 222 333 444 -" > "$logdir/sessions"
+	$NDSCTL stop > /dev/null 2>&1 || true
+	wait "$pid" 2>/dev/null || true
+	$OPENNDS -f > /dev/null 2>&1 &
+	pid=$!
+	i=0
+	while [ "$i" -lt 30 ]; do
+		if $NDSCTL status > /dev/null 2>&1; then
+			break
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	sleep 8
+	ok "$( $NDSCTL clients "$PM_SAVED" | tr -d ' \n')" "{}" "a saved session is not restored in mode 4, even if the client is active"
+	# The IPv4 preemptivemac should be honoured again after the restart
+	i=0
+	while [ "$i" -lt 40 ]; do
+		if $NDSCTL clients "$PM_V4" 2>/dev/null | grep -q '"state":"Authenticated"'; then
+			break
+		fi
+		i=$((i + 1))
+		sleep 1
+	done
+	ok "$( $NDSCTL clients "$PM_V4" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p')" "Authenticated" "the IPv4 UCI preemptivemac is honoured again after a restart"
+else
+	echo "FAIL could not find ndslog.log, so the saved-session check was not run"
+	fail=1
+fi
 
 stop
 

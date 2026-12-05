@@ -454,7 +454,7 @@ setup_from_config(void)
 
 	// Warn if Preemptive Authentication is enabled
 	if (config->allow_preemptive_authentication == 1 && config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
-		debug(LOG_NOTICE, "Preemptive authentication is ignored in trusted only mode (login_option_enabled 4)");
+		debug(LOG_NOTICE, "Trusted only mode: UCI preemptivemac is honoured for clients active on the gateway interface; saved sessions and ndsctl auth of an unknown MAC are ignored");
 	} else if (config->allow_preemptive_authentication == 1) {
 		debug(LOG_NOTICE, "Preemptive authentication is enabled");
 	}

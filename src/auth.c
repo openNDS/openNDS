@@ -178,8 +178,8 @@ static void save_sessions(void)
 	free(records);
 }
 
-/* Is mac in the preemptivemac list? Those clients are authenticated from the list. */
-static int is_preemptive_mac(const char *mac)
+/* Is mac in the UCI preemptivemac list? Those clients are authenticated from the list. */
+int auth_is_preemptive_mac(const char *mac)
 {
 	struct session_auth defaults;
 	struct session_auth entry;
@@ -236,7 +236,7 @@ static int restore_from_authlog(time_t now)
 			continue;
 		}
 
-		if (is_preemptive_mac(auth.mac)) {
+		if (auth_is_preemptive_mac(auth.mac)) {
 			continue;
 		}
 
@@ -304,7 +304,7 @@ void auth_restore_sessions(void)
 	}
 
 	for (i = 0; i < count; i++) {
-		if (is_preemptive_mac(records[i].mac)) {
+		if (auth_is_preemptive_mac(records[i].mac)) {
 			continue;
 		}
 
@@ -334,16 +334,15 @@ client_auth(const struct session_auth *entry)
 	unsigned id;
 	char ip[NET_ADDR_SIZE];
 	char mac[NET_MAC_SIZE];
-	char ifname[IF_NAMESIZE];
 	char loginfo[256];
 	long long seconds = 60LL * config->sessiontimeout;
 	time_t now = time(NULL);
-	int state;
 
 	debug(LOG_DEBUG, "Entering client_auth [%s] seconds [%lld] restore [%d]", entry->mac, entry->seconds, entry->restore);
 
-	// Trusted only: the queue (restore, preemptivemac) logs nobody in
-	if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+	// Trusted only: saved sessions are not restored. A UCI preemptivemac is honoured.
+	if (!session_queue_allowed(config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY,
+			entry->restore, auth_is_preemptive_mac(entry->mac))) {
 		debug(LOG_DEBUG, "Trusted only mode: [%s] is not authenticated from the queue", entry->mac);
 		return;
 	}
@@ -352,33 +351,29 @@ client_auth(const struct session_auth *entry)
 		seconds = entry->seconds;
 	}
 
+	// A UCI preemptivemac or a restored session is honoured only while the client is active
+	if (!client_active_on_gateway(entry->mac, ip, sizeof(ip), mac, sizeof(mac))) {
+		debug(LOG_DEBUG, "Client [%s] is not active on the gateway interface", entry->mac);
+		return;
+	}
+
 	LOCK_CLIENT_LIST();
 	client = client_list_find_by_mac(entry->mac);
 	id = client ? client->id : 0;
 
 	if (!id && config->allow_preemptive_authentication == 1) {
-		// Find the client's ip in the neighbour table
-		state = net_neigh_find(entry->mac, ip, sizeof(ip), mac, sizeof(mac));
+		debug(LOG_DEBUG, "Pre-emptive Authentication: Client [%s] is on our subnet using interface [%s]",
+			ip, config->gw_interface);
+		client = client_list_add_client(mac, ip);
 
-		if ((state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) || mac[0] == '\0') {
-			debug(LOG_DEBUG, "Client [%s] is not connected", entry->mac);
-		} else if (get_interface_by_ip(ip, ifname, sizeof(ifname)) != 0) {
-			debug(LOG_DEBUG, "ip subnet test failed: Continuing...");
-		} else if (strcmp(config->gw_interface, ifname) != 0) {
-			debug(LOG_NOTICE, "Pre-emptive Authentication: Client ip address [%s] is  NOT on our subnet", ip);
-		} else {
-			debug(LOG_DEBUG, "Pre-emptive Authentication: Client [%s] is on our subnet using interface [%s]", ip, ifname);
-			client = client_list_add_client(mac, ip);
+		if (client) {
+			id = client->id;
+			free(client->client_type);
+			client->client_type = safe_strdup("preemptive");
 
-			if (client) {
-				id = client->id;
-				free(client->client_type);
-				client->client_type = safe_strdup("preemptive");
-
-				// log the preemptive authentication
-				snprintf(loginfo, sizeof(loginfo), "mac=%s, ip=%s, client_type=%s", mac, ip, client->client_type);
-				write_ndslog(NULL, loginfo, 0);
-			}
+			// log the preemptive authentication
+			snprintf(loginfo, sizeof(loginfo), "mac=%s, ip=%s, client_type=%s", mac, ip, client->client_type);
+			write_ndslog(NULL, loginfo, 0);
 		}
 	}
 
@@ -820,8 +815,9 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 	return 0;
 }
 
-/* Queue the clients in the preemptivemac list that have a DHCP lease and
- * are not already authenticated (preemptivemac)
+/* Queue the clients in the UCI preemptivemac list that are active on the
+ * gateway interface (a usable IPv4 or IPv6 neighbour entry) and are not
+ * already authenticated. A DHCP lease is not required (IPv6 SLAAC has none).
  */
 static void queue_preemptive_macs(void)
 {
@@ -835,11 +831,8 @@ static void queue_preemptive_macs(void)
 	int authed;
 	int rc;
 
-	// Trusted only: preemptivemac is ignored
-	if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
-		return;
-	}
-
+	// UCI preemptivemac is honoured in every mode, including trusted only,
+	// once the client is active on the gateway interface. Saved sessions are not queued here.
 	list = safe_calloc(STATUS_BUF * 64);
 	rc = cfg_get_list("opennds", "opennds", "preemptivemac", "\n", list, STATUS_BUF * 64);
 
@@ -865,8 +858,8 @@ static void queue_preemptive_macs(void)
 			continue;
 		}
 
-		// skip this client if not in dhcp database
-		if (dhcp_lease_check(entry.mac) != 0) {
+		// skip this client unless it is active on the gateway (IPv4 or IPv6 neighbour)
+		if (!client_active_on_gateway(entry.mac, NULL, 0, NULL, 0)) {
 			continue;
 		}
 

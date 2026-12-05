@@ -1246,6 +1246,23 @@ void session_queue_clear(void)
 	}
 }
 
+int session_queue_allowed(int trusted_only, int restore, int is_preemptive_mac)
+{
+	if (!trusted_only) {
+		return 1;
+	}
+
+	if (restore) {
+		return 0;
+	}
+
+	if (!is_preemptive_mac) {
+		return 0;
+	}
+
+	return 1;
+}
+
 int session_quota_left(unsigned long long quota, unsigned long long used_bytes, unsigned long long *left)
 {
 	unsigned long long used_kb = used_bytes / 1024;

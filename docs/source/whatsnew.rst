@@ -24,13 +24,14 @@ opennds (12.0.0)
   * Add - each openNDS log line is prefixed with a message count [N] after opennds[pid]:, in syslog and in the openNDS log [bluewavenet]
   * Add - the openNDS log starts at /tmp when the daemon starts, so startup messages are in it from [1]; it moves only if log_mountpoint names another valid mount [bluewavenet]
   * Add - opennds status and opennds status table start with the version, package_version, build_commit, pid, crypto, running_sha256, installed_sha256, restart_needed, enabled, auto_run, portal_type (local, local_fas or external), login_option (0 to 4) and label_mac (the device label MAC address); every value is a quoted string; the FAS object is shown only when login_option_enabled is 0 and a FAS port is set [bluewavenet]
-  * Add - login_option_enabled 4, trusted only: a built-in Access Denied page that never logs a client in (saved sessions are not restored and preemptive authentication is ignored; trustedmac and ndsctl auth still work) [bluewavenet]
+  * Add - login_option_enabled 4, trusted only: a built-in Access Denied page that never logs a client in (saved sessions are not restored; trustedmac and UCI preemptivemac are honoured; ndsctl auth of a listed client still works, but an unknown MAC is not added unless it is a UCI preemptivemac) [bluewavenet]
   * Add - the trusted only Access Denied page is always in English and has no language picker [bluewavenet]
   * Remove - the ThemeSpec scripts theme_trusted_only.sh and theme_allow_all.sh; login_option_enabled 4 and 1 replace them [bluewavenet]
   * Remove - ip_range from opennds status and opennds status table; option gateway_iprange is still read, so old configurations load, but has no effect [bluewavenet]
   * Add - the login page checkbox says terms of service, matching the terms page, in English and in the other languages whose terms page already used that wording [bluewavenet]
   * Add - the built-in splash, login and status pages use Accept Terms of Service and Read Terms of Service buttons in place of Continue and a low-profile terms link [bluewavenet]
   * Fix - the login page keeps the typed name, email and terms tick when Read Terms of Service is opened and Back is pressed [bluewavenet]
+  * Fix - UCI preemptivemac is honoured in login_option_enabled 4, and only while the client is active on the gateway interface (IPv4 or IPv6 neighbour); a DHCP lease is not required; saved sessions stay unrestored in that mode, and in other modes a saved session is restored only if the client is active [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

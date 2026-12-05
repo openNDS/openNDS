@@ -1149,6 +1149,45 @@ int session_preemptive_parse(const char *entry, const struct session_auth *defau
 	return rc;
 }
 
+int
+session_preemptive_macs(const char *list, char macs[][18], int max)
+{
+	char *copy;
+	char *rest;
+	char *line;
+	struct session_auth defaults;
+	struct session_auth entry;
+	int count = 0;
+
+	if (list == NULL || list[0] == '\0') {
+		return 0;
+	}
+
+	copy = strdup(list);
+
+	if (copy == NULL) {
+		return 0;
+	}
+
+	rest = copy;
+	memset(&defaults, 0, sizeof(defaults));
+
+	while ((line = strsep(&rest, "\n")) != NULL) {
+		if (session_preemptive_parse(line, &defaults, &entry) != 0) {
+			continue;
+		}
+
+		if (macs != NULL && count < max) {
+			snprintf(macs[count], sizeof(macs[count]), "%s", entry.mac);
+		}
+
+		count++;
+	}
+
+	free(copy);
+	return count;
+}
+
 /* The queue: a list in arrival order, guarded by a mutex */
 struct queue_node {
 	struct session_auth entry;

@@ -1489,6 +1489,91 @@ ndsctl_write_trusted_array(FILE *fp)
 	UNLOCK_CONFIG();
 }
 
+static char *
+status_preemptive_list(void)
+{
+	char *list;
+	int rc;
+
+	list = safe_calloc(STATUS_BUF * 64);
+	rc = cfg_get_list("opennds", "opennds", "preemptivemac", "\n", list, STATUS_BUF * 64);
+
+	if (rc != 0) {
+		if (rc < 0) {
+			debug(LOG_ERR, "Unable to read the preemptivemac list");
+		}
+
+		list[0] = '\0';
+	}
+
+	return list;
+}
+
+static void
+ndsctl_write_preemptive_array(FILE *fp)
+{
+	char *list;
+	char (*macs)[18];
+	int count;
+	int i;
+
+	list = status_preemptive_list();
+	count = session_preemptive_macs(list, NULL, 0);
+	macs = NULL;
+
+	if (count > 0) {
+		macs = safe_calloc((size_t)count * sizeof(*macs));
+		session_preemptive_macs(list, macs, count);
+	}
+
+	fprintf(fp, "  \"preemptive_list_length\":\"%d\",\n", count);
+	fprintf(fp, "  \"preemptive\":[\n");
+
+	for (i = 0; i < count; i++) {
+		fprintf(fp, "    ");
+		json_write_string(fp, macs[i]);
+
+		if (i + 1 < count) {
+			fputs(",\n", fp);
+		} else {
+			fputs("\n", fp);
+		}
+	}
+
+	fprintf(fp, "  ]");
+	free(macs);
+	free(list);
+}
+
+static void
+ndsctl_write_preemptive_table(FILE *fp)
+{
+	char *list;
+	char (*macs)[18];
+	int count;
+	int i;
+
+	fprintf(fp, "\nPreemptive MAC addresses\n------------------------\n");
+
+	list = status_preemptive_list();
+	count = session_preemptive_macs(list, NULL, 0);
+
+	if (count == 0) {
+		fprintf(fp, "  none\n");
+	} else {
+		macs = safe_calloc((size_t)count * sizeof(*macs));
+		session_preemptive_macs(list, macs, count);
+
+		for (i = 0; i < count; i++) {
+			fprintf(fp, "  %s\n", macs[i]);
+		}
+
+		free(macs);
+	}
+
+	free(list);
+}
+
 /* The package version, such as 12.0.0~7283-r1, and the short git commit, are set by the build
  * with -DOPENNDS_PACKAGE_VERSION and -DOPENNDS_BUILD_COMMIT. Without them, the version, and nothing. */
 #ifndef OPENNDS_PACKAGE_VERSION
@@ -1751,6 +1836,8 @@ ndsctl_status(FILE *fp)
 	fputs(",\n", fp);
 	ndsctl_write_trusted_array(fp);
 	fputs(",\n", fp);
+	ndsctl_write_preemptive_array(fp);
+	fputs(",\n", fp);
 
 	walledgarden_fqdns = status_legacy_list("walledgarden_fqdn_list", "none");
 	walledgarden_ports = status_legacy_list("walledgarden_port_list", "all");
@@ -1972,6 +2059,8 @@ ndsctl_status_table(FILE *fp)
 	}
 
 	UNLOCK_CONFIG();
+
+	ndsctl_write_preemptive_table(fp);
 
 	fprintf(fp, "\nWalled garden\n-------------\n");
 
@@ -2238,13 +2327,14 @@ ndsctl_json_all(FILE *fp, char *indent, int warn)
 			}
 		}
 
-		fprintf(fp, "  ]\n");
+		fprintf(fp, "  ],\n");
 	} else {
-		fprintf(fp, "  }\n");
+		fprintf(fp, "  },\n");
 	}
 
 	UNLOCK_CONFIG();
-	fprintf(fp, "}\n");
+	ndsctl_write_preemptive_array(fp);
+	fprintf(fp, "\n}\n");
 }
 
 static void

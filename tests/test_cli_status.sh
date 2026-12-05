@@ -147,8 +147,19 @@ if "clients" not in data or not isinstance(data["clients"], dict):
     fail("status is missing a clients object")
 if "trusted" not in data or not isinstance(data["trusted"], list):
     fail("status is missing a trusted array")
+if "trusted_list_length" not in data or not isinstance(data["trusted_list_length"], str) or not data["trusted_list_length"].isdigit():
+    fail("trusted_list_length is not a quoted decimal string")
+if "preemptive" not in data or not isinstance(data["preemptive"], list):
+    fail("status is missing a preemptive array")
+if "preemptive_list_length" not in data or not isinstance(data["preemptive_list_length"], str) or not data["preemptive_list_length"].isdigit():
+    fail("preemptive_list_length is not a quoted decimal string")
+if data.get("preemptive_list_length") != str(len(data.get("preemptive", []))):
+    fail("preemptive_list_length does not match the preemptive array")
+for mac in data.get("preemptive", []):
+    if not isinstance(mac, str) or not re.fullmatch("([0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
+        fail("preemptive list entry is not a lowercase MAC address string")
 if ok:
-    print("ok   status JSON has gateway, totals, clients and trusted")
+    print("ok   status JSON has gateway, totals, clients, trusted and preemptive")
     sys.exit(0)
 sys.exit(1)
 PY
@@ -199,6 +210,55 @@ else
 	echo "FAIL status table should show FAS Disabled when login_option is 1"
 	fail=1
 fi
+
+if grep -q "Trusted MAC addresses" /tmp/opennds-cli-status-table.txt; then
+	echo "ok   status table has Trusted MAC addresses"
+else
+	echo "FAIL status table is missing Trusted MAC addresses"
+	fail=1
+fi
+if grep -q "Preemptive MAC addresses" /tmp/opennds-cli-status-table.txt; then
+	echo "ok   status table has Preemptive MAC addresses"
+else
+	echo "FAIL status table is missing Preemptive MAC addresses"
+	fail=1
+fi
+
+# The preemptive list is read from UCI each time, so a new entry shows without a restart
+CFG=/etc/config/opennds
+PM_STATUS=02:00:00:00:00:31
+if [ -f "$CFG" ]; then
+	printf "\tlist preemptivemac 'mac=%s;sessiontimeout=30;uploadrate=100'\n" "$PM_STATUS" >> "$CFG"
+	$NDSCTL status > /tmp/opennds-cli-status-pm.json
+	if python3 - "$PM_STATUS" << 'PMJSON'
+import json, sys
+mac = sys.argv[1]
+with open("/tmp/opennds-cli-status-pm.json") as f:
+    data = json.load(f)
+if data.get("preemptive_list_length") != str(len(data.get("preemptive", []))):
+    print("FAIL preemptive_list_length is not a quoted count of the preemptive array")
+    sys.exit(1)
+if mac not in data.get("preemptive", []):
+    print("FAIL status JSON is missing the configured preemptivemac")
+    sys.exit(1)
+print("ok   status JSON lists the configured preemptivemac")
+PMJSON
+	then
+		:
+	else
+		fail=1
+	fi
+	$NDSCTL status table > /tmp/opennds-cli-status-table-pm.txt
+	if grep -q "$PM_STATUS" /tmp/opennds-cli-status-table-pm.txt; then
+		echo "ok   status table lists the configured preemptivemac"
+	else
+		echo "FAIL status table is missing the configured preemptivemac"
+		fail=1
+	fi
+else
+	echo "ok   no UCI config here; status still has an empty or existing preemptive list"
+fi
+
 
 # unknown option
 got=$($NDSCTL status wiggly 2>/dev/null)

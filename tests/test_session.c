@@ -238,6 +238,19 @@ int main(void)
 	check(auth.seconds == 0 && auth.upload_rate == 5 && auth.download_rate == 6 && auth.upload_quota == 7 && auth.custom[0] == '\0', "missing or bad numbers come from the defaults");
 	check(session_preemptive_parse("sessiontimeout=5", &defaults, &auth) == -1 && session_preemptive_parse("mac=00:00:c0:01:d0", &defaults, &auth) == -1, "an entry needs a valid mac");
 
+	// preemptive MAC addresses for the status list
+	check(session_preemptive_macs(NULL, NULL, 0) == 0, "a missing preemptivemac list is empty");
+	check(session_preemptive_macs("", NULL, 0) == 0, "an empty preemptivemac list is empty");
+	check(session_preemptive_macs("sessiontimeout=5\nmac=00:00:C0:01:D0:0A\nmac=bad\nmac=00:00:C0:01:D0:0B;uploadrate=10\n", NULL, 0) == 2, "only entries with a valid mac are counted");
+
+	{
+		char macs[3][18];
+
+		memset(macs, 0, sizeof(macs));
+		check(session_preemptive_macs("mac=00:00:C0:01:D0:0A\nmac=00:00:C0:01:D0:0B\nmac=00:00:C0:01:D0:0C\n", macs, 2) == 3, "the count includes entries beyond max");
+		check(strcmp(macs[0], "00:00:c0:01:d0:0a") == 0 && strcmp(macs[1], "00:00:c0:01:d0:0b") == 0 && macs[2][0] == '\0', "only max addresses are copied, in lower case");
+	}
+
 	// the queue
 	session_queue_clear();
 	check(session_queue_pop(&popped) == 0 && session_queue_length() == 0, "the queue starts empty");

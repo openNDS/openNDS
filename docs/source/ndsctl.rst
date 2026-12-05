@@ -3,7 +3,7 @@ Using ndsctl
 
 In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibility wrapper for it, so existing scripts keep working: ``ndsctl <command>`` runs the same code as ``opennds <command>``. ``opennds help`` (or ``ndsctl help``) lists every command, including the newer ones such as ``opennds faskey`` (see :doc:`fas_api`) and ``opennds enrol`` (see :doc:`enrol`). Some command line options:
 
-* To print to stdout the status of the openNDS daemon as JSON (gateway details, totals, clients and trusted MAC addresses; the gateway fields are in a ``gateway`` object):
+* To print to stdout the status of the openNDS daemon as JSON (gateway details, totals, clients, trusted MAC addresses and preemptive MAC addresses; the gateway fields are in a ``gateway`` object):
 
     ``/usr/bin/ndsctl status``
 
@@ -30,11 +30,13 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     Besides the IPv4 web server, the ``gateway`` object has the address IPv6 clients are sent to (``gatewayaddress6``) and its kind (``gatewayaddress6_kind``: global, router ULA, other ULA or none). See :doc:`traffic`.
 
+    After the clients object, the status has the configured trusted MAC addresses (``trusted_list_length`` and ``trusted``) and the configured UCI ``preemptivemac`` list (``preemptive_list_length`` and ``preemptive``). Each length is a quoted decimal string. Each array is a list of MAC address strings in lowercase ``xx:xx:xx:xx:xx:xx``. The lists show the configured addresses, not whether a client is currently authenticated.
+
 * To print the same status as a human-readable table (labels and values aligned; one compact line per client, with extra detail lines when needed):
 
     ``/usr/bin/ndsctl status table``
 
-    The table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line.
+    The table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line. After the client table, ``Trusted MAC addresses`` and ``Preemptive MAC addresses`` each list the configured addresses, or ``none``.
 
 * To print to stdout the list of clients and trusted devices in json format:
 

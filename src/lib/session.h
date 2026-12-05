@@ -154,6 +154,14 @@ int session_last_method(const char *binauthlog, const char *mac, char *out, size
  */
 int session_preemptive_parse(const char *entry, const struct session_auth *defaults, struct session_auth *out);
 
+/** @brief Collect the MAC addresses from a newline-separated UCI preemptivemac list
+ *
+ * Invalid entries are skipped. If macs is not NULL, up to max addresses
+ * are copied into macs[i] (18-byte slots). Returns the number of valid
+ * addresses in the list (which may be greater than max). list may be NULL.
+ */
+int session_preemptive_macs(const char *list, char macs[][18], int max);
+
 /** @brief Add a pre-emptive authentication to the queue. One entry per mac: a new one replaces the old. Returns 0 or -1. */
 int session_queue_push(const struct session_auth *entry);
 

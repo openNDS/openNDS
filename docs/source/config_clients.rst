@@ -33,6 +33,12 @@ Example:
 
 ``option authidletimeout '60'``
 
+A single client can have its own idle timeout instead, set to a number of minutes when the client is authenticated: by BinAuth (the ``idletimeout`` variable), by a FAS (the idletimeout field of a level 3 or 4 auth list entry, or BinAuth for levels 0 to 2), by the optional last argument of ``ndsctl auth`` (see :doc:`ndsctl`), by a ThemeSpec (the ``idletimeout`` variable), or by ``idletimeout`` in a ``preemptivemac`` entry. A client idle timeout of 0, or none, means this global authidletimeout value applies. The idle timeout of each client is shown by ``opennds status`` and ``opennds clients``. When the client's idle timeout is reached the client is deauthenticated with the same ``idle_deauth`` reason and BinAuth event as for authidletimeout.
+
+If BinAuth gives a non-zero idle timeout, it replaces the one given by the other routes, as it does for rates and quotas.
+
+The idle timeout is a policy for the operator to explain in the terms. It is not shown on the visitor's status page, which does not show the global authidletimeout either.
+
 .. _session-timeout:
 
 sessiontimeout - Session Timeout
@@ -101,7 +107,7 @@ Pre-emptive Authentication must be enabled (default). See "allow_preemptive_auth
 .. note::
  Be aware that most mobile devices randomise their mac address for each wireless network encountered.
 
-List parameters will be mac, sessiontimeout, uploadrate, downloadrate, uploadquota, downloadquota and custom. The ";" character is used as a parameter separator.
+List parameters will be mac, sessiontimeout, uploadrate, downloadrate, uploadquota, downloadquota, idletimeout (minutes, see :ref:`authidletimeout`) and custom. The ";" character is used as a parameter separator.
 
 List parameters set to "0" or omitted are set to the global or default value.
 
@@ -114,6 +120,10 @@ Examples:
 ``list preemptivemac 'mac=00:00:D0:01:D0:02;sessiontimeout=1000;uploadrate=200;downloadrate=800;uploadquota=0;downloadquota=0;custom=custom string for preemptivemac2'``
 
 ``list preemptivemac 'mac=00:00:E0:01:D0:03;sessiontimeout=4200;uploadrate=100;downloadrate=0;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac3'``
+
+An entry with its own idle timeout of 30 minutes:
+
+``list preemptivemac 'mac=00:00:F0:01:D0:04;sessiontimeout=0;idletimeout=30'``
 
 
 .. _dhcp-option-114-enable-rfc8910:

@@ -1294,6 +1294,29 @@ status_legacy_list(const char *option, const char *empty)
 	return out;
 }
 
+/* The idle timeout in minutes that applies to a client, 0 for none.
+ * from_client is set to 1 if it is the client's own idle timeout.
+ * A preauthenticated client is held for preauthidletimeout. An authenticated
+ * client has its own idle timeout, or authidletimeout.
+ */
+static int
+client_idle_minutes(const t_client *client, int *from_client)
+{
+	s_config *config = config_get_config();
+
+	*from_client = 0;
+
+	if (client->fw_connection_state == FW_MARK_PREAUTHENTICATED) {
+		return config->preauth_idle_timeout;
+	}
+
+	if (client->idle_timeout > 0) {
+		*from_client = 1;
+	}
+
+	return session_idle_seconds(client->idle_timeout, config->auth_idle_timeout) / 60;
+}
+
 static void
 status_client_table_row(FILE *fp, const t_client *client, time_t now)
 {
@@ -1307,6 +1330,8 @@ status_client_table_row(FILE *fp, const t_client *client, time_t now)
 	unsigned long long int up_bytes;
 	int i6;
 	int show_limits;
+	int idle_minutes;
+	int idle_from_client;
 
 	state = fw_connection_state_as_string(client->fw_connection_state);
 	format_time(client->counters.last_updated, timebuf);
@@ -1356,6 +1381,16 @@ status_client_table_row(FILE *fp, const t_client *client, time_t now)
 		fprintf(fp, "    Session end:   %s (%s left)\n", timebuf, durationbuf);
 	} else {
 		fprintf(fp, "    Session end:   -\n");
+	}
+
+	idle_minutes = client_idle_minutes(client, &idle_from_client);
+
+	if (idle_minutes <= 0) {
+		fprintf(fp, "    Idle timeout:  none\n");
+	} else if (idle_from_client) {
+		fprintf(fp, "    Idle timeout:  %d min (this client)\n", idle_minutes);
+	} else {
+		fprintf(fp, "    Idle timeout:  %d min (default)\n", idle_minutes);
 	}
 
 	show_limits = 0;
@@ -2090,6 +2125,8 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 	unsigned long long int download_bytes, upload_bytes;
 	char *clientif;
 	int i6;
+	int idle_minutes;
+	int idle_from_client;
 	s_config *config;
 
 	config = config_get_config();
@@ -2140,6 +2177,15 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 		fprintf(fp, "  %s\"session_end\":\"%lld\",\n", indent, (long long) client->session_end);
 	}
 
+	idle_minutes = client_idle_minutes(client, &idle_from_client);
+
+	if (idle_minutes <= 0) {
+		fprintf(fp, "  %s\"idle_timeout\":\"null\",\n", indent);
+	} else {
+		fprintf(fp, "  %s\"idle_timeout\":\"%d\",\n", indent, idle_minutes);
+	}
+
+	fprintf(fp, "  %s\"idle_timeout_source\":\"%s\",\n", indent, idle_from_client ? "client" : "global");
 	fprintf(fp, "  %s\"last_active\":\"%lld\",\n", indent, (long long) client->counters.last_updated);
 	fprintf(fp, "  %s\"token\":\"%s\",\n", indent, client->token ? client->token : "none");
 	fprintf(fp, "  %s\"state\":\"%s\",\n", indent, fw_connection_state_as_string(client->fw_connection_state));

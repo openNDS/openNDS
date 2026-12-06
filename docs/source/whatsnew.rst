@@ -35,6 +35,7 @@ opennds (12.0.0)
   * Fix - option terms_retention (for example 30 days) is shown in the visitor's language on the terms page, with plural forms as needed [bluewavenet]
   * Fix - portal pages use :lang() system font stacks so Japanese, Korean and Traditional Chinese are not drawn with Simplified Chinese glyphs [bluewavenet]
   * Fix - the German language and terms are polished for use in Germany (formal Sie) [bluewavenet]
+  * Add - per-client authenticated idle timeout (issue 778), in minutes: BinAuth idletimeout, the optional last argument of ndsctl auth, the last field of a FAS auth list entry, idletimeout in a UCI preemptivemac entry and the idletimeout variable of a ThemeSpec; 0 or none means authidletimeout; shown in opennds status and opennds clients and kept in saved sessions [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

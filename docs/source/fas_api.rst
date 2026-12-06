@@ -85,9 +85,9 @@ The actions:
 ``view`` with payload ``none``
     The FAS replies ``*`` followed by the clients waiting to be let in, each after a space. An entry is the url-encoded (rawurlencode) form of::
 
-        rhid sessionlength uploadrate downloadrate uploadquota downloadquota custom
+        rhid sessionlength uploadrate downloadrate uploadquota downloadquota custom idletimeout
 
-    rhid is as in step 2. sessionlength is in minutes, the rates in kbit/s and the quotas in kbytes, with 0 meaning the gateway's own setting. custom is optional base64 for BinAuth. Fields may be left off from the end. openNDS lets in up to 4 clients per request and ignores entries that do not fit this form.
+    rhid is as in step 2. sessionlength is in minutes, the rates in kbit/s and the quotas in kbytes, with 0 meaning the gateway's own setting. custom is optional base64 for BinAuth. idletimeout is optional, in minutes: how long this client may be idle before it is deauthenticated, with 0 meaning the gateway's authidletimeout option. Fields may be left off from the end. idletimeout follows custom, so an entry that has no custom string but has an idletimeout uses ``-`` for custom. openNDS lets in up to 4 clients per request and ignores entries that do not fit this form.
 
 ``view`` with payload ``* rhid rhid ...``
     Sent after each list, even when nobody was let in (payload ``*``). These are the clients that were let in. The FAS removes them from its list and replies ``ack``.

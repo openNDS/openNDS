@@ -34,7 +34,8 @@ void *thread_ndsctl(void *arg);
 /** @brief Authenticate a client as "ndsctl auth" does
  *
  * arg is the ndsctl auth argument: "mac|ip|token|rhid,sessiontimeout,
- * uploadrate,downloadrate,uploadquota,downloadquota,custom". The FAS thread
+ * uploadrate,downloadrate,uploadquota,downloadquota,custom,idletimeout".
+ * Every field after the first is optional. The FAS thread
  * uses it for the clients in a FAS auth list. Returns 0 if the client was
  * authenticated, -1 if not.
  */

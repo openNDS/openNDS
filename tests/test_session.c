@@ -196,13 +196,17 @@ int main(void)
 		"Sun, method=\"client_auth\", clientmac=\"aa:bb:cc:dd:ee:02\", sessiontimeout=0, upload_rate=0, download_rate=0, upload_quota=0, download_quota=0\n"
 		"Sun, method=\"shutdown_deauth\", clientmac=\"aa:bb:cc:dd:ee:02\", sessiontimeout=10, upload_rate=20, download_rate=30, upload_quota=40, download_quota=50\n"
 		"Sun, method=\"shutdown_deauth\", clientmac=\"aa:bb:cc:dd:ee:03\", sessiontimeout= 7 , upload_rate=x, download_rate=, upload_quota=4, download_quota=5\n"
-		"Sun, method=\"timeout_deauth\", clientmac=\"aa:bb:cc:dd:ee:02\", sessiontimeout=99, upload_rate=99, download_rate=99, upload_quota=99, download_quota=99\n");
+		"Sun, method=\"timeout_deauth\", clientmac=\"aa:bb:cc:dd:ee:02\", sessiontimeout=99, upload_rate=99, download_rate=99, upload_quota=99, download_quota=99\n"
+		"Sun, method=\"shutdown_deauth\", clientmac=\"aa:bb:cc:dd:ee:06\", sessiontimeout=1, upload_rate=2, download_rate=3, upload_quota=4, download_quota=5, idletimeout=12\n");
 	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:02", &quotas);
 	check(quotas.sessiontimeout == 10 && quotas.upload_rate == 20 && quotas.download_rate == 30 && quotas.upload_quota == 40 && quotas.download_quota == 50, "quotas from the last shutdown_deauth line");
+	check(quotas.idle_timeout == 0, "an older binauthlog line has no idle timeout, so it is 0");
 	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:03", &quotas);
 	check(quotas.sessiontimeout == 7 && quotas.upload_rate == 0 && quotas.download_rate == 0 && quotas.upload_quota == 4, "a value that is not a number is 0");
 	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:09", &quotas);
-	check(quotas.sessiontimeout == 0 && quotas.download_quota == 0, "no line, no quotas");
+	check(quotas.sessiontimeout == 0 && quotas.download_quota == 0 && quotas.idle_timeout == 0, "no line, no quotas");
+	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:06", &quotas);
+	check(quotas.sessiontimeout == 1 && quotas.download_quota == 5 && quotas.idle_timeout == 12, "the idle timeout from a shutdown_deauth line");
 
 	session_cid_set(dir, "cidq", "clientmac", "aa:bb:cc:dd:ee:02");
 	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:02", &quotas);
@@ -216,6 +220,15 @@ int main(void)
 	}
 	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:02", &quotas);
 	check(quotas.sessiontimeout == 60 && quotas.upload_rate == 1 && quotas.download_rate == 2 && quotas.upload_quota == 3 && quotas.download_quota == 4, "quotas from the cid file BinAuth wrote to");
+	check(quotas.idle_timeout == 0, "a cid file written before the idle timeout existed has none");
+	{
+		FILE *fp = fopen(path, "a");
+
+		fputs("idletimeout=45\n", fp);
+		fclose(fp);
+	}
+	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:02", &quotas);
+	check(quotas.sessiontimeout == 60 && quotas.idle_timeout == 45, "the idle timeout from the cid file");
 	snprintf(path, sizeof(path), "%s/ndscids/ndsinfo", dir);
 	write_text(path, "clientmac='aa:bb:cc:dd:ee:05'\nbinauth_quotas=1\nsessiontimeout=1\nupload_rate=1\ndownload_rate=1\nupload_quota=1\ndownload_quota=1\n");
 	session_quotas_by_mac(dir, log, "aa:bb:cc:dd:ee:05", &quotas);
@@ -237,6 +250,14 @@ int main(void)
 	check(strcmp(auth.custom, "Y3VzdG9tIHN0cmluZw==") == 0 && auth.restore == 0, "custom is base64 encoded");
 	check(session_preemptive_parse("mac=\"00:00:c0:01:d0:02\";uploadrate=abc", &defaults, &auth) == 0, "parse a short entry");
 	check(auth.seconds == 0 && auth.upload_rate == 5 && auth.download_rate == 6 && auth.upload_quota == 7 && auth.custom[0] == '\0', "missing or bad numbers come from the defaults");
+	check(auth.idle_timeout == 0, "an entry without idletimeout uses the global idle timeout");
+	check(session_preemptive_parse("mac=00:00:c0:01:d0:03;sessiontimeout=0;idletimeout=30", &defaults, &auth) == 0 && auth.idle_timeout == 30 && auth.seconds == 0, "idletimeout in a preemptivemac entry");
+	check(session_preemptive_parse("mac=00:00:c0:01:d0:03;idletimeout=0", &defaults, &auth) == 0 && auth.idle_timeout == 0, "idletimeout 0 is the global one");
+	check(session_preemptive_parse("mac=00:00:c0:01:d0:03;idletimeout=abc", &defaults, &auth) == 0 && auth.idle_timeout == 0, "an idletimeout that is not a number is the global one");
+	check(session_preemptive_parse("mac=00:00:c0:01:d0:03;idletimeout=99999999999999", &defaults, &auth) == 0 && auth.idle_timeout == SESSION_IDLE_MAX_MINUTES, "a huge idletimeout is limited");
+	defaults.idle_timeout = 7;
+	check(session_preemptive_parse("mac=00:00:c0:01:d0:03", &defaults, &auth) == 0 && auth.idle_timeout == 7, "the idle timeout default is kept");
+	defaults.idle_timeout = 0;
 	check(session_preemptive_parse("sessiontimeout=5", &defaults, &auth) == -1 && session_preemptive_parse("mac=00:00:c0:01:d0", &defaults, &auth) == -1, "an entry needs a valid mac");
 
 	// preemptive MAC addresses for the status list
@@ -296,6 +317,7 @@ int main(void)
 	records[0].upload_quota = 300;
 	records[0].download_quota = 400;
 	snprintf(records[0].custom, sizeof(records[0].custom), "Y3VzdG9t");
+	records[0].idle_timeout = 25;
 	snprintf(records[1].mac, sizeof(records[1].mac), "aa:bb:cc:dd:ee:02");
 	snprintf(path, sizeof(path), "%s/sessions", dir);
 	check(session_store_read(path, &read_back, &count) == 1, "no saved sessions yet");
@@ -308,12 +330,32 @@ int main(void)
 	}
 	check(session_store_read(path, &read_back, &count) == 0 && count == 2, "read back, bad lines skipped");
 	check(memcmp(&read_back[0], &records[0], sizeof(records[0])) == 0 && memcmp(&read_back[1], &records[1], sizeof(records[1])) == 0, "saved sessions read back the same");
+	check(read_back[0].idle_timeout == 25 && read_back[1].idle_timeout == 0, "the idle timeout is saved and read back");
+	free(read_back);
+
+	// A store written before the idle timeout was added has seven fields, which are still read
+	write_text(path, "# openNDS saved sessions 1: mac end uprate downrate upquota_left downquota_left custom\n"
+		"aa:bb:cc:dd:ee:07 5000 1 2 3 4 Y3VzdG9t\naa:bb:cc:dd:ee:08 0 0 0 0 0 -\naa:bb:cc:dd:ee:09 1 2 3 4 5 - 6 7\naa:bb:cc:dd:ee:0a 1 2 3 4 5 - x\n");
+	check(session_store_read(path, &read_back, &count) == 0 && count == 2, "a store from before the idle timeout is read; bad idle fields are skipped");
+	check(read_back[0].idle_timeout == 0 && read_back[0].upload_rate == 1 && strcmp(read_back[0].custom, "Y3VzdG9t") == 0, "an older saved session has no idle timeout");
 	free(read_back);
 
 	check(session_record_to_auth(&records[0], 5000 - 59, &auth) == 1, "less than a minute left is not restored");
 	check(session_record_to_auth(&records[0], 5000 - 600, &auth) == 0 && auth.seconds == 600 && auth.restore == 1, "the time left is restored to the second");
 	check(auth.upload_rate == 100 && auth.download_rate == 200 && auth.upload_quota == 300 && auth.download_quota == 400 && strcmp(auth.custom, "Y3VzdG9t") == 0, "the client's own rates, quotas left and custom string");
+	check(auth.idle_timeout == 25, "the client's own idle timeout is restored");
 	check(session_record_to_auth(&records[1], 99999, &auth) == 0 && auth.seconds == 0, "a session without an end has no end");
+	check(auth.idle_timeout == 0, "a session without an idle timeout uses the global one");
+
+	// the idle timeout that applies
+	check(session_idle_seconds(0, 0) == 0, "no idle timeout at all");
+	check(session_idle_seconds(0, 120) == 7200, "the global idle timeout when the client has none");
+	check(session_idle_seconds(30, 120) == 1800, "the client's idle timeout replaces the global one");
+	check(session_idle_seconds(30, 0) == 1800, "a client idle timeout works when the global one is off");
+	check(session_idle_seconds(-5, 10) == 600, "a negative client idle timeout is the global one");
+	check(session_idle_clamp(-1) == 0 && session_idle_clamp(0) == 0 && session_idle_clamp(5) == 5, "idle clamp: small values");
+	check(session_idle_clamp(1LL << 40) == SESSION_IDLE_MAX_MINUTES, "idle clamp: a huge value is limited so seconds cannot overflow");
+	check(session_idle_seconds(SESSION_IDLE_MAX_MINUTES, 0) == SESSION_IDLE_MAX_MINUTES * 60, "the longest idle timeout fits in seconds");
 
 	// pending saved sessions, retried until the client is active
 	session_pending_clear();

@@ -173,7 +173,7 @@ void cli_usage(const char *progname)
 		"	Prints a deprecation warning on stderr and a Warning key in the JSON\n\n"
 		"  stop\n"
 		"	Stop the running opennds\n\n"
-		"  auth mac|ip|token sessiontimeout(minutes) uploadrate(kb/s) downloadrate(kb/s) uploadquota(kB) downloadquota(kB) customstring\n"
+		"  auth mac|ip|token sessiontimeout(minutes) uploadrate(kb/s) downloadrate(kb/s) uploadquota(kB) downloadquota(kB) customstring idletimeout(minutes)\n"
 		"	Authenticate client with specified mac, ip or token\n"
 		"\n"
 		"	sessiontimeout sets the session duration. Unlimited if 0, defaults to global setting if null (double quotes).\n"
@@ -185,9 +185,13 @@ void cli_usage(const char *progname)
 		"\n"
 		"	customstring is a custom string that will be passed to BinAuth.\n"
 		"\n"
+		"	idletimeout (optional, after customstring) is how many minutes this client may be idle before it is deauthenticated.\n"
+		"	0 or null (\"\") is the global authidletimeout option. Use \"\" for customstring if there is none.\n"
+		"\n"
 	);
 
-	printf("	Example: %s auth 10.13.1.138 1400 300 1500 500000 1000000 \"This is a Custom String\"\n\n", progname);
+	printf("	Example: %s auth 10.13.1.138 1400 300 1500 500000 1000000 \"This is a Custom String\"\n", progname);
+	printf("	Example with an idle timeout of 30 minutes: %s auth 10.13.1.138 1400 300 1500 500000 1000000 \"This is a Custom String\" 30\n\n", progname);
 
 	printf(
 		"  deauth mac|ip|token\n"

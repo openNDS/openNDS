@@ -14,7 +14,7 @@
 #include "faskey.h"
 
 /* The number of fields in an auth list entry */
-#define AUTH_FIELDS 7
+#define AUTH_FIELDS 8
 
 void fasapi_aes_key(const char *faskey, unsigned char key[32])
 {
@@ -355,7 +355,12 @@ int fasapi_auth_arg(const char *entry, char *arg, size_t arg_size, char rhid[65]
 		}
 	}
 
-	if (count == AUTH_FIELDS && !all_chars_in(fields[6], b64)) {
+	// custom is base64, or "-" when there is none but the idle timeout follows it
+	if (count >= 7 && strcmp(fields[6], "-") != 0 && !all_chars_in(fields[6], b64)) {
+		return -1;
+	}
+
+	if (count == AUTH_FIELDS && (strlen(fields[7]) > 20 || !all_chars_in(fields[7], digits))) {
 		return -1;
 	}
 
@@ -363,6 +368,10 @@ int fasapi_auth_arg(const char *entry, char *arg, size_t arg_size, char rhid[65]
 
 	for (i = 0; i < count; i++) {
 		const char *value = fields[i];
+
+		if (i == 6 && strcmp(value, "-") == 0) {
+			value = "";
+		}
 
 		if (used + strlen(value) + 2 > arg_size) {
 			arg[0] = '\0';

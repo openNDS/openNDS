@@ -35,6 +35,7 @@ Custom Binauth Script
    * sessiontimeout: the session length in minutes, 0 for the default.
    * upload_rate and download_rate: in kb/s, 0 for the default.
    * upload_quota and download_quota: in kB, 0 for the default.
+   * idletimeout: how many minutes this client may be idle before it is deauthenticated, 0 for the global authidletimeout option. It is shown by ``opennds clients`` and kept in saved sessions.
    * loginfo: the line written to binauthlog.
 
   Anything the script prints is ignored. It may run for up to 60 seconds. If it has not finished by then, it is stopped and the client is refused (an error goes to the log).
@@ -50,7 +51,7 @@ The Custom Binauth Variable
 Binauth Functionality
 *********************
 
-**1. BinAuth provides a means to override session timeout, data rate and data volume quotas** on a client by client basis.
+**1. BinAuth provides a means to override session timeout, data rate, data volume quotas and idle timeout** on a client by client basis.
 
 **2. BinAuth is called by openNDS at the following times:**
 

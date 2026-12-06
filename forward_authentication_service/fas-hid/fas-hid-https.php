@@ -129,6 +129,7 @@ $uploadrate=0; // kbits/sec (500 kilobits/sec = 0.5 Megabits/sec)
 $downloadrate=0; // kbits/sec (1000 kilobits/sec = 1.0 Megabits/sec)
 $uploadquota=0; // kBytes (500000 kiloBytes = 500 MegaBytes)
 $downloadquota=0; // kBytes (1000000 kiloBytes = 1 GigaByte)
+$idletimeout=0; // minutes this client may be idle before it is logged out (0 = the openNDS authidletimeout option)
 
 
 /* define a remote image to display
@@ -571,6 +572,7 @@ function authenticate_page() {
 	$downloadrate=$GLOBALS["downloadrate"];
 	$uploadquota=$GLOBALS["uploadquota"];
 	$downloadquota=$GLOBALS["downloadquota"];
+	$idletimeout=$GLOBALS["idletimeout"];
 	$gwname=$GLOBALS["gwname"];
 	$logpath=$GLOBALS["logpath"];
 
@@ -601,7 +603,14 @@ function authenticate_page() {
 
 	# Construct the client authentication string or "log"
 	# Note: override values set earlier if required, for example by testing clientif 
-	$log="$rhid $sessionlength $uploadrate $downloadrate $uploadquota $downloadquota $custom \n";
+	# The idle timeout is an optional last field, so an entry for an older openNDS is unchanged when it is 0
+	$idle="";
+
+	if ((int)$idletimeout > 0) {
+		$idle=" ".(int)$idletimeout;
+	}
+
+	$log="$rhid $sessionlength $uploadrate $downloadrate $uploadquota $downloadquota $custom$idle \n";
 
 	$logfile="$logpath"."$gwname/$rhid";
 

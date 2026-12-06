@@ -46,6 +46,8 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``/usr/bin/ndsctl clients [mac|ip|token|hid]``
 
+    ``"idle_timeout"`` is the idle timeout of the client in minutes, or ``"null"`` if there is none. For an authenticated client it is the client's own value, or ``authidletimeout``; for a preauthenticated client it is ``preauthidletimeout``. ``"idle_timeout_source"`` is ``"client"`` if the client has its own idle timeout, or ``"global"`` if the option applies. ``opennds status table`` shows the same as ``Idle timeout``.
+
     A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it.
 
     Each client also has ``"gatewayaddress6"``, the address and port IPv6 clients are sent to (``""`` if none), and ``"gatewayaddress6_kind"``: ``global``, ``router ULA``, ``other ULA`` or ``none``.
@@ -57,6 +59,14 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 * To authenticate client given their IP or MAC address:
 
     ``/usr/bin/ndsctl auth IP|MAC``
+
+    The full form sets the values for this client. Every argument after the first is optional, and 0 or an empty string ("") means the global setting:
+
+    ``/usr/bin/ndsctl auth IP|MAC|TOKEN sessiontimeout uploadrate downloadrate uploadquota downloadquota customstring idletimeout``
+
+    sessiontimeout and idletimeout are in minutes, rates in kb/s and quotas in kB. idletimeout, the last argument, is how long this client may be idle before it is deauthenticated; 0, "" or no argument means the global ``authidletimeout`` option (see :ref:`authidletimeout`). It comes after customstring, so use "" for customstring if there is none. Scripts written before idletimeout was added work unchanged. Example, for 30 minutes of idle time:
+
+    ``/usr/bin/ndsctl auth 10.13.1.138 1400 300 1500 500000 1000000 "" 30``
 
 * To deauthenticate a currently authenticated client given their IP or MAC address:
 

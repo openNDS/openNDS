@@ -56,6 +56,7 @@
 #include "main.h"
 #include "fas.h"
 #include "lib/codec.h"
+#include "lib/session.h"
 
 #include "ndsctl_thread.h"
 #include "http_microhttpd_utils.h"
@@ -548,6 +549,8 @@ ndsctl_auth_request(const char *arg)
 	const char *arg6;
 	const char *arg7;
 	const char *arg8;
+	const char *arg9;
+	int idle_timeout = 0;
 	char *ptr;
 	const char *ipclient;
 	const char *macclient;
@@ -621,6 +624,14 @@ ndsctl_auth_request(const char *arg)
 	if (arg8 != NULL) {
 	snprintf(customdata, CUSTOM_ENC, "%s", arg8);
 	debug(LOG_DEBUG, "customdata [%s]", customdata);
+	}
+
+	// arg9 = idle timeout (minutes) for this client. 0, null or missing means the authidletimeout option
+	arg9 = strsep(&argcopy, ",");
+	debug(LOG_DEBUG, "arg9 [%s]", arg9);
+
+	if (arg9 != NULL) {
+		idle_timeout = session_idle_clamp(strtoll(arg9, &ptr, 10));
 	}
 
 	LOCK_CLIENT_LIST();
@@ -713,6 +724,7 @@ ndsctl_auth_request(const char *arg)
 			client->download_rate = downloadrate;
 			client->upload_quota = uploadquota;
 			client->download_quota = downloadquota;
+			client->idle_timeout = idle_timeout;
 
 			debug(LOG_DEBUG, "ndsctl_thread: client session start time [ %lu ], end time [ %lu ]", now, client->session_end);
 

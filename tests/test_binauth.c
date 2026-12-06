@@ -185,7 +185,7 @@ static void test_auth_client(void)
 	check(strcmp(result.loginfo,
 		"method=auth_client, clientmac=aa:bb:cc:00:00:01, clientip=192.168.1.10, useragent=Mozilla%2f5.0, token=tok1, custom=Y3VzdG9t"
 		", client_zone=\"LocalZone:br-lan\""
-		", sessiontimeout=0, upload_rate=0, download_rate=0, upload_quota=0, download_quota=0") == 0, "auth_client log line as binauth_log.sh wrote it");
+		", sessiontimeout=0, upload_rate=0, download_rate=0, upload_quota=0, download_quota=0, idletimeout=0") == 0, "auth_client log line as binauth_log.sh wrote it, with the idle timeout last");
 	last_line(binauthlog, line, sizeof(line));
 	check(strstr(line, result.loginfo) != NULL && strncmp(line, "Sun Nov 30 ", 11) == 0, "auth_client written to binauthlog with the date");
 	check(!exists(authlog), "auth_client does not write authlog");
@@ -215,7 +215,7 @@ static void test_client_auth(void)
 		", session_start=1764460000, session_end=1764463600, token=tok2, custom=\"Y3VzdG9t\""
 		", client_type=\"cpd_can\", gatewayname=\"My 'Gate'\", ndsversion=\"12.0.0\", originurl=\"http://example.com/\""
 		", client_zone=\"MeshZone:9483c4a1b2c3 LocalInterface:phy0-ap0\""
-		", sessiontimeout=0, upload_rate=0, download_rate=0, upload_quota=0, download_quota=0") == 0, "client_auth log line with client data and zone");
+		", sessiontimeout=0, upload_rate=0, download_rate=0, upload_quota=0, download_quota=0, idletimeout=0") == 0, "client_auth log line with client data and zone");
 
 	read_text(authlog, text, sizeof(text));
 	check(strcmp(text, "YWE6YmI6Y2M6MDA6MDA6MDI=1764463600\n") == 0, "authlog has the base64 mac and session end");
@@ -311,6 +311,7 @@ static void test_hook(void)
 		"	download_rate=200\n"
 		"	upload_quota=3000\n"
 		"	download_quota=4000\n"
+		"	idletimeout=20\n"
 		"fi\n"
 		"loginfo=\"$loginfo, hook_saw=[$customdata]\"\n");
 	write_text(hook, script);
@@ -320,13 +321,21 @@ static void test_hook(void)
 	check(result.sessiontimeout == 30 && result.upload_rate == 100 && result.download_rate == 200
 		&& result.upload_quota == 3000 && result.download_quota == 4000, "the hook sets the five numbers, using the client data and the arguments");
 	check(strstr(result.loginfo, ", hook_saw=[$(touch ") != NULL, "the hook can add to the log line");
-	check(strstr(result.loginfo, "sessiontimeout=30, upload_rate=100, download_rate=200, upload_quota=3000, download_quota=4000") != NULL, "the log line has the hook's numbers");
+	check(result.idle_timeout == 20, "the hook sets the idle timeout");
+	check(strstr(result.loginfo, "sessiontimeout=30, upload_rate=100, download_rate=200, upload_quota=3000, download_quota=4000, idletimeout=20") != NULL, "the log line has the hook's numbers");
+	check(session_cid_get(dir, "cid3", "idletimeout", value, sizeof(value)) == 0 && strcmp(value, "20") == 0, "the idle timeout goes into the client data file");
 	check(!exists(marker), "the custom string was never run as a command");
 	check(session_cid_get(dir, "cid3", "download_quota", value, sizeof(value)) == 0 && strcmp(value, "4000") == 0, "the hook's numbers go into the client data file");
 
 	// The next call starts from the numbers in the client data file
 	write_text(hook, "upload_rate=$((upload_rate + 1))\n");
 	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.upload_rate == 101 && result.sessiontimeout == 30, "the hook starts from the numbers in the client data file");
+
+	write_text(hook, "idletimeout=$((idletimeout + 5))\n");
+	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.idle_timeout == 25, "the hook starts from the idle timeout in the client data file");
+
+	write_text(hook, "idletimeout=abc\n");
+	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.idle_timeout == 0, "an idle timeout that is not a number is 0 (the global one)");
 
 	write_text(hook, "loginfo=\"first\nsecond\"\n");
 	check(binauth_run(&ctx, 8, argv, &result) == 0 && strncmp(result.loginfo, "firstsecond, sessiontimeout=", 28) == 0, "a log line with a newline from the hook stays one line");

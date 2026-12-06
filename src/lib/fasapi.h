@@ -74,10 +74,14 @@ int fasapi_next_entry(const char **cursor, char *entry, size_t entry_size);
 /** @brief Turn one auth list entry into the argument of ndsctl auth
  *
  * An entry is the percent encoded text
- * "rhid sessiontimeout uploadrate downloadrate uploadquota downloadquota custom",
+ * "rhid sessiontimeout uploadrate downloadrate uploadquota downloadquota custom idletimeout",
  * as the FAS examples write it. rhid must be 64 hex characters, the numbers
  * digits only and custom base64. Missing fields at the end are left out,
- * so the global settings apply, as with v11 authmon. arg gets the fields separated by commas. rhid gets
+ * so the global settings apply, as with v11 authmon. idletimeout is the
+ * client's own idle timeout in minutes (0 or left off for the authidletimeout
+ * option). It follows custom, so an entry with no custom string but an
+ * idle timeout has "-" for custom. arg gets the fields separated by commas
+ * ("-" is an empty custom string). rhid gets
  * the rhid for the acknowledgement. Returns 0, or -1 if the entry is not
  * valid.
  */

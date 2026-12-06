@@ -562,10 +562,20 @@ auth_log () {
 			;;
 	esac
 
+	# idletimeout is optional: the minutes this client may be idle. 0 or unset is the authidletimeout option.
+	case "$idletimeout" in
+		""|0|*[!0-9]*)
+			idletimeout=""
+			;;
+	esac
+
 	# quotas is a space separated list of numbers set by the ThemeSpec, so it is split into arguments.
 	set -f
 
-	if [ -z "$custom" ]; then
+	if [ -n "$idletimeout" ]; then
+		# The idle timeout follows the custom string, which may be empty
+		do_ndsctl auth "$rhid" $quotas "$custom" "$idletimeout"
+	elif [ -z "$custom" ]; then
 		do_ndsctl auth "$rhid" $quotas
 	else
 		do_ndsctl auth "$rhid" $quotas "$custom"
@@ -1228,6 +1238,10 @@ if [ "$query_type" = "%3ffas%3d" ]; then
 	download_quota="0"
 
 	quotas="$sessiontimeout $upload_rate $download_rate $upload_quota $download_quota"
+
+	# Optional: the minutes this client may be idle before it is deauthenticated.
+	# If set to 0 (or not set) the global authidletimeout value is used.
+	idletimeout="0"
 	#########################################
 
 	# The list of Parameters sent from openNDS:

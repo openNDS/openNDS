@@ -166,6 +166,7 @@ static void save_sessions(void)
 		record->session_end = (long long)client->session_end;
 		record->upload_rate = client->upload_rate;
 		record->download_rate = client->download_rate;
+		record->idle_timeout = client->idle_timeout;
 
 		if (client->custom != NULL && strlen(client->custom) < sizeof(record->custom)) {
 			snprintf(record->custom, sizeof(record->custom), "%s", client->custom);
@@ -438,6 +439,7 @@ client_auth(const struct session_auth *entry)
 		client->download_rate = entry->download_rate;
 		client->upload_quota = entry->upload_quota;
 		client->download_quota = entry->download_quota;
+		client->idle_timeout = entry->idle_timeout;
 
 		// A restored session keeps its own end time and limits
 		if (entry->restore) {
@@ -657,6 +659,7 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 	unsigned long long int downrate;		/**< @brief Client Download rate, kb/s */
 	unsigned long long int upload_quota;		/**< @brief Client Upload quota, kB */
 	unsigned long long int download_quota;		/**< @brief Client Download quota, kB */
+	int idle_timeout;				/**< @brief Client idle timeout, minutes */
 
 	if (state == new_state) {
 		return -1;
@@ -681,18 +684,20 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 			download_rate = 0;
 			upload_quota = 0;
 			download_quota = 0;
+			idle_timeout = 0;
 
 			// A restored session keeps its own limits
 			if (client->restored == 0) {
 				struct session_quotas quotas;
 
 				session_quotas_by_mac(config->tmpfsmountpoint, binauthlog_path(binauthlog, sizeof(binauthlog)), client->mac, &quotas);
-				debug(LOG_DEBUG, "assigned parameters [ %lld %lld %lld %lld %lld ]",
+				debug(LOG_DEBUG, "assigned parameters [ %lld %lld %lld %lld %lld %lld ]",
 					quotas.sessiontimeout,
 					quotas.upload_rate,
 					quotas.download_rate,
 					quotas.upload_quota,
-					quotas.download_quota
+					quotas.download_quota,
+					quotas.idle_timeout
 				);
 
 				if (quotas.sessiontimeout > 0) {
@@ -714,6 +719,8 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 				if (quotas.download_quota > 0) {
 					download_quota = (unsigned long long)quotas.download_quota;
 				}
+
+				idle_timeout = session_idle_clamp(quotas.idle_timeout);
 			}
 
 			debug(LOG_DEBUG, "sessionseconds_binauth [ %ld ]", (long)sessionseconds_binauth);
@@ -749,6 +756,12 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 				client->download_quota = download_quota;
 			} else if (client->download_quota == 0) {
 				client->download_quota = config->download_quota;
+			}
+
+			/* A zero from BinAuth is "no override": the client keeps the idle timeout it was given,
+			   or 0, which is the authidletimeout option. */
+			if (idle_timeout != 0) {
+				client->idle_timeout = idle_timeout;
 			}
 
 			debug(LOG_DEBUG, "auth_change_state > authenticated - download_rate [%llu] upload_rate [%llu] ",
@@ -1047,7 +1060,6 @@ fw_refresh_client_list(void)
 	t_client *cp1, *cp2;
 	s_config *config = config_get_config();
 	const int preauth_idle_timeout_secs = 60 * config->preauth_idle_timeout;
-	const int auth_idle_timeout_secs = 60 * config->auth_idle_timeout;
 	const int remotes_refresh_interval_secs = 60 * config->remotes_refresh_interval;
 	const time_t now = time(NULL);
 	unsigned long long int durationsecs;
@@ -1055,6 +1067,7 @@ fw_refresh_client_list(void)
 	unsigned long long int uprate;
 	unsigned long long int downrate;
 	int action;
+	int client_idle_timeout_secs;
 	struct session_auth entry;
 
 	// Check if router is online
@@ -1237,13 +1250,18 @@ fw_refresh_client_list(void)
 
 		}
 
-		if (auth_idle_timeout_secs > 0
+		// The client's own idle timeout, if it has one, replaces authidletimeout
+		client_idle_timeout_secs = session_idle_seconds(cp1->idle_timeout, config->auth_idle_timeout);
+
+		if (client_idle_timeout_secs > 0
 			&& conn_state == FW_MARK_AUTHENTICATED
-			&& (last_updated + auth_idle_timeout_secs) <= now) {
+			&& (last_updated + client_idle_timeout_secs) <= now) {
 			// Authenticated client reached Idle Timeout so deauthenticate the client
 
-			debug(LOG_NOTICE, "Timeout authenticated idle user: %s %s, inactive: %ds, in: %llukB, out: %llukB",
+			debug(LOG_NOTICE, "Timeout authenticated idle user: %s %s, inactive: %ds, idle timeout: %dm (%s), in: %llukB, out: %llukB",
 				cp1->ip, cp1->mac, now - last_updated,
+				client_idle_timeout_secs / 60,
+				cp1->idle_timeout > 0 ? "client" : "authidletimeout",
 				cp1->counters.incoming / 1024,
 				cp1->counters.outgoing / 1024
 			);

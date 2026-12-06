@@ -196,7 +196,9 @@ Authentication Method for fas_secure_enabled levels 0,1 and 2
 The "login_option/Themespec" special case
 +++++++++++++++++++++++++++++++++++++++++
 
-A ThemeSpec (login_option 3), run by the legacy helper libopennds.sh, is a local script so has access to the ndsctl auth method of authentication without needing the FAS polling so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth.
+A ThemeSpec (login_option 3), run by the legacy helper libopennds.sh, is a local script so has access to the ndsctl auth method of authentication without needing the FAS polling so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth. It can also set the client's idle timeout, in minutes, with the ``idletimeout`` variable (0 or not set is the global authidletimeout).
+
+At levels 0, 1 and 2 the FAS returns the client with only a token, so session length, rates, quotas and idle timeout are set by BinAuth (see :doc:`binauth`).
 
 Authentication Method for fas_secure_enabled levels 3 and 4
 -----------------------------------------------------------
@@ -214,6 +216,7 @@ Authentication Method for fas_secure_enabled levels 3 and 4
  * uploadquota: allowed upload data quota - kBytes
  * downloadquota: allowed download data quota - kBytes
  * custom: A custom data string that will be sent to BinAuth
+ * idletimeout: optional, the last field: how long this client may be idle - minutes. 0 or left off is the global authidletimeout. If an entry has no custom string but has an idletimeout, write ``-`` for custom
 
  Details can be found in the example script fas-aes-https.php and in :doc:`fas_api`, which describes every request and reply.
 

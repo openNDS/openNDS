@@ -465,6 +465,11 @@ config opennds 'setup'
 	# ie the client has not used the network access for this period
 	# Default 120 minutes
 	#option authidletimeout '180'
+	#
+	# A single client can have its own idle timeout (minutes) instead, given when it is authenticated:
+	# by BinAuth (idletimeout), a level 3 or 4 FAS (the last field of an auth list entry),
+	# ndsctl auth (the last argument), a ThemeSpec (idletimeout) or a preemptivemac entry (idletimeout=).
+	# 0 or not set means this authidletimeout value is used.
 
 	# Session Timeout is the interval after which clients are forced out (a value of 0 means never)
 	# Clients will be deauthenticated at the end of this period
@@ -1096,7 +1101,7 @@ config opennds 'setup'
 	#
 	# note: Be aware that most mobile devices randomise their mac address for each wireless network encountered.
 	#
-	# List parameters will be mac, sessiontimeout, uploadrate, downloadrate, uploadquota, downloadquota and custom. The ";" character is used as a parameter separator.
+	# List parameters will be mac, sessiontimeout, uploadrate, downloadrate, uploadquota, downloadquota, idletimeout (minutes) and custom. The ";" character is used as a parameter separator.
 	# List parameters set to "0" or omitted are set to the global or default value.
 	#
 	# Examples:
@@ -1104,6 +1109,7 @@ config opennds 'setup'
 	#list preemptivemac 'mac=00:00:C0:01:D0:01;sessiontimeout=1200;uploadrate=200;downloadrate=0;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac1'
 	#list preemptivemac 'mac=00:00:D0:01:D0:02;sessiontimeout=1000;uploadrate=200;downloadrate=800;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac2'
 	#list preemptivemac 'mac=00:00:E0:01:D0:03;sessiontimeout=4200;uploadrate=100;downloadrate=0;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac3'
+	#list preemptivemac 'mac=00:00:F0:01:D0:04;sessiontimeout=0;idletimeout=30'
 
 	###########################################################################################
 

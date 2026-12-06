@@ -120,6 +120,18 @@ static void test_authlist(void)
 
 	check(count == 2, "two entries are found");
 
+	/* The idle timeout is the last field, after custom */
+	snprintf(entry, sizeof(entry), "%s%%2060%%20100%%20200%%20300%%20400%%20Zm9vPWJhcg%%3D%%3D%%2030", rhid1);
+	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) == 0, "an entry with an idle timeout is valid");
+	snprintf(expect, sizeof(expect), "%s,60,100,200,300,400,Zm9vPWJhcg==,30", rhid1);
+	check(strcmp(arg, expect) == 0, "the idle timeout is the last ndsctl auth argument");
+	snprintf(entry, sizeof(entry), "%s%%200%%200%%200%%200%%200%%20-%%2045", rhid1);
+	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) == 0, "- stands for no custom string when an idle timeout follows");
+	snprintf(expect, sizeof(expect), "%s,0,0,0,0,0,,45", rhid1);
+	check(strcmp(arg, expect) == 0, "- becomes an empty custom string");
+	snprintf(entry, sizeof(entry), "%s%%200%%200%%200%%200%%200%%20Zg%%3D%%3D%%200", rhid1);
+	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) == 0, "an idle timeout of 0 is valid");
+
 	cursor = "*";
 	check(fasapi_next_entry(&cursor, entry, sizeof(entry)) == 0, "an empty list has no entries");
 
@@ -131,7 +143,11 @@ static void test_authlist(void)
 	snprintf(entry, sizeof(entry), "%s%%2C0", rhid1);
 	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) != 0, "a comma cannot add fields");
 	snprintf(entry, sizeof(entry), "%s%%200%%200%%200%%200%%200%%20Zg%%3D%%3D%%20extra", rhid1);
-	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) != 0, "more than seven fields are refused");
+	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) != 0, "an idle timeout that is not digits is refused");
+	snprintf(entry, sizeof(entry), "%s%%200%%200%%200%%200%%200%%20Zg%%3D%%3D%%2030%%20extra", rhid1);
+	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) != 0, "more than eight fields are refused");
+	snprintf(entry, sizeof(entry), "%s%%200%%200%%200%%200%%200%%20Zg%%3D%%3D%%20-5", rhid1);
+	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) != 0, "a negative idle timeout is refused");
 	check(fasapi_auth_arg("", arg, sizeof(arg), rhid) != 0, "an empty entry is refused");
 	snprintf(entry, sizeof(entry), "%s", rhid1);
 	check(fasapi_auth_arg(entry, arg, sizeof(arg), rhid) == 0, "an rhid alone is valid (global settings)");

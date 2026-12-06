@@ -45,6 +45,7 @@
 #include "util.h"
 #include "lib/spawn.h"
 #include "lib/binauth.h"
+#include "lib/session.h"
 #include "lib/codec.h"
 #include "enrol.h"
 #include "lib/crypto.h"
@@ -207,7 +208,7 @@ void start_mhd(void)
 /* Call the BinAuth script or program with output and input arguments.
  * Output arguments to BinAuth:
  * We will send client->mac, username_enc, password_enc, redirect_url_enc_buf, enc_user_agent, client->ip, client->token, custom_enc.
- * The BinAuth script will return &seconds, &upload_rate, &download_rate, &upload_quota, &download_quota
+ * The BinAuth script will return &seconds, &upload_rate, &download_rate, &upload_quota, &download_quota, &idle_timeout
  *
  * Input arguments from BinAuth:
  * BinAuth will return values for Session length, rates and quotas.
@@ -222,6 +223,7 @@ static int do_binauth(
 	unsigned long long int *download_rate_ret,
 	unsigned long long int *upload_quota_ret,
 	unsigned long long int *download_quota_ret,
+	int *idle_timeout_ret,
 	const char *redirect_url
 	)
 {
@@ -314,6 +316,7 @@ static int do_binauth(
 	*download_rate_ret = (unsigned long long)MAX(result->download_rate, 0);
 	*upload_quota_ret = (unsigned long long)MAX(result->upload_quota, 0);
 	*download_quota_ret = (unsigned long long)MAX(result->download_quota, 0);
+	*idle_timeout_ret = session_idle_clamp(result->idle_timeout);
 	debug(LOG_DEBUG, "BinAuth returned session length: %d seconds", *seconds_ret);
 	free(result);
 	return 0;
@@ -671,6 +674,7 @@ static int authenticate_client(struct MHD_Connection *connection,
 	unsigned long long int downloadrate = 0;
 	unsigned long long int uploadquota = 0;
 	unsigned long long int downloadquota = 0;
+	int idletimeout = 0;
 	int rc;
 	int ret;
 	char *redirect_url_enc;
@@ -693,6 +697,7 @@ static int authenticate_client(struct MHD_Connection *connection,
 	client->downrate = 0;
 	client->upload_quota = 0;
 	client->download_quota = 0;
+	client->idle_timeout = 0;
 	client->download_bucket_size = 0;
 	client->upload_bucket_size = 0;
 	client->inc_packet_limit = 0;
@@ -723,6 +728,7 @@ static int authenticate_client(struct MHD_Connection *connection,
 		&downloadrate,
 		&uploadquota,
 		&downloadquota,
+		&idletimeout,
 		redirect_url
 	);
 
@@ -771,6 +777,11 @@ static int authenticate_client(struct MHD_Connection *connection,
 	}
 	if (uploadquota > 0) {
 		client->upload_quota = uploadquota;
+	}
+
+	// 0 from BinAuth is the authidletimeout option
+	if (idletimeout > 0) {
+		client->idle_timeout = idletimeout;
 	}
 
 	// A limit set here may be new, so check the offload setting again
@@ -1467,6 +1478,7 @@ static int builtin_auth(t_client *client, const char *custom)
 		client->download_rate = config->download_rate;
 		client->upload_quota = config->upload_quota;
 		client->download_quota = config->download_quota;
+		client->idle_timeout = 0;
 		rc = auth_client_auth_nolock(client->id, "ndsctl_auth", custom);
 	} else if (client->fw_connection_state == FW_MARK_AUTHENTICATED) {
 		// Already logged in, eg the form was sent twice

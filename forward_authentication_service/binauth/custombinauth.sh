@@ -11,7 +11,8 @@
 #
 # This script can change these variables, and openNDS uses what they hold when it ends:
 # exitlevel (0 allow, 1 deny), sessiontimeout (minutes), upload_rate, download_rate (kb/s),
-# upload_quota, download_quota (kB), and loginfo (the line written to binauthlog).
+# upload_quota, download_quota (kB), idletimeout (minutes, 0 for the global authidletimeout),
+# and loginfo (the line written to binauthlog).
 #
 # "exit 1" also denies. "exit 0" allows and keeps the values as they were.
 # It may run for up to 60 seconds; after that it is stopped and ignored.
@@ -38,6 +39,7 @@
 # download_rate
 # exitlevel
 # fulllog
+# idletimeout
 # local_mesh_if
 # log_mountpoint
 # logdir

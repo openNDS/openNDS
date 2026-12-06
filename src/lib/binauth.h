@@ -57,6 +57,7 @@ struct binauth_result {
 	long long download_rate;
 	long long upload_quota;
 	long long download_quota;
+	long long idle_timeout;			/* minutes, 0 for the authidletimeout option */
 	int deauth;				/* the method ends in "_deauth" */
 	int reauth_refused;			/* refused by reauth_interval */
 	int hook;				/* a BINAUTH_HOOK value */

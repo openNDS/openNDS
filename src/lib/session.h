@@ -17,6 +17,7 @@
 #ifndef _NDS_SESSION_H_
 #define _NDS_SESSION_H_
 
+#include <limits.h>
 #include <stddef.h>
 #include <time.h>
 
@@ -45,6 +46,9 @@
 /* A session with less time left than this is not restored */
 #define SESSION_MIN_LEFT 60
 
+/* The longest per-client idle timeout, in minutes, so that it fits in seconds */
+#define SESSION_IDLE_MAX_MINUTES (INT_MAX / 60)
+
 /* The most queued pre-emptive authentications */
 #define SESSION_QUEUE_MAX 4096
 
@@ -53,6 +57,8 @@
  * seconds is the session length; 0 means the sessiontimeout option.
  * restore is set for a session restored after a restart: its own rates,
  * quotas and end time are used as they are.
+ * idle_timeout is the client's own idle timeout in minutes; 0 means the
+ * authidletimeout option.
  */
 struct session_auth {
 	char mac[18];
@@ -63,6 +69,7 @@ struct session_auth {
 	unsigned long long download_quota;	/* kB, 0 for none */
 	char custom[SESSION_CUSTOM_SIZE];	/* base64, may be empty */
 	int restore;
+	int idle_timeout;			/* minutes, 0 for the authidletimeout option */
 };
 
 /* One saved session: what a client still has left */
@@ -74,16 +81,32 @@ struct session_record {
 	unsigned long long upload_quota;	/* kB left, 0 for no quota */
 	unsigned long long download_quota;	/* kB left, 0 for no quota */
 	char custom[SESSION_CUSTOM_SIZE];
+	int idle_timeout;			/* minutes, 0 for the authidletimeout option */
 };
 
-/* The five numbers BinAuth gives for a client */
+/* The numbers BinAuth gives for a client */
 struct session_quotas {
 	long long sessiontimeout;		/* minutes */
 	long long upload_rate;
 	long long download_rate;
 	long long upload_quota;
 	long long download_quota;
+	long long idle_timeout;			/* minutes, 0 for the authidletimeout option */
 };
+
+/** @brief A per-client idle timeout in minutes, kept within 0 to SESSION_IDLE_MAX_MINUTES
+ *
+ * A negative value is 0, which means the authidletimeout option.
+ */
+int session_idle_clamp(long long minutes);
+
+/** @brief The idle timeout in seconds that applies to an authenticated client
+ *
+ * client_minutes is the client's own idle timeout, global_minutes the
+ * authidletimeout option. The client's own value is used when it is more
+ * than 0; otherwise the global one. 0 means no idle timeout.
+ */
+int session_idle_seconds(int client_minutes, int global_minutes);
 
 /** @brief Is cid usable as a client data file name? Not empty, no '/', not "." or "..". */
 int session_cid_valid(const char *cid);
@@ -135,7 +158,8 @@ long long session_heartbeat_age(const char *tmpfs, time_t now);
  * From the last client data file that mentions mac, if BinAuth added
  * binauth_quotas=1 to it; all zero if it did not. With no such file,
  * from the last shutdown_deauth line for mac in binauthlog, where
- * anything that is not a number is 0. Returns 0.
+ * anything that is not a number is 0. The idle timeout is optional in the
+ * client data file (it is 0 if it is missing). Returns 0.
  */
 int session_quotas_by_mac(const char *tmpfs, const char *binauthlog, const char *mac, struct session_quotas *quotas);
 
@@ -148,8 +172,9 @@ int session_last_method(const char *binauthlog, const char *mac, char *out, size
 /** @brief Read one preemptivemac list entry
  *
  * The entry is "mac=<mac>;sessiontimeout=<minutes>;uploadrate=...;
- * downloadrate=...;uploadquota=...;downloadquota=...;custom=<text>".
- * Only mac is needed; missing numbers come from defaults. The custom text
+ * downloadrate=...;uploadquota=...;downloadquota=...;idletimeout=<minutes>;
+ * custom=<text>". Only mac is needed; missing numbers come from defaults,
+ * and an idletimeout of 0 or none means the authidletimeout option. The custom text
  * is base64 encoded. Returns 0, or -1 if there is no valid mac.
  */
 int session_preemptive_parse(const char *entry, const struct session_auth *defaults, struct session_auth *out);

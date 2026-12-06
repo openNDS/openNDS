@@ -22,7 +22,7 @@
 
 extern char **environ;
 
-/* The hook's answer: exitlevel and the five numbers, one per line, then the log line */
+/* The hook's answer: exitlevel and the six numbers, one per line, then the log line */
 #define HOOK_OUT_SIZE (BINAUTH_INFO_SIZE + 256)
 
 /* The most variables given to the hook, besides the inherited environment */
@@ -46,7 +46,7 @@ static const char hook_program[] =
 	"	. \"$mountpoint/ndscids/$cidfile\"\n"
 	"fi\n"
 	". \"$custombinauthpath\" > /dev/null\n"
-	"printf '%s\\n' \"$exitlevel\" \"$sessiontimeout\" \"$upload_rate\" \"$download_rate\" \"$upload_quota\" \"$download_quota\"\n"
+	"printf '%s\\n' \"$exitlevel\" \"$sessiontimeout\" \"$upload_rate\" \"$download_rate\" \"$upload_quota\" \"$download_quota\" \"$idletimeout\"\n"
 	"printf '%s\\n' \"$loginfo\"\n";
 
 /* The quota names, in the order the hook prints them after exitlevel */
@@ -56,6 +56,7 @@ static const char *const quota_names[] = {
 	"download_rate",
 	"upload_quota",
 	"download_quota",
+	"idletimeout",
 	NULL
 };
 
@@ -113,7 +114,11 @@ static long long *quota_field(struct binauth_result *result, int index)
 		return &result->upload_quota;
 	}
 
-	return &result->download_quota;
+	if (index == 4) {
+		return &result->download_quota;
+	}
+
+	return &result->idle_timeout;
 }
 
 /* A copy of text without newlines, as binauth_log.sh made with tr -d '\n' */
@@ -364,14 +369,14 @@ static int add_number(char **vars, int *count, const char *name, long long value
 /* Read the hook's answer into result. An answer that is not complete changes nothing. */
 static void read_hook_answer(char *answer, struct binauth_result *result)
 {
-	char *lines[7];
+	char *lines[8];
 	char *p = answer;
 	char *end;
 	long long value;
 	int count = 0;
 	int i;
 
-	while (count < 6) {
+	while (count < 7) {
 		end = strchr(p, '\n');
 
 		if (end == NULL) {
@@ -392,7 +397,7 @@ static void read_hook_answer(char *answer, struct binauth_result *result)
 	}
 
 	*end = '\0';
-	lines[6] = p;
+	lines[7] = p;
 
 	// A refusal that is not a number still refuses, as "exit <text>" did
 	if (read_number(lines[0], &value) && value == 0) {
@@ -409,7 +414,7 @@ static void read_hook_answer(char *answer, struct binauth_result *result)
 		*quota_field(result, i) = value;
 	}
 
-	copy_without_newlines(lines[6], result->loginfo, sizeof(result->loginfo));
+	copy_without_newlines(lines[7], result->loginfo, sizeof(result->loginfo));
 }
 
 /* Run the custom hook in its own shell, with binauth_log.sh's variables */
@@ -701,8 +706,9 @@ int binauth_run(const struct binauth_context *ctx, int argc, char *const argv[],
 	}
 
 	append(result->loginfo, sizeof(result->loginfo),
-		", sessiontimeout=%lld, upload_rate=%lld, download_rate=%lld, upload_quota=%lld, download_quota=%lld",
-		result->sessiontimeout, result->upload_rate, result->download_rate, result->upload_quota, result->download_quota);
+		", sessiontimeout=%lld, upload_rate=%lld, download_rate=%lld, upload_quota=%lld, download_quota=%lld, idletimeout=%lld",
+		result->sessiontimeout, result->upload_rate, result->download_rate, result->upload_quota, result->download_quota,
+		result->idle_timeout);
 
 	log_write(ctx->place, BINAUTH_LOG, result->loginfo, 0, ctx->now);
 

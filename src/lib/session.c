@@ -854,8 +854,39 @@ static const char *const quota_names[] = {
 	"download_rate",
 	"upload_quota",
 	"download_quota",
+	"idletimeout",
 	NULL
 };
+
+/* The first five must be in a client data file. The idle timeout is optional. */
+#define QUOTAS_REQUIRED 5
+#define QUOTAS_ALL 6
+
+int session_idle_clamp(long long minutes)
+{
+	if (minutes <= 0) {
+		return 0;
+	}
+
+	if (minutes > SESSION_IDLE_MAX_MINUTES) {
+		return SESSION_IDLE_MAX_MINUTES;
+	}
+
+	return (int)minutes;
+}
+
+int session_idle_seconds(int client_minutes, int global_minutes)
+{
+	if (client_minutes > 0) {
+		return 60 * session_idle_clamp(client_minutes);
+	}
+
+	if (global_minutes > 0) {
+		return 60 * session_idle_clamp(global_minutes);
+	}
+
+	return 0;
+}
 
 static void set_quota(struct session_quotas *quotas, int index, long long value)
 {
@@ -869,6 +900,8 @@ static void set_quota(struct session_quotas *quotas, int index, long long value)
 		quotas->upload_quota = value;
 	} else if (index == 4) {
 		quotas->download_quota = value;
+	} else if (index == 5) {
+		quotas->idle_timeout = value;
 	}
 }
 
@@ -877,7 +910,7 @@ static void quotas_from_cid(const char *path, struct session_quotas *quotas)
 {
 	FILE *fp;
 	char line[LINE_SIZE];
-	char values[5][64];
+	char values[QUOTAS_ALL][64];
 	char flag[64];
 	size_t name_len;
 	char *value;
@@ -920,8 +953,8 @@ static void quotas_from_cid(const char *path, struct session_quotas *quotas)
 		return;
 	}
 
-	// All five must be numbers, as the daemon has always needed
-	for (i = 0; i < 5; i++) {
+	// The first five must be numbers, as the daemon has always needed
+	for (i = 0; i < QUOTAS_REQUIRED; i++) {
 		strtoll(values[i], &end, 10);
 
 		if (values[i][0] == '\0' || *end != '\0') {
@@ -929,8 +962,15 @@ static void quotas_from_cid(const char *path, struct session_quotas *quotas)
 		}
 	}
 
-	for (i = 0; i < 5; i++) {
+	for (i = 0; i < QUOTAS_REQUIRED; i++) {
 		set_quota(quotas, i, strtoll(values[i], NULL, 10));
+	}
+
+	// The idle timeout is newer: a file without it, or without a number in it, means the global one
+	strtoll(values[QUOTAS_REQUIRED], &end, 10);
+
+	if (values[QUOTAS_REQUIRED][0] != '\0' && *end == '\0') {
+		set_quota(quotas, QUOTAS_REQUIRED, strtoll(values[QUOTAS_REQUIRED], NULL, 10));
 	}
 }
 
@@ -1129,6 +1169,8 @@ int session_preemptive_parse(const char *entry, const struct session_auth *defau
 				out->upload_quota = strtoull(value, NULL, 10);
 			} else if (strcmp(field, "downloadquota") == 0) {
 				out->download_quota = strtoull(value, NULL, 10);
+			} else if (strcmp(field, "idletimeout") == 0) {
+				out->idle_timeout = session_idle_clamp(strtoll(value, NULL, 10));
 			}
 		}
 	}
@@ -1498,7 +1540,7 @@ int session_store_write(const char *path, const struct session_record *records, 
 		return -1;
 	}
 
-	if (fprintf(fp, "# openNDS saved sessions 1: mac end uprate downrate upquota_left downquota_left custom\n") < 0) {
+	if (fprintf(fp, "# openNDS saved sessions 1: mac end uprate downrate upquota_left downquota_left custom idletimeout\n") < 0) {
 		rc = -1;
 	}
 
@@ -1509,14 +1551,15 @@ int session_store_write(const char *path, const struct session_record *records, 
 			custom = "-";
 		}
 
-		if (fprintf(fp, "%s %lld %llu %llu %llu %llu %s\n",
+		if (fprintf(fp, "%s %lld %llu %llu %llu %llu %s %d\n",
 				records[i].mac,
 				records[i].session_end,
 				records[i].upload_rate,
 				records[i].download_rate,
 				records[i].upload_quota,
 				records[i].download_quota,
-				custom) < 0) {
+				custom,
+				records[i].idle_timeout) < 0) {
 			rc = -1;
 		}
 	}
@@ -1548,7 +1591,7 @@ int session_store_write(const char *path, const struct session_record *records, 
 /* Read one saved session line. Returns 0, or -1 if it is not one. */
 static int parse_record(char *line, struct session_record *record)
 {
-	char *fields[8];
+	char *fields[9];
 	char *rest = line;
 	char *field;
 	int count = 0;
@@ -1561,7 +1604,7 @@ static int parse_record(char *line, struct session_record *record)
 			continue;
 		}
 
-		if (count == 8) {
+		if (count == 9) {
 			return -1;
 		}
 
@@ -1569,7 +1612,8 @@ static int parse_record(char *line, struct session_record *record)
 		count++;
 	}
 
-	if (count != 7) {
+	// A line saved before the idle timeout was added has seven fields
+	if (count != 7 && count != 8) {
 		return -1;
 	}
 
@@ -1588,6 +1632,14 @@ static int parse_record(char *line, struct session_record *record)
 	record->download_rate = strtoull(fields[3], NULL, 10);
 	record->upload_quota = strtoull(fields[4], NULL, 10);
 	record->download_quota = strtoull(fields[5], NULL, 10);
+
+	if (count == 8) {
+		if (!is_number(fields[7])) {
+			return -1;
+		}
+
+		record->idle_timeout = session_idle_clamp(strtoll(fields[7], NULL, 10));
+	}
 
 	if (strcmp(fields[6], "-") == 0) {
 		record->custom[0] = '\0';
@@ -1679,6 +1731,7 @@ int session_record_to_auth(const struct session_record *record, time_t now, stru
 	auth->download_rate = record->download_rate;
 	auth->upload_quota = record->upload_quota;
 	auth->download_quota = record->download_quota;
+	auth->idle_timeout = record->idle_timeout;
 
 	if (SESSION_RESTORE_OWN_CUSTOM) {
 		snprintf(auth->custom, sizeof(auth->custom), "%s", record->custom);

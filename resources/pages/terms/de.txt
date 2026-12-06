@@ -1,7 +1,8 @@
 # Nutzungsbedingungen — sorgfältige deutsche Fassung.
 # Ausgangstext, keine Rechtsberatung. Bitte örtlich prüfen lassen.
+# Anrede: durchgehend formales Sie.
 
-{{v:operator_name}} stellt diesen WLAN-Dienst bereit. Mit der Nutzung stimmen Sie diesen Bedingungen zu.
+{{v:operator_name}} stellt diesen WLAN-Dienst bereit. Wenn Sie ihn nutzen, stimmen Sie diesen Bedingungen zu.
 
 Der Betreiber ist dafür verantwortlich, dass diese Bedingungen und der Betrieb des Dienstes den geltenden Gesetzen und Vorschriften seines Landes oder seiner Region entsprechen. Dieser Standardtext ist nur ein Ausgangspunkt. Er stellt keine Rechtsberatung dar.
 
@@ -10,9 +11,9 @@ Der Betreiber ist dafür verantwortlich, dass diese Bedingungen und der Betrieb 
 Um den Dienst betreiben zu können, speichern wir:
 
 - die Angaben, die Sie bei der Anmeldung machen, zum Beispiel einen Benutzernamen oder eine E-Mail-Adresse
-- technische Daten Ihres Geräts, die der Dienst zum Funktionieren braucht, zum Beispiel seine Netzwerkadressen
+- technische Daten Ihres Geräts, die der Dienst zum Betrieb benötigt, zum Beispiel seine Netzadressen
 
-Wir speichern diese Informationen, damit der Dienst funktionieren kann, für den Support und zum Schutz von Ihnen und dem Betreiber. Sie werden sicher aufbewahrt und nicht an Dritte weitergegeben, außer wenn das Gesetz es verlangt oder sie als Nachweis bei missbräuchlicher Nutzung benötigt werden.
+Wir speichern diese Informationen, damit der Dienst funktionieren kann, zur Unterstützung sowie zu Ihrem Schutz und dem des Betreibers. Sie werden sicher aufbewahrt und nicht an Dritte weitergegeben, außer wenn das Gesetz es verlangt oder sie als Nachweis bei missbräuchlicher Nutzung benötigt werden.
 
 Wir bewahren diese Angaben für {{v:data_retention}} auf. Bei Fragen zu Ihren Daten wenden Sie sich an {{v:contact_email}}.
 
@@ -22,35 +23,35 @@ Der Zugang wird in dem Vertrauen gewährt, dass Sie den Dienst nicht missbrauche
 
 Sie sind für die Sicherheit Ihres eigenen Geräts und Ihrer Daten verantwortlich.
 
-Sie dürfen den Dienst nur nutzen, um wie hier vorgesehen auf das Internet zuzugreifen. Sie dürfen ihn nicht weiterverkaufen und Ihrem Gerät keine andere Netzwerkadresse zuweisen, um Steuerungen zu umgehen.
+Sie dürfen den Dienst nur für den hier vorgesehenen Internetzugang nutzen. Sie dürfen ihn nicht weiterverkaufen und Ihrem Gerät keine andere Netzadresse zuweisen, um Einschränkungen zu umgehen.
 
 Sie dürfen nicht:
 
-- so viel Kapazität nutzen, dass andere keinen angemessenen Dienst mehr erhalten
-- versuchen, die Sicherheit zu umgehen oder auf Systeme oder Daten zuzugreifen, die Sie nicht nutzen dürfen
-- Urheberrechts- oder andere Hinweise entfernen
-- ohne Erlaubnis Informationen über andere Nutzer erheben
+- so viel Bandbreite beanspruchen, dass andere den Dienst nicht mehr angemessen nutzen können
+- versuchen, Sicherheitsmechanismen zu umgehen oder auf Systeme oder Daten zuzugreifen, zu denen Sie nicht berechtigt sind
+- Urheberrechtsvermerke oder andere Hinweise entfernen
+- ohne Erlaubnis Informationen über andere Nutzerinnen und Nutzer erheben
 - sich unter falschen Angaben anmelden
 - Spam oder andere unerwünschte Nachrichten versenden
 - Schadsoftware oder andere schädliche Programme versenden
-- den Dienst für etwas Rechtswidriges, Belästigendes, Beleidigendes oder Betrügerisches nutzen
+- den Dienst für rechtswidrige, belästigende, beleidigende oder betrügerische Zwecke nutzen
 
-Der Betreiber darf Datenverkehr sperren, um den Dienst und andere Nutzer zu schützen. Bitte informieren Sie {{v:contact_email}}, wenn Ihnen eine unbefugte Nutzung oder ein Sicherheitsproblem bekannt wird.
+Der Betreiber darf Datenverkehr sperren, um den Dienst und andere Nutzerinnen und Nutzer zu schützen. Bitte informieren Sie {{v:contact_email}}, wenn Ihnen eine unbefugte Nutzung oder ein Sicherheitsproblem bekannt wird.
 
 ## Keine Gewährleistung
 
 Der Betreiber kontrolliert nicht die Daten, Inhalte, Dienste oder Produkte, die Sie über diese Internetverbindung erreichen, und ist dafür nicht verantwortlich.
 
-Der Dienst wird geboten, wie er ist. Soweit gesetzlich zulässig, schließt der Betreiber alle Gewährleistungen aus, einschließlich der stillschweigenden Gewährleistung der Marktgängigkeit, der Eignung für einen bestimmten Zweck und der Nichtverletzung von Rechten Dritter.
+Der Dienst wird so bereitgestellt, wie er ist. Soweit das Gesetz es zulässt, übernimmt der Betreiber keine Gewährleistung – auch nicht für eine bestimmte Beschaffenheit, die Eignung für einen bestimmten Zweck oder die Nichtverletzung von Rechten Dritter.
 
 ## Haftung
 
-Soweit gesetzlich zulässig, haftet der Betreiber nicht für Ihre Nutzung, Ihren Missbrauch oder Ihr Vertrauen in den Dienst und nicht für Handlungen anderer Nutzer (einschließlich der Verletzung von Urheberrechten oder anderen Schutzrechten). Anmeldedaten und Gerätekennungen können gespeichert und, soweit das Gesetz es zulässt, als Nachweis verwendet werden.
+Soweit das Gesetz es zulässt, haftet der Betreiber nicht für Ihre Nutzung, Ihren Missbrauch oder Ihr Vertrauen auf den Dienst und nicht für das Handeln anderer Nutzerinnen und Nutzer (einschließlich der Verletzung von Urheberrechten oder anderen Schutzrechten). Anmeldedaten und Gerätekennungen können gespeichert und, soweit das Gesetz es zulässt, als Nachweis verwendet werden.
 
 Sie verpflichten sich, den Betreiber von Ansprüchen Dritter freizustellen, die aus Ihrer Nutzung des Dienstes entstehen.
 
 ## Änderungen
 
-Der Betreiber kann den Dienst oder diese Bedingungen jederzeit ändern oder beenden. Soweit zumutbar, wird ein Hinweis gegeben; das ist jedoch nicht immer möglich. Bitte lesen Sie diese Bedingungen von Zeit zu Zeit erneut.
+Der Betreiber kann den Dienst oder diese Bedingungen jederzeit ändern oder beenden. Soweit zumutbar, wird darauf hingewiesen; das ist jedoch nicht immer möglich. Bitte lesen Sie diese Bedingungen gelegentlich erneut.
 
 Der Betreiber kann Ihren Zugang auch jederzeit aussetzen oder beenden. In diesem Fall endet Ihr Recht, den Dienst zu nutzen.

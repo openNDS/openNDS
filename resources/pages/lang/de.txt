@@ -7,9 +7,9 @@ name=Deutsch
 
 # --- Shared ---
 logo.alt=openNDS
-hero.alt=openNDS-Captive-Portal
+hero.alt=openNDS-WLAN-Anmeldeseite
 # %1 = gateway / network name
-footer.provided=WLAN-Zugang bereitgestellt von %1.
+footer.provided=Dieser WLAN-Zugang wird von %1 bereitgestellt.
 # %1 = page title, %2 = gateway name
 fmt.title=%1 — %2
 # Durations: %1 and %2 are numbers already formatted for display
@@ -37,16 +37,16 @@ fmt.years.one=%1 Jahr
 # --- Welcome / splash ---
 splash.title=Willkommen
 # %1 = gateway name
-splash.lede=Sie sind mit %1 verbunden. Um auf das Internet zuzugreifen, müssen Sie den Nutzungsbedingungen zustimmen.
-splash.continue=Nutzungsbedingungen akzeptieren
+splash.lede=Sie sind mit %1 verbunden. Um das Internet zu nutzen, stimmen Sie bitte den Nutzungsbedingungen zu.
+splash.continue=Nutzungsbedingungen zustimmen
 splash.terms_link=Nutzungsbedingungen lesen
 # --- Sign in / login ---
 login.kicker=Anmeldung
-login.title=Online gehen
+login.title=Jetzt ins Internet
 # %1 = gateway name
-login.lede=Geben Sie Ihre Daten ein, um im Netz %1 auf das Internet zuzugreifen.
+login.lede=Geben Sie Ihre Daten ein, um über %1 das Internet zu nutzen.
 login.username=Benutzername
-login.email=E-Mail
+login.email=E-Mail-Adresse
 login.password=Passwort
 # Linked sentence: prefix + <a>link</a> + suffix. German needs “zu” after the link.
 # Keep the trailing space on the prefix.
@@ -55,14 +55,14 @@ login.terms_link=Nutzungsbedingungen
 login.terms_suffix= zu.
 login.submit=Anmelden
 login.terms_heading=Nutzungsbedingungen
-login.terms_body=Dies ist ein Platzhaltertext für die Nutzungsbedingungen. Ersetzen Sie ihn durch die Bedingungen des Betreibers, die Fair-Use-Regeln und die Datenschutzerklärung, die vor dem Zugang akzeptiert werden müssen.
+login.terms_body=Dies ist ein Platzhaltertext für die Nutzungsbedingungen. Ersetzen Sie ihn durch die Bedingungen des Betreibers, die Fair-Use-Regeln und die Datenschutzerklärung, denen vor dem Zugang zugestimmt werden muss.
 
 # --- Status / CPI (user portal) ---
 status.kicker=Status
 status.title=Sie sind online
 status.connected=Verbunden
 # %1 = gateway name
-status.lede=Sitzungsdetails für dieses Gerät im Netz %1.
+status.lede=Angaben zu dieser Verbindung bei %1.
 status.time_left=Verbleibende Zeit
 status.downloaded=Heruntergeladen
 status.uploaded=Hochgeladen
@@ -77,17 +77,17 @@ status.logout=Abmelden
 
 # --- Please wait ---
 wait.kicker=Bitte warten
-wait.title=Sie werden verbunden
+wait.title=Verbindung wird hergestellt
 # %1 = gateway name
-wait.lede=%1 autorisiert dieses Gerät. Das dauert in der Regel nur wenige Sekunden. Lassen Sie diese Seite geöffnet.
-wait.aria=Autorisierung, bitte warten
+wait.lede=%1 gibt dieses Gerät frei. Das dauert in der Regel nur wenige Sekunden. Lassen Sie diese Seite geöffnet.
+wait.aria=Freigabe, bitte warten
 wait.caption=Schließen Sie dieses Fenster nicht, bis Sie online sind.
 
 # --- Error ---
 error.kicker=Fehler
-error.title=Etwas ist schiefgelaufen
+error.title=Etwas ist schiefgegangen
 # %1 = gateway name
-error.lede=%1 konnte dieses Gerät nicht autorisieren. Sie können es erneut versuchen oder den Netzbetreiber um Hilfe bitten, wenn das Problem weiterhin besteht.
+error.lede=%1 konnte dieses Gerät nicht freigeben. Bitte versuchen Sie es erneut. Wenn das Problem weiterhin besteht, wenden Sie sich an den Betreiber dieses Netzes.
 error.retry=Erneut versuchen
 
 # --- Language selector ---
@@ -98,25 +98,25 @@ ui.language_go=OK
 terms.kicker=Bedingungen
 terms.title=Nutzungsbedingungen
 terms.back=Zurück
-terms.fallback=Eine Übersetzung dieser Bedingungen ist nicht installiert. Nachfolgend gelten die englischen Bedingungen.
-terms.informational=Dies ist eine unverbindliche Übersetzung. Bei Abweichungen gilt die englische Fassung.
-terms.contact_unset=den Netzbetreiber
+terms.fallback=Eine Übersetzung dieser Bedingungen liegt nicht vor. Nachstehend werden die englischen Bedingungen angezeigt.
+terms.informational=Diese Übersetzung dient nur zur Information. Bei Abweichungen ist die englische Fassung maßgeblich.
+terms.contact_unset=den Betreiber dieses Netzes
 terms.retention_unset=90 Tage
 
 # --- Welcome after login (added for openNDS) ---
 welcome.kicker=Willkommen
 welcome.title=Sie sind online
-welcome.lede=Dieses Gerät kann jetzt über %1 das Internet nutzen. Browser und Apps funktionieren wie gewohnt.
-welcome.origin=Sie wollten zu %1.
+welcome.lede=Dieses Gerät kann das Internet jetzt über %1 nutzen. Browser und Apps funktionieren wie gewohnt.
+welcome.origin=Sie waren unterwegs zu %1.
 welcome.continue=Weiter
-welcome.details=Sitzungsdetails
+welcome.details=Details zur Sitzung
 
 # --- Status page details (added for openNDS) ---
 status.details=Weitere Details
 status.device=Dieses Gerät
 status.since=Online seit
-status.ends=Sitzung endet
-status.speed_limit=Geschwindigkeitslimit
+status.ends=Ende der Sitzung
+status.speed_limit=Maximale Geschwindigkeit
 status.speed_now=Aktuelle Geschwindigkeit
 status.allowance=Datenvolumen
 fmt.device=%1 (MAC %2)
@@ -125,6 +125,6 @@ unit.kbps=kbit/s
 
 # --- FAS enrolment waiting page (added for openNDS) ---
 # pending.code: %1 = the pairing code, eg 1234 5678
-pending.title=Portal-Konfiguration ausstehend.
-pending.lede=Wenn dies anhält, informieren Sie bitte eine verantwortliche Person.
-pending.code=Kopplungscode: %1
+pending.title=Die Portalkonfiguration steht noch aus
+pending.lede=Sollte das länger dauern, wenden Sie sich bitte an eine zuständige Person.
+pending.code=Pairing-Code: %1

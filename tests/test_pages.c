@@ -515,7 +515,7 @@ static void test_operator_languages(void)
 
 	pages_dict_init(&strings);
 	pages_load_language_from(PAGES, NULL, "de", &strings);
-	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Nutzungsbedingungen akzeptieren") == 0, "without the folder, the shipped line");
+	check(strcmp(pages_dict_get(&strings, "splash.continue"), "Nutzungsbedingungen zustimmen") == 0, "without the folder, the shipped line");
 	pages_dict_free(&strings);
 
 	pages_languages_from(PAGES, dir, NULL, &langs);
@@ -989,7 +989,7 @@ static void test_welcome_page(void)
 	page.code = "de";
 	html = pages_render_page(&page);
 	check(html && strstr(html, "<p class=\"btn-row\" hidden>") != NULL, "welcome: no origin, continue hidden");
-	check(html && strstr(html, "Sitzungsdetails") != NULL, "welcome: German strings");
+	check(html && strstr(html, "Details zur Sitzung") != NULL, "welcome: German strings");
 	free(html);
 	pages_dict_free(&page.values);
 }

@@ -22,6 +22,23 @@ fmt.data=%1 %2
 unit.kb=КБ
 unit.mb=МБ
 unit.gb=ГБ
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 днів
+fmt.days.one=%1 день
+fmt.days.few=%1 дні
+fmt.hours=%1 годин
+fmt.hours.one=%1 година
+fmt.hours.few=%1 години
+fmt.weeks=%1 тижнів
+fmt.weeks.one=%1 тиждень
+fmt.weeks.few=%1 тижні
+fmt.months=%1 місяців
+fmt.months.one=%1 місяць
+fmt.months.few=%1 місяці
+fmt.years=%1 років
+fmt.years.one=%1 рік
+fmt.years.few=%1 роки
 # --- Welcome / splash ---
 splash.title=Ласкаво просимо
 # %1 = gateway name

@@ -238,9 +238,9 @@ The languages offered at the bottom of each page. With only one, no choice is sh
 terms_operator, terms_email, terms_retention - Terms of Service Details
 ***********************************************************************
 
-Defaults: the gateway name, "the network operator" and "90 days" (in the visitor's language)
+Defaults: the gateway name, "the network operator" and 90 days (in the visitor's language)
 
-Filled in on the terms of service page. See :doc:`pages`.
+Filled in on the terms of service page. ``terms_retention`` is a duration such as ``30 days`` or ``24 hours``, and is shown in the visitor's language. See :doc:`pages`.
 
 ``option terms_operator 'Example Cafe'``
 

@@ -75,7 +75,7 @@ The terms of service page fills in three details from the config:
 
 * ``option terms_operator`` - who runs the service. Default: the gateway name.
 * ``option terms_email`` - where visitors can ask about their data. Default: "the network operator".
-* ``option terms_retention`` - how long login details are kept. Default: "90 days".
+* ``option terms_retention`` - how long login details are kept, shown in the visitor's language. A duration such as ``30 days``, ``1 day``, ``24 hours``, ``2 weeks``, ``3 months`` or ``1 year`` (a bare number is days). Default: 90 days. A phrase that is not a duration is shown as written.
 
 Example::
 

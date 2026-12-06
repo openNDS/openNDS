@@ -109,6 +109,7 @@ config opennds 'setup'
 	#
 	#option terms_operator 'Example Cafe'
 	#option terms_email 'wifi@example.com'
+	# Shown in the visitor's language (a duration such as 30 days or 24 hours)
 	#option terms_retention '30 days'
 	###########################################################################################
 

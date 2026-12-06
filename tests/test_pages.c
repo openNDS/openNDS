@@ -1101,6 +1101,144 @@ static void test_lang_memory(void)
 	check(pages_lang_memory_get(&memory, "02:00:00:00:99:99", code, sizeof(code)) == 1 && strcmp(code, "pl") == 0, "lang memory: the new one is kept");
 }
 
+static void test_retention_format(void)
+{
+	const char *codes[] = {
+		"ar", "cs", "cy", "da", "de", "el", "en", "es", "fi", "fr",
+		"ga", "gd", "hi", "hu", "id", "it", "ja", "ko", "nb", "nl",
+		"pl", "pt", "ro", "ru", "sv", "tr", "uk", "vi", "zh-Hans", "zh-Hant"
+	};
+	struct pages_dict strings;
+	char *empty;
+	char *ninety;
+	char *thirty;
+	char *one;
+	char *hours;
+	char *custom;
+	const char *unset;
+	char what[128];
+	size_t i;
+
+	pages_dict_init(&strings);
+	check(pages_load_language(PAGES, "en", &strings) == 0, "load English for retention");
+	empty = pages_format_retention(&strings, "");
+	check(empty && strcmp(empty, "90 days") == 0, "an empty retention is 90 days in English");
+	thirty = pages_format_retention(&strings, "30 days");
+	check(thirty && strcmp(thirty, "30 days") == 0, "30 days in English");
+	one = pages_format_retention(&strings, "1 day");
+	check(one && strcmp(one, "1 day") == 0, "1 day in English");
+	hours = pages_format_retention(&strings, "24 Hours");
+	check(hours && strcmp(hours, "24 hours") == 0, "24 hours in English, any case");
+	custom = pages_format_retention(&strings, " until Monday ");
+	check(custom && strcmp(custom, "until Monday") == 0, "a phrase that is not a duration is kept");
+	free(empty);
+	free(thirty);
+	free(one);
+	free(hours);
+	free(custom);
+	pages_dict_free(&strings);
+
+	pages_dict_init(&strings);
+	check(pages_load_language(PAGES, "ja", &strings) == 0, "load Japanese for retention");
+	thirty = pages_format_retention(&strings, "30 days");
+	check(thirty && strcmp(thirty, "30日") == 0, "30 days in Japanese");
+	one = pages_format_retention(&strings, "1 day");
+	check(one && strcmp(one, "1日") == 0, "1 day in Japanese");
+	hours = pages_format_retention(&strings, "24 hours");
+	check(hours && strcmp(hours, "24時間") == 0, "24 hours in Japanese");
+	free(thirty);
+	free(one);
+	free(hours);
+	pages_dict_free(&strings);
+
+	pages_dict_init(&strings);
+	check(pages_load_language(PAGES, "de", &strings) == 0, "load German for retention");
+	one = pages_format_retention(&strings, "1 day");
+	check(one && strcmp(one, "1 Tag") == 0, "1 day in German");
+	thirty = pages_format_retention(&strings, "30 days");
+	check(thirty && strcmp(thirty, "30 Tage") == 0, "30 days in German");
+	free(one);
+	free(thirty);
+	pages_dict_free(&strings);
+
+	pages_dict_init(&strings);
+	check(pages_load_language(PAGES, "ar", &strings) == 0, "load Arabic for retention");
+	one = pages_format_retention(&strings, "1 day");
+	check(one && strcmp(one, "يوم واحد") == 0, "1 day in Arabic");
+	thirty = pages_format_retention(&strings, "30 days");
+	check(thirty && strcmp(thirty, "30 يومًا") == 0, "30 days in Arabic uses the many form");
+	free(one);
+	free(thirty);
+	pages_dict_free(&strings);
+
+	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+		pages_dict_init(&strings);
+		snprintf(what, sizeof(what), "load %s for retention", codes[i]);
+		check(pages_load_language(PAGES, codes[i], &strings) == 0, what);
+		empty = pages_format_retention(&strings, "");
+		ninety = pages_format_retention(&strings, "90 days");
+		thirty = pages_format_retention(&strings, "30 days");
+		unset = pages_dict_get(&strings, "terms.retention_unset");
+		snprintf(what, sizeof(what), "%s: empty retention is 90 days", codes[i]);
+		check(empty && ninety && strcmp(empty, ninety) == 0, what);
+		snprintf(what, sizeof(what), "%s: 90 days matches terms.retention_unset", codes[i]);
+		check(empty && unset && strcmp(empty, unset) == 0, what);
+		if (strcmp(codes[i], "en") != 0) {
+			snprintf(what, sizeof(what), "%s: 30 days is not left in English", codes[i]);
+			check(thirty && strstr(thirty, "days") == NULL, what);
+		}
+		free(empty);
+		free(ninety);
+		free(thirty);
+		pages_dict_free(&strings);
+	}
+}
+
+static void test_html_lang(void)
+{
+	struct {
+		const char *code;
+		const char *lang;
+		const char *dir;
+	} cases[] = {
+		{ "ja", "ja", "ltr" },
+		{ "zh-Hans", "zh-Hans", "ltr" },
+		{ "zh-Hant", "zh-Hant", "ltr" },
+		{ "ko", "ko", "ltr" },
+		{ "ar", "ar", "rtl" },
+		{ "de", "de", "ltr" }
+	};
+	struct pages_langs langs;
+	struct pages_page page;
+	char want[128];
+	char option[256];
+	char what[128];
+	char *html;
+	size_t i;
+
+	pages_languages(PAGES, NULL, &langs);
+
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		memset(&page, 0, sizeof(page));
+		pages_dict_init(&page.values);
+		page.pages_dir = PAGES;
+		page.name = "splash";
+		page.code = cases[i].code;
+		page.offered = &langs;
+		sample_values(&page, "splash");
+		html = pages_render_page(&page);
+		snprintf(want, sizeof(want), "<html lang=\"%s\" dir=\"%s\">", cases[i].lang, cases[i].dir);
+		snprintf(what, sizeof(what), "%s page has html lang=%s dir=%s", cases[i].code, cases[i].lang, cases[i].dir);
+		check(html != NULL && strstr(html, want) != NULL, what);
+		snprintf(option, sizeof(option), "<option value=\"%s\" lang=\"%s\" dir=\"%s\"",
+			cases[i].code, cases[i].lang, cases[i].dir);
+		snprintf(what, sizeof(what), "%s option in the language picker has lang and dir", cases[i].code);
+		check(html != NULL && strstr(html, option) != NULL, what);
+		free(html);
+		pages_dict_free(&page.values);
+	}
+}
+
 static void test_terms_page(void)
 {
 	struct pages_page page;
@@ -1179,6 +1317,8 @@ int main(void)
 	test_status_page();
 	test_status_details();
 	test_hidden_fields();
+	test_retention_format();
+	test_html_lang();
 	test_terms_page();
 	test_denied_page();
 	test_welcome_page();

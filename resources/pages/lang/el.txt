@@ -22,6 +22,18 @@ fmt.data=%1 %2
 unit.kb=KB
 unit.mb=MB
 unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 ημέρες
+fmt.days.one=%1 ημέρα
+fmt.hours=%1 ώρες
+fmt.hours.one=%1 ώρα
+fmt.weeks=%1 εβδομάδες
+fmt.weeks.one=%1 εβδομάδα
+fmt.months=%1 μήνες
+fmt.months.one=%1 μήνας
+fmt.years=%1 χρόνια
+fmt.years.one=%1 χρόνος
 # --- Welcome / splash ---
 splash.title=Καλώς ήρθατε
 # %1 = gateway name

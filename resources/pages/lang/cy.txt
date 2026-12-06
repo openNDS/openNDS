@@ -22,6 +22,18 @@ fmt.data=%1 %2
 unit.kb=KB
 unit.mb=MB
 unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 diwrnod
+fmt.hours=%1 awr
+fmt.weeks=%1 wythnos
+fmt.months=%1 mis
+fmt.years=%1 mlynedd
+fmt.years.one=%1 flwyddyn
+fmt.days.one=%1 diwrnod
+fmt.hours.one=%1 awr
+fmt.weeks.one=%1 wythnos
+fmt.months.one=%1 mis
 # --- Welcome / splash ---
 splash.title=Croeso
 # %1 = gateway name

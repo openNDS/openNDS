@@ -22,6 +22,18 @@ fmt.data=%1 %2
 unit.kb=KB
 unit.mb=MB
 unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 dager
+fmt.days.one=%1 dag
+fmt.hours=%1 timer
+fmt.hours.one=%1 time
+fmt.weeks=%1 uker
+fmt.weeks.one=%1 uke
+fmt.months=%1 måneder
+fmt.months.one=%1 måned
+fmt.years=%1 år
+fmt.years.one=%1 år
 # --- Welcome / splash ---
 splash.title=Velkommen
 # %1 = gateway name

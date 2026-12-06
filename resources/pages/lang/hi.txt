@@ -22,6 +22,18 @@ fmt.data=%1 %2
 unit.kb=KB
 unit.mb=MB
 unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 दिन
+fmt.hours=%1 घंटे
+fmt.hours.one=%1 घंटा
+fmt.weeks=%1 सप्ताह
+fmt.months=%1 महीने
+fmt.months.one=%1 महीना
+fmt.years=%1 वर्ष
+fmt.days.one=%1 दिन
+fmt.weeks.one=%1 सप्ताह
+fmt.years.one=%1 वर्ष
 # --- Welcome / splash ---
 splash.title=स्वागत है
 # %1 = gateway name

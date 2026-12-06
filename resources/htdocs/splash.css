@@ -20,7 +20,8 @@
   --accent: #a3226f;   /* focus ring and errors */
   --shoal: #cfe2ea;    /* shadows, meter track */
   --ok: #1f7a4d;       /* connected / success */
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+  --font-latin: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: var(--font-latin);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -34,12 +35,36 @@ body {
   background: var(--paper);
   color: #142235;
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-family: var(--font);
   font-size: 16px;
   line-height: 1.5;
   overflow-wrap: break-word;
   word-wrap: break-word;
+}
+
+/* System font stacks so Han characters take the matching regional forms.
+ * The default stack has no CJK font, so Japanese is not drawn with
+ * Simplified Chinese glyphs (Han unification). No web fonts are loaded.
+ */
+:lang(ja) {
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", YuGothic, Meiryo, "Noto Sans CJK JP", "Noto Sans JP", var(--font-latin);
+  font-family: var(--font);
+}
+
+:lang(zh-Hans), :lang(zh-CN) {
+  --font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", var(--font-latin);
+  font-family: var(--font);
+}
+
+:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK) {
+  --font: "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", var(--font-latin);
+  font-family: var(--font);
+}
+
+:lang(ko) {
+  --font: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", var(--font-latin);
+  font-family: var(--font);
 }
 
 a { color: #1b4f86; color: var(--sea); }

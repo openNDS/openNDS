@@ -22,6 +22,23 @@ fmt.data=%1 %2
 unit.kb=KB
 unit.mb=MB
 unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 dní
+fmt.days.one=%1 den
+fmt.days.few=%1 dny
+fmt.hours=%1 hodin
+fmt.hours.one=%1 hodina
+fmt.hours.few=%1 hodiny
+fmt.weeks=%1 týdnů
+fmt.weeks.one=%1 týden
+fmt.weeks.few=%1 týdny
+fmt.months=%1 měsíců
+fmt.months.one=%1 měsíc
+fmt.months.few=%1 měsíce
+fmt.years=%1 let
+fmt.years.one=%1 rok
+fmt.years.few=%1 roky
 # --- Welcome / splash ---
 splash.title=Vítejte
 # %1 = gateway name

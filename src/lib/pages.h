@@ -226,6 +226,16 @@ struct pages_lang_memory {
 	} entry[PAGES_LANG_MEMORY];
 };
 
+/** @brief Format option terms_retention in the visitor's language
+ *
+ * Parses a duration such as "30 days", "1 day", "24 hours", "2 weeks",
+ * "3 months" or "1 year" (a bare number is days). An empty value is
+ * the default of 90 days. A string that is not a duration is copied
+ * as it is. The result is not isolated; substitution adds the
+ * isolates. The caller frees the result.
+ */
+char *pages_format_retention(const struct pages_dict *strings, const char *text);
+
 /** @brief Remember code for mac. An empty code forgets it. */
 void pages_lang_memory_set(struct pages_lang_memory *memory, const char *mac, const char *code);
 

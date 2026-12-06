@@ -19,6 +19,18 @@ fmt.data=%1 %2
 unit.kb=ko
 unit.mb=Mo
 unit.gb=Go
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 jours
+fmt.days.one=%1 jour
+fmt.hours=%1 heures
+fmt.hours.one=%1 heure
+fmt.weeks=%1 semaines
+fmt.weeks.one=%1 semaine
+fmt.months=%1 mois
+fmt.years=%1 ans
+fmt.years.one=%1 an
+fmt.months.one=%1 mois
 
 # --- Welcome / splash ---
 splash.title=Bienvenue

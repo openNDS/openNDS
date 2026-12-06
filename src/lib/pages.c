@@ -1078,6 +1078,332 @@ static char *render_terms_file(const char *path, const struct pages_dict *string
 	return result;
 }
 
+static int lang_prefix(const char *lang, const char *code);
+
+/* The CLDR plural category for n in this BCP 47 language. */
+static const char *
+plural_category(const char *lang, unsigned long long n)
+{
+	unsigned long long n10;
+	unsigned long long n100;
+
+	if (lang == NULL) {
+		lang = "en";
+	}
+
+	if (lang_prefix(lang, "ja") || lang_prefix(lang, "zh") || lang_prefix(lang, "ko")
+			|| lang_prefix(lang, "vi") || lang_prefix(lang, "id")) {
+		return "other";
+	}
+
+	if (lang_prefix(lang, "ar")) {
+		if (n == 0) {
+			return "zero";
+		}
+
+		if (n == 1) {
+			return "one";
+		}
+
+		if (n == 2) {
+			return "two";
+		}
+
+		n100 = n % 100;
+
+		if (n100 >= 3 && n100 <= 10) {
+			return "few";
+		}
+
+		if (n100 >= 11 && n100 <= 99) {
+			return "many";
+		}
+
+		return "other";
+	}
+
+	if (lang_prefix(lang, "ru") || lang_prefix(lang, "uk")) {
+		n10 = n % 10;
+		n100 = n % 100;
+
+		if (n10 == 1 && n100 != 11) {
+			return "one";
+		}
+
+		if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) {
+			return "few";
+		}
+
+		return "other";
+	}
+
+	if (lang_prefix(lang, "pl")) {
+		n10 = n % 10;
+		n100 = n % 100;
+
+		if (n == 1) {
+			return "one";
+		}
+
+		if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) {
+			return "few";
+		}
+
+		return "many";
+	}
+
+	if (lang_prefix(lang, "cs")) {
+		if (n == 1) {
+			return "one";
+		}
+
+		if (n >= 2 && n <= 4) {
+			return "few";
+		}
+
+		return "other";
+	}
+
+	if (lang_prefix(lang, "ro")) {
+		if (n == 1) {
+			return "one";
+		}
+
+		n100 = n % 100;
+
+		if (n == 0 || (n100 >= 2 && n100 <= 19)) {
+			return "few";
+		}
+
+		return "other";
+	}
+
+	if (lang_prefix(lang, "fr")) {
+		if (n == 0 || n == 1) {
+			return "one";
+		}
+
+		return "other";
+	}
+
+	if (lang_prefix(lang, "ga")) {
+		if (n == 1) {
+			return "one";
+		}
+
+		if (n == 2) {
+			return "two";
+		}
+
+		if (n >= 3 && n <= 6) {
+			return "few";
+		}
+
+		if (n >= 7 && n <= 10) {
+			return "many";
+		}
+
+		return "other";
+	}
+
+	if (lang_prefix(lang, "gd")) {
+		if (n == 1 || n == 11) {
+			return "one";
+		}
+
+		if (n == 2 || n == 12) {
+			return "two";
+		}
+
+		if ((n >= 3 && n <= 10) || (n >= 13 && n <= 19)) {
+			return "few";
+		}
+
+		return "other";
+	}
+
+	if (n == 1) {
+		return "one";
+	}
+
+	return "other";
+}
+
+static int
+lang_prefix(const char *lang, const char *code)
+{
+	size_t n;
+
+	if (lang == NULL || code == NULL) {
+		return 0;
+	}
+
+	n = strlen(code);
+
+	if (strncmp(lang, code, n) != 0) {
+		return 0;
+	}
+
+	return lang[n] == '\0' || lang[n] == '-';
+}
+
+/* Skip leading and trailing spaces. Sets *end to the first character after the trimmed text. */
+static const char *
+trim_span(const char *text, const char **end)
+{
+	const char *last;
+
+	if (text == NULL) {
+		*end = NULL;
+		return "";
+	}
+
+	while (*text == ' ' || *text == '\t' || *text == '\r' || *text == '\n') {
+		text++;
+	}
+
+	if (*text == '\0') {
+		*end = text;
+		return text;
+	}
+
+	last = text + strlen(text);
+
+	while (last > text) {
+		char c = last[-1];
+
+		if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+			break;
+		}
+
+		last--;
+	}
+
+	*end = last;
+	return text;
+}
+
+static int
+unit_is(const char *start, const char *end, const char *word)
+{
+	size_t n = (size_t)(end - start);
+
+	if (n != strlen(word)) {
+		return 0;
+	}
+
+	return strncasecmp(start, word, n) == 0;
+}
+
+/* 1 if text is a duration, with *n and *fmt_key (fmt.days and so on) set. Empty is 90 days. */
+static int
+parse_retention(const char *text, unsigned long long *n, const char **fmt_key)
+{
+	const char *end;
+	const char *start;
+	const char *unit;
+	const char *unit_end;
+	char *num_end;
+	unsigned long long value;
+
+	start = trim_span(text, &end);
+
+	if (start == end) {
+		*n = 90;
+		*fmt_key = "fmt.days";
+		return 1;
+	}
+
+	value = strtoull(start, &num_end, 10);
+
+	if (num_end == start) {
+		return 0;
+	}
+
+	unit = num_end;
+
+	while (unit < end && (*unit == ' ' || *unit == '\t')) {
+		unit++;
+	}
+
+	unit_end = end;
+
+	if (unit == unit_end || unit_is(unit, unit_end, "day") || unit_is(unit, unit_end, "days")) {
+		*fmt_key = "fmt.days";
+	} else if (unit_is(unit, unit_end, "hour") || unit_is(unit, unit_end, "hours")) {
+		*fmt_key = "fmt.hours";
+	} else if (unit_is(unit, unit_end, "week") || unit_is(unit, unit_end, "weeks")) {
+		*fmt_key = "fmt.weeks";
+	} else if (unit_is(unit, unit_end, "month") || unit_is(unit, unit_end, "months")) {
+		*fmt_key = "fmt.months";
+	} else if (unit_is(unit, unit_end, "year") || unit_is(unit, unit_end, "years")) {
+		*fmt_key = "fmt.years";
+	} else {
+		return 0;
+	}
+
+	*n = value;
+	return 1;
+}
+
+/* The format string for this plural form, or the unsuffixed key, or the key itself. */
+static const char *
+retention_format(const struct pages_dict *strings, const char *base, unsigned long long n)
+{
+	const char *lang;
+	const char *text;
+	char key[64];
+
+	lang = pages_dict_get(strings, "lang");
+	snprintf(key, sizeof(key), "%s.%s", base, plural_category(lang, n));
+	text = pages_dict_get(strings, key);
+
+	if (text != NULL) {
+		return text;
+	}
+
+	text = pages_dict_get(strings, base);
+
+	if (text != NULL) {
+		return text;
+	}
+
+	return base;
+}
+
+char *
+pages_format_retention(const struct pages_dict *strings, const char *text)
+{
+	unsigned long long n;
+	const char *fmt_key;
+	const char *pattern;
+	char number[32];
+	char *args[1];
+	char *copy;
+	size_t len;
+	const char *start;
+	const char *end;
+
+	if (parse_retention(text, &n, &fmt_key)) {
+		snprintf(number, sizeof(number), "%llu", n);
+		pattern = retention_format(strings, fmt_key, n);
+		args[0] = number;
+		return pages_format(pattern, args, 1);
+	}
+
+	start = trim_span(text, &end);
+	len = (size_t)(end - start);
+	copy = malloc(len + 1);
+
+	if (copy == NULL) {
+		return NULL;
+	}
+
+	memcpy(copy, start, len);
+	copy[len] = '\0';
+	return copy;
+}
+
 /* The terms page values: the terms body, its notices, and the UCI fill-ins */
 static void terms_values(struct pages_page *page, const struct pages_dict *strings)
 {
@@ -1087,6 +1413,7 @@ static void terms_values(struct pages_page *page, const struct pages_dict *strin
 	char path[512];
 	char en_path[512];
 	char *html = NULL;
+	char *formatted;
 	const char *dir;
 	const char *lang;
 	int fallback;
@@ -1113,7 +1440,13 @@ static void terms_values(struct pages_page *page, const struct pages_dict *strin
 		pages_dict_set(values, "contact_email", lookup(fill, "terms.contact_unset"));
 	}
 
-	if (value_or_empty(values, "data_retention")[0] == '\0') {
+	// A configured duration such as "30 days" is shown in the visitor's language
+	formatted = pages_format_retention(fill, value_or_empty(values, "data_retention"));
+
+	if (formatted != NULL) {
+		pages_dict_set(values, "data_retention", formatted);
+		free(formatted);
+	} else if (value_or_empty(values, "data_retention")[0] == '\0') {
 		pages_dict_set(values, "data_retention", lookup(fill, "terms.retention_unset"));
 	}
 

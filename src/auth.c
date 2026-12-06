@@ -824,7 +824,11 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 
 		if (new_state == FW_MARK_PREAUTHENTICATED) {
 			// we now delete the client instead of changing state to preauthenticated
-			debug(LOG_DEBUG, "Deleting client [ %s ] [ %s ]", client->cid, reason);
+			if (client->cid != NULL && client->cid[0] != '\0') {
+				debug(LOG_DEBUG, "Deleting client [ %s ] cid [ %s ] [ %s ]", client->mac, client->cid, reason);
+			} else {
+				debug(LOG_DEBUG, "Deleting client [ %s ] [ %s ]", client->mac, reason);
+			}
 			firewall_deauthenticate(client);
 			binauth_action(client, reason, customdata);
 

@@ -34,6 +34,8 @@
 #include <errno.h>
 #include <syslog.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <dirent.h>
 #include <time.h>
 
 #include "common.h"
@@ -52,6 +54,8 @@
 #include "lib/fw.h"
 #include "lib/fetch.h"
 #include "lib/remotes.h"
+#include "lib/autorun.h"
+#include "lib/spawn.h"
 
 static void usage(void);
 
@@ -885,6 +889,381 @@ static int command_download(int argc, char **argv)
 	return 0;
 }
 
+
+/* Is pid a running openNDS daemon (opennds -f or opennds -b), not this CLI? */
+static int is_opennds_daemon_pid(pid_t pid)
+{
+	char path[64];
+	char comm[32];
+	char cmdline[256];
+	FILE *fp;
+	size_t n;
+	size_t i;
+	int has_opennds = 0;
+	int has_flag = 0;
+	int rc;
+
+	if (pid <= 1 || pid == getpid()) {
+		return 0;
+	}
+
+	rc = snprintf(path, sizeof(path), "/proc/%d/comm", (int)pid);
+
+	if (rc < 0 || (size_t)rc >= sizeof(path)) {
+		return 0;
+	}
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	if (fgets(comm, sizeof(comm), fp) == NULL) {
+		fclose(fp);
+		return 0;
+	}
+
+	fclose(fp);
+
+	n = strlen(comm);
+
+	while (n > 0 && (comm[n - 1] == '\n' || comm[n - 1] == '\r')) {
+		comm[n - 1] = '\0';
+		n--;
+	}
+
+	if (strcmp(comm, "opennds") != 0) {
+		return 0;
+	}
+
+	rc = snprintf(path, sizeof(path), "/proc/%d/cmdline", (int)pid);
+
+	if (rc < 0 || (size_t)rc >= sizeof(path)) {
+		return 0;
+	}
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	n = fread(cmdline, 1, sizeof(cmdline) - 1, fp);
+	fclose(fp);
+
+	if (n == 0) {
+		return 0;
+	}
+
+	cmdline[n] = '\0';
+	i = 0;
+
+	while (i < n) {
+		const char *arg = cmdline + i;
+		const char *base;
+
+		base = strrchr(arg, '/');
+
+		if (base == NULL) {
+			base = arg;
+		} else {
+			base++;
+		}
+
+		if (strcmp(base, "opennds") == 0) {
+			has_opennds = 1;
+		}
+
+		if (strcmp(arg, "-f") == 0 || strcmp(arg, "-b") == 0) {
+			has_flag = 1;
+		}
+
+		i += strlen(arg) + 1;
+	}
+
+	if (has_opennds && has_flag) {
+		return 1;
+	}
+
+	return 0;
+}
+
+static int opennds_daemon_is_running(void)
+{
+	DIR *dir;
+	struct dirent *ent;
+	char *end;
+	long pid;
+
+	dir = opendir("/proc");
+
+	if (dir == NULL) {
+		return 0;
+	}
+
+	ent = readdir(dir);
+
+	while (ent != NULL) {
+		pid = strtol(ent->d_name, &end, 10);
+
+		if (end != ent->d_name && *end == '\0') {
+
+			if (is_opennds_daemon_pid((pid_t)pid)) {
+				closedir(dir);
+				return 1;
+			}
+		}
+
+		ent = readdir(dir);
+	}
+
+	closedir(dir);
+	return 0;
+}
+
+static int auto_run_value_is(unsigned int want)
+{
+	char value[16];
+	unsigned int auto_run = 0;
+
+	if (cfg_get_option("opennds", "opennds", "auto_run", value, sizeof(value)) == 0) {
+		sscanf(value, "%u", &auto_run);
+	}
+
+	return auto_run == want;
+}
+
+static int auto_run_service_enabled(void)
+{
+	char value[16];
+	unsigned int enabled = 1;
+
+	if (cfg_get_option("opennds", "opennds", "enabled", value, sizeof(value)) == 0) {
+		enabled = 0;
+		sscanf(value, "%u", &enabled);
+	}
+
+	return enabled == 1;
+}
+
+static int auto_run_confirm(const char *warning)
+{
+	char reply[64];
+
+	printf("\n%s\n", warning);
+	printf("    Do you want to continue? [yes/no] \n\n");
+	fflush(stdout);
+
+	if (fgets(reply, sizeof(reply), stdin) == NULL) {
+		printf("Not done.\n");
+		return 1;
+	}
+
+	if (!auto_run_answer_is_yes(reply)) {
+		printf("Not done.\n");
+		return 1;
+	}
+
+	return 0;
+}
+
+static void auto_run_usage(void)
+{
+	puts("");
+	puts("Usage:");
+	puts("opennds auto_run test - run openNDS for this boot only, without changing the config");
+	puts("opennds auto_run enable - set auto_run to 1 and start openNDS if it is not already running");
+	puts("opennds auto_run disable - set auto_run to 0; if the portal is running it becomes dormant now");
+	puts("");
+}
+
+static int auto_run_run_init(const char *action)
+{
+	char *argv[3];
+	int rc;
+
+	if (access("/etc/init.d/opennds", X_OK) != 0) {
+		fprintf(stderr, "Unable to %s openNDS: /etc/init.d/opennds is not available\n", action);
+		return -1;
+	}
+
+	argv[0] = "/etc/init.d/opennds";
+	argv[1] = (char *)action;
+	argv[2] = NULL;
+	rc = spawn_run(argv, SPAWN_NO_TIMEOUT);
+
+	if (rc != 0) {
+		if (rc < 0) {
+			fprintf(stderr, "Unable to %s openNDS: %s\n", action, spawn_strerror(rc));
+		} else {
+			fprintf(stderr, "Unable to %s openNDS: the init script exited with %d\n", action, rc);
+		}
+
+		return -1;
+	}
+
+	return 0;
+}
+
+static void auto_run_log(const char *message)
+{
+	openlog("opennds", LOG_PID, LOG_DAEMON);
+	syslog(LOG_NOTICE, "%s", message);
+	closelog();
+}
+
+/* opennds auto_run test|enable|disable */
+static int command_auto_run(int argc, char **argv)
+{
+	const char *arg;
+	int running;
+	int portal_up;
+
+	if (argc < 3 || argv[2][0] == '\0') {
+		auto_run_usage();
+		return 1;
+	}
+
+	arg = argv[2];
+
+	if (argc > 3) {
+		fprintf(stderr, "Invalid option.\n");
+		auto_run_usage();
+		return 1;
+	}
+
+	if (strcmp(arg, "test") == 0) {
+		if (auto_run_value_is(1)) {
+			auto_run_test_flag_remove();
+			puts("auto_run is already enabled, no need to test");
+			return 0;
+		}
+
+		if (auto_run_test_flag_present()) {
+			puts("auto_run test mode is already running");
+			return 1;
+		}
+
+		if (auto_run_confirm(
+			"This will run openNDS for this boot only, as if auto_run were 1.\n"
+			"\n"
+			"It does not change /etc/config/opennds. A reboot or power cycle\n"
+			"removes the test and openNDS is dormant again.\n"
+		) != 0) {
+			return 1;
+		}
+
+		if (!auto_run_service_enabled()) {
+			fprintf(stderr, "Not done: option enabled is not 1, so openNDS will not run.\n");
+			return 1;
+		}
+
+		if (auto_run_test_flag_create() != 0) {
+			fprintf(stderr, "Unable to create the auto_run test flag.\n");
+			return 1;
+		}
+
+		running = opennds_daemon_is_running();
+
+		if (!running) {
+			if (auto_run_run_init("start") != 0) {
+				auto_run_test_flag_remove();
+				return 1;
+			}
+		}
+
+		auto_run_log("auto_run test mode is on; openNDS will start for this boot only");
+		puts("auto_run test mode is on. openNDS will start for this boot if the gateway interface is ready.");
+		puts("A reboot or power cycle returns to the dormant state.");
+		return 0;
+	}
+
+	if (strcmp(arg, "enable") == 0) {
+		if (auto_run_value_is(1)) {
+			auto_run_test_flag_remove();
+			puts("auto_run is already enabled");
+			return 0;
+		}
+
+		if (auto_run_confirm(
+			"This will set auto_run to 1 in /etc/config/opennds and start openNDS\n"
+			"if it is not already running. openNDS will also start on every boot.\n"
+		) != 0) {
+			return 1;
+		}
+
+		if (!auto_run_service_enabled()) {
+			fprintf(stderr, "Not done: option enabled is not 1, so openNDS will not run.\n");
+			return 1;
+		}
+
+		if (cfg_commit_option("opennds", "opennds", "auto_run", "1") != 0) {
+			fprintf(stderr, "Unable to set auto_run to 1.\n");
+			return 1;
+		}
+
+		auto_run_test_flag_remove();
+		running = opennds_daemon_is_running();
+		portal_up = (check_heartbeat() == 0);
+
+		if (!running) {
+			if (auto_run_run_init("start") != 0) {
+				return 1;
+			}
+
+			puts("auto_run is set to 1. openNDS has been started.");
+		} else if (portal_up) {
+			puts("auto_run is set to 1. openNDS is already running.");
+		} else {
+			puts("auto_run is set to 1. openNDS will start within about 15 seconds if the gateway interface is ready.");
+		}
+
+		return 0;
+	}
+
+	if (strcmp(arg, "disable") == 0) {
+		if (auto_run_value_is(0) && !auto_run_test_flag_present()) {
+			puts("auto_run is already disabled");
+			return 0;
+		}
+
+		if (auto_run_confirm(
+			"This will set auto_run to 0 in /etc/config/opennds.\n"
+			"If the portal is running, it will become dormant now. A reboot also\n"
+			"leaves openNDS dormant.\n"
+		) != 0) {
+			return 1;
+		}
+
+		if (cfg_commit_option("opennds", "opennds", "auto_run", "0") != 0) {
+			fprintf(stderr, "Unable to set auto_run to 0.\n");
+			return 1;
+		}
+
+		auto_run_test_flag_remove();
+		running = opennds_daemon_is_running();
+		portal_up = (check_heartbeat() == 0);
+
+		if (running && portal_up) {
+			if (auto_run_run_init("restart") != 0) {
+				puts("auto_run is set to 0, but openNDS could not be restarted. It will become dormant on the next start or reboot.");
+				return 1;
+			}
+
+			puts("auto_run is set to 0. openNDS is now dormant.");
+		} else {
+			puts("auto_run is set to 0. This takes effect on the next start or reboot.");
+		}
+
+		return 0;
+	}
+
+	puts("Invalid option.");
+	auto_run_usage();
+	return 1;
+}
+
 /** Run a command such as "opennds status" (v12 item 12).
  *  Called when the first argument is not an option. The daemon is not started.
  */
@@ -894,6 +1273,10 @@ int run_command(int argc, char **argv)
 		printf("This is openNDS version " VERSION "\n");
 		printf("Crypto library: %s\n", crypto_backend());
 		return 0;
+	}
+
+	if (strcmp(argv[1], "auto_run") == 0) {
+		return command_auto_run(argc, argv);
 	}
 
 	if (strcmp(argv[1], "faskey") == 0) {

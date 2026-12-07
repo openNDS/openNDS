@@ -24,4 +24,5 @@
 /tests/test_remotes
 /tests/test_labelmac
 /tests/test_ident
+/tests/test_autorun
 /.build_commit

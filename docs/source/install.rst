@@ -46,6 +46,8 @@ Installing on OpenWrt
 
 * Edit /etc/config/opennds and set the gatewayinterface option to the bridge that you want openNDS to manage (the default is br-lan), then set ``option auto_run '1'``.
 
+* Alternatively, after setting gatewayinterface, an installer can run ``opennds auto_run test`` to start openNDS for this boot only (a reboot returns to the dormant state), then ``opennds auto_run enable`` to commit auto_run to 1. ``opennds auto_run disable`` commits auto_run to 0. Each command asks for confirmation; only the exact answer ``yes`` proceeds. See :ref:`set-auto-run`.
+
 * openNDS will then start within about 15 seconds, and automatically on reboot. It can also be started and stopped manually.
 
 * To start openNDS, run the following, or just reboot the router:

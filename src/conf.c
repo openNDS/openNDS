@@ -57,6 +57,7 @@
 #include "lib/crypto.h"
 #include "lib/faskey.h"
 #include "lib/cfg.h"
+#include "lib/autorun.h"
 #include "lib/dns.h"
 #include "lib/pages.h"
 #include "lib/codec.h"
@@ -286,13 +287,15 @@ static void log_missing_dependencies(void)
 	}
 }
 
-/* Stays dormant until auto_run is 1 and the gateway interface is usable.
+/* Stays dormant until auto_run is 1, or auto_run test mode is on, and the
+ * gateway interface is usable.
  *
  * While dormant, openNDS sets up no firewall rules, no portal and no dnsmasq changes.
  * auto_run and gatewayinterface are read again on every check, so setting them,
  * or the gateway interface getting an IPv4 address later (eg by DHCP), ends the
- * dormant state without a restart. The rest of the configuration is read after
- * this returns.
+ * dormant state without a restart. A test-mode flag on the tmpfs is treated as
+ * auto_run for this boot only; a reboot loses the flag. The rest of the
+ * configuration is read after this returns.
  */
 static void wait_while_dormant(void)
 {
@@ -303,6 +306,8 @@ static void wait_while_dormant(void)
 	char message[MID_BUF];
 	char last_message[MID_BUF];
 	unsigned int auto_run;
+	int test_mode;
+	int run_now;
 	int dormant = 0;
 	int waited;
 	time_t last_log = 0;
@@ -316,16 +321,32 @@ static void wait_while_dormant(void)
 		sscanf(option, "%u", &auto_run);
 		free(option);
 
+		if (auto_run == 1) {
+			auto_run_test_flag_remove();
+			test_mode = 0;
+		} else {
+			test_mode = auto_run_test_flag_present();
+		}
+
+		run_now = (auto_run == 1 || test_mode);
+
 		gw_interface = set_option_str("gatewayinterface", DEFAULT_GATEWAYINTERFACE, "0");
 		reason = NULL;
 
-		if (auto_run == 1) {
+		if (run_now) {
 			reason = gateway_not_ready_reason(gw_interface);
 
 			if (reason == NULL) {
 
 				if (dormant == 1) {
-					debug(LOG_NOTICE, "auto_run is 1 and gateway interface %s is ready - openNDS is leaving the dormant state", gw_interface);
+
+					if (test_mode) {
+						debug(LOG_NOTICE, "auto_run test mode is on and gateway interface %s is ready - openNDS is leaving the dormant state for this boot only (a reboot returns to the dormant state)", gw_interface);
+					} else {
+						debug(LOG_NOTICE, "auto_run is 1 and gateway interface %s is ready - openNDS is leaving the dormant state", gw_interface);
+					}
+				} else if (test_mode) {
+					debug(LOG_NOTICE, "auto_run test mode is on and gateway interface %s is ready - openNDS is starting for this boot only (a reboot returns to the dormant state)", gw_interface);
 				}
 
 				free(gw_interface);
@@ -346,10 +367,18 @@ static void wait_while_dormant(void)
 			candidates[sizeof(candidates) - 1] = '\0';
 		}
 
-		if (auto_run != 1) {
+		if (!run_now) {
 			snprintf(message, sizeof(message),
 				"auto_run is %u - openNDS is dormant - candidate gateway interfaces: %s - set gatewayinterface, then set auto_run 1",
 				auto_run,
+				candidates
+			);
+		} else if (test_mode) {
+			snprintf(message, sizeof(message),
+				"auto_run test mode is on - gateway interface %s %s - openNDS is dormant and checks again every %d seconds - candidate gateway interfaces: %s",
+				gw_interface,
+				reason,
+				DORMANT_CHECK_INTERVAL,
 				candidates
 			);
 		} else {

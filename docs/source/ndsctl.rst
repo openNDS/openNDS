@@ -93,6 +93,15 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
   With no argument, the current level is printed. A value other than 0 to 3 is refused.
 
+* To test, enable or disable auto_run (an ``opennds`` command, not available as ``ndsctl``):
 
-For details, run ``opennds help``. (Note that the effect of ndsctl commands does not persist across openNDS restarts.)
+    ``opennds auto_run test``
+
+    ``opennds auto_run enable``
+
+    ``opennds auto_run disable``
+
+    ``test`` starts openNDS for this boot only, without changing the config; a reboot or power cycle returns to the committed auto_run value. ``enable`` commits auto_run to 1 and starts openNDS if it is not already running. ``disable`` commits auto_run to 0, and if the portal is running it becomes dormant now. Each action asks ``Do you want to continue? [yes/no]``; only the exact answer ``yes`` proceeds. See :ref:`set-auto-run`.
+
+For details, run ``opennds help``. (Note that the effect of ndsctl commands does not persist across openNDS restarts, except ``opennds auto_run enable`` and ``opennds auto_run disable``, which change the committed auto_run option.)
 

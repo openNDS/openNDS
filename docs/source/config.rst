@@ -31,6 +31,14 @@ It also reports missing optional packages, such as dnsmasq-full.
 
 Set gatewayinterface, then set auto_run to 1. openNDS checks again every 15 seconds and starts without a restart. Alternatively, restart it with ``service opennds restart``.
 
+For an installer, the same change can be made from the command line, with a confirmation prompt (only the exact answer ``yes`` proceeds):
+
+* ``opennds auto_run test`` runs openNDS for this boot only, as if auto_run were 1. It does not change ``/etc/config/opennds``. A reboot or power cycle loses the test flag (``<tmpfs>/opennds/auto_run_test``, usually ``/tmp/opennds/auto_run_test``) and openNDS is dormant again. If auto_run is already 1, the command says so and does nothing.
+* ``opennds auto_run enable`` sets auto_run to 1 in the config (only that option is committed) and starts openNDS if it is not already running. It then starts on every boot.
+* ``opennds auto_run disable`` sets auto_run to 0. If the portal is running, openNDS is restarted so it becomes dormant now. A reboot also leaves it dormant.
+
+None of these commands set auto_run to 1 by themselves except ``enable``, after confirmation.
+
 ``option auto_run '1'``
 
 .. _use-deprecated-generic-configuration-file:

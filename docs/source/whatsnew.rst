@@ -36,6 +36,7 @@ opennds (12.0.0)
   * Fix - portal pages use :lang() system font stacks so Japanese, Korean and Traditional Chinese are not drawn with Simplified Chinese glyphs [bluewavenet]
   * Fix - the German language and terms are polished for use in Germany (formal Sie) [bluewavenet]
   * Add - per-client authenticated idle timeout (issue 778), in minutes: BinAuth idletimeout, the optional last argument of ndsctl auth, the last field of a FAS auth list entry, idletimeout in a UCI preemptivemac entry and the idletimeout variable of a ThemeSpec; 0 or none means authidletimeout; shown in opennds status and opennds clients and kept in saved sessions [bluewavenet]
+  * Add - opennds auto_run test, enable and disable, for installers: test runs openNDS for this boot only without changing the config (a reboot or power cycle returns to the dormant state); enable commits auto_run to 1 and starts openNDS if it is not already running; disable commits auto_run to 0 and, if the portal is running, leaves it dormant now. Each command asks for confirmation; only the exact answer yes proceeds [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

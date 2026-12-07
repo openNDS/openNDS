@@ -1,4 +1,5 @@
 opennds (12.0.0)
+  * Add - opennds auto_run test, enable and disable: test runs openNDS for this boot only without changing the config (a reboot returns to the dormant state); enable commits auto_run to 1 and starts openNDS if it is not already running; disable commits auto_run to 0 and, if the portal is running, leaves it dormant now [bluewavenet]
   * Add - port libopennds.sh to C: the daemon no longer calls shell scripts for its own work; the opennds binary has a command line (opennds help) and ndsctl is a wrapper for it [bluewavenet]
   * Add - selectable crypto backend (mbedtls or openssl) and config reads through libuci [bluewavenet]
   * Add - own log file, <log_mountpoint>/opennds/opennds_log.log, with a check that log_mountpoint is not on the router's flash, and opennds read_log and write_to_syslog [bluewavenet]

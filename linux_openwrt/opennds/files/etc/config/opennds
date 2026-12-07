@@ -16,6 +16,11 @@ config opennds 'setup'
 	#
 	# Set gatewayinterface below, then set auto_run to 1.
 	# The change is picked up within about 15 seconds, or restart openNDS.
+	#
+	# For an installer, opennds auto_run test runs openNDS for this boot only
+	# (a reboot returns to the dormant state). opennds auto_run enable commits
+	# auto_run to 1 and starts openNDS if it is not already running.
+	# opennds auto_run disable commits auto_run to 0.
 	#option auto_run '1'
 	###########################################################################################
 

@@ -5,16 +5,19 @@
     flow offloading is on. Offloaded packets pass no nftables counter, but the
     flowtable (with its counter flag) adds them to their conntrack entries.
 
-    Each round the conntrack table is dumped. A flow is a client's if its original
+    Each round the conntrack table is dumped, and the counters of every flow are
+    kept for the next round. A flow is a client's if its original
     source is one of the client's addresses (upload is the original direction,
     download the reply), or its original destination is (the other way round).
-    The counters of each flow are kept from one round to the next, so a client
-    gets what each flow carried since the last round. A flow that ended in between
+    A client gets what each of its flows carried since the last round; a flow
+    that was not there in the last round began since, so all of it counts. A flow that ended in between
     comes as a destroy event with its last counters, so its tail is counted too,
     and so is a flow that began and ended between two rounds.
 
     The first round only takes note of the flows there are: what they carried
-    before is not counted.
+    before is not counted. As flows that are not a client's are kept too, a
+    saved session restored after a restart, or a client that has just logged
+    in, gets only what its older flows carry from then on.
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 

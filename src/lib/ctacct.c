@@ -159,6 +159,10 @@ static struct ctacct_client *find_client(struct ctacct *acct, int family, const 
 	struct ctacct_addr want;
 	struct ctacct_addr *found;
 
+	if (acct->addr_count == 0) {
+		return NULL;
+	}
+
 	if (!acct->addrs_sorted) {
 		qsort(acct->addrs, acct->addr_count, sizeof(*acct->addrs), addr_compare);
 		acct->addrs_sorted = 1;
@@ -196,6 +200,10 @@ static struct ctacct_client *entry_client(struct ctacct *acct, const struct ct_e
 static struct ctacct_flow *find_flow(struct ctacct *acct, const struct ct_entry *entry)
 {
 	struct ctacct_flow want;
+
+	if (acct->flow_count == 0) {
+		return NULL;
+	}
 
 	memset(&want, 0, sizeof(want));
 	want.family = entry->family;
@@ -281,9 +289,11 @@ void ctacct_entry(struct ctacct *acct, const struct ct_entry *entry)
 
 	client = entry_client(acct, entry, &reversed);
 
-	if (client == NULL) {
-		return;
-	}
+	/* Every flow is kept, a client's or not. A flow that is not in the last round's
+	 * table began since then, so all it carried is new. A client's flows from before
+	 * it was a client (a saved session restored after a restart, a client that has
+	 * just logged in) are in the table, so only what they carry from now on counts.
+	 */
 
 	if (grow((void **)&acct->next, &acct->next_room, acct->next_count, sizeof(*acct->next)) != 0) {
 		return;
@@ -294,7 +304,7 @@ void ctacct_entry(struct ctacct *acct, const struct ct_entry *entry)
 	if (flow != NULL && flow->ended) {
 		// Counted to its end already (the id came back for a new entry: start from here)
 		flow = NULL;
-	} else if (acct->seeded) {
+	} else if (acct->seeded && client != NULL) {
 		count_entry(client, reversed, entry, flow);
 	}
 
@@ -315,7 +325,10 @@ void ctacct_end(struct ctacct *acct)
 	struct ctacct_flow *old = acct->flows;
 	size_t old_room = acct->flow_room;
 
-	qsort(acct->next, acct->next_count, sizeof(*acct->next), flow_compare);
+	if (acct->next_count > 0) {
+		qsort(acct->next, acct->next_count, sizeof(*acct->next), flow_compare);
+	}
+
 	acct->flows = acct->next;
 	acct->flow_count = acct->next_count;
 	acct->flow_room = acct->next_room;

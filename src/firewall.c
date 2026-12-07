@@ -1383,7 +1383,7 @@ counters_from_conntrack(void)
 		client_add_usage(&client_acct.clients[i]);
 	}
 
-	debug(LOG_DEBUG, "Conntrack accounting: %zu flows of %zu clients", client_acct.flow_count, client_acct.client_count);
+	debug(LOG_DEBUG, "Conntrack accounting: %zu flows kept, %zu clients", client_acct.flow_count, client_acct.client_count);
 	return 0;
 }
 

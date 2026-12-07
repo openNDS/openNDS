@@ -404,7 +404,7 @@ The flowtable has the ``counter`` flag, so conntrack keeps counting the bytes an
 * A flow belongs to a client when its original source is one of the client's addresses (the original direction is then the client's upload, the reply direction its download), or when its original destination is (the other way round).
 * openNDS keeps each flow's counters from one check to the next, and adds to the client's totals what the flow carried in between.
 * A flow that ends between two checks is counted to its end from the conntrack destroy event, which carries its last counters. A flow that starts and ends between two checks is counted the same way.
-* When openNDS starts, the flows that are already there are only taken note of: what they carried before is not counted again.
+* openNDS keeps the counters of every flow, not only those of logged-in clients. When openNDS starts, the flows that are already there are only taken note of, so what they carried before is not counted again. A client whose saved session is restored, or who has just logged in, gets only what its older flows carry from then on.
 * Traffic between the client and the router itself (for example DNS) is counted too.
 
 This needs ``net.netfilter.nf_conntrack_acct`` set to 1 (the OpenWrt default; openNDS logs a warning if it is 0) and conntrack netlink in the kernel (``kmod-nf-conntrack-netlink``). Without conntrack netlink, openNDS logs a warning and falls back to the nftables counters, which do not see offloaded packets.

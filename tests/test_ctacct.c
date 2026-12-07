@@ -72,7 +72,7 @@ static void test_rounds(void)
 	ctacct_entry(&acct, &other);
 	ctacct_end(&acct);
 	check(acct.clients[0].up_bytes == 0 && acct.clients[0].down_bytes == 0, "the first round counts nothing");
-	check(acct.flow_count == 1, "only the flows of clients are kept");
+	check(acct.flow_count == 2, "the first round keeps every flow");
 
 	// Round 2: what each flow carried since round 1, both directions
 	round_start(&acct);
@@ -90,7 +90,7 @@ static void test_rounds(void)
 	check(acct.clients[0].down_bytes == 4000000 + 30000, "download: the reply direction");
 	check(acct.clients[0].up_packets == 50 + 2 && acct.clients[0].down_packets == 4000 + 30, "packets the same way");
 	check(acct.clients[1].up_bytes == 400 && acct.clients[1].down_bytes == 7000, "a flow to the client: reply is upload, original is download");
-	check(acct.flow_count == 3, "three flows kept");
+	check(acct.flow_count == 3, "three flows kept (the other flow has gone)");
 
 	// Round 3: e1 ends with a tail, e4 begins and ends between the rounds, e2 goes on, e3 vanishes (event lost)
 	round_start(&acct);
@@ -119,13 +119,38 @@ static void test_rounds(void)
 	ctacct_end(&acct);
 	check(acct.clients[0].up_bytes == 100 && acct.clients[0].down_bytes == 200, "a counter that went back counts from 0");
 
-	// Round 5: the client has logged out (not in the list): its flows are not counted or kept
+	// A restart: the client's saved session is restored after the first round
+	ctacct_free(&acct);
+	ctacct_init(&acct);
+	ctacct_begin(&acct);
+	other = flow(2, "192.168.118.200", "141.95.207.211", 90000000, 800000000);
+	ctacct_entry(&acct, &other);
+	ctacct_end(&acct);
+	check(acct.flow_count == 1, "first round with no clients yet: the flow is kept");
+	ctacct_begin(&acct);
+	ctacct_add_client(&acct, 11, (const char *[]){ "192.168.118.200" }, 1);
+	other.orig_bytes += 1000;
+	other.reply_bytes += 20000;
+	ctacct_entry(&acct, &other);
+	ctacct_end(&acct);
+	check(acct.clients[0].up_bytes == 1000 && acct.clients[0].down_bytes == 20000, "a restored client's long flow: only what it carried since the first round");
+
+	// Then the client logs out (not in the list): its flows are not counted, but kept
 	ctacct_begin(&acct);
 	e5 = flow(6, "192.168.118.149", "1.1.1.1", 5000, 5000);
 	ctacct_entry(&acct, &e5);
 	ctacct_event(&acct, &e2);
 	ctacct_end(&acct);
-	check(acct.client_count == 0 && acct.flow_count == 0, "no clients, no flows kept");
+	check(acct.client_count == 0, "no clients");
+	check(acct.flow_count == 1, "the flows are kept all the same");
+
+	// It logs in again: the flow seen while it was not a client counts only from then
+	round_start(&acct);
+	e5.orig_bytes += 70;
+	e5.reply_bytes += 30;
+	ctacct_entry(&acct, &e5);
+	ctacct_end(&acct);
+	check(acct.clients[0].up_bytes == 70 && acct.clients[0].down_bytes == 30, "a flow from before the login: only the delta");
 
 	ctacct_free(&acct);
 	check(acct.flows == NULL && acct.events_fd == -1, "freed");

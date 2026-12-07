@@ -680,10 +680,15 @@ void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace)
 
 	have_devices = (devices != NULL && device_list(devices, list, sizeof(list)) == 0);
 
+	/* The chains are always emptied and rebuilt, so the flow add rules come
+	 * before the final return whatever was in them before (the setup batch
+	 * may already have ended them with a return). A flowtable cannot be
+	 * deleted while a rule uses it, so this comes first too.
+	 */
+	fw_buf_add(buf, "flush chain %s %s\n", FW_TABLE, FW_CHAIN_FT_INC);
+	fw_buf_add(buf, "flush chain %s %s\n", FW_TABLE, FW_CHAIN_FT_OUT);
+
 	if (replace) {
-		// A flowtable cannot be deleted while a rule uses it, so empty the chains first
-		fw_buf_add(buf, "flush chain %s %s\n", FW_TABLE, FW_CHAIN_FT_INC);
-		fw_buf_add(buf, "flush chain %s %s\n", FW_TABLE, FW_CHAIN_FT_OUT);
 		fw_buf_add(buf, "delete flowtable %s %s\n", FW_TABLE, FW_FLOWTABLE);
 	}
 
@@ -703,10 +708,8 @@ void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace)
 		fw_buf_add(buf, "add rule %s %s meta l4proto { tcp, udp } flow add @%s counter\n", FW_TABLE, FW_CHAIN_FT_OUT, FW_FLOWTABLE);
 	}
 
-	if (replace || have_devices) {
-		fw_buf_add(buf, "add rule %s %s counter return\n", FW_TABLE, FW_CHAIN_FT_INC);
-		fw_buf_add(buf, "add rule %s %s counter return\n", FW_TABLE, FW_CHAIN_FT_OUT);
-	}
+	fw_buf_add(buf, "add rule %s %s counter return\n", FW_TABLE, FW_CHAIN_FT_INC);
+	fw_buf_add(buf, "add rule %s %s counter return\n", FW_TABLE, FW_CHAIN_FT_OUT);
 }
 
 /* The portal redirect chain: the gateway FQDN, the FAS and the redirect of
@@ -876,8 +879,7 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	if (setup->flow_devices != NULL && setup->flow_devices[0] != '\0') {
 		fw_flowtable_batch(buf, setup->flow_devices, 0);
 	} else {
-		fw_buf_add(buf, "add rule %s %s counter return\n", T, FW_CHAIN_FT_INC);
-		fw_buf_add(buf, "add rule %s %s counter return\n", T, FW_CHAIN_FT_OUT);
+		fw_flowtable_batch(buf, NULL, 0);
 	}
 
 	// Accept, after the system firewall's own rules, what the openNDS rules let through

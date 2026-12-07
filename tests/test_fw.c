@@ -288,6 +288,44 @@ static void test_setup_text(void)
 	fw_buf_init(&buf);
 	fw_flowtable_batch(&buf, "eth1;", 1);
 	check(strstr(buf.data, "delete flowtable inet opennds ndsft") != NULL && strstr(buf.data, "add flowtable") == NULL, "flowtable removed for a bad device name");
+	check(strstr(buf.data, "nds_ft_INC counter return") != NULL && strstr(buf.data, "nds_ft_OUT counter return") != NULL,
+		"with no flowtable the offload chains only return");
+	fw_buf_free(&buf);
+
+	// Startup with no devices yet: the chains only return
+	setup = sample_setup();
+	setup.flow_devices = NULL;
+	fw_buf_init(&buf);
+	fw_setup_batch(&buf, &setup);
+	check(strstr(buf.data, "flow add") == NULL && strstr(buf.data, "add flowtable") == NULL, "no devices at startup: no flowtable");
+	check(before(buf.data, "flush chain inet opennds nds_ft_INC", "add rule inet opennds nds_ft_INC counter return"),
+		"no devices at startup: the offload chain is emptied, then returns");
+	fw_buf_free(&buf);
+
+	/* The devices found later (replace 0, as firewall_flowtable_update does the first
+	 * time): the chains are flushed first, so flow add comes before the return that
+	 * the startup batch left there
+	 */
+	fw_buf_init(&buf);
+	fw_flowtable_batch(&buf, "lan1 lan2 m-11s-r0p0", 0);
+	check(strstr(buf.data, "delete flowtable") == NULL, "first flowtable: nothing to delete");
+	check(strstr(buf.data, "devices = { \"lan1\", \"lan2\", \"m-11s-r0p0\" }") != NULL, "first flowtable: the member ports");
+	check(before(buf.data, "flush chain inet opennds nds_ft_INC", "nds_ft_INC meta l4proto { tcp, udp } flow add @ndsft counter"),
+		"download offload chain flushed before flow add");
+	check(before(buf.data, "flush chain inet opennds nds_ft_OUT", "nds_ft_OUT meta l4proto { tcp, udp } flow add @ndsft counter"),
+		"upload offload chain flushed before flow add");
+	check(before(buf.data, "nds_ft_OUT meta l4proto { tcp, udp } flow add @ndsft counter", "nds_ft_OUT counter return"),
+		"upload flow add before its return");
+	fw_buf_free(&buf);
+
+	// A change of devices: flushed, old flowtable deleted, then the new one
+	fw_buf_init(&buf);
+	fw_flowtable_batch(&buf, "lan2 phy0-ap0", 1);
+	check(before(buf.data, "flush chain inet opennds nds_ft_INC", "delete flowtable inet opennds ndsft")
+		&& before(buf.data, "delete flowtable inet opennds ndsft", "add flowtable inet opennds ndsft"),
+		"replace: flush, delete, then add");
+	check(before(buf.data, "nds_ft_INC meta l4proto { tcp, udp } flow add @ndsft counter", "nds_ft_INC counter return"),
+		"replace: flow add before the return");
 	fw_buf_free(&buf);
 }
 

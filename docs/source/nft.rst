@@ -129,6 +129,7 @@ These belong to the table as a whole, not to one client.
 
 ``ndsft``
   The flowtable used to offload flows of clients that have no rate limit or quota. It is only created when flow offloading is enabled. Ingress, priority -100.
+  Its devices are the upstream devices and the gateway interface. A bridge is replaced by its member ports that are up (from ``/sys/class/net/<bridge>/brif/``), because the kernel offloads a bridged flow only when the ports are in the flowtable. The ports are checked again at each routing check, and the flowtable is replaced only when the set of devices changes, so wireless and mesh interfaces that come and go are followed. ``nds_ft_INC`` and ``nds_ft_OUT`` are rebuilt with the flowtable, with the ``flow add`` rules in front of the final ``return``.
 
 When a walled garden or a block list is configured, four more sets are added, and rules for them are inserted in ``ndsNET``. dnsmasq fills them with the addresses it looks up. Each holds up to 1024 addresses. See :doc:`config_access`.
 

@@ -62,6 +62,17 @@ int net_iface_is_noarp(const char *ifname);
 /** @brief Is the interface a wireless interface (sysfs, no iw)? Returns 1 or 0. */
 int net_iface_is_wireless(const char *ifname);
 
+/** @brief The member ports of a bridge, from <class_dir>/<ifname>/brif/
+ * (class_dir is normally /sys/class/net). out receives the port names in
+ * alphabetical order, separated by spaces ("" if the bridge has none).
+ * Returns the number of ports, or -1 if ifname is not a bridge (or is not
+ * a valid name), or if out is too small.
+ */
+int net_bridge_ports_at(const char *class_dir, const char *ifname, char *out, size_t out_size);
+
+/** @brief net_bridge_ports_at for /sys/class/net */
+int net_bridge_ports(const char *ifname, char *out, size_t out_size);
+
 /** @brief The addresses of an interface for one family.
  * IPv4 counts the addresses whose label is the interface name, as
  * "ip -f inet addr" lines ending in the name. IPv6 counts global addresses

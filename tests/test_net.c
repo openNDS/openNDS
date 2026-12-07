@@ -11,6 +11,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <libubox/blobmsg.h>
 #include <libubox/blobmsg_json.h>
 
@@ -230,6 +231,53 @@ static void test_neighbours(void)
 	check(net_neigh_state(AF_INET, "10.0.0.1", "wan1") == NET_NEIGH_NONE, "gateway state on another device");
 	check(net_neigh_state(AF_INET, "10.1.0.1", "wan1") == NET_NEIGH_DOWN, "failed gateway");
 	check(net_neigh_state(AF_INET6, "2001:db8:1::1", "wan0") == NET_NEIGH_UP, "IPv6 gateway");
+}
+
+static void test_bridge_ports(void)
+{
+	char dir[] = "/tmp/nds-brif.XXXXXX";
+	char path[256];
+	char out[128];
+	int rc;
+
+	check(mkdtemp(dir) != NULL, "temporary class folder");
+	snprintf(path, sizeof(path), "%s/br-x", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/br-x/brif", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/br-x/brif/phy0-ap0", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/br-x/brif/lan2", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/br-x/brif/lan1", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/br-empty", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/br-empty/brif", dir);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/eth0", dir);
+	mkdir(path, 0755);
+
+	rc = net_bridge_ports_at(dir, "br-x", out, sizeof(out));
+	check(rc == 3 && strcmp(out, "lan1 lan2 phy0-ap0") == 0, "bridge ports, in alphabetical order");
+	rc = net_bridge_ports_at(dir, "br-empty", out, sizeof(out));
+	check(rc == 0 && out[0] == '\0', "a bridge with no ports");
+	rc = net_bridge_ports_at(dir, "eth0", out, sizeof(out));
+	check(rc == -1 && out[0] == '\0', "a device that is not a bridge");
+	rc = net_bridge_ports_at(dir, "nosuch0", out, sizeof(out));
+	check(rc == -1, "a device that does not exist");
+	rc = net_bridge_ports_at(dir, "../br-x", out, sizeof(out));
+	check(rc == -1, "a name with a slash is refused");
+	rc = net_bridge_ports_at(dir, "br-x", out, 8);
+	check(rc == -1 && out[0] == '\0', "ports into a short buffer");
+
+	snprintf(path, sizeof(path), "rm -rf %s", dir);
+	rc = system(path);
+
+	rc = net_bridge_ports("br-test", out, sizeof(out));
+	check(rc == 0 && out[0] == '\0', "the test bridge has no ports");
+	rc = net_bridge_ports("wan0", out, sizeof(out));
+	check(rc == -1, "a veth is not a bridge");
 }
 
 static void test_neigh_ip6_for_mac(void)
@@ -458,6 +506,7 @@ int main(void)
 	test_interfaces();
 	test_neighbours();
 	test_neigh_ip6_for_mac();
+	test_bridge_ports();
 	test_neigh_list();
 	test_routes();
 	test_leases();

@@ -665,9 +665,47 @@ add_device(char *list, size_t list_size, const char *device)
 	}
 }
 
+/* Add a device to the flowtable list. A bridge is replaced by its member ports
+ * (/sys/class/net/<bridge>/brif/), because the flowtable hooks the ingress of the
+ * device a packet arrives on and the kernel resolves a bridge to its port: with the
+ * bridge itself listed, no flow is ever offloaded. A device that is down or does not
+ * exist is left out.
+ */
+static void
+add_flow_device(char *list, size_t list_size, const char *device)
+{
+	char ports[FW_DEVICES_MAX];
+	char *port;
+	char *save = NULL;
+	int count;
+
+	count = net_bridge_ports(device, ports, sizeof(ports));
+
+	if (count < 0) {
+		if (net_iface_is_up(device) == 1) {
+			add_device(list, list_size, device);
+		}
+
+		return;
+	}
+
+	port = strtok_r(ports, " ", &save);
+
+	while (port != NULL) {
+		if (net_iface_is_up(port) == 1) {
+			add_device(list, list_size, port);
+		}
+
+		port = strtok_r(NULL, " ", &save);
+	}
+}
+
 /* Update the flowtable from the upstream status (as net_gateway_status gives it:
  * entries such as "online,eth0,192.168.1.1" separated by spaces).
- * Its devices are the upstream devices and the gateway interface.
+ * Its devices are the upstream devices and the gateway interface, with a bridge
+ * replaced by its member ports that are up. This runs at each routing check, so
+ * ports that come and go (wireless access points, mesh interfaces) are followed;
+ * the flowtable is replaced only when the set of devices changes.
  */
 void
 firewall_flowtable_update(const char *status)
@@ -694,13 +732,13 @@ firewall_flowtable_update(const char *status)
 			if (device != NULL) {
 				device++;
 				device[strcspn(device, ",")] = '\0';
-				add_device(devices, sizeof(devices), device);
+				add_flow_device(devices, sizeof(devices), device);
 			}
 
 			entry = strtok_r(NULL, " ", &save);
 		}
 
-		add_device(devices, sizeof(devices), config->gw_interface);
+		add_flow_device(devices, sizeof(devices), config->gw_interface);
 	}
 
 	pthread_mutex_lock(&fw_mutex);

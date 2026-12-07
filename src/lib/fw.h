@@ -204,7 +204,11 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup);
  */
 int fw_redirect_batch(struct fw_buf *buf, const struct fw_setup *setup);
 
-/** @brief Add the flowtable and the offload rules for these devices (separated by spaces) */
+/** @brief Rebuild the offload chains, with the flowtable for these devices (separated by spaces).
+ * The offload chains are always flushed first, so the flow add rules sit in front of the
+ * final return. replace deletes the old flowtable. With no devices (NULL, or a name that is
+ * not valid) there is no flowtable, and the chains only return.
+ */
 void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace);
 
 /** @brief Delete the openNDS table if there is one. Returns 0, or the nft error. */

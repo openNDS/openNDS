@@ -13,6 +13,7 @@
 #include <string.h>
 #include <strings.h>
 #include <errno.h>
+#include <dirent.h>
 #include <unistd.h>
 #include <ifaddrs.h>
 #include <netdb.h>
@@ -195,6 +196,87 @@ int net_iface_is_noarp(const char *ifname)
 	}
 
 	return 0;
+}
+
+/* qsort order for port names */
+static int name_cmp(const void *a, const void *b)
+{
+	const char *const *x = a;
+	const char *const *y = b;
+
+	return strcmp(*x, *y);
+}
+
+#define NET_BRIDGE_PORTS_MAX 64
+
+int net_bridge_ports_at(const char *class_dir, const char *ifname, char *out, size_t out_size)
+{
+	char path[256];
+	char names[NET_BRIDGE_PORTS_MAX][IF_NAMESIZE];
+	char *sorted[NET_BRIDGE_PORTS_MAX];
+	struct dirent *ent;
+	DIR *dir;
+	size_t used = 0;
+	int count = 0;
+	int len;
+	int i;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+
+	if (class_dir == NULL || !ifname_ok(ifname)) {
+		return -1;
+	}
+
+	len = snprintf(path, sizeof(path), "%s/%s/brif", class_dir, ifname);
+
+	if (len < 0 || (size_t)len >= sizeof(path)) {
+		return -1;
+	}
+
+	dir = opendir(path);
+
+	if (dir == NULL) {
+		return -1;
+	}
+
+	while ((ent = readdir(dir)) != NULL && count < NET_BRIDGE_PORTS_MAX) {
+		if (ent->d_name[0] == '.') {
+			continue;
+		}
+
+		if (!ifname_ok(ent->d_name)) {
+			continue;
+		}
+
+		copy_string(ent->d_name, names[count], sizeof(names[count]));
+		sorted[count] = names[count];
+		count++;
+	}
+
+	closedir(dir);
+	qsort(sorted, count, sizeof(sorted[0]), name_cmp);
+
+	for (i = 0; i < count; i++) {
+		len = snprintf(out + used, out_size - used, "%s%s", used > 0 ? " " : "", sorted[i]);
+
+		if (len < 0 || (size_t)len >= out_size - used) {
+			out[0] = '\0';
+			return -1;
+		}
+
+		used += (size_t)len;
+	}
+
+	return count;
+}
+
+int net_bridge_ports(const char *ifname, char *out, size_t out_size)
+{
+	return net_bridge_ports_at("/sys/class/net", ifname, out, out_size);
 }
 
 int net_iface_is_wireless(const char *ifname)

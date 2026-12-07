@@ -37,10 +37,10 @@ opennds (12.0.0)
   * Fix - the German language and terms are polished for use in Germany (formal Sie) [bluewavenet]
   * Add - per-client authenticated idle timeout (issue 778), in minutes: BinAuth idletimeout, the optional last argument of ndsctl auth, the last field of a FAS auth list entry, idletimeout in a UCI preemptivemac entry and the idletimeout variable of a ThemeSpec; 0 or none means authidletimeout; shown in opennds status and opennds clients and kept in saved sessions [bluewavenet]
   * Add - opennds auto_run test, enable and disable, for installers: test runs openNDS for this boot only without changing the config (a reboot or power cycle returns to the dormant state); enable commits auto_run to 1 and starts openNDS if it is not already running; disable commits auto_run to 0 and, if the portal is running, leaves it dormant now. Each command asks for confirmation; only the exact answer yes proceeds [bluewavenet]
-
   * Fix - the German terms say "die Daten, die Sie bei der Anmeldung angeben" for the details given at login, rather than "die Angaben, die Sie bei der Anmeldung machen" [bluewavenet]
-
   * Fix - the status page "More details" lists the device MAC, IPv4 and IPv6 on separate rows; IPv6 is the best neighbour entry for that MAC on the gateway interface (global unicast, then ULA, then link-local), and a row is omitted when that address is missing [bluewavenet]
+  * Fix - flow offloading: the flow add rules were left after the return in nds_ft_INC and nds_ft_OUT, so no flow was ever offloaded; the offload chains are now rebuilt with the flowtable, with flow add in front of the return [bluewavenet]
+  * Fix - flow offloading: the flowtable uses the member ports of the gateway bridge and of an upstream bridge, which are up, instead of the bridges (with only the bridges listed the kernel offloads nothing); the ports are checked at each routing check and the flowtable is replaced only when they change [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

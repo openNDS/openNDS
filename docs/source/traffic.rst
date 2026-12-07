@@ -382,6 +382,8 @@ The packets of offloaded flows are not counted, so the counters of those clients
 
 Clients with a rate limit or a quota are never offloaded.
 
+The flowtable uses the member ports of the gateway bridge, and of the upstream device when that is a bridge (for example br-wan in CPE mode), not the bridges themselves. Ports that are down are left out, and ports that are added or removed later, such as wireless access points and mesh interfaces, are picked up at the next routing check.
+
 If set to 0, openNDS creates no flowtables and no flows are offloaded.
 
 ``option flow_offloading_enable '1'``

@@ -36,6 +36,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #include <syslog.h>
 #include <pthread.h>
 #include <sys/socket.h>
@@ -56,6 +57,7 @@
 #include "lib/net.h"
 #include "lib/dns.h"
 #include "lib/fw.h"
+#include "lib/ct.h"
 #include "lib/cfg.h"
 
 #define FW_DEVICES_MAX 1024
@@ -68,6 +70,8 @@
 
 static int client_has_limits(t_client *client);
 static int offload_skip_delete(t_client *client);
+static void offload_skip_addresses(t_client *client);
+static void client_conntrack_delete(t_client *client);
 
 // Used to mark packets, and characterize client state.  Unmarked packets are considered 'preauthenticated'
 unsigned int FW_MARK_PREAUTHENTICATED;	// @brief 0: Actually not used as a packet mark
@@ -988,6 +992,56 @@ firewall_authenticate(t_client *client)
 	return client_rules(client);
 }
 
+/* Delete a client's conntrack entries (its IPv4 address and all its IPv6 addresses),
+ * when flow offloading is on. The entry of an offloaded flow goes from the flowtable
+ * with it, so the next packet of the flow makes a new entry that passes our chains
+ * again. Call this only once the client's rules say what its traffic may do now
+ * (removed on deauth, or its MAC in the skip set), so nothing is offloaded again.
+ * If the kernel has no conntrack netlink, warn once and go on.
+ */
+static void
+client_conntrack_delete(t_client *client)
+{
+	s_config *config = config_get_config();
+	static int warned = 0;
+	const char *ips[CLIENT_IP6_MAX + 1];
+	int count = 0;
+	int deleted;
+	int i;
+
+	if (config->flow_offloading_enable != 1) {
+		return;
+	}
+
+	if (client->ip != NULL && client->ip[0] != '\0') {
+		ips[count] = client->ip;
+		count++;
+	}
+
+	for (i = 0; i < client->ip6_count && i < CLIENT_IP6_MAX; i++) {
+		ips[count] = client->ip6[i];
+		count++;
+	}
+
+	if (count == 0) {
+		return;
+	}
+
+	deleted = ct_delete_addrs(ips, count);
+
+	if (deleted < 0) {
+		if (warned == 0) {
+			debug(LOG_WARNING, "Can not delete conntrack entries through netlink (%s): flows offloaded before a client is logged out or limited go on until they end",
+				strerror(errno));
+			warned = 1;
+		}
+
+		return;
+	}
+
+	debug(LOG_DEBUG, "Deleted %d conntrack entries of client [%s %s]", deleted, client->ip, client->mac);
+}
+
 int
 firewall_deauthenticate(t_client *client)
 {
@@ -999,6 +1053,9 @@ firewall_deauthenticate(t_client *client)
 	if (fw_client_delete(client->id) < 0) {
 		rc = -1;
 	}
+
+	// Its rules are gone, so the flows its conntrack entries had offloaded are now blocked
+	client_conntrack_delete(client);
 
 	if (client->offload_skip == 1) {
 		offload_skip_delete(client);
@@ -1121,6 +1178,13 @@ firewall_offload_update(t_client *client)
 		// Set the flag first, so a partial failure is still cleaned up on deauth
 		client->offload_skip = 1;
 		rc = fw_set_element(1, FW_SET_FT_SKIPMAC, client->mac);
+		offload_skip_addresses(client);
+
+		/* Flows offloaded before the limit go on past our chains until their conntrack
+		 * entries are deleted. The skip sets are filled first, so when such a flow starts
+		 * again (in either direction) it is counted and limited, and not offloaded again.
+		 */
+		client_conntrack_delete(client);
 	}
 
 	if (skip == 0 && client->offload_skip == 1) {
@@ -1129,6 +1193,27 @@ firewall_offload_update(t_client *client)
 	}
 
 	return rc;
+}
+
+/* Put a client's addresses in the address skip sets now. The rules fill them from its
+ * upload, but the next packet of a flow whose conntrack entry is deleted may be download.
+ */
+static void
+offload_skip_addresses(t_client *client)
+{
+	int i;
+
+	if (client->ip != NULL) {
+		if (fw_addr_family(client->ip) == 4) {
+			fw_set_element(1, FW_SET_FT_SKIP, client->ip);
+		} else if (fw_addr_family(client->ip) == 6) {
+			fw_set_element(1, FW_SET_FT_SKIP6, client->ip);
+		}
+	}
+
+	for (i = 0; i < client->ip6_count && i < CLIENT_IP6_MAX; i++) {
+		fw_set_element(1, FW_SET_FT_SKIP6, client->ip6[i]);
+	}
 }
 
 /* Take a client's MAC out of the skip set. Try once only, the element may already be gone.

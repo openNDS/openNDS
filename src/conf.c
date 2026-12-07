@@ -38,6 +38,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <sys/utsname.h>
 #include <sys/stat.h>
 #include <arpa/inet.h>
 #include <netinet/ether.h>
@@ -61,6 +62,7 @@
 #include "lib/dns.h"
 #include "lib/pages.h"
 #include "lib/codec.h"
+#include "lib/ct.h"
 #include "gateway.h"
 
 /** @internal
@@ -187,6 +189,42 @@ static unsigned int option_in_range(const char *option, unsigned int default_val
 	}
 
 	return (unsigned int)number;
+}
+
+/*
+ * flow_offloading_kernel_check - software flow offload needs kernel 6.18.45 or later.
+ * Older kernels (OpenWrt 25.12 has 6.12) send offloaded packets with neigh_xmit(),
+ * which skips the netdev egress hook, so the download of an offloaded client could
+ * not be counted at the bridge ports. There flow_offloading_enable 1 is refused
+ * with a warning, and the status shows why offload is off.
+ */
+static void flow_offloading_kernel_check(void)
+{
+	struct utsname uts;
+
+	config.flow_offloading_kernel_refused = 0;
+	config.flow_offloading_kernel[0] = '\0';
+
+	if (uname(&uts) == 0) {
+		snprintf(config.flow_offloading_kernel, sizeof(config.flow_offloading_kernel), "%s", uts.release);
+	}
+
+	if (config.flow_offloading_enable != 1) {
+		return;
+	}
+
+	if (ct_kernel_offload_ok(config.flow_offloading_kernel) == 1) {
+		return;
+	}
+
+	config.flow_offloading_enable = 0;
+	config.flow_offloading_kernel_refused = 1;
+
+	debug(LOG_WARNING,
+		"flow_offloading_enable is 1, but kernel [%s] is older than %d.%d.%d, so flow offloading stays disabled: "
+		"its software flow offload sends packets with neigh_xmit(), skipping the netdev egress hook and the path that counts them",
+		config.flow_offloading_kernel[0] != '\0' ? config.flow_offloading_kernel : "unknown",
+		CT_OFFLOAD_KERNEL_MAJOR, CT_OFFLOAD_KERNEL_MINOR, CT_OFFLOAD_KERNEL_PATCH);
 }
 
 /* The key shared with the FAS. MHD threads read it while the FAS thread may change it (FAS enrolment). */
@@ -578,6 +616,7 @@ config_init(int argc, char **argv)
 	sscanf(set_option_str("max_log_entries", DEFAULT_MAX_LOG_ENTRIES, debug_level), "%llu", &config.max_log_entries);
 	sscanf(set_option_str("allow_preemptive_authentication", DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION, debug_level), "%u", &config.allow_preemptive_authentication);
 	sscanf(set_option_str("flow_offloading_enable", DEFAULT_FLOW_OFFLOADING_ENABLE, debug_level), "%u", &config.flow_offloading_enable);
+	flow_offloading_kernel_check();
 	sscanf(set_option_str("users_to_router_passthrough", DEFAULT_USERS_TO_ROUTER_PASSTHROUGH, debug_level), "%d", &config.users_to_router_passthrough);
 	sscanf(set_option_str("fas_secure_enabled", DEFAULT_FAS_SECURE_ENABLED, debug_level), "%u", &config.fas_secure_enabled);
 	sscanf(set_option_str("faskey_derived", DEFAULT_FASKEY_DERIVED, debug_level), "%u", &config.fas_key_derived);

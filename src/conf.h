@@ -257,6 +257,8 @@ typedef struct {
 	unsigned long long int max_page_size;			//@brief Max page size to be served by libmicrohttpd
 	int allow_preemptive_authentication;			//@brief Allow Preemptive Authentication using the ndsctl utility
 	int flow_offloading_enable;				//@brief Offload the flows of clients with no rate limit or quota
+	int flow_offloading_kernel_refused;			//@brief 1 if flow_offloading_enable is 1 but the kernel is too old, so offload is off
+	char flow_offloading_kernel[65];			//@brief The kernel release (uname -r) the flow offload check looked at
 	int users_to_router_passthrough;			//@brief 1: no users_to_router rule in fw4, its own rules apply too
 	int fas_secure_enabled;					//@brief Enable Secure FAS
 	char *fas_path;						//@brief Path to forward authentication page of FAS

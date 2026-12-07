@@ -693,7 +693,10 @@ void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace)
 	}
 
 	if (have_devices) {
-		fw_buf_add(buf, "add flowtable %s %s { hook ingress priority -100; devices = { %s }; }\n", FW_TABLE, FW_FLOWTABLE, list);
+		/* counter: the kernel adds the bytes and packets of offloaded flows to their
+		 * conntrack entries, which would otherwise stop counting once a flow is offloaded
+		 */
+		fw_buf_add(buf, "add flowtable %s %s { hook ingress priority -100; devices = { %s }; counter; }\n", FW_TABLE, FW_FLOWTABLE, list);
 		/* Clients with a rate limit or a quota have their MAC in the skip set: their packets must
 		 * not bypass the counters. Their upload adds its source address to the address skip sets,
 		 * so the download of the same flow is not offloaded either.

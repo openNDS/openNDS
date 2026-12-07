@@ -89,6 +89,7 @@
 #include "lib/spawn.h"
 #include "lib/log.h"
 #include "lib/session.h"
+#include "lib/ct.h"
 
 /* wait_for_interface: 30 tries, 2 seconds apart */
 #define IFACE_WAIT_TRIES 30
@@ -1826,8 +1827,13 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 		json_prop_string(fp, "    ", "upload_quota", "no limit", 1);
 	}
 
-	json_prop_string(fp, "    ", "flow_offloading",
-		config->flow_offloading_enable == 1 ? "Enabled" : "Disabled", 0);
+	if (config->flow_offloading_enable == 1) {
+		json_prop_string(fp, "    ", "flow_offloading", "Enabled", 0);
+	} else if (config->flow_offloading_kernel_refused == 1) {
+		json_prop_string(fp, "    ", "flow_offloading", "Disabled by kernel", 0);
+	} else {
+		json_prop_string(fp, "    ", "flow_offloading", "Disabled", 0);
+	}
 	fprintf(fp, "  },\n");
 }
 
@@ -2044,6 +2050,9 @@ ndsctl_status_table(FILE *fp)
 	if (config->flow_offloading_enable == 1) {
 		status_line(fp, "Flow offloading:",
 			"Enabled (usage and rates of clients with no rate limit or quota are not updated)");
+	} else if (config->flow_offloading_kernel_refused == 1) {
+		status_linef(fp, "Flow offloading:", "Disabled by kernel (%s is older than %d.%d.%d, which software flow offload needs)",
+			config->flow_offloading_kernel, CT_OFFLOAD_KERNEL_MAJOR, CT_OFFLOAD_KERNEL_MINOR, CT_OFFLOAD_KERNEL_PATCH);
 	} else {
 		status_line(fp, "Flow offloading:", "Disabled");
 	}

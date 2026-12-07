@@ -41,6 +41,9 @@ opennds (12.0.0)
   * Fix - the status page "More details" lists the device MAC, IPv4 and IPv6 on separate rows; IPv6 is the best neighbour entry for that MAC on the gateway interface (global unicast, then ULA, then link-local), and a row is omitted when that address is missing [bluewavenet]
   * Fix - flow offloading: the flow add rules were left after the return in nds_ft_INC and nds_ft_OUT, so no flow was ever offloaded; the offload chains are now rebuilt with the flowtable, with flow add in front of the return [bluewavenet]
   * Fix - flow offloading: the flowtable uses the member ports of the gateway bridge and of an upstream bridge, which are up, instead of the bridges (with only the bridges listed the kernel offloads nothing); the ports are checked at each routing check and the flowtable is replaced only when they change [bluewavenet]
+  * Fix - flow offloading: the flowtable has the counter flag, so conntrack counts the bytes and packets of offloaded flows [bluewavenet]
+  * Fix - flow offloading: when a client is logged out (any way) or given a rate limit or quota, its conntrack entries (IPv4 and all its IPv6 addresses) are deleted through conntrack netlink after its rules are changed, so flows it had offloaded are blocked or limited from their next packet and are not offloaded again [bluewavenet]
+  * Add - flow offloading needs Linux kernel 6.18.45 or later; on older kernels (such as 6.12 in OpenWrt 25.12, whose software flow offload skips the netdev egress hook) flow_offloading_enable 1 is refused with a warning and opennds status shows flow_offloading "Disabled by kernel" [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

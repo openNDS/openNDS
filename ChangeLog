@@ -15,6 +15,10 @@ opennds (12.0.0)
   * Remove - options fwhook_enabled, fast_client_scan, faskey_derived and binauth_deprecated [bluewavenet]
   * Remove - authmon.sh, post-request.php, dnsconfig.sh, binauth_log.sh, check_reauth_interval.sh, get_client_interface.sh, download_resources.sh and the fw4 include and restart script; libopennds.sh is kept as a deprecated legacy helper for ThemeSpecs [bluewavenet]
   * Remove - the v11 example ThemeSpec scripts move to the community area [bluewavenet]
+  * Fix - flow offloading: the flow add rules are in front of the return in the offload chains, and the flowtable uses the member ports of bridges, which are up, instead of the bridges [bluewavenet]
+  * Fix - flow offloading: the flowtable has the counter flag, so conntrack counts the bytes and packets of offloaded flows [bluewavenet]
+  * Fix - flow offloading: when a client is logged out (any way) or given a rate limit or quota, its conntrack entries (IPv4 and all its IPv6 addresses) are deleted through conntrack netlink after its rules are changed, so flows it had offloaded are blocked or limited from their next packet and are not offloaded again [bluewavenet]
+  * Add - flow offloading needs Linux kernel 6.18.45 or later; on older kernels (such as 6.12 in OpenWrt 25.12, whose software flow offload skips the netdev egress hook) flow_offloading_enable 1 is refused with a warning and opennds status shows flow_offloading "Disabled by kernel" [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

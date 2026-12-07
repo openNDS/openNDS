@@ -277,7 +277,7 @@ static void test_setup_text(void)
 	setup.flow_devices = "eth0 br-test";
 	fw_buf_init(&buf);
 	fw_setup_batch(&buf, &setup);
-	check(strstr(buf.data, "add flowtable inet opennds ndsft { hook ingress priority -100; devices = { \"eth0\", \"br-test\" }; }") != NULL, "flowtable");
+	check(strstr(buf.data, "add flowtable inet opennds ndsft { hook ingress priority -100; devices = { \"eth0\", \"br-test\" }; counter; }") != NULL, "flowtable, with the conntrack counter flag");
 	check(strstr(buf.data, "nds_ft_OUT ether saddr @ndsftSKIPMAC meta nfproto ipv6 update @ndsftSKIP6 { ip6 saddr } counter return") != NULL,
 		"offload skip by MAC fills the IPv6 skip set");
 	check(strstr(buf.data, "nds_ft_INC ip6 daddr @ndsftSKIP6 counter return") != NULL, "IPv6 download offload skip");

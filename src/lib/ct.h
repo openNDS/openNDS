@@ -43,6 +43,8 @@ struct ct_entry {
 	int offload;			/**< 1 if the entry is offloaded to a flowtable (IPS_OFFLOAD) */
 	int has_zone;			/**< 1 if the entry has a conntrack zone */
 	unsigned short zone;		/**< the zone, if has_zone */
+	unsigned int id;		/**< the kernel's id of the entry (CTA_ID), 0 if not given */
+	int destroyed;			/**< 1 for a destroy event (IPCTNL_MSG_CT_DELETE), with the last counters */
 	unsigned char tuple[CT_TUPLE_MAX];	/**< the CTA_TUPLE_ORIG attribute as the kernel sent it */
 	size_t tuple_len;		/**< its length, 0 if it was missing or too long */
 };
@@ -60,8 +62,8 @@ int ct_build_dump(void *buf, size_t size, int family, unsigned int seq);
  */
 int ct_build_delete(void *buf, size_t size, const struct ct_entry *entry, unsigned int seq);
 
-/** @brief Parse one IPCTNL_MSG_CT_NEW message of a dump.
- * Returns 0, or -1 if it is not a conntrack entry.
+/** @brief Parse one IPCTNL_MSG_CT_NEW message of a dump, or an IPCTNL_MSG_CT_DELETE
+ * destroy event (entry->destroyed is then 1). Returns 0, or -1 if it is not a conntrack entry.
  */
 int ct_parse(const struct nlmsghdr *msg, struct ct_entry *entry);
 
@@ -89,6 +91,17 @@ int ct_delete_addrs(const char *const *ips, int count);
  * ctnetlink can not be used (EINVAL for an address that is not valid).
  */
 int ct_delete_addr(const char *ip);
+
+/** @brief Open a socket for the kernel's conntrack destroy events, which carry the last
+ * counters of each entry that ends. It does not block. Returns the descriptor, or -1 with errno set.
+ */
+int ct_events_open(void);
+
+/** @brief Read the destroy events waiting on fd, calling cb for each.
+ * *lost is set to 1 if the kernel dropped events because the socket buffer was full.
+ * Returns the number of events, or -1 with errno set if the socket failed.
+ */
+int ct_events_read(int fd, ct_entry_cb cb, void *ctx, int *lost);
 
 /** @brief Parse the start of a kernel release (uname -r), for example "6.18.66" or
  * "6.12.80-1-generic". A missing patch level is 0.

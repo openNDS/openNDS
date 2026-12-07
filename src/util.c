@@ -2048,8 +2048,7 @@ ndsctl_status_table(FILE *fp)
 	}
 
 	if (config->flow_offloading_enable == 1) {
-		status_line(fp, "Flow offloading:",
-			"Enabled (usage and rates of clients with no rate limit or quota are not updated)");
+		status_line(fp, "Flow offloading:", "Enabled (client usage is counted from conntrack)");
 	} else if (config->flow_offloading_kernel_refused == 1) {
 		status_linef(fp, "Flow offloading:", "Disabled by kernel (%s is older than %d.%d.%d, which software flow offload needs)",
 			config->flow_offloading_kernel, CT_OFFLOAD_KERNEL_MAJOR, CT_OFFLOAD_KERNEL_MINOR, CT_OFFLOAD_KERNEL_PATCH);

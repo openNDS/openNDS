@@ -189,6 +189,7 @@ static void test_parse_and_delete(void)
 	struct nlattr *attr;
 	uint32_t status = htonl(IPS_CONFIRMED | IPS_ASSURED | IPS_OFFLOAD);
 	uint16_t zone = htons(3);
+	uint32_t ct_id = htonl(0x12345678);
 	int len;
 
 	// An IPv4 flow of a client behind NAT, offloaded, in zone 3
@@ -199,9 +200,11 @@ static void test_parse_and_delete(void)
 	maker_counters(&m, CTA_COUNTERS_ORIG, 1394, 85172);
 	maker_counters(&m, CTA_COUNTERS_REPLY, 3434, 5379830);
 	maker_attr(&m, CTA_ZONE, &zone, 2);
+	maker_attr(&m, CTA_ID, &ct_id, 4);
 	msg = maker_end(&m);
 
 	check(ct_parse(msg, &entry) == 0, "IPv4 entry parsed");
+	check(entry.id == 0x12345678 && entry.destroyed == 0, "entry id, and not a destroy event");
 	check(entry.family == AF_INET && entry.l4proto == IPPROTO_TCP, "IPv4 entry family and protocol");
 	inet_pton(AF_INET, "192.168.118.171", addr);
 	check(memcmp(entry.orig_src, addr, 4) == 0, "IPv4 original source");
@@ -246,6 +249,12 @@ static void test_parse_and_delete(void)
 	attr = (struct nlattr *)(((char *)NLMSG_DATA(del)) + NLMSG_ALIGN(sizeof(struct nfgenmsg)));
 	check(len > 0 && (char *)attr + NLA_ALIGN(attr->nla_len) == req + len, "IPv6 delete request has the tuple only");
 	check(((struct nfgenmsg *)NLMSG_DATA(del))->nfgen_family == AF_INET6, "IPv6 delete request family");
+
+	check(entry.id == 0, "no id given");
+
+	// A destroy event carries the last counters
+	msg->nlmsg_type = (NFNL_SUBSYS_CTNETLINK << 8) | IPCTNL_MSG_CT_DELETE;
+	check(ct_parse(msg, &entry) == 0 && entry.destroyed == 1, "destroy event parsed");
 
 	// Not a conntrack entry
 	msg->nlmsg_type = (NFNL_SUBSYS_CTNETLINK << 8) | IPCTNL_MSG_CT_GET;

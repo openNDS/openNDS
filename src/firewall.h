@@ -82,8 +82,6 @@ int firewall_client_address(t_client *client, int change, const char *ip);
 /** @brief Learn the clients' IPv6 addresses from the neighbour table (list locked). Returns the number added. */
 int firewall_learn_ip6(void);
 
-/** @brief Stop or allow flowtable offload of a specific client, depending on its rate limits and quotas */
-int firewall_offload_update(t_client *client);
 
 
 /** @brief Return the total download usage in bytes */

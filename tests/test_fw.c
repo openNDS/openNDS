@@ -278,9 +278,7 @@ static void test_setup_text(void)
 	fw_buf_init(&buf);
 	fw_setup_batch(&buf, &setup);
 	check(strstr(buf.data, "add flowtable inet opennds ndsft { hook ingress priority -100; devices = { \"eth0\", \"br-test\" }; counter; }") != NULL, "flowtable, with the conntrack counter flag");
-	check(strstr(buf.data, "nds_ft_OUT ether saddr @ndsftSKIPMAC meta nfproto ipv6 update @ndsftSKIP6 { ip6 saddr } counter return") != NULL,
-		"offload skip by MAC fills the IPv6 skip set");
-	check(strstr(buf.data, "nds_ft_INC ip6 daddr @ndsftSKIP6 counter return") != NULL, "IPv6 download offload skip");
+	check(strstr(buf.data, "ndsftSKIP") == NULL, "no offload skip sets: every client is offloaded");
 	check(strstr(buf.data, "ndsAUTH6") == NULL, "no ndsAUTH6 set any more");
 	check(before(buf.data, "nds_ft_INC meta l4proto { tcp, udp } flow add @ndsft counter", "nds_ft_INC counter return"), "offload then return");
 	fw_buf_free(&buf);
@@ -359,13 +357,13 @@ static void test_client_text(void)
 		"IPv6 upload rule learns the source address");
 	check(strstr(buf.data, "ndsINC ip daddr 192.168.50.10 counter name \"ndsDN_7\"") != NULL
 		&& strstr(buf.data, "ndsINC ip6 daddr @ndsC6_7 counter name \"ndsDN_7\"") != NULL, "download rules for both families");
-	check(strstr(buf.data, "add limit inet opennds ndsDL_7 { rate 1000/minute burst 20 packets }\n") != NULL, "download limit object");
-	check(strstr(buf.data, "ndsDLR ip daddr 192.168.50.10 limit name \"ndsDL_7\" return comment \"ndsc7\"") != NULL
-		&& strstr(buf.data, "ndsDLR ip6 daddr @ndsC6_7 limit name \"ndsDL_7\" return comment \"ndsc7\"") != NULL,
-		"one download limit shared by both families");
-	check(strstr(buf.data, "ndsULR ether saddr 02:00:00:00:00:10 return comment \"ndsc7\"") != NULL
-		&& strstr(buf.data, "ndsULR ether saddr 02:00:00:00:00:10 counter drop comment \"ndsc7\"") != NULL, "no upload limit: one pair by MAC");
-	check(strstr(buf.data, "ndsUL_7") == NULL, "no upload limit object");
+	check(strstr(buf.data, "add limit netdev opennds ndsDL_7 { rate 1000/minute burst 20 packets }\n") != NULL, "download limit object in the rate limit table");
+	check(strstr(buf.data, "add rule netdev opennds ndsDLR ether daddr 02:00:00:00:00:10 limit name \"ndsDL_7\" return comment \"ndsc7\"\n") != NULL,
+		"one download limit by MAC, for both families");
+	check(before(buf.data, "limit name \"ndsDL_7\" return", "add rule netdev opennds ndsDLR ether daddr 02:00:00:00:00:10 counter drop comment \"ndsc7\"\n"),
+		"over the limit: dropped");
+	check(strstr(buf.data, "ndsULR") == NULL && strstr(buf.data, "ndsUL_7") == NULL, "no upload limit: no upload rules");
+	check(strstr(buf.data, "ip daddr 192.168.50.10 limit") == NULL, "no rate rules in the inet table");
 	check(strstr(buf.data, "limit rate") == NULL, "no per rule limits");
 	fw_buf_free(&buf);
 
@@ -423,6 +421,21 @@ static int chain_has(const char *chain, const char *needle)
 		printf("     [%s] not in:\n%s", needle, text);
 	}
 
+	free(text);
+	return found;
+}
+
+/* Is needle in the chain of the rate limit table? Prints nothing */
+static int rate_chain_has(const char *chain, const char *needle)
+{
+	char *text = fw_list_chain(FW_RATE_TABLE, chain);
+	int found;
+
+	if (text == NULL) {
+		return 0;
+	}
+
+	found = (strstr(text, needle) != NULL);
 	free(text);
 	return found;
 }
@@ -610,32 +623,35 @@ static void test_real_nft(void)
 	client.up_limit = 600;
 	client.up_burst = 10;
 	check(fw_client_rate_replace(&client, 1) == 0, "upload limit set");
-	check(chain_has(FW_CHAIN_UPLOAD_RATE, "ether saddr 02:00:00:00:00:11 limit name \"ndsUL_2\" return comment \"ndsc2\""), "upload limit rule");
-	listing = chain_text(FW_CHAIN_UPLOAD_RATE);
+	check(rate_chain_has(FW_CHAIN_UPLOAD_RATE, "ether saddr 02:00:00:00:00:11 limit name \"ndsUL_2\" return comment \"ndsc2\""), "upload limit rule");
+	listing = fw_list_chain(FW_RATE_TABLE, FW_CHAIN_UPLOAD_RATE);
 	check(before(listing, "limit name \"ndsUL_2\" return", "ether saddr 02:00:00:00:00:11 counter packets 0 bytes 0 drop"),
 		"the return comes before the drop");
 	free(listing);
 	client.up_limit = 0;
 	check(fw_client_rate_replace(&client, 1) == 0, "upload limit removed");
-	check(chain_has(FW_CHAIN_UPLOAD_RATE, "ether saddr 02:00:00:00:00:11 return comment \"ndsc2\""), "rule with no limit");
+	check(!rate_chain_has(FW_CHAIN_UPLOAD_RATE, "ndsc2\""), "no limit: no rules");
 	client.id = 99;
-	check(fw_client_rate_replace(&client, 0) == -1, "no rules for an unknown client");
+	check(fw_client_rate_replace(&client, 0) == 0, "no limit for a client with no rules: nothing to do");
 
 	check(fw_jump_counter(FW_CHAIN_MANGLE_PRE, FW_CHAIN_OUTGOING, &packets, &bytes) == 0 && packets == 0 && bytes == 0, "total upload counter");
 
 	// Deleting one client leaves the other
-	check(fw_client_delete(1) == 10, "client 1: its ten rules deleted");
-	check(!chain_text_has(FW_CHAIN_OUTGOING, "ndsc1\"") && !chain_text_has(FW_CHAIN_DOWNLOAD_RATE, "ndsc1\""), "client 1 rules gone");
+	check(fw_client_delete(1) == 4, "client 1: its four rules deleted (no limits)");
+	check(!chain_text_has(FW_CHAIN_OUTGOING, "ndsc1\""), "client 1 rules gone");
 	memset(&seen, 0, sizeof(seen));
 	check(fw_counters_read(counter_cb, &seen) == 2 && seen_bytes(&seen, 1, 1) == -1, "client 1 counters gone");
 	check(chain_has(FW_CHAIN_OUTGOING, "ndsc2"), "the other client stays");
 	check(fw_client_delete(1) == 0, "deleting it again is fine");
 
-	// Sets
-	check(fw_set_element(1, FW_SET_FT_SKIPMAC, "02:00:00:00:00:11") == 0, "MAC skip element added");
-	check(fw_set_element(0, FW_SET_FT_SKIPMAC, "02:00:00:00:00:11") == 0, "MAC skip element deleted");
-	check(fw_set_element(1, FW_SET_FT_SKIP6, "2001:db8:50::11") == 0, "IPv6 skip element added");
-	check(fw_set_element(1, FW_SET_FT_SKIP, "not-an-address") == -1, "a bad element is refused");
+	// A client with limits: deleting it takes its rate rules and limits too
+	client.id = 2;
+	client.up_limit = 600;
+	client.down_limit = 900;
+	check(fw_client_rate_replace(&client, 1) == 0 && fw_client_rate_replace(&client, 0) == 0, "both limits set");
+	check(rate_chain_has(FW_CHAIN_DOWNLOAD_RATE, "ether daddr 02:00:00:00:00:11 limit name \"ndsDL_2\" return comment \"ndsc2\""), "download limit rule");
+	check(fw_client_delete(2) == 2 + 4, "client 2: its two rules and its four rate rules deleted");
+	check(!rate_chain_has(FW_CHAIN_DOWNLOAD_RATE, "ndsc2\"") && !rate_chain_has(FW_CHAIN_UPLOAD_RATE, "ndsc2\""), "its rate rules gone");
 
 	// Trusted MACs
 	fw_buf_init(&buf);

@@ -29,6 +29,13 @@
 /* Large enough for one batch of a conntrack dump */
 #define CT_BUF_SIZE 65536
 
+#ifndef SOL_NETLINK
+#define SOL_NETLINK 270
+#endif
+
+/* The receive buffer asked for the destroy events socket */
+#define CT_EVENTS_RCVBUF (1024 * 1024)
+
 /* How long to wait for the kernel's reply */
 #define CT_TIMEOUT_S 2
 
@@ -247,7 +254,13 @@ int ct_parse(const struct nlmsghdr *msg, struct ct_entry *entry)
 
 	memset(entry, 0, sizeof(*entry));
 
-	if (msg->nlmsg_type != ((NFNL_SUBSYS_CTNETLINK << 8) | IPCTNL_MSG_CT_NEW) || msg->nlmsg_len < header) {
+	if (msg->nlmsg_len < header) {
+		return -1;
+	}
+
+	if (msg->nlmsg_type == ((NFNL_SUBSYS_CTNETLINK << 8) | IPCTNL_MSG_CT_DELETE)) {
+		entry->destroyed = 1;
+	} else if (msg->nlmsg_type != ((NFNL_SUBSYS_CTNETLINK << 8) | IPCTNL_MSG_CT_NEW)) {
 		return -1;
 	}
 
@@ -284,6 +297,7 @@ int ct_parse(const struct nlmsghdr *msg, struct ct_entry *entry)
 	}
 
 	entry->status = attr_be32(a[CTA_STATUS]);
+	entry->id = attr_be32(a[CTA_ID]);
 
 	if (entry->status & IPS_OFFLOAD) {
 		entry->offload = 1;
@@ -450,6 +464,100 @@ int ct_dump(int family, ct_entry_cb cb, void *ctx)
 	}
 
 	return rc;
+}
+
+int ct_events_open(void)
+{
+	struct sockaddr_nl local;
+	int group = NFNLGRP_CONNTRACK_DESTROY;
+	int size = CT_EVENTS_RCVBUF;
+	int fd;
+	int saved;
+
+	fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK, NETLINK_NETFILTER);
+
+	if (fd < 0) {
+		return -1;
+	}
+
+	memset(&local, 0, sizeof(local));
+	local.nl_family = AF_NETLINK;
+
+	if (bind(fd, (struct sockaddr *)&local, sizeof(local)) != 0) {
+		saved = errno;
+		close(fd);
+		errno = saved;
+		return -1;
+	}
+
+	if (setsockopt(fd, SOL_NETLINK, NETLINK_ADD_MEMBERSHIP, &group, sizeof(group)) != 0) {
+		saved = errno;
+		close(fd);
+		errno = saved;
+		return -1;
+	}
+
+	// A larger buffer, as events wait for a whole check interval (root may go over rmem_max)
+	if (setsockopt(fd, SOL_SOCKET, SO_RCVBUFFORCE, &size, sizeof(size)) != 0) {
+		setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
+	}
+
+	return fd;
+}
+
+int ct_events_read(int fd, ct_entry_cb cb, void *ctx, int *lost)
+{
+	struct ct_entry entry;
+	struct nlmsghdr *msg;
+	char *buf;
+	ssize_t len;
+	int count = 0;
+	int saved;
+
+	*lost = 0;
+	buf = malloc(CT_BUF_SIZE);
+
+	if (buf == NULL) {
+		errno = ENOMEM;
+		return -1;
+	}
+
+	while (1) {
+		len = recv(fd, buf, CT_BUF_SIZE, 0);
+
+		if (len < 0 && errno == EINTR) {
+			continue;
+		}
+
+		if (len < 0 && errno == ENOBUFS) {
+			// Some were dropped; the socket goes on with the ones after
+			*lost = 1;
+			continue;
+		}
+
+		if (len < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+			break;
+		}
+
+		if (len <= 0) {
+			saved = errno;
+			free(buf);
+			errno = saved;
+			return -1;
+		}
+
+		for (msg = (struct nlmsghdr *)buf; NLMSG_OK(msg, (unsigned int)len); msg = NLMSG_NEXT(msg, len)) {
+			if (ct_parse(msg, &entry) != 0 || !entry.destroyed) {
+				continue;
+			}
+
+			count++;
+			cb(&entry, ctx);
+		}
+	}
+
+	free(buf);
+	return count;
 }
 
 /* The entries found by a dump whose original source or destination is one of

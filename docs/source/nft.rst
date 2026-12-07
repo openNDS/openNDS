@@ -1,7 +1,7 @@
 The openNDS nftables table
 ##########################
 
-openNDS keeps all its firewall rules in one nftables table of its own, ``inet opennds``. It does not add rules to the system firewall (fw4), apart from one users_to_router rule on OpenWrt (see :doc:`config_access` and the note at the end of this page).
+openNDS keeps its firewall rules in nftables tables of its own: ``inet opennds``, and ``netdev opennds`` for the client rate limits. It does not add rules to the system firewall (fw4), apart from one users_to_router rule on OpenWrt (see :doc:`config_access` and the note at the end of this page).
 
 The names below are those you will see in an nft listing. N in a per-client name is the client's id, a number from 1 upwards.
 
@@ -12,12 +12,16 @@ List the whole table::
 
     nft list table inet opennds
 
+and the rate limit table::
+
+    nft list table netdev opennds
+
 List one chain, set, the counters or the limits, for example::
 
     nft list chain inet opennds ndsRDR
     nft list set inet opennds ndsC6_1
     nft list counters table inet opennds
-    nft list limits table inet opennds
+    nft list limits table netdev opennds
 
 ``nft list ruleset`` lists every table on the router, including this one.
 
@@ -64,13 +68,7 @@ These have no hook of their own. A base chain jumps to them.
   One upload rule per logged-in client: counts the packets, marks them, and (for IPv6) records the source address in that client's set.
 
 ``ndsINC``
-  One download rule per logged-in client: counts and marks the packets, then jumps to the download rate limits and to download flow offload.
-
-``ndsDLR``
-  The download rate limit, two rules per client that has a limit: those within the limit return, the rest are dropped.
-
-``ndsULR``
-  The upload rate limit, in the same way, matching the client's MAC.
+  One download rule per logged-in client: counts and marks the packets, then jumps to download flow offload.
 
 ``ndsRDR``
   The portal redirect: http on port 80 to the gateway is sent to the openNDS web server. Logged-in and trusted clients are not redirected.
@@ -85,10 +83,10 @@ These have no hook of their own. A base chain jumps to them.
   The automatic users_to_router rules, for example a FAS or apmond on this router. Rewritten when they change. See :doc:`config_access`.
 
 ``ndsAUT``
-  Packets of logged-in clients towards the Internet: the upload rate limit, upload flow offload, then the authenticated_users ruleset.
+  Packets of logged-in clients towards the Internet: upload flow offload, then the authenticated_users ruleset.
 
 ``nds_ft_INC``
-  Flow offload of download packets, for clients that have no rate limit or quota.
+  Flow offload of download packets.
 
 ``nds_ft_OUT``
   Flow offload of upload packets, in the same way.
@@ -104,34 +102,44 @@ Each logged-in client has objects named with its id N. Every rule of that client
 ``ndsDN_N``
   The download counter (to the client), shared in the same way.
 
-``ndsUL_N``
-  The upload rate limit (packets a minute, with a burst). Present only when the client has an upload rate limit.
-
-``ndsDL_N``
-  The download rate limit, in the same way.
-
 ``ndsC6_N``
   A set of the client's IPv6 addresses. Addresses already known are added when the rules are built. The upload rule also adds the source of each IPv6 packet from that MAC (link-local addresses are left out). Entries that came from traffic time out after a day if they are not seen again.
 
-Other sets and the flowtable
-****************************
+The flowtable
+*************
 
-These belong to the table as a whole, not to one client.
-
-``ndsftSKIPMAC``
-  MAC addresses of clients that have a rate limit or a quota. Their flows are not offloaded, so their traffic is still counted and their limits still work.
-
-``ndsftSKIP``
-  IPv4 addresses those clients have uploaded from. Dynamic, with a timeout of a day.
-
-``ndsftSKIP6``
-  The same for IPv6 addresses.
+This belongs to the table as a whole, not to one client.
 
 ``ndsft``
-  The flowtable used to offload flows of clients that have no rate limit or quota. It is only created when flow offloading is enabled. Ingress, priority -100.
+  The flowtable used to offload the flows of logged-in clients. It is only created when flow offloading is enabled. Ingress, priority -100.
   Its devices are the upstream devices and the gateway interface. A bridge is replaced by its member ports that are up (from ``/sys/class/net/<bridge>/brif/``), because the kernel offloads a bridged flow only when the ports are in the flowtable. The ports are checked again at each routing check, and the flowtable is replaced only when the set of devices changes, so wireless and mesh interfaces that come and go are followed. ``nds_ft_INC`` and ``nds_ft_OUT`` are rebuilt with the flowtable, with the ``flow add`` rules in front of the final ``return``. The flowtable has the ``counter`` flag, so the conntrack entries of offloaded flows go on counting bytes and packets.
-  When a client is logged out, or is given a rate limit or quota, openNDS first changes its rules (removes them, or puts its MAC in ``ndsftSKIPMAC`` and its addresses in ``ndsftSKIP`` and ``ndsftSKIP6``), then deletes its conntrack entries through conntrack netlink, which takes its offloaded flows out of the flowtable. The next packets of those flows pass the chains again, so they are blocked or limited and not offloaded again.
+  When a client is logged out, openNDS first removes its rules, then deletes its conntrack entries through conntrack netlink, which takes its offloaded flows out of the flowtable. The next packets of those flows pass the chains again, so they are blocked and not offloaded again.
   The flowtable is only made on Linux kernel 6.18.45 or later; see :ref:`flow-offloading-enable`.
+
+The rate limit table
+********************
+
+The client rate limits are in a second table, ``netdev opennds``, which is built and removed with ``inet opennds``. Its chains see packets at the ports of the gateway interface, ahead of the flowtable, so the limits hold for offloaded flows too. See :doc:`traffic`.
+
+``ndsDLH``
+  Filter, egress, priority -500, on all the gateway interface's ports that are up (for a bridge, its member ports; one base chain for all of them). Jumps to ``ndsDLR``. Replaced when the ports change. There is no such chain while no port is up.
+
+``ndsULH``
+  Filter, ingress, priority -500, on the same ports. Jumps to ``ndsULR``.
+
+``ndsDLR``
+  The download rate limits: two rules for each client whose download is over its threshold, matching its MAC (``ether daddr``). Packets within the limit return, the rest are dropped. A client under its threshold has no rules here.
+
+``ndsULR``
+  The upload rate limits, in the same way (``ether saddr``).
+
+``ndsDL_N``
+  The download limit object of client N (packets a minute, with a burst). Present only while the client is limited.
+
+``ndsUL_N``
+  The upload limit object, in the same way.
+
+The rules of client N have the comment ``ndscN`` here too.
 
 When a walled garden or a block list is configured, four more sets are added, and rules for them are inserted in ``ndsNET``. dnsmasq fills them with the addresses it looks up. Each holds up to 1024 addresses. See :doc:`config_access`.
 

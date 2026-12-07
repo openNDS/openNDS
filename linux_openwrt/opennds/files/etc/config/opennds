@@ -629,21 +629,19 @@ config opennds 'setup'
 	# Flow Offloading
 	# Default 0 (disabled)
 	#
-	# If enabled, the flows of authenticated clients that have no rate limit and no quota
-	# are offloaded to an nftables flowtable, so their packets bypass the nftables chains.
+	# If enabled, the flows of authenticated clients are offloaded to an nftables flowtable,
+	# so their packets bypass the nftables chains.
 	# This mainly benefits slow legacy devices. It makes little difference on modern devices.
 	#
-	# The packets of offloaded flows are not counted, so the counters of those clients stop updating.
-	# ndsctl status, ndsctl json and the RFC 8910 login/status page then report stale data usage
-	# and data rates for them.
-	#
-	# Clients with a rate limit or a quota are never offloaded, so their limits always work.
-	# When a client is logged out, or is given a rate limit or quota, its conntrack entries
-	# are deleted, so flows it had offloaded are blocked or limited from their next packet.
+	# Client usage is then counted from conntrack (the flowtable has the counter flag), so
+	# usage, data rates, rate thresholds and quotas stay correct. Rate limits are in the
+	# netdev table on the gateway interface's ports, ahead of the flowtable, so they hold
+	# for offloaded flows too. When a client is logged out, its conntrack entries are
+	# deleted, so flows it had offloaded are blocked from their next packet.
 	#
 	# Flow offloading needs Linux kernel 6.18.45 or later. On older kernels (for example
 	# the 6.12 kernel of OpenWrt 25.12) software flow offload skips the netdev egress hook,
-	# so offloaded traffic can not be counted: there, '1' is refused with a warning in the
+	# so download rate limits would not hold for offloaded flows: there, '1' is refused with a warning in the
 	# log, and opennds status shows flow_offloading "Disabled by kernel".
 	#
 	# Note: fw4 flow offloading (the "flow_offloading" and "flow_offloading_hw" options in the

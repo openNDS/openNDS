@@ -41,8 +41,6 @@
 #define FW_CHAIN_TRUSTED "ndsTRU"	/**< marks packets from trusted MACs */
 #define FW_CHAIN_OUTGOING "ndsOUT"	/**< one rule per client: marks and counts its upload packets */
 #define FW_CHAIN_INCOMING "ndsINC"	/**< one rule per client: marks and counts its download packets */
-#define FW_CHAIN_DOWNLOAD_RATE "ndsDLR"	/**< two rules per client: the download rate limit */
-#define FW_CHAIN_UPLOAD_RATE "ndsULR"	/**< two rules per client: the upload rate limit */
 #define FW_CHAIN_REDIRECT "ndsRDR"	/**< the portal redirect for packets from the gateway interface */
 #define FW_CHAIN_TO_INTERNET "ndsNET"	/**< packets from the gateway interface to the Internet */
 #define FW_CHAIN_TO_ROUTER "ndsRTR"	/**< packets from the gateway interface to the router */
@@ -51,11 +49,19 @@
 #define FW_CHAIN_FT_INC "nds_ft_INC"	/**< flow offload of download packets */
 #define FW_CHAIN_FT_OUT "nds_ft_OUT"	/**< flow offload of upload packets */
 
-/* Sets and the flowtable */
-#define FW_SET_FT_SKIPMAC "ndsftSKIPMAC"	/**< MACs of clients with a limit: their flows are not offloaded */
-#define FW_SET_FT_SKIP "ndsftSKIP"	/**< IPv4 addresses the upload of those clients came from (dynamic, a day) */
-#define FW_SET_FT_SKIP6 "ndsftSKIP6"	/**< IPv6 addresses the upload of those clients came from (dynamic, a day) */
+/* The flowtable */
 #define FW_FLOWTABLE "ndsft"
+
+/** @brief The nftables family and name of the rate limit table
+ *
+ * Its base chains hook the gateway interface's ports (the member ports of a bridge)
+ * at priority -500, ahead of the flowtable, so a limit holds for offloaded flows too.
+ */
+#define FW_RATE_TABLE "netdev opennds"
+#define FW_CHAIN_DOWNLOAD_HOOK "ndsDLH"	/**< egress of the ports -500: jumps to ndsDLR */
+#define FW_CHAIN_UPLOAD_HOOK "ndsULH"	/**< ingress of the ports -500: jumps to ndsULR */
+#define FW_CHAIN_DOWNLOAD_RATE "ndsDLR"	/**< two rules per client over its download threshold: ether daddr, limit or drop */
+#define FW_CHAIN_UPLOAD_RATE "ndsULR"	/**< two rules per client over its upload threshold: ether saddr, limit or drop */
 
 /** @brief The comment on the users_to_router rule in the fw4 input chain of the gateway interface */
 #define FW_U2R_COMMENT "!opennds: users_to_router"
@@ -182,6 +188,7 @@ struct fw_setup {
 	const char *preauthenticated_users;
 	const char *authenticated_users;
 	const char *flow_devices;	/**< devices for the flowtable, separated by spaces, or NULL for no offload */
+	const char *rate_devices;	/**< devices for the rate limit chains (the gateway interface's ports), or NULL */
 };
 
 /** @brief Does the ruleset list (urlencoded rules separated by spaces) end with a rule
@@ -211,7 +218,16 @@ int fw_redirect_batch(struct fw_buf *buf, const struct fw_setup *setup);
  */
 void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace);
 
-/** @brief Delete the openNDS table if there is one. Returns 0, or the nft error. */
+/** @brief Hook the rate limit chains to these devices (separated by spaces)
+ *
+ * One multi-device base chain for each direction: ndsDLH on egress, ndsULH on ingress,
+ * priority -500, each jumping to the per-client rules in ndsDLR or ndsULR, which stay
+ * as they are. replace deletes the hook chains there are now first. With no devices
+ * (NULL, or a name that is not valid) there are no hook chains, and no limit applies.
+ */
+void fw_rate_hooks_batch(struct fw_buf *buf, const char *devices, int replace);
+
+/** @brief Delete the openNDS tables (inet and netdev) if they are there. Returns 0, or the nft error. */
 int fw_table_destroy(void);
 
 /** @brief Delete the three tables of openNDS v11 (nds_filter, nds_mangle and nds_nat), if a
@@ -264,8 +280,8 @@ int fw_client_delete(unsigned int id);
 
 /** @brief Replace a client's upload (upload 1) or download (upload 0) rate rules and limit
  *
- * The limit is client->up_limit and up_burst, or down_limit and down_burst (0: no limit).
- * Returns 0, or -1.
+ * The limit is client->up_limit and up_burst, or down_limit and down_burst. With a
+ * limit of 0 the client has no rules in the rate limit table. Returns 0, or -1.
  */
 int fw_client_rate_replace(const struct fw_client *client, int upload);
 

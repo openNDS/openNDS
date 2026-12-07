@@ -58,6 +58,7 @@
 #include "lib/dns.h"
 #include "lib/fw.h"
 #include "lib/ct.h"
+#include "lib/ctacct.h"
 #include "lib/cfg.h"
 
 #define FW_DEVICES_MAX 1024
@@ -68,10 +69,9 @@
  */
 #define FW_CHECK_SECONDS 5
 
-static int client_has_limits(t_client *client);
-static int offload_skip_delete(t_client *client);
-static void offload_skip_addresses(t_client *client);
 static void client_conntrack_delete(t_client *client);
+static void add_flow_device(char *list, size_t list_size, const char *device);
+static void rate_hooks_update(void);
 
 // Used to mark packets, and characterize client state.  Unmarked packets are considered 'preauthenticated'
 unsigned int FW_MARK_PREAUTHENTICATED;	// @brief 0: Actually not used as a packet mark
@@ -88,6 +88,17 @@ extern pthread_mutex_t config_mutex;
  */
 static pthread_mutex_t fw_mutex = PTHREAD_MUTEX_INITIALIZER;
 static char flow_devices[FW_DEVICES_MAX];
+
+/* The devices the rate limit chains hook now (the gateway interface's ports that
+ * are up), or "" for none. Guarded by fw_mutex.
+ */
+static char rate_devices[FW_DEVICES_MAX];
+
+/* The conntrack accounting of the clients, when flow offloading is on.
+ * Used with the client list locked.
+ */
+static struct ctacct client_acct;
+static int acct_ready = 0;
 
 /* 1 once the rules have been removed for good (openNDS is stopping or dormant),
  * so the check thread does not put them back. Guarded by fw_mutex.
@@ -455,6 +466,10 @@ fw_build(void)
 		flow_devices[0] = '\0';
 	}
 
+	// The rate limit hooks come in a batch of their own, after this one
+	rate_devices[0] = '\0';
+	setup.rate_devices = NULL;
+
 	fw_buf_init(&buf);
 	bad = fw_setup_batch(&buf, &setup);
 
@@ -473,8 +488,13 @@ fw_build(void)
 	if (rc != 0) {
 		batch_failed("set up the openNDS ruleset", rc, &buf);
 		flow_devices[0] = '\0';
+		rate_devices[0] = '\0';
 	} else {
 		fw_stopped = 0;
+		/* Hook the rate limit chains to the gateway interface's ports that are up now.
+		 * On its own, so a kernel with no netdev egress hook loses only the rate limits.
+		 */
+		rate_hooks_update();
 		new_ports = !fw_auto_ports_same(ports, count, auto_ports, auto_count);
 		memcpy(auto_ports, ports, sizeof(ports));
 		auto_count = count;
@@ -620,6 +640,7 @@ firewall_destroy(void)
 
 	pthread_mutex_lock(&fw_mutex);
 	flow_devices[0] = '\0';
+	rate_devices[0] = '\0';
 	pthread_mutex_unlock(&fw_mutex);
 
 	return 0;
@@ -704,12 +725,52 @@ add_flow_device(char *list, size_t list_size, const char *device)
 	}
 }
 
+/* Hook the rate limit chains to the gateway interface's ports that are up now,
+ * if they have changed. Called with fw_mutex held.
+ */
+static void
+rate_hooks_update(void)
+{
+	s_config *config = config_get_config();
+	char devices[FW_DEVICES_MAX] = "";
+	struct fw_buf buf;
+	int rc;
+
+	add_flow_device(devices, sizeof(devices), config->gw_interface);
+
+	if (strcmp(devices, rate_devices) == 0) {
+		return;
+	}
+
+	fw_buf_init(&buf);
+
+	if (devices[0] == '\0') {
+		fw_rate_hooks_batch(&buf, NULL, rate_devices[0] != '\0');
+	} else {
+		fw_rate_hooks_batch(&buf, devices, rate_devices[0] != '\0');
+	}
+
+	rc = fw_buf_run(&buf);
+
+	if (rc == 0) {
+		debug(LOG_INFO, "Rate limit devices are now [%s]", devices);
+		snprintf(rate_devices, sizeof(rate_devices), "%s", devices);
+	} else {
+		batch_failed("update the rate limit devices", rc, &buf);
+	}
+
+	fw_buf_free(&buf);
+}
+
 /* Update the flowtable from the upstream status (as net_gateway_status gives it:
  * entries such as "online,eth0,192.168.1.1" separated by spaces).
  * Its devices are the upstream devices and the gateway interface, with a bridge
  * replaced by its member ports that are up. This runs at each routing check, so
  * ports that come and go (wireless access points, mesh interfaces) are followed;
  * the flowtable is replaced only when the set of devices changes.
+ * The rate limit chains follow the gateway interface's ports the same way, with
+ * or without flow offloading, so a client that roams to another port with the
+ * same MAC keeps its limit.
  */
 void
 firewall_flowtable_update(const char *status)
@@ -746,6 +807,13 @@ firewall_flowtable_update(const char *status)
 	}
 
 	pthread_mutex_lock(&fw_mutex);
+
+	if (fw_stopped == 1) {
+		pthread_mutex_unlock(&fw_mutex);
+		return;
+	}
+
+	rate_hooks_update();
 
 	if (strcmp(devices, flow_devices) == 0) {
 		pthread_mutex_unlock(&fw_mutex);
@@ -995,8 +1063,8 @@ firewall_authenticate(t_client *client)
 /* Delete a client's conntrack entries (its IPv4 address and all its IPv6 addresses),
  * when flow offloading is on. The entry of an offloaded flow goes from the flowtable
  * with it, so the next packet of the flow makes a new entry that passes our chains
- * again. Call this only once the client's rules say what its traffic may do now
- * (removed on deauth, or its MAC in the skip set), so nothing is offloaded again.
+ * again. Call this only once the client's rules are removed (deauth), so nothing
+ * is offloaded again.
  * If the kernel has no conntrack netlink, warn once and go on.
  */
 static void
@@ -1031,7 +1099,7 @@ client_conntrack_delete(t_client *client)
 
 	if (deleted < 0) {
 		if (warned == 0) {
-			debug(LOG_WARNING, "Can not delete conntrack entries through netlink (%s): flows offloaded before a client is logged out or limited go on until they end",
+			debug(LOG_WARNING, "Can not delete conntrack entries through netlink (%s): flows offloaded before a client is logged out go on until they end",
 				strerror(errno));
 			warned = 1;
 		}
@@ -1056,10 +1124,6 @@ firewall_deauthenticate(t_client *client)
 
 	// Its rules are gone, so the flows its conntrack entries had offloaded are now blocked
 	client_conntrack_delete(client);
-
-	if (client->offload_skip == 1) {
-		offload_skip_delete(client);
-	}
 
 	return rc;
 }
@@ -1134,104 +1198,6 @@ firewall_learn_ip6(void)
 	return added;
 }
 
-// Return 1 if the client has an upload or download rate limit or quota, 0 if not.
-static int
-client_has_limits(t_client *client)
-{
-	if (client->upload_rate > 0
-		|| client->download_rate > 0
-		|| client->upload_quota > 0
-		|| client->download_quota > 0
-	) {
-		return 1;
-	}
-
-	return 0;
-}
-
-/* Flowtable offload and client limits.
- * An offloaded flow bypasses all our chains, so its packets are not counted
- * and the rate limit rules never see them. The rules ahead of the flow offload
- * rules in FW_CHAIN_FT_OUT return early for a MAC in FW_SET_FT_SKIPMAC, and add
- * the packet's source address to FW_SET_FT_SKIP or FW_SET_FT_SKIP6, where the
- * rules in FW_CHAIN_FT_INC find it, so a client with a rate limit or a quota
- * has its MAC in the set.
- * Clients with no limits stay out of the sets and keep the offload.
- * If flow_offloading_enable is not 1 there is no flowtable, so nothing is offloaded.
- */
-int
-firewall_offload_update(t_client *client)
-{
-	s_config *config = config_get_config();
-	int rc = 0;
-	int skip;
-
-	if (config->flow_offloading_enable != 1) {
-		return 0;
-	}
-
-	skip = client_has_limits(client);
-
-	if (skip == 1 && client->offload_skip == 0) {
-		debug(LOG_INFO, "Client [%s %s] has a rate limit or quota, so its flows will not be offloaded", client->ip, client->mac);
-
-		// Set the flag first, so a partial failure is still cleaned up on deauth
-		client->offload_skip = 1;
-		rc = fw_set_element(1, FW_SET_FT_SKIPMAC, client->mac);
-		offload_skip_addresses(client);
-
-		/* Flows offloaded before the limit go on past our chains until their conntrack
-		 * entries are deleted. The skip sets are filled first, so when such a flow starts
-		 * again (in either direction) it is counted and limited, and not offloaded again.
-		 */
-		client_conntrack_delete(client);
-	}
-
-	if (skip == 0 && client->offload_skip == 1) {
-		debug(LOG_INFO, "Client [%s %s] has no rate limit or quota, so its flows can be offloaded", client->ip, client->mac);
-		rc = offload_skip_delete(client);
-	}
-
-	return rc;
-}
-
-/* Put a client's addresses in the address skip sets now. The rules fill them from its
- * upload, but the next packet of a flow whose conntrack entry is deleted may be download.
- */
-static void
-offload_skip_addresses(t_client *client)
-{
-	int i;
-
-	if (client->ip != NULL) {
-		if (fw_addr_family(client->ip) == 4) {
-			fw_set_element(1, FW_SET_FT_SKIP, client->ip);
-		} else if (fw_addr_family(client->ip) == 6) {
-			fw_set_element(1, FW_SET_FT_SKIP6, client->ip);
-		}
-	}
-
-	for (i = 0; i < client->ip6_count && i < CLIENT_IP6_MAX; i++) {
-		fw_set_element(1, FW_SET_FT_SKIP6, client->ip6[i]);
-	}
-}
-
-/* Take a client's MAC out of the skip set. Try once only, the element may already be gone.
- * Its addresses in the address skip sets time out by themselves; its IPv4 address is
- * taken out now if it is there, so its new flows can be offloaded at once.
- */
-static int
-offload_skip_delete(t_client *client)
-{
-	client->offload_skip = 0;
-
-	if (fw_addr_family(client->ip) == 4) {
-		fw_set_element(0, FW_SET_FT_SKIP, client->ip);
-	}
-
-	return fw_set_element(0, FW_SET_FT_SKIPMAC, client->mac);
-}
-
 // Return the total upload usage in bytes
 unsigned long long int
 firewall_total_upload()
@@ -1300,10 +1266,147 @@ client_counter(unsigned int id, int upload, unsigned long long packets, unsigned
 	}
 }
 
-// Update the counters of all the clients in the client list
+/* Warn once if conntrack accounting is off: conntrack entries then count nothing */
+static void
+acct_sysctl_check(void)
+{
+	FILE *fp;
+	int value = -1;
+
+	fp = fopen("/proc/sys/net/netfilter/nf_conntrack_acct", "r");
+
+	if (fp == NULL) {
+		return;
+	}
+
+	if (fscanf(fp, "%d", &value) != 1) {
+		value = -1;
+	}
+
+	fclose(fp);
+
+	if (value == 0) {
+		debug(LOG_WARNING, "net.netfilter.nf_conntrack_acct is 0: with flow offloading, client usage and rates can not be counted. Set it to 1.");
+	}
+}
+
+/* Add what a client carried since the last round to its totals */
+static void
+client_add_usage(const struct ctacct_client *usage)
+{
+	t_client *client;
+
+	if (usage->up_bytes == 0 && usage->down_bytes == 0) {
+		return;
+	}
+
+	client = client_list_find_by_id(usage->id);
+
+	if (client == NULL) {
+		return;
+	}
+
+	if (usage->up_bytes > 0) {
+		client->counters.outgoing_previous = client->counters.outgoing;
+		client->counters.outgoing += usage->up_bytes;
+		client->counters.outpackets_previous = client->counters.outpackets;
+		client->counters.outpackets += usage->up_packets;
+		client->counters.last_updated = time(NULL);
+		debug(LOG_DEBUG, "%s - Updated counter.outgoing to %llu bytes, packets=%llu", client->mac, client->counters.outgoing, client->counters.outpackets);
+	}
+
+	if (usage->down_bytes > 0) {
+		client->counters.incoming_previous = client->counters.incoming;
+		client->counters.incoming += usage->down_bytes;
+		client->counters.inpackets_previous = client->counters.inpackets;
+		client->counters.inpackets += usage->down_packets;
+		debug(LOG_DEBUG, "%s - Updated counter.incoming to %llu bytes, packets=%llu", client->mac, client->counters.incoming, client->counters.inpackets);
+	}
+}
+
+/* The client totals from the conntrack table, for when flow offloading is on.
+ * Offloaded packets pass none of our counters, but the flowtable's counter flag
+ * adds them to their conntrack entries, which count every packet of a flow.
+ * So the nftables counters are not used then, or packets would be counted twice.
+ */
+static int
+counters_from_conntrack(void)
+{
+	t_client *client;
+	const char *ips[CLIENT_IP6_MAX + 1];
+	size_t i;
+	int count;
+	int j;
+
+	if (acct_ready == 0) {
+		ctacct_init(&client_acct);
+		acct_ready = 1;
+		acct_sysctl_check();
+	}
+
+	ctacct_begin(&client_acct);
+
+	for (client = client_get_first_client(); client != NULL; client = client->next) {
+		if (client->fw_connection_state != FW_MARK_AUTHENTICATED && client->fw_connection_state != FW_MARK_AUTH_BLOCKED) {
+			continue;
+		}
+
+		count = 0;
+		ips[count] = client->ip;
+		count++;
+
+		for (j = 0; j < client->ip6_count && j < CLIENT_IP6_MAX; j++) {
+			ips[count] = client->ip6[j];
+			count++;
+		}
+
+		if (ctacct_add_client(&client_acct, client->id, ips, count) != 0) {
+			debug(LOG_ERR, "Out of memory for the conntrack accounting");
+			return -1;
+		}
+	}
+
+	if (ctacct_run(&client_acct) != 0) {
+		debug(LOG_DEBUG, "Unable to read the conntrack table for the client counters: %s", strerror(errno));
+		return -1;
+	}
+
+	if (client_acct.events_fd < 0) {
+		debug(LOG_DEBUG, "No conntrack destroy events: the end of a flow between two checks is not counted");
+	}
+
+	if (client_acct.events_lost) {
+		debug(LOG_INFO, "Some conntrack destroy events were lost: the end of some flows was not counted");
+	}
+
+	for (i = 0; i < client_acct.client_count; i++) {
+		client_add_usage(&client_acct.clients[i]);
+	}
+
+	debug(LOG_DEBUG, "Conntrack accounting: %zu flows of %zu clients", client_acct.flow_count, client_acct.client_count);
+	return 0;
+}
+
+// Update the counters of all the clients in the client list. Called with the client list locked.
 int
 firewall_counters_update(void)
 {
+	s_config *config = config_get_config();
+
+	static int warned = 0;
+
+	if (config->flow_offloading_enable == 1) {
+		if (counters_from_conntrack() == 0) {
+			return 0;
+		}
+
+		// For example no kmod-nf-conntrack-netlink: offloaded packets are then not counted
+		if (warned == 0) {
+			debug(LOG_WARNING, "Client usage comes from the nftables counters, which do not see offloaded packets");
+			warned = 1;
+		}
+	}
+
 	// The upload and download counters of the authenticated clients, both families
 	if (fw_counters_read(client_counter, NULL) < 0) {
 		debug(LOG_ERR, "Unable to read the client counters");
@@ -1386,10 +1489,6 @@ restore_clients(void)
 
 		if (client_rules(client) != 0) {
 			continue;
-		}
-
-		if (client->offload_skip == 1) {
-			fw_set_element(1, FW_SET_FT_SKIPMAC, client->mac);
 		}
 
 		count++;

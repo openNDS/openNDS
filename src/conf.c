@@ -194,8 +194,8 @@ static unsigned int option_in_range(const char *option, unsigned int default_val
 /*
  * flow_offloading_kernel_check - software flow offload needs kernel 6.18.45 or later.
  * Older kernels (OpenWrt 25.12 has 6.12) send offloaded packets with neigh_xmit(),
- * which skips the netdev egress hook, so the download of an offloaded client could
- * not be counted at the bridge ports. There flow_offloading_enable 1 is refused
+ * which skips the netdev egress hook, so the download rate limit of a client (in the
+ * netdev table, on the bridge ports) would not hold for offloaded flows. There flow_offloading_enable 1 is refused
  * with a warning, and the status shows why offload is off.
  */
 static void flow_offloading_kernel_check(void)
@@ -222,7 +222,7 @@ static void flow_offloading_kernel_check(void)
 
 	debug(LOG_WARNING,
 		"flow_offloading_enable is 1, but kernel [%s] is older than %d.%d.%d, so flow offloading stays disabled: "
-		"its software flow offload sends packets with neigh_xmit(), skipping the netdev egress hook and the path that counts them",
+		"its software flow offload sends packets with neigh_xmit(), skipping the netdev egress hook, so download rate limits would not hold for offloaded flows",
 		config.flow_offloading_kernel[0] != '\0' ? config.flow_offloading_kernel : "unknown",
 		CT_OFFLOAD_KERNEL_MAJOR, CT_OFFLOAD_KERNEL_MINOR, CT_OFFLOAD_KERNEL_PATCH);
 }

@@ -25,5 +25,6 @@
 /tests/test_labelmac
 /tests/test_ident
 /tests/test_ct
+/tests/test_ctacct
 /tests/test_autorun
 /.build_commit

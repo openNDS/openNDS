@@ -72,6 +72,21 @@ The default value of ratecheckwindow is 2 and is a good working setting. Increas
 
 Data Rate Quotas are ideal for allowing opening of web pages and emails etc in the fastest way possible, yet preventing an individual client from monopolizing all the available bandwidth by streaming or transferring large files.
 
+How Rate Limits Are Applied
+---------------------------
+
+At each check interval openNDS works out each client's average upload and download rate over the rate check window, from the client's counters. When the average goes over the client's rate threshold, a limit is applied in that direction. When it falls back under, the limit is removed. A Fair Usage Policy throttle rate (after a volume quota) is applied in the same way.
+
+The limit rules are in their own nftables table, ``netdev opennds``, not in ``inet opennds``:
+
+* ``ndsDLH`` is a base chain on the egress hook of the gateway interface's ports, and ``ndsULH`` one on their ingress hook, both at priority -500. For a bridge such as br-lan, the ports are its member ports that are up (from ``/sys/class/net/<bridge>/brif/``), for example the Ethernet ports, the wireless access points and mesh interfaces. They are checked at each routing check, and the two chains are replaced when the ports change, so a client that moves to another port or access point with the same MAC keeps its limit.
+* They jump to ``ndsDLR`` and ``ndsULR``, which have two rules for each client over its threshold: packets within the client's limit (matched by its MAC, ``ether daddr`` for download and ``ether saddr`` for upload, both IPv4 and IPv6) return, the rest are dropped.
+* A client under its thresholds has no rules there at all.
+
+The limit is a packet rate with a burst, worked out from the rate and the client's average packet size, as in openNDS v11. Expect the limited rate to be up to about 10% above the configured rate.
+
+Because these hooks see packets at the ports, before and after the flowtable (priority -100), the limits hold for offloaded flows too, and no flow has to be taken out of the flowtable when a limit is applied. This needs the ``kmod-nft-netdev`` package (a dependency of openNDS) and a kernel with the netdev egress hook. Hardware flow offload bypasses these hooks, which is one reason openNDS turns fw4 flow offloading off.
+
 Configuring Data Rate Quotas
 ----------------------------
 Data Rate quota thresholds are configured in the config file along with  options that allow tuning of the bursting intervals and bucket filter sizes to suit a wide range of venue requirements.
@@ -116,10 +131,10 @@ Flow offloading is disabled by default. It mainly benefits slow legacy devices. 
 
 When flow offloading is enabled:
 
-* Clients with no rate limit and no quota are offloaded. The packets of their offloaded flows are not counted, so their counters stop updating. opennds status, opennds status table, opennds clients (and the deprecated opennds json) and the RFC 8910 login/status page then report stale data usage and data rates for these clients.
-* Clients with a rate limit or a quota are never offloaded, so their traffic is counted and their limits always work.
-* When a client is logged out (by logout, session or idle timeout, quota, ``opennds deauth`` or any other way), or is given a rate limit or a quota, its conntrack entries are deleted. A flow that was offloaded then leaves the flowtable at once, so it is blocked or limited from its next packet and is not offloaded again.
-* The flowtable has the ``counter`` flag, so the conntrack entries of offloaded flows keep counting their bytes and packets in each direction.
+* The flows of all authenticated clients are offloaded, including clients with a rate limit or a quota.
+* Rate limits still hold for offloaded flows: they are in the netdev table ``netdev opennds``, on the ports of the gateway interface, ahead of the flowtable (see `How Rate Limits Are Applied`_).
+* Client usage is counted from conntrack. The flowtable has the ``counter`` flag, so the conntrack entries of offloaded flows go on counting their bytes and packets in each direction, and openNDS adds what each of a client's flows carried since the last check to the client's totals. So opennds status, opennds clients, the RFC 8910 login/status page, rate thresholds and volume quotas all stay correct with offloaded traffic.
+* When a client is logged out (by logout, session or idle timeout, quota, ``opennds deauth`` or any other way), its conntrack entries are deleted. A flow that was offloaded then leaves the flowtable at once, so it is blocked from its next packet.
 
 Flow offloading needs Linux kernel 6.18.45 or later. See :ref:`flow-offloading-enable`.
 
@@ -376,21 +391,29 @@ flow_offloading_enable - Flow Offloading
 
 Default 0 (disabled)
 
-If set to 1, the flows of authenticated clients that have no rate limit and no quota are offloaded to an nftables flowtable.
+If set to 1, the flows of authenticated clients are offloaded to an nftables flowtable, including clients with a rate limit or a quota.
 
 This mainly benefits slow legacy devices. It makes little difference on modern devices.
 
-The packets of offloaded flows are not counted, so the counters of those clients stop updating. opennds status, opennds status table, opennds clients (and the deprecated opennds json) and the RFC 8910 login/status page then report stale data usage and data rates for them.
-
-Clients with a rate limit or a quota are never offloaded.
+Offloaded packets pass none of the nftables counters, so while flow offloading is enabled client usage is counted from conntrack instead (see below). Rate limits are in the netdev table on the gateway interface's ports, ahead of the flowtable, so they hold for offloaded flows (see `How Rate Limits Are Applied`_).
 
 The flowtable uses the member ports of the gateway bridge, and of the upstream device when that is a bridge (for example br-wan in CPE mode), not the bridges themselves. Ports that are down are left out, and ports that are added or removed later, such as wireless access points and mesh interfaces, are picked up at the next routing check.
 
-The flowtable has the ``counter`` flag, so conntrack keeps counting the bytes and packets of offloaded flows (the original direction is the client's upload, the reply direction its download).
+The flowtable has the ``counter`` flag, so conntrack keeps counting the bytes and packets of offloaded flows. At each check openNDS reads the conntrack table through conntrack netlink (no conntrack-tools are needed):
 
-When a client is logged out in any way, or is given a rate limit or a quota while logged in, openNDS deletes the client's conntrack entries for its IPv4 address and all its IPv6 addresses, through conntrack netlink (no conntrack-tools are needed). A flow that was offloaded leaves the flowtable with its entry. The client's rules are changed first (removed on logout, or the client put in the offload skip sets), so the next packet of such a flow is blocked or limited, and is not offloaded again. If the kernel has no conntrack netlink, openNDS logs a warning once and offloaded flows go on until they end.
+* A flow belongs to a client when its original source is one of the client's addresses (the original direction is then the client's upload, the reply direction its download), or when its original destination is (the other way round).
+* openNDS keeps each flow's counters from one check to the next, and adds to the client's totals what the flow carried in between.
+* A flow that ends between two checks is counted to its end from the conntrack destroy event, which carries its last counters. A flow that starts and ends between two checks is counted the same way.
+* When openNDS starts, the flows that are already there are only taken note of: what they carried before is not counted again.
+* Traffic between the client and the router itself (for example DNS) is counted too.
 
-Flow offloading needs Linux kernel 6.18.45 or later. Older kernels, such as the 6.12 kernel of OpenWrt 25.12, send offloaded packets with neigh_xmit(), which skips the netdev egress hook, so the download of an offloaded client can not be counted. On those kernels flow_offloading_enable 1 is refused: openNDS logs a warning at startup, creates no flowtable, and opennds status shows flow_offloading as ``Disabled by kernel``. The kernel release is read from uname (for example 6.18.66, or 6.12.80-1-generic, where anything after the patch level is left out).
+This needs ``net.netfilter.nf_conntrack_acct`` set to 1 (the OpenWrt default; openNDS logs a warning if it is 0) and conntrack netlink in the kernel (``kmod-nf-conntrack-netlink``). Without conntrack netlink, openNDS logs a warning and falls back to the nftables counters, which do not see offloaded packets.
+
+While flow offloading is disabled, client usage comes from the nftables counters, as before.
+
+When a client is logged out in any way, openNDS deletes the client's conntrack entries for its IPv4 address and all its IPv6 addresses, through conntrack netlink. A flow that was offloaded leaves the flowtable with its entry. The client's rules are removed first, so the next packet of such a flow is blocked, and is not offloaded again. If the kernel has no conntrack netlink, openNDS logs a warning once and offloaded flows go on until they end.
+
+Flow offloading needs Linux kernel 6.18.45 or later. Older kernels, such as the 6.12 kernel of OpenWrt 25.12, send offloaded packets with neigh_xmit(), which skips the netdev egress hook, so download rate limits would not hold for offloaded flows. On those kernels flow_offloading_enable 1 is refused: openNDS logs a warning at startup, creates no flowtable, and opennds status shows flow_offloading as ``Disabled by kernel``. The kernel release is read from uname (for example 6.18.66, or 6.12.80-1-generic, where anything after the patch level is left out).
 
 If set to 0, openNDS creates no flowtables and no flows are offloaded.
 

@@ -697,22 +697,37 @@ void fw_flowtable_batch(struct fw_buf *buf, const char *devices, int replace)
 		 * conntrack entries, which would otherwise stop counting once a flow is offloaded
 		 */
 		fw_buf_add(buf, "add flowtable %s %s { hook ingress priority -100; devices = { %s }; counter; }\n", FW_TABLE, FW_FLOWTABLE, list);
-		/* Clients with a rate limit or a quota have their MAC in the skip set: their packets must
-		 * not bypass the counters. Their upload adds its source address to the address skip sets,
-		 * so the download of the same flow is not offloaded either.
-		 */
-		fw_buf_add(buf, "add rule %s %s ip daddr @%s counter return\n", FW_TABLE, FW_CHAIN_FT_INC, FW_SET_FT_SKIP);
-		fw_buf_add(buf, "add rule %s %s ip6 daddr @%s counter return\n", FW_TABLE, FW_CHAIN_FT_INC, FW_SET_FT_SKIP6);
 		fw_buf_add(buf, "add rule %s %s meta l4proto { tcp, udp } flow add @%s counter\n", FW_TABLE, FW_CHAIN_FT_INC, FW_FLOWTABLE);
-		fw_buf_add(buf, "add rule %s %s ether saddr @%s meta nfproto ipv4 update @%s { ip saddr } counter return\n",
-			FW_TABLE, FW_CHAIN_FT_OUT, FW_SET_FT_SKIPMAC, FW_SET_FT_SKIP);
-		fw_buf_add(buf, "add rule %s %s ether saddr @%s meta nfproto ipv6 update @%s { ip6 saddr } counter return\n",
-			FW_TABLE, FW_CHAIN_FT_OUT, FW_SET_FT_SKIPMAC, FW_SET_FT_SKIP6);
 		fw_buf_add(buf, "add rule %s %s meta l4proto { tcp, udp } flow add @%s counter\n", FW_TABLE, FW_CHAIN_FT_OUT, FW_FLOWTABLE);
 	}
 
 	fw_buf_add(buf, "add rule %s %s counter return\n", FW_TABLE, FW_CHAIN_FT_INC);
 	fw_buf_add(buf, "add rule %s %s counter return\n", FW_TABLE, FW_CHAIN_FT_OUT);
+}
+
+void fw_rate_hooks_batch(struct fw_buf *buf, const char *devices, int replace)
+{
+	const char *T = FW_RATE_TABLE;
+	char list[1100];
+
+	/* A base chain is deleted and added again with the new devices: the per-client
+	 * rules are in the regular chains it jumps to, so they are not touched
+	 */
+	if (replace) {
+		fw_buf_add(buf, "flush chain %s %s\n", T, FW_CHAIN_DOWNLOAD_HOOK);
+		fw_buf_add(buf, "delete chain %s %s\n", T, FW_CHAIN_DOWNLOAD_HOOK);
+		fw_buf_add(buf, "flush chain %s %s\n", T, FW_CHAIN_UPLOAD_HOOK);
+		fw_buf_add(buf, "delete chain %s %s\n", T, FW_CHAIN_UPLOAD_HOOK);
+	}
+
+	if (devices == NULL || device_list(devices, list, sizeof(list)) != 0) {
+		return;
+	}
+
+	fw_buf_add(buf, "add chain %s %s { type filter hook egress devices = { %s } priority -500; }\n", T, FW_CHAIN_DOWNLOAD_HOOK, list);
+	fw_buf_add(buf, "add rule %s %s jump %s\n", T, FW_CHAIN_DOWNLOAD_HOOK, FW_CHAIN_DOWNLOAD_RATE);
+	fw_buf_add(buf, "add chain %s %s { type filter hook ingress devices = { %s } priority -500; }\n", T, FW_CHAIN_UPLOAD_HOOK, list);
+	fw_buf_add(buf, "add rule %s %s jump %s\n", T, FW_CHAIN_UPLOAD_HOOK, FW_CHAIN_UPLOAD_RATE);
 }
 
 /* The portal redirect chain: the gateway FQDN, the FAS and the redirect of
@@ -792,9 +807,13 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add table %s\n", T);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_MARKER);
 
-	fw_buf_add(buf, "add set %s %s { type ether_addr; }\n", T, FW_SET_FT_SKIPMAC);
-	fw_buf_add(buf, "add set %s %s { type ipv4_addr; flags dynamic,timeout; timeout 1d; }\n", T, FW_SET_FT_SKIP);
-	fw_buf_add(buf, "add set %s %s { type ipv6_addr; flags dynamic,timeout; timeout 1d; }\n", T, FW_SET_FT_SKIP6);
+	// The rate limit table, the same way
+	fw_buf_add(buf, "add table %s\n", FW_RATE_TABLE);
+	fw_buf_add(buf, "delete table %s\n", FW_RATE_TABLE);
+	fw_buf_add(buf, "add table %s\n", FW_RATE_TABLE);
+	fw_buf_add(buf, "add chain %s %s\n", FW_RATE_TABLE, FW_CHAIN_DOWNLOAD_RATE);
+	fw_buf_add(buf, "add chain %s %s\n", FW_RATE_TABLE, FW_CHAIN_UPLOAD_RATE);
+	fw_rate_hooks_batch(buf, setup->rate_devices, 0);
 
 	fw_buf_add(buf, "add chain %s %s { type filter hook prerouting priority -150; }\n", T, FW_CHAIN_MANGLE_PRE);
 	fw_buf_add(buf, "add chain %s %s { type filter hook forward priority -150; }\n", T, FW_CHAIN_MANGLE_FWD);
@@ -807,8 +826,6 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_TRUSTED);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_OUTGOING);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_INCOMING);
-	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_DOWNLOAD_RATE);
-	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_UPLOAD_RATE);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_REDIRECT);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_TO_INTERNET);
 	fw_buf_add(buf, "add chain %s %s\n", T, FW_CHAIN_TO_ROUTER);
@@ -821,9 +838,8 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	fw_buf_add(buf, "add rule %s %s iifname \"%s\" counter jump %s\n", T, FW_CHAIN_MANGLE_PRE, gw, FW_CHAIN_TRUSTED);
 	fw_buf_add(buf, "add rule %s %s iifname \"%s\" counter jump %s\n", T, FW_CHAIN_MANGLE_PRE, gw, FW_CHAIN_OUTGOING);
 
-	// Download: counted and marked per client in ndsINC, then rate limits and offload
+	// Download: counted and marked per client in ndsINC, then offload
 	fw_buf_add(buf, "add rule %s %s oifname \"%s\" counter jump %s\n", T, FW_CHAIN_MANGLE_FWD, gw, FW_CHAIN_INCOMING);
-	fw_buf_add(buf, "add rule %s %s oifname \"%s\" counter jump %s\n", T, FW_CHAIN_INCOMING, gw, FW_CHAIN_DOWNLOAD_RATE);
 	fw_buf_add(buf, "add rule %s %s oifname \"%s\" counter jump %s\n", T, FW_CHAIN_INCOMING, gw, FW_CHAIN_FT_INC);
 
 	// The portal redirect
@@ -869,7 +885,6 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 	bad += fw_ruleset_add(buf, FW_CHAIN_TO_INTERNET, setup->preauthenticated_users);
 	fw_buf_add(buf, "add rule %s %s counter reject\n", T, FW_CHAIN_TO_INTERNET);
 
-	fw_buf_add(buf, "add rule %s %s counter jump %s\n", T, FW_CHAIN_AUTHENTICATED, FW_CHAIN_UPLOAD_RATE);
 	fw_buf_add(buf, "add rule %s %s counter jump %s\n", T, FW_CHAIN_AUTHENTICATED, FW_CHAIN_FT_OUT);
 	bad += fw_ruleset_add(buf, FW_CHAIN_AUTHENTICATED, setup->authenticated_users);
 
@@ -878,7 +893,7 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 		fw_buf_add(buf, "add rule %s %s counter accept\n", T, FW_CHAIN_AUTHENTICATED);
 	}
 
-	// Flow offload, for clients with no limits
+	// Flow offload
 	if (setup->flow_devices != NULL && setup->flow_devices[0] != '\0') {
 		fw_flowtable_batch(buf, setup->flow_devices, 0);
 	} else {
@@ -894,9 +909,9 @@ int fw_setup_batch(struct fw_buf *buf, const struct fw_setup *setup)
 
 int fw_table_destroy(void)
 {
-	char batch[128];
+	char batch[192];
 
-	snprintf(batch, sizeof(batch), "add table %s\ndelete table %s\n", FW_TABLE, FW_TABLE);
+	snprintf(batch, sizeof(batch), "add table %s\ndelete table %s\nadd table %s\ndelete table %s\n", FW_TABLE, FW_TABLE, FW_RATE_TABLE, FW_RATE_TABLE);
 	return fw_nft_batch(batch);
 }
 
@@ -985,14 +1000,15 @@ static const char *client_ip4(const struct fw_client *client)
 	return client->ip;
 }
 
-/* The upload (ndsULR) or download (ndsDLR) rate rules of a client, and its limit object */
+/* The upload (ndsULR) or download (ndsDLR) rate rules of a client over its threshold,
+ * and its limit object, in the rate limit table. The client's packets are known by
+ * its MAC there, for both families. With no limit there are no rules.
+ */
 static void client_rate_rules(struct fw_buf *buf, const struct fw_client *client, int upload)
 {
-	const char *T = FW_TABLE;
-	const char *ip4 = client_ip4(client);
+	const char *T = FW_RATE_TABLE;
 	unsigned long long limit;
 	unsigned long long burst;
-	char use[64] = "";
 	unsigned int id = client->id;
 
 	if (upload) {
@@ -1003,38 +1019,24 @@ static void client_rate_rules(struct fw_buf *buf, const struct fw_client *client
 		burst = client->down_burst;
 	}
 
-	if (limit > 0) {
-		if (burst == 0) {
-			burst = 5;
-		}
+	if (limit == 0) {
+		return;
+	}
 
-		if (upload) {
-			fw_buf_add(buf, "add limit %s ndsUL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
-			snprintf(use, sizeof(use), " limit name \"ndsUL_%u\"", id);
-		} else {
-			fw_buf_add(buf, "add limit %s ndsDL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
-			snprintf(use, sizeof(use), " limit name \"ndsDL_%u\"", id);
-		}
+	if (burst == 0) {
+		burst = 5;
 	}
 
 	if (upload) {
-		// One pair for both families: the client's packets are known by its MAC
-		fw_buf_add(buf, "add rule %s %s ether saddr %s%s return comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, use, id);
+		fw_buf_add(buf, "add limit %s ndsUL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
+		fw_buf_add(buf, "add rule %s %s ether saddr %s limit name \"ndsUL_%u\" return comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, id, id);
 		fw_buf_add(buf, "add rule %s %s ether saddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, id);
 		return;
 	}
 
-	if (ip4 != NULL) {
-		fw_buf_add(buf, "add rule %s %s ip daddr %s%s return comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, ip4, use, id);
-	}
-
-	fw_buf_add(buf, "add rule %s %s ip6 daddr @ndsC6_%u%s return comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, id, use, id);
-
-	if (ip4 != NULL) {
-		fw_buf_add(buf, "add rule %s %s ip daddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, ip4, id);
-	}
-
-	fw_buf_add(buf, "add rule %s %s ip6 daddr @ndsC6_%u counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, id, id);
+	fw_buf_add(buf, "add limit %s ndsDL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
+	fw_buf_add(buf, "add rule %s %s ether daddr %s limit name \"ndsDL_%u\" return comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, client->mac, id, id);
+	fw_buf_add(buf, "add rule %s %s ether daddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, client->mac, id);
 }
 
 int fw_client_batch(struct fw_buf *buf, const struct fw_client *client)
@@ -1089,7 +1091,7 @@ int fw_client_batch(struct fw_buf *buf, const struct fw_client *client)
 	fw_buf_add(buf, "insert rule %s %s ip6 daddr @ndsC6_%u counter name \"ndsDN_%u\" meta mark set meta mark or 0x%x comment \"ndsc%u\"\n",
 		T, FW_CHAIN_INCOMING, id, id, client->mark, id);
 
-	// Rate limits (a drop when over the limit)
+	// Rate limits, in the rate limit table (a drop when over the limit)
 	client_rate_rules(buf, client, 1);
 	client_rate_rules(buf, client, 0);
 
@@ -1275,8 +1277,8 @@ static int rule_is_client(const struct rule_line *rule, unsigned int id)
 	return 0;
 }
 
-/* Add "delete rule" lines for client id's rules in chain. Returns the number, or -1 if the chain could not be read. */
-static int client_rules_delete(struct fw_buf *buf, const char *chain, unsigned int id)
+/* Add "delete rule" lines for client id's rules in a chain of table. Returns the number, or -1 if the chain could not be read. */
+static int client_rules_delete(struct fw_buf *buf, const char *table, const char *chain, unsigned int id)
 {
 	struct rule_line rule;
 	char *listing;
@@ -1284,7 +1286,7 @@ static int client_rules_delete(struct fw_buf *buf, const char *chain, unsigned i
 	char *save = NULL;
 	int deleted = 0;
 
-	listing = fw_list_chain(FW_TABLE, chain);
+	listing = fw_list_chain(table, chain);
 
 	if (listing == NULL) {
 		return -1;
@@ -1294,7 +1296,7 @@ static int client_rules_delete(struct fw_buf *buf, const char *chain, unsigned i
 
 	while (line != NULL) {
 		if (parse_line(line, &rule) && rule_is_client(&rule, id)) {
-			fw_buf_add(buf, "delete rule %s %s handle %ld\n", FW_TABLE, chain, rule.handle);
+			fw_buf_add(buf, "delete rule %s %s handle %ld\n", table, chain, rule.handle);
 			deleted++;
 		}
 
@@ -1307,7 +1309,8 @@ static int client_rules_delete(struct fw_buf *buf, const char *chain, unsigned i
 
 int fw_client_delete(unsigned int id)
 {
-	const char *chains[] = {FW_CHAIN_OUTGOING, FW_CHAIN_INCOMING, FW_CHAIN_UPLOAD_RATE, FW_CHAIN_DOWNLOAD_RATE};
+	const char *chains[] = {FW_CHAIN_OUTGOING, FW_CHAIN_INCOMING};
+	const char *rate_chains[] = {FW_CHAIN_UPLOAD_RATE, FW_CHAIN_DOWNLOAD_RATE};
 	struct fw_buf batch;
 	int deleted = 0;
 	int n;
@@ -1321,7 +1324,7 @@ int fw_client_delete(unsigned int id)
 	fw_buf_init(&batch);
 
 	for (i = 0; i < sizeof(chains) / sizeof(chains[0]); i++) {
-		n = client_rules_delete(&batch, chains[i], id);
+		n = client_rules_delete(&batch, FW_TABLE, chains[i], id);
 
 		if (n < 0) {
 			fw_buf_free(&batch);
@@ -1331,12 +1334,21 @@ int fw_client_delete(unsigned int id)
 		deleted += n;
 	}
 
+	// A rate limit table that has gone has no rules of the client either
+	for (i = 0; i < sizeof(rate_chains) / sizeof(rate_chains[0]); i++) {
+		n = client_rules_delete(&batch, FW_RATE_TABLE, rate_chains[i], id);
+
+		if (n > 0) {
+			deleted += n;
+		}
+	}
+
 	// The objects go once nothing uses them; destroy does not fail if one is not there
 	fw_buf_add(&batch, "destroy counter %s ndsUP_%u\n", FW_TABLE, id);
 	fw_buf_add(&batch, "destroy counter %s ndsDN_%u\n", FW_TABLE, id);
-	fw_buf_add(&batch, "destroy limit %s ndsUL_%u\n", FW_TABLE, id);
-	fw_buf_add(&batch, "destroy limit %s ndsDL_%u\n", FW_TABLE, id);
 	fw_buf_add(&batch, "destroy set %s ndsC6_%u\n", FW_TABLE, id);
+	fw_buf_add(&batch, "destroy limit %s ndsUL_%u\n", FW_RATE_TABLE, id);
+	fw_buf_add(&batch, "destroy limit %s ndsDL_%u\n", FW_RATE_TABLE, id);
 	rc = fw_buf_run(&batch);
 	fw_buf_free(&batch);
 
@@ -1363,18 +1375,18 @@ int fw_client_rate_replace(const struct fw_client *client, int upload)
 	}
 
 	fw_buf_init(&batch);
-	n = client_rules_delete(&batch, chain, client->id);
+	n = client_rules_delete(&batch, FW_RATE_TABLE, chain, client->id);
 
-	if (n <= 0) {
-		// No rules: the client is not logged in, or the chain has gone
+	if (n < 0) {
+		// The rate limit table has gone
 		fw_buf_free(&batch);
 		return -1;
 	}
 
 	if (upload) {
-		fw_buf_add(&batch, "destroy limit %s ndsUL_%u\n", FW_TABLE, client->id);
+		fw_buf_add(&batch, "destroy limit %s ndsUL_%u\n", FW_RATE_TABLE, client->id);
 	} else {
-		fw_buf_add(&batch, "destroy limit %s ndsDL_%u\n", FW_TABLE, client->id);
+		fw_buf_add(&batch, "destroy limit %s ndsDL_%u\n", FW_RATE_TABLE, client->id);
 	}
 
 	client_rate_rules(&batch, client, upload);

@@ -104,15 +104,16 @@ terms.informational=Đây là bản dịch mang tính tham khảo. Nếu có kh�
 terms.contact_unset=nhà khai thác mạng
 terms.retention_unset=90 ngày
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Thêm chi tiết
 status.device=Thiết bị này
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Trực tuyến từ
 status.ends=Phiên kết thúc
 status.speed_limit=Giới hạn tốc độ
 status.speed_now=Tốc độ hiện tại
 status.allowance=Hạn mức dữ liệu
-fmt.device=%1 (MAC %2)
 fmt.updown=Tải xuống %1, tải lên %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

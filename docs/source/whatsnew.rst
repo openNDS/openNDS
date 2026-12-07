@@ -40,6 +40,8 @@ opennds (12.0.0)
 
   * Fix - the German terms say "die Daten, die Sie bei der Anmeldung angeben" for the details given at login, rather than "die Angaben, die Sie bei der Anmeldung machen" [bluewavenet]
 
+  * Fix - the status page "More details" lists the device MAC, IPv4 and IPv6 on separate rows; IPv6 is the best neighbour entry for that MAC on the gateway interface (global unicast, then ULA, then link-local), and a row is omitted when that address is missing [bluewavenet]
+
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 
 opennds (11.2.0)

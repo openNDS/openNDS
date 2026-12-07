@@ -104,12 +104,13 @@ welcome.details=Détails de la session
 # --- Status page details (added for openNDS) ---
 status.details=Plus de détails
 status.device=Cet appareil
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=En ligne depuis
 status.ends=Fin de la session
 status.speed_limit=Limite de débit
 status.speed_now=Débit actuel
 status.allowance=Volume de données
-fmt.device=%1 (MAC %2)
 fmt.updown=Descendant %1, montant %2
 unit.kbps=kbit/s
 

@@ -104,15 +104,16 @@ terms.informational=Ini adalah terjemahan informatif. Jika ada perbedaan, versi 
 terms.contact_unset=operator jaringan
 terms.retention_unset=90 hari
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Detail lainnya
 status.device=Perangkat ini
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Daring sejak
 status.ends=Sesi berakhir
 status.speed_limit=Batas kecepatan
 status.speed_now=Kecepatan saat ini
 status.allowance=Kuota data
-fmt.device=%1 (MAC %2)
 fmt.updown=Unduh %1, unggah %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

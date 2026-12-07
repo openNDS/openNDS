@@ -76,8 +76,9 @@ struct pages_status {
 	unsigned long long down_bytes;
 	unsigned long long up_bytes;
 
-	/* The "More details" summary. It is shown only when ip is set. */
-	char ip[64];				/**< the client's address */
+	/* The "More details" summary. It is shown when mac, ip or ip6 is set. */
+	char ip[64];				/**< the client's IPv4 address, or empty */
+	char ip6[64];				/**< the client's IPv6 address, or empty */
 	char mac[32];				/**< the client's MAC address */
 	long long session_start;		/**< when the client logged in (seconds since 1970), or 0 */
 	long long session_end;			/**< when the session ends, or 0 for no time limit */

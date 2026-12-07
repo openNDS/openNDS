@@ -142,6 +142,16 @@ typedef void (*net_neigh_cb)(const char *ip, const char *mac, int state, void *c
  */
 int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx);
 
+/** @brief The best IPv6 address of mac on ifname, from the neighbour table.
+ * FAILED, INCOMPLETE and PROBE entries are left out. The preference is a
+ * global unicast address (2000::/3), then a ULA (fc00::/7), then a
+ * link-local address (fe80::/10). Of the same kind, an entry that answers
+ * is preferred to one whose state is not yet known.
+ * out receives the address, or "" if none is found.
+ * Returns 1 if found, 0 if not, or -1 if ifname is missing or is not an interface.
+ */
+int net_neigh_ip6_for_mac(const char *mac, const char *ifname, char *out, size_t out_size);
+
 /** @brief The state of the neighbour entry for gateway on ifname.
  * Returns NET_NEIGH_NONE, NET_NEIGH_UP, NET_NEIGH_DOWN or NET_NEIGH_UNKNOWN, or -1 on error.
  */

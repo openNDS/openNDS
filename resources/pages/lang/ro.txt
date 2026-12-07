@@ -109,15 +109,16 @@ terms.informational=Aceasta este o traducere informativă. În caz de diferențe
 terms.contact_unset=operatorul rețelei
 terms.retention_unset=90 de zile
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Mai multe detalii
 status.device=Acest dispozitiv
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Online din
 status.ends=Sesiunea se încheie
 status.speed_limit=Limită de viteză
 status.speed_now=Viteza actuală
 status.allowance=Volum de date
-fmt.device=%1 (MAC %2)
 fmt.updown=Descărcare %1, încărcare %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

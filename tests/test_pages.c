@@ -934,7 +934,9 @@ static void test_status_details(void)
 	status.up_quota_bytes = 300ULL * 1024 * 1024;
 	html = build("status", "en", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "<details class=\"more\">\n        <summary>More details</summary>") != NULL, "details: summary");
-	check(html && strstr(html, "<dt>This device</dt><dd>\xe2\x81\xa8" "192.168.1.20\xe2\x81\xa9 (MAC \xe2\x81\xa8" "02:00:00:00:00:20\xe2\x81\xa9)</dd>") != NULL, "details: address and MAC");
+	check(html && strstr(html, "<dt>This device</dt><dd>\xe2\x81\xa8" "02:00:00:00:00:20\xe2\x81\xa9</dd>") != NULL, "details: MAC");
+	check(html && strstr(html, "<dt>IPv4</dt><dd>\xe2\x81\xa8" "192.168.1.20\xe2\x81\xa9</dd>") != NULL, "details: IPv4");
+	check(html && strstr(html, "<dt>IPv6</dt>") == NULL, "details: no IPv6 row when the address is missing");
 	check(html && strstr(html, "<dt>Online since</dt><dd>\xe2\x81\xa8" "2025-11-30 12:00\xe2\x81\xa9</dd>") != NULL, "details: login time");
 	check(html && strstr(html, "<dt>Session ends</dt><dd>No limit</dd>") != NULL, "details: no end");
 	check(html && strstr(html, "<dt>Speed limit</dt><dd>Down \xe2\x81\xa8" "2048 kbit/s\xe2\x81\xa9, up No limit</dd>") != NULL, "details: speed limits");
@@ -946,6 +948,16 @@ static void test_status_details(void)
 	html = build("status", "de", &status, NULL, NULL, NULL);
 	check(html && strstr(html, "&lt;b&gt;") != NULL && strstr(html, "<b>") == NULL, "details: values escaped");
 	check(html && strstr(html, "Weitere Details") != NULL, "details: German");
+	check(html && strstr(html, "<dt>Dieses Gerät</dt>") != NULL, "details: German device label");
+	free(html);
+
+	snprintf(status.mac, sizeof(status.mac), "02:00:00:00:00:20");
+	status.ip[0] = '\0';
+	snprintf(status.ip6, sizeof(status.ip6), "2001:db8:50::20");
+	html = build("status", "en", &status, NULL, NULL, NULL);
+	check(html && strstr(html, "<dt>This device</dt><dd>\xe2\x81\xa8" "02:00:00:00:00:20\xe2\x81\xa9</dd>") != NULL, "details: MAC only with IPv6");
+	check(html && strstr(html, "<dt>IPv4</dt>") == NULL, "details: no IPv4 row when the address is missing");
+	check(html && strstr(html, "<dt>IPv6</dt><dd>\xe2\x81\xa8" "2001:db8:50::20\xe2\x81\xa9</dd>") != NULL, "details: IPv6");
 	free(html);
 }
 

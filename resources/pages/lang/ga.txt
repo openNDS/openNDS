@@ -119,15 +119,16 @@ terms.informational=Aistriúchán faisnéiseach é seo. Má tá aon difríocht a
 terms.contact_unset=oibreoir an líonra
 terms.retention_unset=90 lá
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Tuilleadh sonraí
 status.device=An gléas seo
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Ar líne ó
 status.ends=Críoch an tseisiúin
 status.speed_limit=Teorainn luais
 status.speed_now=Luas reatha
 status.allowance=Liúntas sonraí
-fmt.device=%1 (MAC %2)
 fmt.updown=Síos %1, suas %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

@@ -1750,6 +1750,21 @@ static void details_row(struct buf *b, const struct pages_dict *strings, const c
 	free(escaped);
 }
 
+/* A details row for an address or MAC, isolated for bidirectional text. Hidden when empty. */
+static void details_addr_row(struct buf *b, const struct pages_dict *strings, const char *label_key, const char *value)
+{
+	char *text;
+
+	if (value == NULL || value[0] == '\0') {
+		return;
+	}
+
+	text = isolate(value);
+	details_row(b, strings, label_key, text ? text : "");
+	free(text);
+}
+
+
 /* A date and time on the router's clock. For 0, the string none_key, or "-". The caller frees the result. */
 static char *details_time(const struct pages_dict *strings, long long when, const char *none_key)
 {
@@ -1825,10 +1840,11 @@ static void status_details(struct pages_dict *values, const struct pages_dict *s
 	struct buf b = {0};
 	char *summary;
 	char *text;
-	char *args[2];
 	char *html;
 
-	if (status == NULL || status->ip[0] == '\0') {
+	if (status == NULL
+		|| (status->mac[0] == '\0' && status->ip[0] == '\0' && status->ip6[0] == '\0')
+	) {
 		pages_dict_set(values, "details_html", "");
 		return;
 	}
@@ -1839,13 +1855,9 @@ static void status_details(struct pages_dict *values, const struct pages_dict *s
 	buf_add(&b, "</summary>\n        <dl class=\"facts\">");
 	free(summary);
 
-	args[0] = isolate(status->ip);
-	args[1] = isolate(status->mac);
-	text = format_key(strings, "fmt.device", args, 2);
-	details_row(&b, strings, "status.device", text ? text : "");
-	free(text);
-	free(args[0]);
-	free(args[1]);
+	details_addr_row(&b, strings, "status.device", status->mac);
+	details_addr_row(&b, strings, "status.ipv4", status->ip);
+	details_addr_row(&b, strings, "status.ipv6", status->ip6);
 
 	text = details_time(strings, status->session_start, NULL);
 	details_row(&b, strings, "status.since", text ? text : "");

@@ -104,15 +104,16 @@ terms.informational=Tämä on informatiivinen käännös. Eroavuuksissa noudatet
 terms.contact_unset=verkon operaattori
 terms.retention_unset=90 päivää
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Lisätietoja
 status.device=Tämä laite
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Verkossa alkaen
 status.ends=Istunto päättyy
 status.speed_limit=Nopeusrajoitus
 status.speed_now=Nykyinen nopeus
 status.allowance=Datakiintiö
-fmt.device=%1 (MAC %2)
 fmt.updown=Alas %1, ylös %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

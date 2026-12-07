@@ -109,15 +109,16 @@ terms.informational=Toto je informativní překlad. V případě rozdílu platí
 terms.contact_unset=provozovatel sítě
 terms.retention_unset=90 dní
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Další podrobnosti
 status.device=Toto zařízení
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Online od
 status.ends=Relace končí
 status.speed_limit=Omezení rychlosti
 status.speed_now=Aktuální rychlost
 status.allowance=Datový limit
-fmt.device=%1 (MAC %2)
 fmt.updown=Stahování %1, odesílání %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

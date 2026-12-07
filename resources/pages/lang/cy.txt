@@ -104,15 +104,16 @@ terms.informational=Cyfieithiad er gwybodaeth yw hwn. Os oes gwahaniaeth, y fers
 terms.contact_unset=gweithredwr y rhwydwaith
 terms.retention_unset=90 diwrnod
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Rhagor o fanylion
 status.device=Y ddyfais hon
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Ar-lein ers
 status.ends=Diwedd y sesiwn
 status.speed_limit=Terfyn cyflymder
 status.speed_now=Cyflymder presennol
 status.allowance=Lwfans data
-fmt.device=%1 (MAC %2)
 fmt.updown=I lawr %1, i fyny %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

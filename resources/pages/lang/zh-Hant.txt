@@ -104,15 +104,16 @@ terms.informational=這是參考用譯本。如有任何差異，以英文版本
 terms.contact_unset=網路營運者
 terms.retention_unset=90 天
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=更多詳細資料
 status.device=此裝置
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=上線時間
 status.ends=工作階段結束
 status.speed_limit=速度限制
 status.speed_now=目前速度
 status.allowance=資料配額
-fmt.device=%1（MAC %2）
 fmt.updown=下載 %1，上傳 %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

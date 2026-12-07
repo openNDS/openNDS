@@ -232,6 +232,50 @@ static void test_neighbours(void)
 	check(net_neigh_state(AF_INET6, "2001:db8:1::1", "wan0") == NET_NEIGH_UP, "IPv6 gateway");
 }
 
+static void test_neigh_ip6_for_mac(void)
+{
+	char ip[NET_ADDR_SIZE];
+	int rc;
+
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:60", "br-test", ip, sizeof(ip));
+	check(rc == 1 && strcmp(ip, "2001:db8:50::60") == 0,
+		"IPv6 for MAC: global unicast is preferred to link-local");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:61", "br-test", ip, sizeof(ip));
+	check(rc == 1 && strcmp(ip, "fe80::61") == 0,
+		"IPv6 for MAC: link-local when it is the only address");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:10", "br-test", ip, sizeof(ip));
+	check(rc == 1 && strcmp(ip, "2001:db8:50::10") == 0,
+		"IPv6 for MAC: the global address of a dual-stack client");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:1a", "br-test", ip, sizeof(ip));
+	check(rc == 0 && ip[0] == '\0', "IPv6 for MAC: an unknown MAC");
+	check(net_neigh_ip6_for_mac("02:00:00:00:00:60", "br-nope", ip, sizeof(ip)) == -1,
+		"IPv6 for MAC: an interface that is not there");
+	check(net_neigh_ip6_for_mac("", "br-test", ip, sizeof(ip)) == -1, "IPv6 for MAC: an empty MAC");
+	check(net_neigh_ip6_for_mac("02:00:00:00:00:60", "", ip, sizeof(ip)) == -1, "IPv6 for MAC: an empty interface");
+
+	rc = system("ip -6 neigh add fd00:50::70 lladdr 02:00:00:00:00:70 dev br-test nud reachable");
+	rc = system("ip -6 neigh add fe80::70 lladdr 02:00:00:00:00:70 dev br-test nud reachable");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:70", "br-test", ip, sizeof(ip));
+	check(rc == 1 && strcmp(ip, "fd00:50::70") == 0,
+		"IPv6 for MAC: ULA is preferred to link-local");
+
+	rc = system("ip -6 neigh add 2001:db8:50::70 lladdr 02:00:00:00:00:70 dev br-test nud stale");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:70", "br-test", ip, sizeof(ip));
+	check(rc == 1 && strcmp(ip, "2001:db8:50::70") == 0,
+		"IPv6 for MAC: global unicast is preferred to ULA");
+
+	rc = system("ip -6 neigh add 2001:db8:50::71 lladdr 02:00:00:00:00:71 dev br-test nud failed");
+	rc = system("ip -6 neigh add fe80::71 lladdr 02:00:00:00:00:71 dev br-test nud incomplete");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:71", "br-test", ip, sizeof(ip));
+	check(rc == 0 && ip[0] == '\0',
+		"IPv6 for MAC: FAILED and INCOMPLETE entries are left out");
+
+	rc = system("ip -6 neigh add fd00:50::71 lladdr 02:00:00:00:00:71 dev br-test nud reachable");
+	rc = net_neigh_ip6_for_mac("02:00:00:00:00:71", "br-test", ip, sizeof(ip));
+	check(rc == 1 && strcmp(ip, "fd00:50::71") == 0,
+		"IPv6 for MAC: a good ULA is used when the global entry has failed");
+}
+
 static void test_routes(void)
 {
 	struct net_route routes[16];
@@ -413,6 +457,7 @@ int main(void)
 	test_host_check();
 	test_interfaces();
 	test_neighbours();
+	test_neigh_ip6_for_mac();
 	test_neigh_list();
 	test_routes();
 	test_leases();

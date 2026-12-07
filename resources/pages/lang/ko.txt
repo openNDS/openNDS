@@ -104,15 +104,16 @@ terms.informational=이것은 참고용 번역입니다. 차이가 있으면 영
 terms.contact_unset=네트워크 운영자
 terms.retention_unset=90일
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=자세히
 status.device=이 기기
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=온라인 시작
 status.ends=세션 종료
 status.speed_limit=속도 제한
 status.speed_now=현재 속도
 status.allowance=데이터 허용량
-fmt.device=%1(MAC %2)
 fmt.updown=내려받기 %1, 올리기 %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

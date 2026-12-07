@@ -104,12 +104,13 @@ welcome.details=会话详情
 # --- Status page details (added for openNDS) ---
 status.details=更多详情
 status.device=此设备
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=上线时间
 status.ends=会话结束
 status.speed_limit=速度限制
 status.speed_now=当前速度
 status.allowance=数据额度
-fmt.device=%1（MAC %2）
 fmt.updown=下行 %1，上行 %2
 unit.kbps=kbit/s
 

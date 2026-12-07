@@ -104,15 +104,16 @@ terms.informational=Bu, bilgi amaçlı bir çeviridir. Bir fark olursa İngilizc
 terms.contact_unset=ağ işletmecisi
 terms.retention_unset=90 gün
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Daha fazla ayrıntı
 status.device=Bu cihaz
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Çevrimiçi olduğu zaman
 status.ends=Oturum sonu
 status.speed_limit=Hız sınırı
 status.speed_now=Anlık hız
 status.allowance=Veri kotası
-fmt.device=%1 (MAC %2)
 fmt.updown=İndirme %1, yükleme %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

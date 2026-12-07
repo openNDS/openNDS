@@ -21,6 +21,7 @@
 #include <strings.h>
 #include <time.h>
 #include <pthread.h>
+#include <arpa/inet.h>
 
 #include "common.h"
 #include "conf.h"
@@ -527,8 +528,13 @@ static void session_figures(t_client *client, struct pages_status *status)
 	time_t now = time(NULL);
 	unsigned long long down_quota;
 	unsigned long long up_quota;
+	struct in_addr addr4;
+	char ip[64];
+	char mac[32];
 
 	memset(status, 0, sizeof(*status));
+	ip[0] = '\0';
+	mac[0] = '\0';
 
 	LOCK_CLIENT_LIST();
 
@@ -546,8 +552,8 @@ static void session_figures(t_client *client, struct pages_status *status)
 	up_quota = client->upload_quota * 1024ULL;
 
 	// The "More details" summary
-	snprintf(status->ip, sizeof(status->ip), "%s", client->ip ? client->ip : "");
-	snprintf(status->mac, sizeof(status->mac), "%s", client->mac ? client->mac : "");
+	snprintf(ip, sizeof(ip), "%s", client->ip ? client->ip : "");
+	snprintf(mac, sizeof(mac), "%s", client->mac ? client->mac : "");
 	status->session_start = (long long)client->session_start;
 	status->session_end = (long long)client->session_end;
 	status->down_rate_limit = client->download_rate;
@@ -558,6 +564,16 @@ static void session_figures(t_client *client, struct pages_status *status)
 	status->up_quota_bytes = up_quota;
 
 	UNLOCK_CLIENT_LIST();
+
+	snprintf(status->mac, sizeof(status->mac), "%s", mac);
+
+	if (inet_pton(AF_INET, ip, &addr4) == 1) {
+		snprintf(status->ip, sizeof(status->ip), "%s", ip);
+	}
+
+	if (mac[0] != '\0') {
+		net_neigh_ip6_for_mac(mac, config_get_config()->gw_interface, status->ip6, sizeof(status->ip6));
+	}
 }
 
 char *portal_status_page(t_client *client)

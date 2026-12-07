@@ -104,15 +104,16 @@ terms.informational=Αυτή είναι ενημερωτική μετάφρασ�
 terms.contact_unset=ο διαχειριστής του δικτύου
 terms.retention_unset=90 ημέρες
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Περισσότερες λεπτομέρειες
 status.device=Αυτή η συσκευή
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=Σε σύνδεση από
 status.ends=Λήξη συνεδρίας
 status.speed_limit=Όριο ταχύτητας
 status.speed_now=Τρέχουσα ταχύτητα
 status.allowance=Όριο δεδομένων
-fmt.device=%1 (MAC %2)
 fmt.updown=Λήψη %1, αποστολή %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

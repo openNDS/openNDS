@@ -945,6 +945,7 @@ static int neigh_find_mac(struct neigh_search *search)
 struct neigh_list {
 	int family;
 	int ifindex;
+	int include_linklocal;	// IPv6: pass fe80::/10 as well
 	net_neigh_cb cb;
 	void *ctx;
 	int count;
@@ -995,8 +996,8 @@ static int neigh_list_cb(struct nlmsghdr *msg, void *ctx)
 		return 0;
 	}
 
-	// fe80::/10 is link-local
-	if (list->family == AF_INET6 && dst[0] == 0xfe && (dst[1] & 0xc0) == 0x80) {
+	// fe80::/10 is link-local: left out unless the caller asked for it
+	if (!list->include_linklocal && list->family == AF_INET6 && dst[0] == 0xfe && (dst[1] & 0xc0) == 0x80) {
 		return 0;
 	}
 
@@ -1012,7 +1013,7 @@ static int neigh_list_cb(struct nlmsghdr *msg, void *ctx)
 	return 0;
 }
 
-int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx)
+static int neigh_list(int family, const char *ifname, int include_linklocal, net_neigh_cb cb, void *ctx)
 {
 	struct neigh_list list;
 	struct {
@@ -1026,6 +1027,7 @@ int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx)
 
 	memset(&list, 0, sizeof(list));
 	list.family = family;
+	list.include_linklocal = include_linklocal;
 	list.cb = cb;
 	list.ctx = ctx;
 
@@ -1048,6 +1050,112 @@ int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx)
 	}
 
 	return list.count;
+}
+
+int net_neigh_list(int family, const char *ifname, net_neigh_cb cb, void *ctx)
+{
+	return neigh_list(family, ifname, 0, cb, ctx);
+}
+
+/* How good a client's IPv6 address is for the status page, lower is better.
+ * Global unicast (2000::/3), then ULA (fc00::/7), then link-local (fe80::/10).
+ * Returns -1 for an address that is not shown.
+ */
+static int client_ip6_rank(const struct in6_addr *addr)
+{
+	if (IN6_IS_ADDR_MULTICAST(addr) || IN6_IS_ADDR_UNSPECIFIED(addr) || IN6_IS_ADDR_LOOPBACK(addr)) {
+		return -1;
+	}
+
+	// 2000::/3
+	if ((addr->s6_addr[0] & 0xe0) == 0x20) {
+		return 0;
+	}
+
+	// fc00::/7
+	if ((addr->s6_addr[0] & 0xfe) == 0xfc) {
+		return 1;
+	}
+
+	// fe80::/10
+	if (addr->s6_addr[0] == 0xfe && (addr->s6_addr[1] & 0xc0) == 0x80) {
+		return 2;
+	}
+
+	return -1;
+}
+
+/* The best usable IPv6 neighbour of one MAC, as net_neigh_ip6_for_mac picks it */
+struct best_ip6 {
+	const char *mac;
+	char ip[NET_ADDR_SIZE];
+	int rank;
+	int state;
+};
+
+static void best_ip6_cb(const char *ip, const char *mac, int state, void *ctx)
+{
+	struct best_ip6 *best = ctx;
+	struct in6_addr addr;
+	int rank;
+
+	if (state != NET_NEIGH_UP && state != NET_NEIGH_UNKNOWN) {
+		return;
+	}
+
+	if (mac == NULL || strcasecmp(mac, best->mac) != 0) {
+		return;
+	}
+
+	if (inet_pton(AF_INET6, ip, &addr) != 1) {
+		return;
+	}
+
+	rank = client_ip6_rank(&addr);
+
+	if (rank < 0) {
+		return;
+	}
+
+	if (best->rank < 0
+		|| rank < best->rank
+		|| (rank == best->rank && best->state != NET_NEIGH_UP && state == NET_NEIGH_UP)
+	) {
+		copy_string(ip, best->ip, sizeof(best->ip));
+		best->rank = rank;
+		best->state = state;
+	}
+}
+
+int net_neigh_ip6_for_mac(const char *mac, const char *ifname, char *out, size_t out_size)
+{
+	struct best_ip6 best;
+
+	if (out_size > 0) {
+		out[0] = '\0';
+	}
+
+	if (mac == NULL || mac[0] == '\0' || ifname == NULL || ifname[0] == '\0') {
+		return -1;
+	}
+
+	memset(&best, 0, sizeof(best));
+	best.mac = mac;
+	best.rank = -1;
+
+	if (neigh_list(AF_INET6, ifname, 1, best_ip6_cb, &best) < 0) {
+		return -1;
+	}
+
+	if (best.rank < 0) {
+		return 0;
+	}
+
+	if (out != NULL && out_size > 0) {
+		copy_string(best.ip, out, out_size);
+	}
+
+	return 1;
 }
 
 int net_neigh_find(const char *key, char *ip, size_t ip_size, char *mac, size_t mac_size)

@@ -104,15 +104,16 @@ terms.informational=これは参考用の翻訳です。相違がある場合は
 terms.contact_unset=ネットワークの運営者
 terms.retention_unset=90日
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=さらに詳しく
 status.device=この端末
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=オンライン開始
 status.ends=セッション終了
 status.speed_limit=速度制限
 status.speed_now=現在の速度
 status.allowance=データ容量
-fmt.device=%1（MAC %2）
 fmt.updown=ダウン %1、アップ %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

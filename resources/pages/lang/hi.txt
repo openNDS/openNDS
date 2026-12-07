@@ -104,15 +104,16 @@ terms.informational=यह सूचनात्मक अनुवाद है
 terms.contact_unset=नेटवर्क संचालक
 terms.retention_unset=90 दिन
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=और विवरण
 status.device=यह डिवाइस
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=ऑनलाइन समय
 status.ends=सत्र समाप्त
 status.speed_limit=गति सीमा
 status.speed_now=वर्तमान गति
 status.allowance=डेटा भत्ता
-fmt.device=%1 (MAC %2)
 fmt.updown=डाउन %1, अप %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

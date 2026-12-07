@@ -104,15 +104,16 @@ terms.informational=Dette er en informativ oversettelse. Ved avvik gjelder den e
 terms.contact_unset=nettverksoperatøren
 terms.retention_unset=90 dager
 # --- Status page details (added for openNDS) ---
-# fmt.device: %1 = IP address, %2 = MAC address. fmt.updown: %1 = download, %2 = upload
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
 status.details=Flere detaljer
 status.device=Denne enheten
+status.ipv4=IPv4
+status.ipv6=IPv6
 status.since=På nettet siden
 status.ends=Økten slutter
 status.speed_limit=Hastighetsgrense
 status.speed_now=Gjeldende hastighet
 status.allowance=Datakvote
-fmt.device=%1 (MAC %2)
 fmt.updown=Ned %1, opp %2
 unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---

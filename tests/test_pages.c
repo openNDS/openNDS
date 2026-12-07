@@ -1236,6 +1236,33 @@ static void test_html_lang(void)
 		check(html != NULL && strstr(html, option) != NULL, what);
 		free(html);
 		pages_dict_free(&page.values);
+
+		memset(&page, 0, sizeof(page));
+		pages_dict_init(&page.values);
+		page.pages_dir = PAGES;
+		page.name = "terms";
+		page.code = cases[i].code;
+		page.offered = &langs;
+		sample_values(&page, "terms");
+		html = pages_render_page(&page);
+		snprintf(want, sizeof(want), "<html lang=\"%s\" dir=\"%s\">", cases[i].lang, cases[i].dir);
+		snprintf(what, sizeof(what), "%s terms page has html lang=%s dir=%s", cases[i].code, cases[i].lang, cases[i].dir);
+		check(html != NULL && strstr(html, want) != NULL, what);
+		snprintf(want, sizeof(want), "<div class=\"prose\" lang=\"%s\" dir=\"%s\">", cases[i].lang, cases[i].dir);
+		snprintf(what, sizeof(what), "%s terms prose has lang=%s dir=%s", cases[i].code, cases[i].lang, cases[i].dir);
+		check(html != NULL && strstr(html, want) != NULL, what);
+		snprintf(option, sizeof(option), "<option value=\"%s\" lang=\"%s\" dir=\"%s\"",
+			cases[i].code, cases[i].lang, cases[i].dir);
+		snprintf(what, sizeof(what), "%s terms language picker option has lang and dir", cases[i].code);
+		check(html != NULL && strstr(html, option) != NULL, what);
+		if (strcmp(cases[i].code, "ja") == 0) {
+			check(html != NULL && strstr(html, "終了") != NULL,
+				"Japanese terms use U+7D42 終, not a simplified form");
+			check(html != NULL && strstr(html, "终") == NULL,
+				"Japanese terms do not contain simplified U+7EC8 终");
+		}
+		free(html);
+		pages_dict_free(&page.values);
 	}
 }
 

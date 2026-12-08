@@ -85,6 +85,13 @@ The limit is a byte rate: the configured rate in kbit/s multiplied by 125 gives 
 
 Because these hooks see packets at the ports, before and after the flowtable (priority -100), the limits hold for offloaded flows too, and no flow has to be taken out of the flowtable when a limit is applied. This needs the ``kmod-nft-netdev`` package (a dependency of openNDS) and a kernel with the netdev egress hook. Hardware flow offload bypasses these hooks, which is one reason openNDS turns fw4 flow offloading off.
 
+Usage While a Client Is Rate Limited
+------------------------------------
+
+Client usage (upload and download this session, and volume quotas) is counted by the router, from conntrack while flow offloading is enabled and from the nftables counters otherwise. Download packets that the netdev egress rate limit drops have already crossed the upstream Internet link, so they are counted. This is deliberate: a volume quota reflects the cost to the Internet feed, for example a mobile data connection with its own volume limit. Upload packets that the netdev ingress rate limit drops are dropped before conntrack or the nftables counters see them, so they never go upstream and are not counted.
+
+So while a client is held at its rate threshold, the counted download can be more than the client actually received. TCP normally backs off, so the difference is small, but an aggressive sender can make it larger.
+
 Configuring Data Rate Quotas
 ----------------------------
 Data Rate quota thresholds are configured in the config file, along with ratecheckwindow that sets how long a client may burst.

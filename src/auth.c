@@ -63,6 +63,7 @@
 #include "lib/dns.h"
 #include "main.h"
 #include "lib/binauth.h"
+#include "lib/ratelimit.h"
 #include "lib/spawn.h"
 
 #define ENABLE 1
@@ -649,14 +650,11 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 	const unsigned int state = client->fw_connection_state;
 	const time_t now = time(NULL);
 	char binauthlog[600];
-	int action;
 	int exitcode;
 	time_t sessionseconds_binauth;
 	int session_end_explicit;
 	unsigned long long int upload_rate;		/**< @brief Client Upload rate limit, kb/s */
 	unsigned long long int download_rate;		/**< @brief Client Download rate limit, kb/s */
-	unsigned long long int uprate;			/**< @brief Current Client Upload rate, kb/s */
-	unsigned long long int downrate;		/**< @brief Client Download rate, kb/s */
 	unsigned long long int upload_quota;		/**< @brief Client Upload quota, kB */
 	unsigned long long int download_quota;		/**< @brief Client Download quota, kB */
 	int idle_timeout;				/**< @brief Client idle timeout, minutes */
@@ -771,7 +769,6 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 
 			client->window_start = now;
 			client->window_counter = config->rate_check_window;
-			client->initial_loop = 1;
 			client->counters.in_window_start = client->counters.incoming;
 			client->counters.out_window_start = client->counters.outgoing;
 
@@ -786,8 +783,6 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 
 			debug(LOG_DEBUG, "auth_change_state: client->custom=%s ", client->custom);
 
-			action = ENABLE;
-
 			// Update all the counters. The allow rules are already installed.
 			// If this fails, remove them before the client stays preauthenticated.
 			if (-1 == firewall_counters_update()) {
@@ -796,18 +791,6 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 				return -1;
 			}
 
-
-			if (config->download_unrestricted_bursting == 0 && config->download_bucket_ratio > 0) {
-				firewall_download_ratelimit_enable(client, action);
-				//bit 0 is not set so toggle it to signify rate limiting is on
-				client->rate_exceeded = client->rate_exceeded^1;
-			}
-
-			if (config->upload_unrestricted_bursting == 0 && config->upload_bucket_ratio > 0) {
-				firewall_upload_ratelimit_enable(client, action);
-				//bit 1 is not set so toggle it to signify rate limiting is on
-				client->rate_exceeded = client->rate_exceeded^2;
-			}
 
 			client->fw_connection_state = new_state;
 			save_sessions();
@@ -835,11 +818,8 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 		} else if (new_state == FW_MARK_AUTH_BLOCKED) {
 			client->window_start = now;
 			client->window_counter = config->rate_check_window;
-			client->initial_loop = 1;
 			client->counters.in_window_start = client->counters.incoming;
 			client->counters.out_window_start = client->counters.outgoing;
-
-			action = ENABLE;
 
 			// Update all the counters
 			if (-1 == firewall_counters_update()) {
@@ -849,15 +829,15 @@ static int auth_change_state(t_client *client, const unsigned int new_state, con
 
 			debug(LOG_DEBUG, "auth_change_state: state=%x, new state=%x ", client->fw_connection_state, new_state);
 
-			if (config->download_unrestricted_bursting == 0 && config->download_bucket_ratio > 0) {
-				firewall_download_ratelimit_enable(client, action);
-				/* Bit 0 matches the download limit rule. It may already be set. */
+			/* The throttle rate (client->download_rate and upload_rate are set by the caller)
+			 * applies at once. Bit 0 matches the download limit rule, bit 1 the upload one.
+			 * The rate check lifts a limit when the client's average rate is under it.
+			 */
+			if (firewall_download_ratelimit_enable(client, ENABLE) == 0 && client->download_rate > 0) {
 				client->rate_exceeded |= 1;
 			}
 
-			if (config->upload_unrestricted_bursting == 0 && config->upload_bucket_ratio > 0) {
-				firewall_upload_ratelimit_enable(client, action);
-				/* Bit 1 matches the upload limit rule. It may already be set. */
+			if (firewall_upload_ratelimit_enable(client, ENABLE) == 0 && client->upload_rate > 0) {
 				client->rate_exceeded |= 2;
 			}
 
@@ -1055,6 +1035,72 @@ static void check_fqdn_lists(void)
  *  refresh their traffic counters,
  *  remove and deny them if timed out
  */
+/* The rate threshold of a client in one direction (kbit/s, 0 for none) and its bit in rate_exceeded:
+ * bit 0 is download, bit 1 is upload. A set bit means the limit is applied now.
+ */
+static unsigned long long
+rate_threshold(const t_client *client, int upload, int *bit)
+{
+	if (upload) {
+		*bit = 2;
+		return client->upload_rate;
+	}
+
+	*bit = 1;
+	return client->download_rate;
+}
+
+/* Apply or lift the limit of one direction of a client, as its average rate (kbit/s) says:
+ * applied when the average reaches the threshold, lifted at the end of a rate check window
+ * if it is back under
+ */
+static void
+rate_limit_update(t_client *client, int upload, unsigned long long average, int window_end)
+{
+	unsigned long long threshold;
+	const char *name = "Download";
+	int bit;
+	int what;
+	int rc;
+
+	threshold = rate_threshold(client, upload, &bit);
+
+	if (upload) {
+		name = "Upload";
+	}
+
+	what = ratelimit_decide(threshold, average, (client->rate_exceeded & bit) != 0, window_end);
+
+	if (what == RATELIMIT_KEEP) {
+		return;
+	}
+
+	if (what == RATELIMIT_APPLY) {
+		debug(LOG_INFO, "%s RATE threshold reached for: %s %s, average: %llukbits/s, threshold: %llukbits/s",
+			name, client->ip, client->mac, average, threshold);
+	} else {
+		debug(LOG_INFO, "%s RATE below threshold: %s %s, average: %llukbits/s, threshold: %llukbits/s, limiting is off",
+			name, client->ip, client->mac, average, threshold);
+	}
+
+	if (upload) {
+		rc = firewall_upload_ratelimit_enable(client, what == RATELIMIT_APPLY);
+	} else {
+		rc = firewall_download_ratelimit_enable(client, what == RATELIMIT_APPLY);
+	}
+
+	// If it failed the bit is not changed, so the next check tries again
+	if (rc != 0) {
+		return;
+	}
+
+	if (what == RATELIMIT_APPLY) {
+		client->rate_exceeded |= bit;
+	} else {
+		client->rate_exceeded &= ~bit;
+	}
+}
+
 static void
 fw_refresh_client_list(void)
 {
@@ -1067,7 +1113,7 @@ fw_refresh_client_list(void)
 	unsigned long long int download_bytes, upload_bytes;
 	unsigned long long int uprate;
 	unsigned long long int downrate;
-	int action;
+	int window_end;
 	int client_idle_timeout_secs;
 	struct session_auth entry;
 
@@ -1321,155 +1367,28 @@ fw_refresh_client_list(void)
 				So variable can have integer values of 0, 1, 2 or 3
 			*/
 
-			// ** ENABLE rate limiting **
-			// Has the client exceeded its rate quotas?
-			// If so we should enable limiting
-
-			//Handle download rate limiting
-
-			if ((cp1->rate_exceeded&1) == 0) {
-				// note checked for bit 0 of rate_exceeded set to 0, it was so we are here 
-				if (cp1->download_rate > 0 && cp1->download_rate <= downrate) {
-					debug(LOG_INFO, "Download RATE quota reached for: %s %s, in: %llukbits/s, out: %llukbits/s",
-						cp1->ip, cp1->mac,
-						downrate,
-						uprate
-					);
-					action = ENABLE;
-
-					if (config->download_bucket_ratio > 0) {
-						firewall_download_ratelimit_enable(cp1, action);
-						//bit 0 is not set so toggle it to signify rate limiting is on
-						cp1->rate_exceeded = cp1->rate_exceeded^1;
-					} else {
-						debug(LOG_INFO, "Download RATE limiting is disabled");
-					}
-				}
-			}
-
-			//Handle upload rate limiting
-
-			if ((cp1->rate_exceeded&2) == 0) {
-				// note checked for bit 1 of rate_exceeded set to 0, it was so we are here 
-				if (cp1->upload_rate > 0 && cp1->upload_rate <= uprate) {
-					debug(LOG_INFO, "Upload RATE quota reached for: %s %s, in: %llukbits/s, out: %llukbits/s",
-						cp1->ip, cp1->mac,
-						downrate,
-						uprate
-					);
-
-					action = ENABLE;
-
-					if (config->upload_bucket_ratio > 0) {
-						firewall_upload_ratelimit_enable(cp1, action);
-						//bit 1 is not set so toggle it to signify rate limiting is on
-						cp1->rate_exceeded = cp1->rate_exceeded^2;
-					} else {
-						debug(LOG_INFO, "Upload RATE limiting is disabled");
-					}
-				}
-			}
-
-			// ** DISABLE or refresh rate limiting **
-			// Has ratecheck window expired?
-			// Has client rate dropped below threshold?
-			// If so we should disable limiting
-			if (cp1->window_counter > 1) {
-				--cp1->window_counter;
-				// skip to next client
+			// ratecheckwindow 0 turns off all rate limits
+			if (config->rate_check_window == 0) {
 				continue;
-
-			} else if (cp1->window_counter < 2) {
-				// we have decremented from ratecheckwindow value to expiry
-				// so check clients upload and download
-				// If rates are below threshold we can disable
-				//reset ratecheckwindow
-				cp1->window_counter = config->rate_check_window;
-				cp1->window_start = now;
-				cp1->counters.in_window_start = cp1->counters.incoming;
-				cp1->counters.out_window_start = cp1->counters.outgoing;
-
-
-				//Handle download rate limiting
-
-				if (cp1->download_rate > 0 && (cp1->rate_exceeded&1) == 1) {
-					// note checked for bit 0 of rate_exceeded set to 1, it was so we are here 
-					if (cp1->download_rate > 0 && cp1->download_rate > downrate) {
-						// dropped below threshold
-
-						if (config->download_unrestricted_bursting > 0) {
-							//Unrestricted bursting is enabled
-							debug(LOG_INFO,
-								"Download RATE below quota threshold - bursting allowed: %s %s, in: %llukbits/s, out: %llukbits/s",
-								cp1->ip, cp1->mac,
-								downrate,
-								uprate
-							);
-
-							action = DISABLE;
-							firewall_download_ratelimit_enable(cp1, action);
-							debug(LOG_INFO, "Download Rate Limiting for [%s] [%s] is off", cp1->ip, cp1->mac);
-							//bit 0 is set so toggle it to signify rate limiting is off
-							cp1->rate_exceeded = cp1->rate_exceeded^1;
-						} else {
-							// refresh rate limiting
-							//Unrestricted bursting is disabled
-							debug(LOG_DEBUG, "Refreshing Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-							action = DISABLE;
-							debug(LOG_DEBUG, "Refresh - Disabling Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-							firewall_download_ratelimit_enable(cp1, action);
-							action = ENABLE;
-							debug(LOG_DEBUG, "Refresh - Enabling Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-							firewall_download_ratelimit_enable(cp1, action);
-						}
-					} else {
-						// still above threshold
-						// refresh rate limiting
-						debug(LOG_DEBUG, "Above threshold - Refreshing Download Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-						action = DISABLE;
-						firewall_download_ratelimit_enable(cp1, action);
-						action = ENABLE;
-						firewall_download_ratelimit_enable(cp1, action);
-					}
-				}
-
-				//Handle upload rate limiting
-				debug(LOG_DEBUG, "cp1->upload_rate: %llu uprate: %llu", cp1->upload_rate, uprate);
-
-				if (cp1->upload_rate > 0 && (cp1->rate_exceeded&2) == 2) {
-					// note checked for bit 1 of rate_exceeded set to 1, it was so we are here 
-					if (cp1->upload_rate > 0 && cp1->upload_rate > uprate) {
-
-						if (config->upload_unrestricted_bursting > 0) {
-							debug(LOG_INFO,
-								"Upload RATE below quota threshold - bursting allowed: %s %s, in: %llukbits/s, out: %llukbits/s",
-								cp1->ip, cp1->mac,
-								downrate,
-								uprate
-							);
-
-							action = DISABLE;
-							firewall_upload_ratelimit_enable(cp1, action);
-							debug(LOG_INFO, "Upload Rate Limiting for [%s] [%s] is off", cp1->ip, cp1->mac);
-							//bit 1 is set so toggle it to signify rate limiting is off
-							cp1->rate_exceeded = cp1->rate_exceeded^2;
-						} else {
-							// refresh rate limiting
-							action = DISABLE;
-							firewall_upload_ratelimit_enable(cp1, action);
-							action = ENABLE;
-							firewall_upload_ratelimit_enable(cp1, action);
-						}
-					} else {
-						// refresh rate limiting
-						debug(LOG_DEBUG, "Above threshold - Refreshing Upload Rate Limiting for [%s] [%s]", cp1->ip, cp1->mac);
-						action = DISABLE;
-						firewall_upload_ratelimit_enable(cp1, action);
-						action = ENABLE;
-						firewall_upload_ratelimit_enable(cp1, action);
-					}
-				}
 			}
+
+			/* A limit is applied when the average rate reaches the threshold, and lifted
+			 * at the end of the rate check window if the rate is back under it
+			 */
+			window_end = (cp1->window_counter <= 1);
+			rate_limit_update(cp1, 0, downrate, window_end);
+			rate_limit_update(cp1, 1, uprate, window_end);
+
+			if (!window_end) {
+				--cp1->window_counter;
+				continue;
+			}
+
+			// The averages start again
+			cp1->window_counter = config->rate_check_window;
+			cp1->window_start = now;
+			cp1->counters.in_window_start = cp1->counters.incoming;
+			cp1->counters.out_window_start = cp1->counters.outgoing;
 		}
 	}
 

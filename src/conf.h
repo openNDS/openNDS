@@ -99,16 +99,10 @@
 #define DEFAULT_RATE_CHECK_WINDOW "2" // The data rate check moving average window size multiply this by CHECKINTERVAL to give window size (or burst interval) in seconds
 #define DEFAULT_UPLOAD_RATE "0" // 0 means no limit
 #define DEFAULT_DOWNLOAD_RATE "0" // 0 means no limit
-#define DEFAULT_UPLOAD_BUCKET_RATIO "1" // Allows control of upload rate limit threshold overrun per client
-#define DEFAULT_DOWNLOAD_BUCKET_RATIO "1" // Allows control of download rate limit threshold overrun per client
-#define DEFAULT_MAX_UPLOAD_BUCKET_SIZE "250" // Allows control over upload rate limiting packet loss at the expense of increased latency
-#define DEFAULT_MAX_DOWNLOAD_BUCKET_SIZE "250" // Allows control over download rate limiting packet loss at the expense of increased latency
 #define DEFAULT_UPLOAD_QUOTA "0" // 0 means no limit
 #define DEFAULT_DOWNLOAD_QUOTA "0" // 0 means no limit
 #define DEFAULT_FUP_UPLOAD_THROTTLE_RATE "0" // 0 means BLOCK the client until deauthed
 #define DEFAULT_FUP_DOWNLOAD_THROTTLE_RATE "0" // 0 means BLOCK the client until deauthed
-#define DEFAULT_UPLOAD_UNRESTRICTED_BURSTING "0" // 0 means disabled, 1 means enabled
-#define DEFAULT_DOWNLOAD_UNRESTRICTED_BURSTING "0" // 0 means disabled, 1 means enabled
 #define DEFAULT_NDSCTL_SOCK "ndsctl.sock"
 #define DEFAULT_FW_MARK_AUTHENTICATED "0x30000"
 #define DEFAULT_FW_MARK_AUTH_BLOCKED "0x30001"
@@ -294,16 +288,10 @@ typedef struct {
 	int rate_check_window;					//@brief window size in multiples of checkinterval for rate check moving average
 	unsigned long long int download_rate;			//@brief Download rate, kb/s
 	unsigned long long int upload_rate;			//@brief Upload rate, kb/s
-	unsigned long long int download_bucket_ratio;		//@brief Allows control of download rate limit threshold overrun per client
-	unsigned long long int upload_bucket_ratio;		//@brief Allows control of upload rate limit threshold overrun per client
-	unsigned long long int max_upload_bucket_size;		//@brief control upload rate limiting packet loss at the expense of increased latency
-	unsigned long long int max_download_bucket_size;	//@brief control download rate limiting packet loss at the expense of increased latency
 	unsigned long long int download_quota;			//@brief Download quota, kB
 	unsigned long long int upload_quota;			//@brief Upload quota, kB
 	unsigned long long int fup_download_throttle_rate;	//@brief Fair Useage Policy Download throttle rate, kb/s, activated when quota exceeded
 	unsigned long long int fup_upload_throttle_rate;	//@brief Fair Usage Policy Upload throttle rate, kb/s, activated when quota exceeded
-	int download_unrestricted_bursting;			//@brief Enable/disable unrestriced bursting
-	int upload_unrestricted_bursting;			//@brief Enable/disable unrestriced bursting
 	int syslog_facility;					//@brief facility to use when using syslog for logging
 	int macmechanism; 					//@brief mechanism wrt MAC addrs
 	t_MAC *trustedmaclist;					//@brief list of trusted macs

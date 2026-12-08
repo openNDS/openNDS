@@ -41,10 +41,6 @@ uci set opennds.@opennds[0].fasport='2080'
 # Path to the fas script
 uci set opennds.@opennds[0].faspath='/fas/fas-aes.php'
 
-# If you have rate limiting enabled on a router that is short of ram, you can save a lot of memory by enabling unrestricted bursting
-uci set opennds.@opennds[0].upload_unrestricted_bursting='1'
-uci set opennds.@opennds[0].download_unrestricted_bursting='1'
-
 # Commit the changes
 uci commit opennds
 

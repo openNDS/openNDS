@@ -342,8 +342,8 @@ static void test_client_text(void)
 	client.mark = 0x10000;
 	client.out_packets = 3;
 	client.out_bytes = 300;
-	client.down_limit = 1000;
-	client.down_burst = 20;
+	client.down_limit = 250000;
+	client.down_burst = 62500;
 
 	fw_buf_init(&buf);
 	check(fw_client_batch(&buf, &client) == 0, "dual stack client batch");
@@ -357,7 +357,7 @@ static void test_client_text(void)
 		"IPv6 upload rule learns the source address");
 	check(strstr(buf.data, "ndsINC ip daddr 192.168.50.10 counter name \"ndsDN_7\"") != NULL
 		&& strstr(buf.data, "ndsINC ip6 daddr @ndsC6_7 counter name \"ndsDN_7\"") != NULL, "download rules for both families");
-	check(strstr(buf.data, "add limit netdev opennds ndsDL_7 { rate 1000/minute burst 20 packets }\n") != NULL, "download limit object in the rate limit table");
+	check(strstr(buf.data, "add limit netdev opennds ndsDL_7 { rate 250000 bytes/second burst 62500 bytes }\n") != NULL, "download limit object in the rate limit table");
 	check(strstr(buf.data, "add rule netdev opennds ndsDLR ether daddr 02:00:00:00:00:10 limit name \"ndsDL_7\" return comment \"ndsc7\"\n") != NULL,
 		"one download limit by MAC, for both families");
 	check(before(buf.data, "limit name \"ndsDL_7\" return", "add rule netdev opennds ndsDLR ether daddr 02:00:00:00:00:10 counter drop comment \"ndsc7\"\n"),
@@ -366,6 +366,20 @@ static void test_client_text(void)
 	check(strstr(buf.data, "ip daddr 192.168.50.10 limit") == NULL, "no rate rules in the inet table");
 	check(strstr(buf.data, "limit rate") == NULL, "no per rule limits");
 	fw_buf_free(&buf);
+
+	// A burst of 0 is worked out from the rate
+	client.down_burst = 0;
+	client.up_limit = 12500;
+	client.up_burst = 0;
+	fw_buf_init(&buf);
+	fw_client_batch(&buf, &client);
+	check(strstr(buf.data, "ndsDL_7 { rate 250000 bytes/second burst 62500 bytes }") != NULL, "download burst: a quarter of a second of the rate");
+	check(strstr(buf.data, "ndsUL_7 { rate 12500 bytes/second burst 10000 bytes }") != NULL, "upload burst of a low rate: the minimum");
+	check(strstr(buf.data, "add rule netdev opennds ndsULR ether saddr 02:00:00:00:00:10 limit name \"ndsUL_7\" return comment \"ndsc7\"\n") != NULL, "upload limit by source MAC");
+	fw_buf_free(&buf);
+	check(fw_rate_bytes(2000) == 250000 && fw_rate_bytes(0) == 0, "kbit/s to bytes/s: 2000 kbit/s is 250000 bytes/s");
+	check(fw_rate_burst(250000) == 62500 && fw_rate_burst(1000000) == 250000, "burst is a quarter second");
+	check(fw_rate_burst(0) == FW_RATE_BURST_MIN && fw_rate_burst(39999) == FW_RATE_BURST_MIN && fw_rate_burst(40004) == 10001, "burst minimum");
 
 	// A client known only by an IPv6 address
 	memset(&client, 0, sizeof(client));
@@ -620,8 +634,8 @@ static void test_real_nft(void)
 	client.id = 2;
 	client.ip = "2001:db8:50::11";
 	client.mac = "02:00:00:00:00:11";
-	client.up_limit = 600;
-	client.up_burst = 10;
+	client.up_limit = 75000;
+	client.up_burst = 18750;
 	check(fw_client_rate_replace(&client, 1) == 0, "upload limit set");
 	check(rate_chain_has(FW_CHAIN_UPLOAD_RATE, "ether saddr 02:00:00:00:00:11 limit name \"ndsUL_2\" return comment \"ndsc2\""), "upload limit rule");
 	listing = fw_list_chain(FW_RATE_TABLE, FW_CHAIN_UPLOAD_RATE);
@@ -646,7 +660,7 @@ static void test_real_nft(void)
 
 	// A client with limits: deleting it takes its rate rules and limits too
 	client.id = 2;
-	client.up_limit = 600;
+	client.up_limit = 75000;
 	client.down_limit = 900;
 	check(fw_client_rate_replace(&client, 1) == 0 && fw_client_rate_replace(&client, 0) == 0, "both limits set");
 	check(rate_chain_has(FW_CHAIN_DOWNLOAD_RATE, "ether daddr 02:00:00:00:00:11 limit name \"ndsDL_2\" return comment \"ndsc2\""), "download limit rule");

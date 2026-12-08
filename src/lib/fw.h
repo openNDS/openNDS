@@ -263,11 +263,22 @@ struct fw_client {
 	unsigned long long out_bytes;
 	unsigned long long in_packets;
 	unsigned long long in_bytes;
-	unsigned long long up_limit;		/**< packets a minute, 0 for no limit */
-	unsigned long long up_burst;
+	unsigned long long up_limit;		/**< bytes a second, 0 for no limit */
+	unsigned long long up_burst;		/**< burst in bytes, 0 for fw_rate_burst of the limit */
 	unsigned long long down_limit;
 	unsigned long long down_burst;
 };
+
+/** @brief The smallest burst of a rate limit, in bytes: a few full size packets */
+#define FW_RATE_BURST_MIN 10000
+
+/** @brief The burst of a limit of bytes_per_second: a quarter of a second of the rate,
+ * but never less than FW_RATE_BURST_MIN
+ */
+unsigned long long fw_rate_burst(unsigned long long bytes_per_second);
+
+/** @brief The byte rate of a limit given in kbit/s (as uploadrate and downloadrate are) */
+unsigned long long fw_rate_bytes(unsigned long long kbit);
 
 /** @brief Add the rules, counters, limits and set of one client. Returns -1 if its id, address or MAC is not valid. */
 int fw_client_batch(struct fw_buf *buf, const struct fw_client *client);

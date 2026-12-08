@@ -57,7 +57,7 @@ Data volume and data rate thresholds are supported without additional dependenci
 
 If a data volume threshold is exceeded the client will be deauthenticated.
 
-If a rate threshold is exceeded, a dynamic bucket filter is used, per client, to limit data rates at a packet level, either limiting rates close to the threshold or by increasing the bucket size at the expense of increased latency.
+If a rate threshold is exceeded, the client is limited to the threshold with a byte rate limit (nftables, netdev table), held close to the configured rate, until its average rate is back under the threshold.
 
 Third party traffic control packages can also be used, for example to provide system wide rate ceilings, at the same time as the built in thresholds.
 

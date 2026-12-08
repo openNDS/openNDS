@@ -1407,11 +1407,11 @@ status_client_table_row(FILE *fp, const t_client *client, time_t now)
 		} else {
 			fprintf(fp, "    Download rate limit: %llu kb/s\n", client->download_rate);
 
-			if (client->inc_packet_limit == 0) {
-				fprintf(fp, "    Download packet rate: not active\n");
+			if (client->inc_byte_limit == 0) {
+				fprintf(fp, "    Download limiting: not active (under the threshold)\n");
 			} else {
-				fprintf(fp, "    Download packet rate: %llu packets/min, bucket %llu\n",
-					client->inc_packet_limit, client->download_bucket_size);
+				fprintf(fp, "    Download limiting: active, %llu bytes/s, burst %llu bytes\n",
+					client->inc_byte_limit, client->download_burst);
 			}
 		}
 
@@ -1420,11 +1420,11 @@ status_client_table_row(FILE *fp, const t_client *client, time_t now)
 		} else {
 			fprintf(fp, "    Upload rate limit: %llu kb/s\n", client->upload_rate);
 
-			if (client->out_packet_limit == 0) {
-				fprintf(fp, "    Upload packet rate: not active\n");
+			if (client->out_byte_limit == 0) {
+				fprintf(fp, "    Upload limiting: not active (under the threshold)\n");
 			} else {
-				fprintf(fp, "    Upload packet rate: %llu packets/min, bucket %llu\n",
-					client->out_packet_limit, client->upload_bucket_size);
+				fprintf(fp, "    Upload limiting: active, %llu bytes/s, burst %llu bytes\n",
+					client->out_byte_limit, client->upload_burst);
 			}
 		}
 
@@ -1803,17 +1803,11 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 		json_prop_string(fp, "    ", "download_rate", "no limit", 1);
 	}
 
-	json_prop_fmt(fp, "    ", "download_burst_interval_seconds", 1, "%u",
-		config->download_bucket_ratio > 0 ? (config->checkinterval * config->rate_check_window) : 0);
-
 	if (config->upload_rate > 0) {
 		json_prop_fmt(fp, "    ", "upload_rate", 1, "%llu", config->upload_rate);
 	} else {
 		json_prop_string(fp, "    ", "upload_rate", "no limit", 1);
 	}
-
-	json_prop_fmt(fp, "    ", "upload_burst_interval_seconds", 1, "%u",
-		config->upload_bucket_ratio > 0 ? (config->checkinterval * config->rate_check_window) : 0);
 
 	if (config->download_quota > 0) {
 		json_prop_fmt(fp, "    ", "download_quota", 1, "%llu", config->download_quota);
@@ -1909,8 +1903,6 @@ ndsctl_status_table(FILE *fp)
 	struct ident_report report;
 	s_config *config;
 	t_client *client;
-	unsigned int uploadburst = 0;
-	unsigned int downloadburst = 0;
 	unsigned long int now;
 	unsigned long int uptimesecs;
 	unsigned long long int download_bytes;
@@ -1926,14 +1918,6 @@ ndsctl_status_table(FILE *fp)
 	mhdversion = MHD_get_version();
 	uptimesecs = ndsctl_uptime_seconds();
 	format_duration(0, uptimesecs, durationbuf);
-
-	if (config->upload_bucket_ratio > 0) {
-		uploadburst = config->checkinterval * config->rate_check_window;
-	}
-
-	if (config->download_bucket_ratio > 0) {
-		downloadburst = config->checkinterval * config->rate_check_window;
-	}
 
 	fprintf(fp, "openNDS Status\n");
 	fprintf(fp, "==============\n\n");
@@ -2023,14 +2007,12 @@ ndsctl_status_table(FILE *fp)
 
 	if (config->download_rate > 0) {
 		status_linef(fp, "Download rate limit (default):", "%llu kbit/s", config->download_rate);
-		status_linef(fp, "Download Burst Interval:", "%u seconds", downloadburst);
 	} else {
 		status_line(fp, "Download rate limit (default):", "no limit");
 	}
 
 	if (config->upload_rate > 0) {
 		status_linef(fp, "Upload rate limit (default):", "%llu kbit/s", config->upload_rate);
-		status_linef(fp, "Upload Burst Interval:", "%u seconds", uploadburst);
 	} else {
 		status_line(fp, "Upload rate limit (default):", "no limit");
 	}
@@ -2210,33 +2192,33 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 
 	if (client->download_rate == 0) {
 		fprintf(fp, "  %s\"download_rate_limit_threshold\":\"null\",\n", indent);
-		fprintf(fp, "  %s\"download_packet_rate\":\"null\",\n", indent);
-		fprintf(fp, "  %s\"download_bucket_size\":\"null\",\n", indent);
+		fprintf(fp, "  %s\"download_byte_rate\":\"null\",\n", indent);
+		fprintf(fp, "  %s\"download_burst_bytes\":\"null\",\n", indent);
 	} else {
 		fprintf(fp, "  %s\"download_rate_limit_threshold\":\"%llu\",\n", indent, client->download_rate);
 
-		if (client->inc_packet_limit == 0) {
-			fprintf(fp, "  %s\"download_packet_rate\":\"null\",\n", indent);
-			fprintf(fp, "  %s\"download_bucket_size\":\"null\",\n", indent);
+		if (client->inc_byte_limit == 0) {
+			fprintf(fp, "  %s\"download_byte_rate\":\"null\",\n", indent);
+			fprintf(fp, "  %s\"download_burst_bytes\":\"null\",\n", indent);
 		} else {
-			fprintf(fp, "  %s\"download_packet_rate\":\"%llu\",\n", indent, client->inc_packet_limit);
-			fprintf(fp, "  %s\"download_bucket_size\":\"%llu\",\n", indent, client->download_bucket_size);
+			fprintf(fp, "  %s\"download_byte_rate\":\"%llu\",\n", indent, client->inc_byte_limit);
+			fprintf(fp, "  %s\"download_burst_bytes\":\"%llu\",\n", indent, client->download_burst);
 		}
 	}
 
 	if (client->upload_rate == 0) {
 		fprintf(fp, "  %s\"upload_rate_limit_threshold\":\"null\",\n", indent);
-		fprintf(fp, "  %s\"upload_packet_rate\":\"null\",\n", indent);
-		fprintf(fp, "  %s\"upload_bucket_size\":\"null\",\n", indent);
+		fprintf(fp, "  %s\"upload_byte_rate\":\"null\",\n", indent);
+		fprintf(fp, "  %s\"upload_burst_bytes\":\"null\",\n", indent);
 	} else {
 		fprintf(fp, "  %s\"upload_rate_limit_threshold\":\"%llu\",\n", indent, client->upload_rate);
 
-		if (client->out_packet_limit == 0) {
-			fprintf(fp, "  %s\"upload_packet_rate\":\"null\",\n", indent);
-			fprintf(fp, "  %s\"upload_bucket_size\":\"null\",\n", indent);
+		if (client->out_byte_limit == 0) {
+			fprintf(fp, "  %s\"upload_byte_rate\":\"null\",\n", indent);
+			fprintf(fp, "  %s\"upload_burst_bytes\":\"null\",\n", indent);
 		} else {
-			fprintf(fp, "  %s\"upload_packet_rate\":\"%llu\",\n", indent, client->out_packet_limit);
-			fprintf(fp, "  %s\"upload_bucket_size\":\"%llu\",\n", indent, client->upload_bucket_size);
+			fprintf(fp, "  %s\"upload_byte_rate\":\"%llu\",\n", indent, client->out_byte_limit);
+			fprintf(fp, "  %s\"upload_burst_bytes\":\"%llu\",\n", indent, client->upload_burst);
 		}
 	}
 

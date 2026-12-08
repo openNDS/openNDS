@@ -135,7 +135,7 @@ parse_parameters() {
 
 			for param in gatewayname gatewayaddress gatewayfqdn mac version ip client_type clientif session_start session_end \
 				last_active token state upload_rate_limit_threshold download_rate_limit_threshold \
-				upload_packet_rate upload_bucket_size download_packet_rate download_bucket_size \
+				upload_byte_rate upload_burst_bytes download_byte_rate download_burst_bytes \
 				upload_quota download_quota upload_this_session download_this_session upload_session_avg download_session_avg
 			do
 				val=$(echo "$param_str" | grep "\"$param\":" | awk -F'"' '{printf "%s", $4}')
@@ -234,14 +234,14 @@ body() {
 		"
 	elif [ "$status" = "status" ]; then
 
-		if [ "$upload_rate_limit_threshold" = "Unlimited" ] || [ "$upload_packet_rate" = "Unlimited" ]; then
-			upload_packet_rate="(Not Checked)"
-			upload_bucket_size="(Not Set)"
+		if [ "$upload_rate_limit_threshold" = "Unlimited" ] || [ "$upload_byte_rate" = "Unlimited" ]; then
+			upload_byte_rate="(Not Limiting)"
+			upload_burst_bytes="(Not Set)"
 		fi
 
-		if [ "$download_rate_limit_threshold" = "Unlimited" ] || [ "$download_packet_rate" = "Unlimited" ]; then
-			download_packet_rate="(Not Checked)"
-			download_bucket_size="(Not Set)"
+		if [ "$download_rate_limit_threshold" = "Unlimited" ] || [ "$download_byte_rate" = "Unlimited" ]; then
+			download_byte_rate="(Not Limiting)"
+			download_burst_bytes="(Not Set)"
 		fi
 
 		checked="$advanced"
@@ -274,11 +274,11 @@ body() {
 				<b>Session End:</b> $sessionend<br>
 				<b>Last Active:</b> $lastactive<br>
 				<b>Download Rate Limit Threshold:</b> $download_rate_limit_threshold Kb/s<br>
-				<b>Download Packet Rate:</b> $download_packet_rate packets/min<br>
-				<b>Download Bucket Size:</b> $download_bucket_size packets<br>
+				<b>Download Limit Now Applied:</b> $download_byte_rate bytes/s<br>
+				<b>Download Burst:</b> $download_burst_bytes bytes<br>
 				<b>Upload Rate Limit Threshold:</b> $upload_rate_limit_threshold Kb/s<br>
-				<b>Upload Packet Rate:</b> $upload_packet_rate packets/min<br>
-				<b>Upload Bucket Size:</b> $upload_bucket_size packets<br>
+				<b>Upload Limit Now Applied:</b> $upload_byte_rate bytes/s<br>
+				<b>Upload Burst:</b> $upload_burst_bytes bytes<br>
 				<b>Download Quota:</b> $download_quota KBytes<br>
 				<b>Upload Quota:</b> $upload_quota KBytes<br>
 				<b>Downloaded This Session:</b> $download_this_session KBytes<br>

@@ -134,7 +134,7 @@ The client rate limits are in a second table, ``netdev opennds``, which is built
   The upload rate limits, in the same way (``ether saddr``).
 
 ``ndsDL_N``
-  The download limit object of client N (packets a minute, with a burst). Present only while the client is limited.
+  The download limit object of client N (bytes per second, with a burst in bytes). Present only while the client is limited.
 
 ``ndsUL_N``
   The upload limit object, in the same way.

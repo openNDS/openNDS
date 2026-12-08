@@ -192,6 +192,36 @@ static unsigned int option_in_range(const char *option, unsigned int default_val
 }
 
 /*
+ * deprecated_rate_options_check - the options of the old packet bucket rate limiter.
+ * Rate limits are byte rates with a burst worked out from the rate, and a limit is applied
+ * only while a client is over its threshold, so these options have no effect any more.
+ * They are accepted, so existing configs load, and each one that is set is noted in the log.
+ */
+static void deprecated_rate_options_check(void)
+{
+	const char *options[] = {
+		"upload_bucket_ratio",
+		"download_bucket_ratio",
+		"max_upload_bucket_size",
+		"max_download_bucket_size",
+		"upload_unrestricted_bursting",
+		"download_unrestricted_bursting",
+		NULL
+	};
+	char value[SMALL_BUF];
+	int i;
+
+	for (i = 0; options[i] != NULL; i++) {
+		if (cfg_get_option("opennds", "opennds", options[i], value, sizeof(value)) != 0 || value[0] == '\0') {
+			continue;
+		}
+
+		debug(LOG_NOTICE, "Option %s is deprecated and ignored: rate limits are byte rates, applied while a client is over its rate threshold (see ratecheckwindow)",
+			options[i]);
+	}
+}
+
+/*
  * flow_offloading_kernel_check - software flow offload needs kernel 6.18.45 or later.
  * Older kernels (OpenWrt 25.12 has 6.12) send offloaded packets with neigh_xmit(),
  * which skips the netdev egress hook, so the download rate limit of a client (in the
@@ -628,12 +658,7 @@ config_init(int argc, char **argv)
 	sscanf(set_option_str("ratecheckwindow", DEFAULT_RATE_CHECK_WINDOW, debug_level), "%u", &config.rate_check_window);
 	sscanf(set_option_str("uploadrate", DEFAULT_UPLOAD_RATE, debug_level), "%llu", &config.upload_rate);
 	sscanf(set_option_str("downloadrate", DEFAULT_DOWNLOAD_RATE, debug_level), "%llu", &config.download_rate);
-	sscanf(set_option_str("download_bucket_ratio", DEFAULT_DOWNLOAD_BUCKET_RATIO, debug_level), "%llu", &config.download_bucket_ratio);
-	sscanf(set_option_str("max_download_bucket_size", DEFAULT_MAX_DOWNLOAD_BUCKET_SIZE, debug_level), "%llu", &config.max_download_bucket_size);
-	sscanf(set_option_str("download_unrestricted_bursting", DEFAULT_DOWNLOAD_UNRESTRICTED_BURSTING, debug_level), "%u", &config.download_unrestricted_bursting);
-	sscanf(set_option_str("upload_bucket_ratio", DEFAULT_UPLOAD_BUCKET_RATIO, debug_level), "%llu", &config.upload_bucket_ratio);
-	sscanf(set_option_str("max_upload_bucket_size", DEFAULT_MAX_UPLOAD_BUCKET_SIZE, debug_level), "%llu", &config.max_upload_bucket_size);
-	sscanf(set_option_str("upload_unrestricted_bursting", DEFAULT_UPLOAD_UNRESTRICTED_BURSTING, debug_level), "%u", &config.upload_unrestricted_bursting);
+	deprecated_rate_options_check();
 	sscanf(set_option_str("uploadquota", DEFAULT_UPLOAD_QUOTA, debug_level), "%llu", &config.upload_quota);
 	sscanf(set_option_str("downloadquota", DEFAULT_DOWNLOAD_QUOTA, debug_level), "%llu", &config.download_quota);
 	sscanf(set_option_str("fup_upload_throttle_rate", DEFAULT_FUP_UPLOAD_THROTTLE_RATE, debug_level), "%llu", &config.fup_upload_throttle_rate);

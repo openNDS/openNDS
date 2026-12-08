@@ -54,13 +54,11 @@ If set to 0, the client will be deauthenticated when the volume quota is exceede
 Data Rate Quota Threshold
 -------------------------
 
-Both upload and download data rate quotas are a threshold above which traffic is rate limited using a dynamic bucket filter.
-
-There are no additional packages required or further dependencies.
+Both upload and download data rate quotas are a threshold above which traffic is rate limited, using nftables limit rules in the ``netdev opennds`` table. The packages ``nftables``, ``kmod-nft-netdev`` and ``kmod-nf-conntrack-netlink`` are needed, and are dependencies of the openNDS package.
 
 The client data rate is calculated using a moving average.
 
-If the client's average rate exceeds the set quota, packets will be queued using a dynamic bucket filter. This allows clients to burst at a rate exceeding the set quota for a short interval thus improving the user experience compared with a fixed ceiling rate limit.
+A client is not limited until its average rate exceeds the set quota. This allows clients to burst at a rate exceeding the set quota for a short interval thus improving the user experience compared with a fixed ceiling rate limit. When the client's average rate is back under the quota the limit is removed.
 
 Upload and download rate limiting is provided independently for upload and download traffic.
 
@@ -68,14 +66,14 @@ The configured rate quotas can be overridden on a client by client basis accordi
 
 The moving average window size is equal to ratecheckwindow times checkinterval (seconds).
 
-The default value of ratecheckwindow is 2 and is a good working setting. Increasing the value allows a longer period of bursting. Setting to 0 disables all Data Rate Quotas.
+The default value of ratecheckwindow is 2 and is a good working setting. Increasing the value allows a longer period of bursting. Setting to 0 turns off all Data Rate Quotas.
 
 Data Rate Quotas are ideal for allowing opening of web pages and emails etc in the fastest way possible, yet preventing an individual client from monopolizing all the available bandwidth by streaming or transferring large files.
 
 How Rate Limits Are Applied
 ---------------------------
 
-At each check interval openNDS works out each client's average upload and download rate over the rate check window, from the client's counters. When the average goes over the client's rate threshold, a limit is applied in that direction. When it falls back under, the limit is removed. A Fair Usage Policy throttle rate (after a volume quota) is applied in the same way.
+At each check interval openNDS works out each client's average upload and download rate over the rate check window, from the client's counters. When the average reaches the client's rate threshold, a limit is applied in that direction. At the end of a rate check window, if the average is back under the threshold, the limit is removed. A Fair Usage Policy throttle rate (after a volume quota) is applied in the same way, but starts as soon as the volume quota is used up.
 
 The limit rules are in their own nftables table, ``netdev opennds``, not in ``inet opennds``:
 
@@ -83,23 +81,17 @@ The limit rules are in their own nftables table, ``netdev opennds``, not in ``in
 * They jump to ``ndsDLR`` and ``ndsULR``, which have two rules for each client over its threshold: packets within the client's limit (matched by its MAC, ``ether daddr`` for download and ``ether saddr`` for upload, both IPv4 and IPv6) return, the rest are dropped.
 * A client under its thresholds has no rules there at all.
 
-The limit is a packet rate with a burst, worked out from the rate and the client's average packet size, as in openNDS v11. Expect the limited rate to be up to about 10% above the configured rate.
+The limit is a byte rate: the configured rate in kbit/s multiplied by 125 gives bytes per second, for example 2000 kbit/s is ``rate 250000 bytes/second``. The burst is a quarter of a second of that rate (62500 bytes in the example), and at least 10000 bytes, so that large packets pass at low rates. A client that is limited is held very close to its configured rate.
 
 Because these hooks see packets at the ports, before and after the flowtable (priority -100), the limits hold for offloaded flows too, and no flow has to be taken out of the flowtable when a limit is applied. This needs the ``kmod-nft-netdev`` package (a dependency of openNDS) and a kernel with the netdev egress hook. Hardware flow offload bypasses these hooks, which is one reason openNDS turns fw4 flow offloading off.
 
 Configuring Data Rate Quotas
 ----------------------------
-Data Rate quota thresholds are configured in the config file along with  options that allow tuning of the bursting intervals and bucket filter sizes to suit a wide range of venue requirements.
+Data Rate quota thresholds are configured in the config file, along with ratecheckwindow that sets how long a client may burst.
 
 The configuration options and their defaults are as follows:
 
 * ratecheckwindow (Default 2)
-* download_bucket_ratio (Default 10)
-* upload_bucket_ratio (Default 10)
-* max_download_bucket_size (Default 250)
-* max_upload_bucket_size (Default 250)
-* download_unrestricted_bursting (Default 0, disabled)
-* upload_unrestricted_bursting (Default 0, disabled)
 * downloadrate (Default 0, unlimited)
 * uploadrate (Default 0, unlimited)
 
@@ -208,115 +200,27 @@ Rates:
 
 .. _set-bucket-ratio:
 
-Bucket Ratio
-============
-
-Default 10
-
-Upload and Download bucket ratios can be defined.
-
-Allows fine control of upload rate limit threshold overrun per client.
-
-Used in conjunction with MaxDownloadBucketSize and MaxUploadBucketSize.
-
-Facilitates calculation of a dynamic "bucket size" or "queue length" (in packets) to be used for buffering upload and download traffic to achieve rate restrictions defined in this config file or by FAS for individual clients.
-
-If a bucket becomes full, packets will overflow and be dropped to maintain the rate limit.
-
-To minimise the number of dropped packets the bucket ratio can be increased whilst still maintaining the configured rate restriction.
-
-***CAUTION*** Large values may consume large amounts of memory per client.
-
-If the client's average rate does not exceed its configured value within the ratecheck window interval (See RateCheckWindow option), no memory is consumed.
-
-If the rate is set to 0, the Bucket Ratio setting has no meaning and no memory is consumed.
-
-Examples:
-
-	`option upload_bucket_ratio '1'`
-
-	`option download_bucket_ratio '5'`
-
-
 .. _maxdownloadbucketsize:
-
-max_download_bucket_size - Max Download Bucket Size
-===================================================
-
-Default: 250
-
-Allows control over download rate limiting packet loss at the expense of increased latency.
-
-***CAUTION*** Large values may consume large amounts of memory per client.
-
-Allowed Range 5 to 10000
-
-Example:
-
-`option max_download_bucket_size '100'`
 
 .. _maxuploadbucketsize:
 
-max_upload_bucket_size - Max Upload Bucket Size
-===============================================
-
-Default 250
-
-Allows control over upload rate limiting packet loss at the expense of increased latency.
-
-***CAUTION*** Large values may consume large amounts of memory per client.
-
-Allowed Range 5 to 10000
-
-Example:
-
-`option max_upload_bucket_size '100'`
-
 .. _downloadunrestrictedbursting:
-
-download_unrestricted_bursting - Download Unrestricted Bursting
-===============================================================
-
-Default: 0
-
-Enables / disables unrestricted bursting
-
-Setting to 0 disables
-
-Setting to 1 enables
-
-If enabled, a client is allowed unrestricted bursting until its average download rate exceeds the set download rate threshold.
-
-Unrestricted bursting minimises memory consumption at the expense of potential short term bandwidth hogging.
-
-If disabled, a client is not allowed unrestricted bursting.
-
-Example:
-
-`option download_unrestricted_bursting '1'`
 
 .. _uploadunrestrictedbursting:
 
-upload_unrestricted_bursting - Upload Unrestricted Bursting
-===========================================================
+Deprecated Options
+==================
 
-Default: 0
+The packet bucket limiter of earlier versions has been replaced by the byte rate limits described above, and a client is only limited while its average rate is over its threshold. These options are still accepted, so existing config files load, but they are ignored. A notice is logged for each one that is set:
 
-Enables / disables unrestricted bursting
+* download_bucket_ratio
+* upload_bucket_ratio
+* max_download_bucket_size
+* max_upload_bucket_size
+* download_unrestricted_bursting
+* upload_unrestricted_bursting
 
-Setting to 0 disables
-
-Setting to 1 enables
-
-If enabled, a client is allowed unrestricted bursting until its average upload rate exceeds the set upload rate threshold.
-
-Unrestricted bursting minimises memory consumption at the expense of potential short term bandwidth hogging.
-
-If disabled, a client is not allowed unrestricted bursting.
-
-Example:
-
-`option upload_unrestricted_bursting '1'`
+They can be removed from the config file.
 
 .. _set-ratecheckwindow:
 
@@ -327,7 +231,7 @@ Default: 2
 
 The client data rate is calculated using a moving average.
 
-This allows clients to burst at maximum possible rate, only rate limiting if the moving average exceeds the specified upload or download rate.
+This allows clients to burst at maximum possible rate, only rate limiting if the moving average reaches the specified upload or download rate, and lifting the limit when it is back under.
 
 The moving average window size is equal to ratecheckwindow times checkinterval (seconds).
 
@@ -407,7 +311,7 @@ The flowtable has the ``counter`` flag, so conntrack keeps counting the bytes an
 * openNDS keeps the counters of every flow, not only those of logged-in clients. When openNDS starts, the flows that are already there are only taken note of, so what they carried before is not counted again. A client whose saved session is restored, or who has just logged in, gets only what its older flows carry from then on.
 * Traffic between the client and the router itself (for example DNS) is counted too.
 
-This needs ``net.netfilter.nf_conntrack_acct`` set to 1 (the OpenWrt default; openNDS logs a warning if it is 0) and conntrack netlink in the kernel (``kmod-nf-conntrack-netlink``). Without conntrack netlink, openNDS logs a warning and falls back to the nftables counters, which do not see offloaded packets.
+This needs ``net.netfilter.nf_conntrack_acct`` set to 1 (the OpenWrt default; openNDS logs a warning if it is 0) and conntrack netlink in the kernel (``kmod-nf-conntrack-netlink``, a dependency of the OpenWrt openNDS package). Without conntrack netlink, openNDS logs a warning and falls back to the nftables counters, which do not see offloaded packets.
 
 While flow offloading is disabled, client usage comes from the nftables counters, as before.
 

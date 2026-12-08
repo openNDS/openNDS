@@ -856,10 +856,10 @@ client_fw_values(t_client *client, struct fw_client *rules)
 	rules->out_bytes = client->counters.outgoing;
 	rules->in_packets = client->counters.inpackets;
 	rules->in_bytes = client->counters.incoming;
-	rules->up_limit = client->out_packet_limit;
-	rules->up_burst = client->upload_bucket_size;
-	rules->down_limit = client->inc_packet_limit;
-	rules->down_burst = client->download_bucket_size;
+	rules->up_limit = client->out_byte_limit;
+	rules->up_burst = client->upload_burst;
+	rules->down_limit = client->inc_byte_limit;
+	rules->down_burst = client->download_burst;
 
 	for (i = 0; i < client->ip6_count && i < FW_CLIENT_IP6_MAX; i++) {
 		rules->ip6[i] = client->ip6[i];
@@ -878,69 +878,13 @@ client_rate_replace(t_client *client, int upload)
 	return fw_client_rate_replace(&rules, upload);
 }
 
-/* The packet limit and bucket size for a rate limit, as v11 worked them out */
-static void
-rate_limit(unsigned long long rate, unsigned long long current, unsigned long long bytes, unsigned long long bytes_previous,
-	unsigned long long packets, unsigned long long packets_previous, unsigned long long bucket_ratio, unsigned long long max_bucket,
-	unsigned long long *packet_limit, unsigned long long *bucket)
-{
-	unsigned long long average_packet_size;
-	unsigned long long current_packets;
-
-	if (bytes == 0 || packets == 0 || (bytes - bytes_previous) == 0 || (packets - packets_previous) == 0) {
-		average_packet_size = 1500;
-		*packet_limit = rate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		*bucket = 5;
-	} else {
-		average_packet_size = (bytes - bytes_previous) / (packets - packets_previous) + 1;
-		*packet_limit = rate * 1024 * 60 / average_packet_size / 8; // packets per minute
-		current_packets = current * 1024 * 60 / average_packet_size / 8; // packets per minute
-
-		/* v11 worked this out with unsigned numbers, so a client below its limit
-		 * got a very large bucket, which was then cut to the largest size.
-		 */
-		if (*packet_limit > 0 && current_packets > *packet_limit) {
-			*bucket = (current_packets - *packet_limit) / *packet_limit;
-		} else {
-			*bucket = max_bucket;
-		}
-	}
-
-	if (bucket_ratio > 0 && *bucket > max_bucket / bucket_ratio) {
-		*bucket = max_bucket;
-	} else {
-		*bucket = *bucket * bucket_ratio;
-	}
-
-	if (*bucket < 5) {
-		*bucket = 5;
-	}
-
-	// max allowed packet limit =300,000 per minute
-	if (*packet_limit > 300000) {
-		*packet_limit = 300000;
-	}
-
-	if (*bucket > max_bucket) {
-		*bucket = max_bucket;
-	}
-
-	if (*packet_limit == 0) {
-		*packet_limit = 1;
-	}
-}
-
-/* Enable/Disable Download Rate Limiting for client
-	"enable" can be 0, 1
-	0 = disable
-	1 = enable
-*/
+/* Apply (enable 1) or lift (enable 0) the download rate limit of a client. The limit is the
+ * client's download rate in kbit/s as a byte rate, with a burst of a quarter of a second of it.
+ * The auth thread applies it while the client's average rate is over the threshold.
+ */
 int
 firewall_download_ratelimit_enable(t_client *client, int enable)
 {
-	s_config *config = config_get_config();
-	unsigned long long packet_limit;
-	unsigned long long bucket;
 	int rc;
 
 	if (client->download_rate == 0) {
@@ -948,38 +892,29 @@ firewall_download_ratelimit_enable(t_client *client, int enable)
 	}
 
 	if (enable == 0) {
-		debug(LOG_DEBUG, "client->inc_packet_limit %llu client->download_bucket_size %llu", client->inc_packet_limit, client->download_bucket_size);
-		client->inc_packet_limit = 0;
-		client->download_bucket_size = 0;
+		client->inc_byte_limit = 0;
+		client->download_burst = 0;
 		return client_rate_replace(client, 0);
 	}
 
-	rate_limit(client->download_rate, client->downrate,
-		client->counters.incoming, client->counters.incoming_previous,
-		client->counters.inpackets, client->counters.inpackets_previous,
-		config->download_bucket_ratio, config->max_download_bucket_size,
-		&packet_limit, &bucket);
-
-	debug(LOG_INFO, "Download Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
-	client->inc_packet_limit = packet_limit;
-	client->download_bucket_size = bucket;
+	client->inc_byte_limit = fw_rate_bytes(client->download_rate);
+	client->download_burst = fw_rate_burst(client->inc_byte_limit);
+	debug(LOG_INFO, "Download Rate Limiting of [%s %s] to [%llu] bytes/s, burst [%llu] bytes",
+		client->ip, client->mac, client->inc_byte_limit, client->download_burst);
 	rc = client_rate_replace(client, 0);
 
 	if (rc != 0) {
-		client->inc_packet_limit = 0;
-		client->download_bucket_size = 0;
+		client->inc_byte_limit = 0;
+		client->download_burst = 0;
 	}
 
 	return rc;
 }
 
-// Enable/Disable Upload Rate Limiting for client
+// Apply or lift the upload rate limit of a client, in the same way
 int
 firewall_upload_ratelimit_enable(t_client *client, int enable)
 {
-	s_config *config = config_get_config();
-	unsigned long long packet_limit;
-	unsigned long long bucket;
 	int rc;
 
 	if (client->upload_rate == 0) {
@@ -987,25 +922,20 @@ firewall_upload_ratelimit_enable(t_client *client, int enable)
 	}
 
 	if (enable == 0) {
-		client->out_packet_limit = 0;
-		client->upload_bucket_size = 0;
+		client->out_byte_limit = 0;
+		client->upload_burst = 0;
 		return client_rate_replace(client, 1);
 	}
 
-	rate_limit(client->upload_rate, client->uprate,
-		client->counters.outgoing, client->counters.outgoing_previous,
-		client->counters.outpackets, client->counters.outpackets_previous,
-		config->upload_bucket_ratio, config->max_upload_bucket_size,
-		&packet_limit, &bucket);
-
-	debug(LOG_INFO, "Upload Rate Limiting of [%s %s] to [%llu] packets/min, bucket size [%llu]", client->ip, client->mac, packet_limit, bucket);
-	client->out_packet_limit = packet_limit;
-	client->upload_bucket_size = bucket;
+	client->out_byte_limit = fw_rate_bytes(client->upload_rate);
+	client->upload_burst = fw_rate_burst(client->out_byte_limit);
+	debug(LOG_INFO, "Upload Rate Limiting of [%s %s] to [%llu] bytes/s, burst [%llu] bytes",
+		client->ip, client->mac, client->out_byte_limit, client->upload_burst);
 	rc = client_rate_replace(client, 1);
 
 	if (rc != 0) {
-		client->out_packet_limit = 0;
-		client->upload_bucket_size = 0;
+		client->out_byte_limit = 0;
+		client->upload_burst = 0;
 	}
 
 	return rc;
@@ -1052,10 +982,10 @@ firewall_authenticate(t_client *client)
 	client->counters.inpackets_previous = 0;
 	client->counters.outpackets = 0;
 	client->counters.outpackets_previous = 0;
-	client->out_packet_limit = 0;
-	client->upload_bucket_size = 0;
-	client->inc_packet_limit = 0;
-	client->download_bucket_size = 0;
+	client->out_byte_limit = 0;
+	client->upload_burst = 0;
+	client->inc_byte_limit = 0;
+	client->download_burst = 0;
 
 	return client_rules(client);
 }

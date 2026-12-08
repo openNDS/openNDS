@@ -688,7 +688,6 @@ static int authenticate_client(struct MHD_Connection *connection,
 
 	client->window_counter = 0;
 	client->rate_exceeded = 0;
-	client->initial_loop = 0;
 	client->upload_limiting = 0;
 	client->download_limiting = 0;
 	client->upload_rate = 0;
@@ -698,10 +697,10 @@ static int authenticate_client(struct MHD_Connection *connection,
 	client->upload_quota = 0;
 	client->download_quota = 0;
 	client->idle_timeout = 0;
-	client->download_bucket_size = 0;
-	client->upload_bucket_size = 0;
-	client->inc_packet_limit = 0;
-	client->out_packet_limit = 0;
+	client->download_burst = 0;
+	client->upload_burst = 0;
+	client->inc_byte_limit = 0;
+	client->out_byte_limit = 0;
 
 	client->session_start = now;
 

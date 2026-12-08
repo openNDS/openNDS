@@ -1000,6 +1000,23 @@ static const char *client_ip4(const struct fw_client *client)
 	return client->ip;
 }
 
+unsigned long long fw_rate_bytes(unsigned long long kbit)
+{
+	// kbit/s is 1000 bits a second, so 125 bytes
+	return kbit * 125;
+}
+
+unsigned long long fw_rate_burst(unsigned long long bytes_per_second)
+{
+	unsigned long long burst = bytes_per_second / 4;
+
+	if (burst < FW_RATE_BURST_MIN) {
+		burst = FW_RATE_BURST_MIN;
+	}
+
+	return burst;
+}
+
 /* The upload (ndsULR) or download (ndsDLR) rate rules of a client over its threshold,
  * and its limit object, in the rate limit table. The client's packets are known by
  * its MAC there, for both families. With no limit there are no rules.
@@ -1024,17 +1041,17 @@ static void client_rate_rules(struct fw_buf *buf, const struct fw_client *client
 	}
 
 	if (burst == 0) {
-		burst = 5;
+		burst = fw_rate_burst(limit);
 	}
 
 	if (upload) {
-		fw_buf_add(buf, "add limit %s ndsUL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
+		fw_buf_add(buf, "add limit %s ndsUL_%u { rate %llu bytes/second burst %llu bytes }\n", T, id, limit, burst);
 		fw_buf_add(buf, "add rule %s %s ether saddr %s limit name \"ndsUL_%u\" return comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, id, id);
 		fw_buf_add(buf, "add rule %s %s ether saddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_UPLOAD_RATE, client->mac, id);
 		return;
 	}
 
-	fw_buf_add(buf, "add limit %s ndsDL_%u { rate %llu/minute burst %llu packets }\n", T, id, limit, burst);
+	fw_buf_add(buf, "add limit %s ndsDL_%u { rate %llu bytes/second burst %llu bytes }\n", T, id, limit, burst);
 	fw_buf_add(buf, "add rule %s %s ether daddr %s limit name \"ndsDL_%u\" return comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, client->mac, id, id);
 	fw_buf_add(buf, "add rule %s %s ether daddr %s counter drop comment \"ndsc%u\"\n", T, FW_CHAIN_DOWNLOAD_RATE, client->mac, id);
 }

@@ -26,5 +26,6 @@
 /tests/test_ident
 /tests/test_ct
 /tests/test_ctacct
+/tests/test_ratelimit
 /tests/test_autorun
 /.build_commit

@@ -83,7 +83,6 @@ typedef struct _t_client {
 	t_counters counters;				/**< @brief Counters for input/output of the client. */
 	int window_counter;				/**< @brief Rate Check Window counter */
 	int rate_exceeded;				/**< @brief Rate Exceeded Check flag */
-	int initial_loop;				/**< @brief Check client initial loop flag */
 	int upload_limiting;				/**< @brief Limiting status flag */
 	int download_limiting;				/**< @brief Limiting status flag */
 	unsigned long long int upload_rate;		/**< @brief Client Upload rate limit, kb/s */
@@ -92,10 +91,10 @@ typedef struct _t_client {
 	unsigned long long int downrate;		/**< @brief Client Download rate, kb/s */
 	unsigned long long int upload_quota;		/**< @brief Client Upload quota, kB */
 	unsigned long long int download_quota;		/**< @brief Client Download quota, kB */
-	unsigned long long int download_bucket_size;	/**< @brief Client Download Bucket size, packets */
-	unsigned long long int upload_bucket_size;	/**< @brief Client Upload Bucket size, packets */
-	unsigned long long int inc_packet_limit;	/**< @brief Incoming packet limit */
-	unsigned long long int out_packet_limit;	/**< @brief Outgoing packet limit */
+	unsigned long long int inc_byte_limit;		/**< @brief Download limit now applied, bytes/s (0: not limited now) */
+	unsigned long long int out_byte_limit;		/**< @brief Upload limit now applied, bytes/s (0: not limited now) */
+	unsigned long long int download_burst;		/**< @brief Burst of the download limit now applied, bytes */
+	unsigned long long int upload_burst;		/**< @brief Burst of the upload limit now applied, bytes */
 	unsigned id;
 	unsigned int refcount;				/**< @brief Requests currently using this node */
 	int dead;					/**< @brief Unlinked; free when refcount reaches 0 */

@@ -29,7 +29,7 @@ define Package/opennds/default
   SUBMENU:=Captive Portals
   SECTION:=net
   CATEGORY:=Network
-  DEPENDS:=+nftables +kmod-nft-netdev +libmicrohttpd-no-ssl +libubox +libubus +libuci +libblobmsg-json +libuclient
+  DEPENDS:=+nftables +kmod-nft-netdev +kmod-nf-conntrack-netlink +libmicrohttpd-no-ssl +libubox +libubus +libuci +libblobmsg-json +libuclient
   TITLE:=open Network Demarcation Service
   URL:=https://github.com/openNDS/openNDS
   # apk (25.12 onwards, including snapshot) ignores CONFLICTS. The version constraint is required.

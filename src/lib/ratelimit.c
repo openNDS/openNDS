@@ -17,7 +17,7 @@ int ratelimit_decide(unsigned long long threshold, unsigned long long average, i
 		return RATELIMIT_APPLY;
 	}
 
-	if (applied && window_end && average < threshold) {
+	if (applied && window_end && average * 100 < threshold * RATELIMIT_LIFT_PERCENT) {
 		return RATELIMIT_LIFT;
 	}
 

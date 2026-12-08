@@ -58,7 +58,7 @@ Both upload and download data rate quotas are a threshold above which traffic is
 
 The client data rate is calculated using a moving average.
 
-A client is not limited until its average rate exceeds the set quota. This allows clients to burst at a rate exceeding the set quota for a short interval thus improving the user experience compared with a fixed ceiling rate limit. When the client's average rate is back under the quota the limit is removed.
+A client is not limited until its average rate exceeds the set quota. This allows clients to burst at a rate exceeding the set quota for a short interval thus improving the user experience compared with a fixed ceiling rate limit. When the client's average rate is well under the quota (under 80% of it) the limit is removed.
 
 Upload and download rate limiting is provided independently for upload and download traffic.
 
@@ -73,7 +73,7 @@ Data Rate Quotas are ideal for allowing opening of web pages and emails etc in t
 How Rate Limits Are Applied
 ---------------------------
 
-At each check interval openNDS works out each client's average upload and download rate over the rate check window, from the client's counters. When the average reaches the client's rate threshold, a limit is applied in that direction. At the end of a rate check window, if the average is back under the threshold, the limit is removed. A Fair Usage Policy throttle rate (after a volume quota) is applied in the same way, but starts as soon as the volume quota is used up.
+At each check interval openNDS works out each client's average upload and download rate over the rate check window, from the client's counters. When the average reaches the client's rate threshold, a limit is applied in that direction. At the end of a rate check window, if the average is well under the threshold (under 80% of it), the limit is removed. A limited client is held at its threshold, so the limit is not removed for a client that is still pushing as hard as it can. A Fair Usage Policy throttle rate (after a volume quota) is applied in the same way, but starts as soon as the volume quota is used up.
 
 The limit rules are in their own nftables table, ``netdev opennds``, not in ``inet opennds``:
 
@@ -231,7 +231,7 @@ Default: 2
 
 The client data rate is calculated using a moving average.
 
-This allows clients to burst at maximum possible rate, only rate limiting if the moving average reaches the specified upload or download rate, and lifting the limit when it is back under.
+This allows clients to burst at maximum possible rate, only rate limiting if the moving average reaches the specified upload or download rate, and lifting the limit when it is well under (under 80% of it).
 
 The moving average window size is equal to ratecheckwindow times checkinterval (seconds).
 

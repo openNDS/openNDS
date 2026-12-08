@@ -514,7 +514,9 @@ config opennds 'setup'
 	# client's average rate over the rate check window (see RateCheckWindow) is worked out.
 	# While the average is over the threshold the client is limited to the threshold rate,
 	# as a byte rate with a burst of a quarter of a second of that rate (at least 10000 bytes).
-	# When the average is back under the threshold, the limit is removed.
+	# When the average, at the end of a window, is well under the threshold (under 80% of it),
+	# the limit is removed. A limited client is held at its threshold, so a client that is
+	# still pushing as hard as it can stays limited.
 	# The same applies to the fup_upload_throttle_rate and fup_download_throttle_rate options.
 	# A short burst is therefore never limited, and a client that is under its threshold
 	# has no limit rules at all.
@@ -535,7 +537,7 @@ config opennds 'setup'
 	#
 	# The moving average window size is equal to ratecheckwindow times checkinterval (seconds).
 	# A client may use more than its rate threshold for about this long before it is limited,
-	# and is limited until its average rate over a window is back under the threshold.
+	# and is limited until its average rate over a window is well under the threshold (under 80% of it).
 	# A larger value allows longer bursts.
 	#
 	# All rate limits can be globally disabled by setting this option to 0 (zero)

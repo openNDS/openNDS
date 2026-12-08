@@ -57,7 +57,7 @@ Data volume and data rate thresholds are supported without additional dependenci
 
 If a data volume threshold is exceeded the client will be deauthenticated.
 
-If a rate threshold is exceeded, the client is limited to the threshold with a byte rate limit (nftables, netdev table), held close to the configured rate, until its average rate is back under the threshold.
+If a rate threshold is exceeded, the client is limited to the threshold with a byte rate limit (nftables, netdev table), held close to the configured rate, until its average rate is well under the threshold.
 
 Third party traffic control packages can also be used, for example to provide system wide rate ceilings, at the same time as the built in thresholds.
 

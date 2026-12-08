@@ -1052,7 +1052,7 @@ rate_threshold(const t_client *client, int upload, int *bit)
 
 /* Apply or lift the limit of one direction of a client, as its average rate (kbit/s) says:
  * applied when the average reaches the threshold, lifted at the end of a rate check window
- * if it is back under
+ * if it is well under (see ratelimit.h)
  */
 static void
 rate_limit_update(t_client *client, int upload, unsigned long long average, int window_end)
@@ -1373,7 +1373,7 @@ fw_refresh_client_list(void)
 			}
 
 			/* A limit is applied when the average rate reaches the threshold, and lifted
-			 * at the end of the rate check window if the rate is back under it
+			 * at the end of the rate check window if the rate is well under it
 			 */
 			window_end = (cp1->window_counter <= 1);
 			rate_limit_update(cp1, 0, downrate, window_end);

@@ -21,7 +21,10 @@ static void test_decisions(void)
 	check(ratelimit_decide(2000, 30000, 0, 1) == RATELIMIT_APPLY, "over the threshold: applied at the end of a window");
 	check(ratelimit_decide(2000, 30000, 1, 1) == RATELIMIT_KEEP, "still over: the limit stays");
 	check(ratelimit_decide(2000, 500, 1, 0) == RATELIMIT_KEEP, "under, but the window has not ended: the limit stays");
-	check(ratelimit_decide(2000, 500, 1, 1) == RATELIMIT_LIFT, "under at the end of a window: lifted");
+	check(ratelimit_decide(2000, 500, 1, 1) == RATELIMIT_LIFT, "well under at the end of a window: lifted");
+	check(ratelimit_decide(2000, 1599, 1, 1) == RATELIMIT_LIFT, "just under 80% of the threshold at the end of a window: lifted");
+	check(ratelimit_decide(2000, 1600, 1, 1) == RATELIMIT_KEEP, "at 80% of the threshold: not lifted");
+	check(ratelimit_decide(2000, 1999, 1, 1) == RATELIMIT_KEEP, "a client held at the threshold is not freed by noise");
 	check(ratelimit_decide(2000, 2000, 1, 1) == RATELIMIT_KEEP, "at the threshold: not lifted");
 }
 
@@ -51,7 +54,7 @@ static void test_run(void)
 		}
 	}
 
-	check(ok, "a client that bursts is limited, then freed when under, then limited again");
+	check(ok, "a client that bursts is limited, then freed when well under, then limited again");
 }
 
 int main(void)

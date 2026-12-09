@@ -1144,12 +1144,16 @@ fw_refresh_client_list(void)
 			// Refresh downloaded files with new ones
 			if ((config->remotes_last_refresh + remotes_refresh_interval_secs) <= now) {
 				download_remotes(1);
+				download_brand_pictures(1);
 				config->remotes_last_refresh = now;
 			} else {
 				// Check if all required files are present, if any are missing, download them
 				download_remotes(0);
 			}
 		}
+
+		// A brand picture that is still missing is downloaded again, with longer waits between tries
+		download_brand_pictures(0);
 	}
 
 	debug(LOG_DEBUG, "Rate Check Window is set to %u period(s) of checkinterval", config->rate_check_window);

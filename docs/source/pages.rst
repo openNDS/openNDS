@@ -122,6 +122,37 @@ Example::
     option brand_link 'https://cafe.example.com/'
     option brand_link_text 'Our menu'
 
+Colours, background and footer
+------------------------------
+
+* ``option brand_colour`` - the colour of the buttons and links, ``#rgb`` or ``#rrggbb``. The text on the buttons is black or white, whichever reads better on that colour. In dark mode, and on a dark page background, links keep the colour of the theme so they stay readable.
+* ``option brand_background_colour`` - the colour of the page background, ``#rgb`` or ``#rrggbb``. Only the background changes: on a wide screen the text stays on its card in the usual colours; on a phone, where the text sits on the background, the light or dark colours are chosen to suit it.
+* ``option brand_background_image`` - a picture for the page background, given as ``brand_logo``. It covers the page.
+* ``option brand_footer_text`` - one line of text in the footer of every page, at most 200 characters.
+
+These are added to the pages as a small style block after splash.css, only for the options that are set.
+
+Example::
+
+    option brand_colour '#ffcc00'
+    option brand_background_colour '#102030'
+    option brand_footer_text 'Example Cafe, 1 High Street'
+
+Brand pictures
+--------------
+
+``brand_logo``, ``brand_banner`` and ``brand_background_image`` are checked before they are used:
+
+* PNG, JPEG, GIF or WebP, found from the file itself, not its name. SVG and anything else are not allowed.
+* 1 MB or less.
+* 16 to 4096 pixels a side, at most 8 megapixels, and no wider or taller than 6 to 1.
+* At most 100 animation frames.
+* No script or markup (``<script``, ``<svg``, ``<iframe``, ``<html`` or ``javascript:``) in the text a picture carries.
+
+A picture that fails is not used (the default is used instead, and no picture for the background), and a warning saying why is written to the log. Files are served with ``X-Content-Type-Options: nosniff``.
+
+With ``option prefetch_resources '1'``, a picture given as an http(s) address is downloaded by the router into RAM and served from there, so its server does not need to be in the walled garden. With ``0`` (the default), the visitor's browser fetches it. See :doc:`config`.
+
 The page templates are in /usr/lib/opennds/pages/templates. To use changed templates, copy the whole pages folder somewhere else, change your copy and set ``option pagesdir`` to it. An upgrade does not change your copy, so check it against the new templates after an upgrade.
 
 What is logged

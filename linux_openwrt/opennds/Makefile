@@ -20,6 +20,9 @@ PKG_LICENSE:=GPL-2.0-or-later
 PKG_LICENSE_FILES:=COPYING
 PKG_CPE_ID:=cpe:/a:opennds:captive_portal
 
+# libuclient loads libustream-ssl at run time for https; it is needed only when building
+PKG_BUILD_DEPENDS:=ustream-ssl
+
 PKG_FIXUP:=autoreconf
 PKG_BUILD_PARALLEL:=1
 

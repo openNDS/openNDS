@@ -2832,6 +2832,8 @@ static int serve_file(struct MHD_Connection *connection, t_client *client, const
 	}
 
 	MHD_add_response_header(response, "Content-Type", mimetype);
+	// The browser must use the Content-Type, never guess from the file (a picture must not run as a page)
+	MHD_add_response_header(response, "X-Content-Type-Options", "nosniff");
 	ret = MHD_queue_response(connection, MHD_HTTP_OK, response);
 	MHD_destroy_response(response);
 

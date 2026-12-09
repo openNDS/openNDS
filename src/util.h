@@ -79,6 +79,10 @@ int hash_str(char *buf, int hash_len, const char *src);
 // @brief Start "opennds download" in the background for the remote images and files of a themespec or status page script
 int download_remotes(int refresh);
 
+// @brief With prefetch_resources 1, start "opennds download_brand" in the background for the brand pictures given as http(s) addresses.
+// refresh 1 downloads them again; 0 downloads only what is missing, trying again after 1, 2, 5, then every 15 minutes
+int download_brand_pictures(int refresh);
+
 /* Collect background children recorded by download_remotes. Safe to call from the SIGCHLD handler. */
 void reap_registered_children(void);
 

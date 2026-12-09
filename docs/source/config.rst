@@ -275,6 +275,41 @@ The logo, banner picture, a line of text and a footer link of the built-in pages
 
 ``option brand_link_text 'Our menu'``
 
+.. _set-brand-extended:
+
+brand_colour, brand_background_colour, brand_background_image, brand_footer_text - Extended branding
+***************************************************************************************************
+
+Defaults: none (the colours and pictures of splash.css)
+
+* ``brand_colour`` - the colour of the buttons and links, ``#rgb`` or ``#rrggbb``. The text on the buttons is black or white, whichever reads better on that colour.
+* ``brand_background_colour`` - the colour of the page background (only the background), ``#rgb`` or ``#rrggbb``.
+* ``brand_background_image`` - a picture for the page background: a file under webroot or an http(s) address, as ``brand_logo``.
+* ``brand_footer_text`` - a line of text in the footer, at most 200 characters.
+
+A colour that is not ``#rgb`` or ``#rrggbb`` is not used, and a warning is logged. See :doc:`pages`.
+
+``option brand_colour '#1b4f86'``
+
+``option brand_background_colour '#e8eef5'``
+
+``option brand_background_image 'images/cafe-background.jpg'``
+
+``option brand_footer_text 'Example Cafe, 1 High Street'``
+
+.. _set-prefetch-resources:
+
+prefetch_resources - Prefetch Resources
+***************************************
+
+Default: 0
+
+``1``: the brand pictures (``brand_logo``, ``brand_banner`` and ``brand_background_image``) given as http(s) addresses are downloaded by the router into RAM, [tmpfs_dir]/ndsremote/brand, and served by openNDS, so their server does not need to be in the walled garden. The server's certificate is always checked (install ca-bundle); a download whose certificate cannot be checked fails. They are downloaded when openNDS starts, again every ``remotes_refresh_interval`` minutes if that is set, and a missing picture is tried again after 1, 2 and 5 minutes, then every 15 minutes. If a download fails, the last good copy is kept; if there is none, the default picture is used (no picture for the background).
+
+``0``: the visitor's browser fetches the pictures from their server, which must be in the walled garden.
+
+``option prefetch_resources '1'``
+
 .. _set-pagesdir:
 
 pagesdir - Pages Folder

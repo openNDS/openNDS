@@ -23,6 +23,7 @@
 #include <time.h>
 
 #include "pages.h"
+#include "brand.h"
 
 /* The biggest template, language or terms file read */
 #define PAGES_FILE_MAX (256 * 1024)
@@ -69,6 +70,8 @@ static const char *const TRUSTED_VALUES[] = {
 	"details_html",
 	"brand_text_html",
 	"brand_link_html",
+	"brand_style_html",
+	"brand_footer_html",
 	"data_down",
 	"data_up",
 	NULL
@@ -1905,7 +1908,115 @@ static void brand_picture(struct pages_dict *values, const char *key, const char
 	pages_dict_set(values, key, url);
 }
 
-/* logo_url, banner_url, brand_text_html and brand_link_html from the branding options */
+/* The light and dark colours of splash.css, used on narrow screens where the page background shows behind the text */
+static const char LIGHT_PALETTE[] =
+	"--paper: #f2eee3; --paper-2: #ebe5d5; --input: #fbf9f3; --ink: #142235; --ink-soft: #3b4a5e; "
+	"--sea: #1b4f86; --accent: #a3226f; --shoal: #cfe2ea; --ok: #1f7a4d;";
+static const char DARK_PALETTE[] =
+	"--paper: #1c2430; --paper-2: #121820; --input: #161c26; --ink: #e8e4d8; --ink-soft: #a8b0bc; "
+	"--sea: #8cb8e0; --accent: #e08ab8; --shoal: #2a3848; --ok: #6fbf90;";
+
+/*
+ * brand_style_html: a <style> block after splash.css, only for the options that are set.
+ * brand_colour colours the buttons (with black or white text, whichever reads better)
+ * and, in light mode, the links. brand_background_colour and brand_background_image
+ * are the page background. On narrow screens the text sits on the page background,
+ * so the light or dark colours are chosen to suit brand_background_colour.
+ */
+static void brand_style(struct pages_page *page)
+{
+	struct buf b = {0};
+	char colour[8];
+	char background[8];
+	char line[PAGES_LINK_MAX * 2 + 128];
+	const char *prefix = value_or_empty(&page->values, "asset_prefix");
+	const char *image = page->brand_background_image;
+	int have_colour;
+	int have_background;
+	int have_image = 0;
+	char *html;
+
+	have_colour = brand_colour_parse(page->brand_colour, colour, sizeof(colour)) == 0;
+	have_background = brand_colour_parse(page->brand_background_colour, background, sizeof(background)) == 0;
+
+	if (image != NULL && (pages_link_ok(image) || pages_asset_ok(image))) {
+		have_image = 1;
+	}
+
+	if (!have_colour && !have_background && !have_image) {
+		pages_dict_set(&page->values, "brand_style_html", "");
+		return;
+	}
+
+	buf_add(&b, "\n  <style>");
+
+	if (have_colour) {
+		snprintf(line, sizeof(line), "\n    .btn, .btn:hover { background: %s; border-color: %s; color: %s; }",
+			colour, colour, brand_text_colour(colour));
+		buf_add(&b, line);
+
+		if (!have_background || brand_colour_is_light(background)) {
+			snprintf(line, sizeof(line), "\n    @media (prefers-color-scheme: light) { a { color: %s; } }", colour);
+			buf_add(&b, line);
+		}
+	}
+
+	if (have_background) {
+		snprintf(line, sizeof(line), "\n    body { background-color: %s; }", background);
+		buf_add(&b, line);
+		buf_add(&b, "\n    @media (max-width: 599px) { :root { ");
+
+		if (brand_colour_is_light(background)) {
+			buf_add(&b, LIGHT_PALETTE);
+		} else {
+			buf_add(&b, DARK_PALETTE);
+		}
+
+		buf_add(&b, " } }");
+	}
+
+	if (have_image) {
+		if (pages_link_ok(image)) {
+			snprintf(line, sizeof(line), "\n    body { background-image: url(\"%s\"); ", image);
+		} else {
+			snprintf(line, sizeof(line), "\n    body { background-image: url(\"%s%s\"); ", prefix, image);
+		}
+
+		buf_add(&b, line);
+		buf_add(&b, "background-size: cover; background-position: center; }");
+	}
+
+	buf_add(&b, "\n  </style>");
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "brand_style_html", html ? html : "");
+	free(html);
+}
+
+/* brand_footer_html: brand_footer_text, escaped and cut to BRAND_FOOTER_MAX_CHARS characters */
+static void brand_footer(struct pages_page *page)
+{
+	struct buf b = {0};
+	char text[BRAND_FOOTER_MAX_CHARS * 4 + 1];
+	char *escaped;
+	char *html;
+
+	if (page->brand_footer_text == NULL || page->brand_footer_text[0] == '\0') {
+		pages_dict_set(&page->values, "brand_footer_html", "");
+		return;
+	}
+
+	brand_text_cut(page->brand_footer_text, BRAND_FOOTER_MAX_CHARS, text, sizeof(text));
+	escaped = pages_escape(text);
+	buf_add(&b, "\n      <p class=\"brand__footer\">");
+	buf_add(&b, escaped ? escaped : "");
+	buf_add(&b, "</p>");
+	free(escaped);
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "brand_footer_html", html ? html : "");
+	free(html);
+}
+
+/* logo_url, banner_url, brand_text_html, brand_link_html, brand_style_html and brand_footer_html from the branding options */
 static void brand_values(struct pages_page *page)
 {
 	struct buf b = {0};
@@ -1951,6 +2062,9 @@ static void brand_values(struct pages_page *page)
 	html = buf_done(&b);
 	pages_dict_set(&page->values, "brand_link_html", html ? html : "");
 	free(html);
+
+	brand_style(page);
+	brand_footer(page);
 }
 
 /* Replace each "<!-- openNDS: ... -->" comment with the hidden fields. The caller frees the result. */

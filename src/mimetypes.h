@@ -45,6 +45,7 @@ static const struct mimetype uh_mime_types[] = {
 	{ "gif",		"image/gif" },
 	{ "png",		"image/png" },
 	{ "jpg",		"image/jpeg" },
+	{ "webp",		"image/webp" },
 	{ "jpeg",		"image/jpeg" },
 	{ "svg",		"image/svg+xml" },
 

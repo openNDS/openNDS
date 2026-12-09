@@ -27,6 +27,9 @@ opennds (12.0.0)
   * Remove - options upload_bucket_ratio, download_bucket_ratio, max_upload_bucket_size, max_download_bucket_size, upload_unrestricted_bursting and download_unrestricted_bursting are deprecated: old configs still load, the options are ignored and a notice is logged for each one set [bluewavenet]
   * Change - opennds status and the client JSON show rate limits as download_byte_rate, download_burst_bytes, upload_byte_rate and upload_burst_bytes; the bucket and burst interval values no longer exist [bluewavenet]
   * Add - kmod-nf-conntrack-netlink is a dependency of the openNDS OpenWrt package, for exact usage counting with flow offloading [bluewavenet]
+  * Add - extended branding of the built-in pages: brand_colour (buttons and links, with black or white button text chosen from the colour), brand_background_colour, brand_background_image and brand_footer_text [bluewavenet]
+  * Add - brand pictures are checked before use: PNG, JPEG, GIF or WebP found from the file itself (no SVG), 1 MB or less, 16 to 4096 pixels a side, at most 8 megapixels, 6 to 1 at most, 100 frames at most, and no script or markup in their text; files are served with X-Content-Type-Options: nosniff [bluewavenet]
+  * Add - option prefetch_resources: brand pictures given as http(s) addresses are downloaded into RAM (opennds download_brand) and served by openNDS, so their server need not be in the walled garden [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)
 

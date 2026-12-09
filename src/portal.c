@@ -32,6 +32,7 @@
 #include "http_microhttpd_utils.h"
 #include "portal.h"
 #include "lib/pages.h"
+#include "lib/brand.h"
 #include "lib/net.h"
 
 /* What differs from page to page */
@@ -350,6 +351,70 @@ static char *add_login_hidden(char *fields, const struct portal_login_form *form
 	return fields;
 }
 
+/*
+ * A brand picture option as the pages use it:
+ * - a file under the web root: the file if it passes the picture checks,
+ *   otherwise NULL (the shipped default, or no background picture)
+ * - an http(s) address with prefetch_resources 0: the address, which the
+ *   browser fetches (the host must be in the walled garden)
+ * - an http(s) address with prefetch_resources 1: the downloaded copy,
+ *   ndsremote/brand/<name>.<ext>, if there is one, otherwise NULL
+ */
+static const char *brand_picture(const char *option, const char *value, const char *name, char *out, size_t out_size)
+{
+	s_config *config = config_get_config();
+	char cache_dir[256];
+	char file[64];
+	char path[512];
+	char reason[96];
+	int fresh;
+
+	if (value == NULL || value[0] == '\0') {
+		return NULL;
+	}
+
+	if (pages_link_ok(value)) {
+		if (!config->prefetch_resources) {
+			return value;
+		}
+
+		snprintf(cache_dir, sizeof(cache_dir), "%s/%s", config->tmpfsmountpoint, BRAND_CACHE_DIR);
+
+		if (!brand_cached(cache_dir, name, value, file, sizeof(file))) {
+			return NULL;
+		}
+
+		snprintf(path, sizeof(path), "%s/%s", cache_dir, file);
+
+		if (brand_picture_check(path, reason, sizeof(reason), &fresh) != 0) {
+			if (fresh) {
+				debug(LOG_WARNING, "%s: the downloaded copy of [%s] is not used: %s", option, value, reason);
+			}
+
+			return NULL;
+		}
+
+		snprintf(out, out_size, "%s/%s", BRAND_CACHE_DIR, file);
+		return out;
+	}
+
+	if (!pages_asset_ok(value)) {
+		return NULL;
+	}
+
+	snprintf(path, sizeof(path), "%s/%s", config->webroot, value);
+
+	if (brand_picture_check(path, reason, sizeof(reason), &fresh) != 0) {
+		if (fresh) {
+			debug(LOG_WARNING, "%s [%s] is not used: %s", option, value, reason);
+		}
+
+		return NULL;
+	}
+
+	return value;
+}
+
 /* Build a page in the remembered language (or the default) */
 static char *build(const char *remembered, const struct portal_page *spec)
 {
@@ -357,6 +422,9 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	struct pages_langs *langs;
 	struct pages_page page;
 	char asset_prefix[256];
+	char logo[128];
+	char banner[128];
+	char background[128];
 	char *html;
 
 	langs = safe_calloc(sizeof(*langs));
@@ -377,11 +445,15 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	page.status = spec->status;
 	page.hidden_main = spec->hidden_main ? spec->hidden_main : "";
 	page.hidden_lang = spec->hidden_lang ? spec->hidden_lang : "";
-	page.brand_logo = config->brand_logo;
-	page.brand_banner = config->brand_banner;
+	page.brand_logo = brand_picture("brand_logo", config->brand_logo, "logo", logo, sizeof(logo));
+	page.brand_banner = brand_picture("brand_banner", config->brand_banner, "banner", banner, sizeof(banner));
+	page.brand_background_image = brand_picture("brand_background_image", config->brand_background_image, "background", background, sizeof(background));
 	page.brand_text = config->brand_text;
 	page.brand_link = config->brand_link;
 	page.brand_link_text = config->brand_link_text;
+	page.brand_colour = config->brand_colour;
+	page.brand_background_colour = config->brand_background_colour;
+	page.brand_footer_text = config->brand_footer_text;
 
 	portal_url(asset_prefix, sizeof(asset_prefix), NULL);
 	pages_dict_set(&page.values, "gateway_name", config->gw_name ? config->gw_name : "");

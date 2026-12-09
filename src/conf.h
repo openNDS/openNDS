@@ -241,6 +241,11 @@ typedef struct {
 	char *brand_text;					//@brief A line of text under the header of the built-in pages, or ""
 	char *brand_link;					//@brief An http(s) link in the footer of the built-in pages, or ""
 	char *brand_link_text;					//@brief The text of brand_link, or "" for the address itself
+	char *brand_colour;					//@brief Main colour of the buttons and links, "#rrggbb", or ""
+	char *brand_background_colour;				//@brief Page background colour, "#rrggbb", or ""
+	char *brand_background_image;				//@brief Page background picture: a file under webroot or an http(s) address, or ""
+	char *brand_footer_text;				//@brief A line of text in the footer (at most 200 characters), or ""
+	int prefetch_resources;					//@brief 1: download remote brand pictures into the RAM cache, 0: the browser fetches them
 	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email, 4 trusted only (access denied page, no login)
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on

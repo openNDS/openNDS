@@ -107,6 +107,10 @@ struct pages_page {
 	const char *brand_text;		/**< a line of text under the header, or NULL */
 	const char *brand_link;		/**< an http(s) link for the footer, or NULL */
 	const char *brand_link_text;	/**< the text of that link, or NULL for the address itself */
+	const char *brand_colour;	/**< main colour of the buttons and links, "#rgb" or "#rrggbb", or NULL */
+	const char *brand_background_colour;	/**< page background colour, "#rgb" or "#rrggbb", or NULL */
+	const char *brand_background_image;	/**< page background picture: a file under the web root or an http(s) address, or NULL */
+	const char *brand_footer_text;	/**< a line of text in the footer, or NULL */
 };
 
 void pages_dict_init(struct pages_dict *dict);

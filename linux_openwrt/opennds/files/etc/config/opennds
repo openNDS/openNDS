@@ -129,6 +129,32 @@ config opennds 'setup'
 	#option brand_text 'Free Wi-Fi for our customers'
 	#option brand_link 'https://cafe.example.com/'
 	#option brand_link_text 'Our menu'
+	#
+	# brand_colour: the colour of the buttons and links, #rgb or #rrggbb. The button text is
+	# black or white, whichever reads better.
+	# brand_background_colour: the page background (only the background), #rgb or #rrggbb.
+	# brand_background_image: a picture for the page background, given as brand_logo.
+	# brand_footer_text: a line of text in the footer (at most 200 characters).
+	#
+	#option brand_colour '#1b4f86'
+	#option brand_background_colour '#e8eef5'
+	#option brand_background_image 'images/cafe-background.jpg'
+	#option brand_footer_text 'Example Cafe, 1 High Street'
+	#
+	# Brand pictures must be PNG, JPEG, GIF or WebP (SVG is not allowed), 1 MB or less,
+	# 16 to 4096 pixels a side, at most 8 megapixels, no wider or taller than 6 to 1 and at
+	# most 100 animation frames. A picture that fails is not used and a warning is logged.
+	###########################################################################################
+
+	# Prefetch resources
+	# Default: 0
+	# 1: brand pictures given as http(s) addresses are downloaded by the router into RAM
+	# ([tmpfs_dir]/ndsremote/brand) and served by openNDS, so their server does not need to be
+	# in the walled garden. The server's certificate is checked (install ca-bundle).
+	# They are downloaded again every remotes_refresh_interval minutes, if set.
+	# 0: the visitor's browser fetches them (their server must be in the walled garden).
+	#
+	#option prefetch_resources '1'
 	###########################################################################################
 
 	# Pages folder

@@ -1076,6 +1076,45 @@ static void test_branding(void)
 	page.brand_link_text = NULL;
 	html = pages_render_page(&page);
 	check(html && strstr(html, ">https://cafe.example.com/</a>") != NULL, "brand: link text defaults to the address");
+	check(html && strstr(html, "<style>") == NULL && strstr(html, "brand__footer") == NULL, "brand: no style block or footer text by default");
+	free(html);
+
+	page.brand_colour = "#ffcc00";
+	html = pages_render_page(&page);
+	check(html && strstr(html, "splash.css\">\n  <style>\n    .btn, .btn:hover { background: #ffcc00; border-color: #ffcc00; color: #000000; }") != NULL, "brand: colour with black text, after splash.css");
+	check(html && strstr(html, "@media (prefers-color-scheme: light) { a { color: #ffcc00; } }") != NULL, "brand: colour for links in light mode");
+	check(html && strstr(html, "background-color") == NULL, "brand: no background colour unless set");
+	free(html);
+
+	page.brand_colour = "#1b4f86";
+	page.brand_background_colour = "#102030";
+	page.brand_background_image = "ndsremote/brand/background.jpg";
+	page.brand_footer_text = "Caf\xc3\xa9 <b>& bar</b>";
+	html = pages_render_page(&page);
+	check(html && strstr(html, "color: #ffffff; }") != NULL, "brand: white text on a dark colour");
+	check(html && strstr(html, "a { color: #1b4f86; }") == NULL, "brand: links keep their colour on a dark background");
+	check(html && strstr(html, "body { background-color: #102030; }") != NULL, "brand: background colour");
+	check(html && strstr(html, "@media (max-width: 599px) { :root { --paper: #1c2430;") != NULL, "brand: dark colours on narrow screens for a dark background");
+	check(html && strstr(html, "background-image: url(\"http://192.168.1.1:2050/ndsremote/brand/background.jpg\")") != NULL, "brand: background picture from the cache");
+	check(html && strstr(html, "<p class=\"brand__footer\">Caf\xc3\xa9 &lt;b&gt;&amp; bar&lt;/b&gt;</p>") != NULL, "brand: footer text escaped");
+	free(html);
+
+	page.brand_colour = "red;}body{display:none";
+	page.brand_background_colour = "#fff";
+	page.brand_background_image = "javascript:alert(1)";
+	html = pages_render_page(&page);
+	check(html && strstr(html, "display:none") == NULL && strstr(html, ".btn") == NULL, "brand: a bad colour is not used");
+	check(html && strstr(html, "body { background-color: #ffffff; }") != NULL, "brand: #rgb background expanded");
+	check(html && strstr(html, "--paper: #f2eee3;") != NULL, "brand: light colours on narrow screens for a light background");
+	check(html && strstr(html, "background-image") == NULL && strstr(html, "javascript") == NULL, "brand: a bad background picture is not used");
+	free(html);
+
+	page.brand_colour = NULL;
+	page.brand_background_colour = NULL;
+	page.brand_background_image = "https://cdn.example.com/bg.webp";
+	page.brand_footer_text = NULL;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "background-image: url(\"https://cdn.example.com/bg.webp\")") != NULL, "brand: background picture address");
 	free(html);
 	pages_dict_free(&page.values);
 }

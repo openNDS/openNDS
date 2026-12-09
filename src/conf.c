@@ -61,6 +61,7 @@
 #include "lib/autorun.h"
 #include "lib/dns.h"
 #include "lib/pages.h"
+#include "lib/brand.h"
 #include "lib/codec.h"
 #include "lib/ct.h"
 #include "gateway.h"
@@ -165,6 +166,48 @@ static char *set_option_text(const char *option, const char *default_option)
 
 	debug(LOG_DEBUG, "option %s is [ %s ]", option, msg);
 	return safe_strdup(msg);
+}
+
+/*
+ * set_brand_colour - a colour option as "#rrggbb", or "" (with a warning) if it
+ * is not "#rgb" or "#rrggbb".
+ */
+static char *set_brand_colour(const char *option)
+{
+	char value[SMALL_BUF];
+	char colour[8];
+
+	if (cfg_get_option("opennds", "opennds", option, value, sizeof(value)) != 0 || value[0] == '\0') {
+		return safe_strdup("");
+	}
+
+	if (brand_colour_parse(value, colour, sizeof(colour)) != 0) {
+		debug(LOG_WARNING, "%s [%s] is not a colour like #1b4f86 or #fff, so it is not used", option, value);
+		return safe_strdup("");
+	}
+
+	debug(LOG_DEBUG, "option %s is [ %s ]", option, colour);
+	return safe_strdup(colour);
+}
+
+/*
+ * set_brand_footer_text - brand_footer_text, cut (with a warning) to
+ * BRAND_FOOTER_MAX_CHARS characters.
+ */
+static char *set_brand_footer_text(void)
+{
+	char value[SMALL_BUF];
+	char text[BRAND_FOOTER_MAX_CHARS * 4 + 1];
+
+	if (cfg_get_option("opennds", "opennds", "brand_footer_text", value, sizeof(value)) != 0) {
+		return safe_strdup("");
+	}
+
+	if (brand_text_cut(value, BRAND_FOOTER_MAX_CHARS, text, sizeof(text))) {
+		debug(LOG_WARNING, "brand_footer_text is longer than %d characters, so it is cut short", BRAND_FOOTER_MAX_CHARS);
+	}
+
+	return safe_strdup(text);
 }
 
 /*
@@ -578,6 +621,11 @@ config_init(int argc, char **argv)
 	config.brand_text = set_option_text("brand_text", "");
 	config.brand_link = set_option_text("brand_link", "");
 	config.brand_link_text = set_option_text("brand_link_text", "");
+	config.brand_colour = set_brand_colour("brand_colour");
+	config.brand_background_colour = set_brand_colour("brand_background_colour");
+	config.brand_background_image = set_option_text("brand_background_image", "");
+	config.brand_footer_text = set_brand_footer_text();
+	config.prefetch_resources = (int)option_in_range("prefetch_resources", 0, 0, 1);
 	config.fas_enrol_url = set_option_text("fas_enrol_url", "");
 	config.fas_enrol_ca = set_option_text("fas_enrol_ca", "");
 
@@ -587,6 +635,10 @@ config_init(int argc, char **argv)
 
 	if (config.brand_banner[0] != '\0' && !pages_link_ok(config.brand_banner) && !pages_asset_ok(config.brand_banner)) {
 		debug(LOG_WARNING, "brand_banner [%s] is not a file under webroot or an http(s) address, so the default banner is used", config.brand_banner);
+	}
+
+	if (config.brand_background_image[0] != '\0' && !pages_link_ok(config.brand_background_image) && !pages_asset_ok(config.brand_background_image)) {
+		debug(LOG_WARNING, "brand_background_image [%s] is not a file under webroot or an http(s) address, so no background picture is used", config.brand_background_image);
 	}
 
 	if (config.brand_link[0] != '\0' && !pages_link_ok(config.brand_link)) {

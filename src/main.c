@@ -788,6 +788,7 @@ setup_from_config(void)
 	// Preload remote files defined in themespec
 	if (routercheck > 0) {
 		download_remotes(1);
+		download_brand_pictures(1);
 		// Initial download is in progress, so sleep for a while before starting watchdog thread.
 		sleep(2);
 		config->remotes_last_refresh = now;

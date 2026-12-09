@@ -90,6 +90,8 @@
 #include "lib/log.h"
 #include "lib/session.h"
 #include "lib/ct.h"
+#include "lib/brand.h"
+#include "lib/pages.h"
 
 /* wait_for_interface: 30 tries, 2 seconds apart */
 #define IFACE_WAIT_TRIES 30
@@ -509,6 +511,94 @@ int download_remotes(int refresh)
 		}
 	} else {
 		debug(LOG_DEBUG, "Cannot download remotes - upstream gateway(s) are offline");
+	}
+
+	return 0;
+}
+
+/* Minutes to wait before trying again to download a missing brand picture: 1, 2, 5, then every 15 */
+static const int BRAND_RETRY_MINUTES[] = { 1, 2, 5, 15 };
+#define BRAND_RETRY_STEPS ((int)(sizeof(BRAND_RETRY_MINUTES) / sizeof(BRAND_RETRY_MINUTES[0])))
+
+static time_t brand_next_try = 0;
+static int brand_tries = 0;
+
+/* 1 if a brand picture option is an http(s) address with no good downloaded copy, 0 if not */
+static int brand_missing(const char *cache_dir, const char *value, const char *name)
+{
+	char file[64];
+
+	if (value == NULL || !pages_link_ok(value)) {
+		return 0;
+	}
+
+	if (brand_cached(cache_dir, name, value, file, sizeof(file))) {
+		return 0;
+	}
+
+	return 1;
+}
+
+int download_brand_pictures(int refresh)
+{
+	s_config *config = config_get_config();
+	char cache_dir[256];
+	char refresh_arg[16];
+	char *argv[4];
+	time_t now = time(NULL);
+	int step;
+	int missing;
+
+	if (!config->prefetch_resources) {
+		return 0;
+	}
+
+	snprintf(cache_dir, sizeof(cache_dir), "%s/%s", config->tmpfsmountpoint, BRAND_CACHE_DIR);
+	missing = brand_missing(cache_dir, config->brand_logo, "logo");
+	missing += brand_missing(cache_dir, config->brand_banner, "banner");
+	missing += brand_missing(cache_dir, config->brand_background_image, "background");
+
+	if (refresh == 0) {
+		if (missing == 0) {
+			brand_tries = 0;
+			return 0;
+		}
+
+		if (now < brand_next_try) {
+			return 0;
+		}
+	} else if (!pages_link_ok(config->brand_logo) && !pages_link_ok(config->brand_banner)
+			&& !pages_link_ok(config->brand_background_image)) {
+		return 0;
+	}
+
+	if (config->online_status <= 0) {
+		debug(LOG_DEBUG, "Cannot download the brand pictures - upstream gateway(s) are offline");
+		return 0;
+	}
+
+	debug(LOG_DEBUG, "Background download of the brand pictures (refresh %d, missing %d)", refresh, missing);
+	snprintf(refresh_arg, sizeof(refresh_arg), "%d", refresh);
+	argv[0] = "/usr/bin/opennds";
+	argv[1] = "download_brand";
+	argv[2] = refresh_arg;
+	argv[3] = NULL;
+
+	if (spawn_background(argv) != 0) {
+		debug(LOG_DEBUG, "Cannot download the brand pictures - failed to start");
+	}
+
+	// The next try for a picture still missing: 1, 2, 5, then every 15 minutes
+	step = brand_tries;
+
+	if (step >= BRAND_RETRY_STEPS) {
+		step = BRAND_RETRY_STEPS - 1;
+	}
+
+	brand_next_try = now + 60 * BRAND_RETRY_MINUTES[step];
+
+	if (missing > 0) {
+		brand_tries++;
 	}
 
 	return 0;

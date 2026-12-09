@@ -54,6 +54,9 @@
 #include "lib/fw.h"
 #include "lib/fetch.h"
 #include "lib/remotes.h"
+#include "lib/imgcheck.h"
+#include "lib/brand.h"
+#include "lib/pages.h"
 #include "lib/autorun.h"
 #include "lib/spawn.h"
 
@@ -826,6 +829,161 @@ static int download_list(const char *list, const char *dir, int refresh,
 	return failed;
 }
 
+/* The pages reach the downloaded images at http://<gateway>/ndsremote/<file> */
+static void link_remote_dir(const char *webroot, const char *remote_dir)
+{
+	char link_path[512];
+
+	snprintf(link_path, sizeof(link_path), "%s/ndsremote", webroot);
+
+	if (access(link_path, F_OK) != 0) {
+		if (symlink(remote_dir, link_path) != 0) {
+			fprintf(stderr, "Cannot link %s to %s\n", link_path, remote_dir);
+		}
+	}
+}
+
+/*
+ * Download one brand picture into the cache as <name>.<ext>, if it is an http(s)
+ * address. It goes to <name>.download first and is used only if it passes the
+ * picture checks and fits in the cache. Otherwise the last good copy is kept.
+ * Returns 1 if it failed, 0 if not.
+ */
+static int download_brand_picture(const char *option, const char *name, const char *cache_dir, int refresh,
+	const char *tmpfs, const char *mountpoint, long long max_entries)
+{
+	struct imgcheck_result result;
+	struct stat st;
+	char url[1024];
+	char file[64];
+	char download[512];
+	char path[512];
+	char url_path[512];
+	char url_part[520];
+	char err[600];
+	char msg[2400];
+	FILE *f;
+
+	if (cfg_get_option("opennds", "opennds", option, url, sizeof(url)) != 0 || !pages_link_ok(url)) {
+		return 0;
+	}
+
+	if (refresh == 0 && brand_cached(cache_dir, name, url, file, sizeof(file))) {
+		return 0;
+	}
+
+	snprintf(download, sizeof(download), "%s/%s.download", cache_dir, name);
+
+	// A certificate that cannot be checked fails the download
+	if (fetch_to_file(url, "openNDS(download;NDS:" VERSION ";)", download, IMGCHECK_MAX_BYTES, REMOTES_TIMEOUT_MS, err, sizeof(err)) != 0) {
+		snprintf(msg, sizeof(msg), "%s: cannot download [%s]: %s", option, url, err);
+		write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
+		return 1;
+	}
+
+	if (imgcheck_file(download, &result) != 0) {
+		unlink(download);
+		snprintf(msg, sizeof(msg), "%s: [%s] is not used: %s", option, url, result.reason);
+		write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
+		return 1;
+	}
+
+	if (stat(download, &st) != 0 || brand_cache_bytes(cache_dir, name) + (long long)st.st_size > IMGCHECK_CACHE_MAX_BYTES) {
+		unlink(download);
+		snprintf(msg, sizeof(msg), "%s: [%s] is not used: the brand pictures would use more than %d bytes", option, url, IMGCHECK_CACHE_MAX_BYTES);
+		write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
+		return 1;
+	}
+
+	brand_cache_remove(cache_dir, name);
+	snprintf(path, sizeof(path), "%s/%s.%s", cache_dir, name, imgcheck_extension(result.format));
+
+	if (rename(download, path) != 0) {
+		unlink(download);
+		snprintf(msg, sizeof(msg), "%s: cannot rename %s", option, download);
+		write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
+		return 1;
+	}
+
+	// The address it came from, so a changed option is downloaded again
+	snprintf(url_path, sizeof(url_path), "%s/%s.url", cache_dir, name);
+	snprintf(url_part, sizeof(url_part), "%s.part", url_path);
+	f = fopen(url_part, "w");
+
+	if (f == NULL) {
+		unlink(path);
+		return 1;
+	}
+
+	fprintf(f, "%s\n", url);
+
+	if (fclose(f) != 0 || rename(url_part, url_path) != 0) {
+		unlink(url_part);
+		unlink(path);
+		return 1;
+	}
+
+	snprintf(msg, sizeof(msg), "%s: downloaded [%s] to [%s] (%lux%lu)", option, url, path, result.width, result.height);
+	write_log_line(tmpfs, mountpoint, max_entries, "info", msg);
+	return 0;
+}
+
+/* opennds download_brand [refresh]
+ * With prefetch_resources 1, download the brand pictures given as http(s) addresses
+ * (brand_logo, brand_banner, brand_background_image) into <tmpfs>/ndsremote/brand.
+ * refresh 0 (the default) gets only what is missing or has a new address, 1 gets them all again.
+ */
+static int command_download_brand(int argc, char **argv)
+{
+	char tmpfs[128];
+	char mountpoint[256];
+	char webroot[256];
+	char remote_dir[256];
+	char cache_dir[300];
+	char value[16];
+	long long max_entries;
+	int refresh = 0;
+	int failed;
+
+	if (argc > 2) {
+		refresh = atoi(argv[2]);
+	}
+
+	if (cfg_get_option("opennds", "opennds", "prefetch_resources", value, sizeof(value)) != 0 || strcmp(value, "1") != 0) {
+		printf("%s", "done");
+		return 0;
+	}
+
+	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+
+	if (cfg_get_option("opennds", "opennds", "webroot", webroot, sizeof(webroot)) != 0 || webroot[0] == '\0') {
+		snprintf(webroot, sizeof(webroot), "%s", DEFAULT_WEBROOT);
+	}
+
+	snprintf(remote_dir, sizeof(remote_dir), "%s/ndsremote", tmpfs);
+	snprintf(cache_dir, sizeof(cache_dir), "%s/%s", tmpfs, BRAND_CACHE_DIR);
+	mkdir(remote_dir, 0755);
+	mkdir(cache_dir, 0755);
+	link_remote_dir(webroot, remote_dir);
+
+	if (fetch_init() != 0) {
+		fprintf(stderr, "Cannot set up the downloads\n");
+		return 1;
+	}
+
+	failed = download_brand_picture("brand_logo", "logo", cache_dir, refresh, tmpfs, mountpoint, max_entries);
+	failed += download_brand_picture("brand_banner", "banner", cache_dir, refresh, tmpfs, mountpoint, max_entries);
+	failed += download_brand_picture("brand_background_image", "background", cache_dir, refresh, tmpfs, mountpoint, max_entries);
+
+	printf("%s", "done");
+
+	if (failed > 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 /* opennds download [refresh]
  * Download fas_custom_images_list into <tmpfs>/ndsremote (linked from <webroot>/ndsremote)
  * and fas_custom_files_list into <tmpfs>/ndsdata. refresh 0 (the default) gets only what is
@@ -838,7 +996,6 @@ static int command_download(int argc, char **argv)
 	char webroot[256];
 	char remote_dir[256];
 	char data_dir[256];
-	char link_path[512];
 	long long max_entries;
 	int refresh = 0;
 	int failed;
@@ -862,15 +1019,7 @@ static int command_download(int argc, char **argv)
 	snprintf(data_dir, sizeof(data_dir), "%s/ndsdata", tmpfs);
 	mkdir(remote_dir, 0755);
 	mkdir(data_dir, 0755);
-
-	// The pages reach the images at http://<gateway>/ndsremote/<file>
-	snprintf(link_path, sizeof(link_path), "%s/ndsremote", webroot);
-
-	if (access(link_path, F_OK) != 0) {
-		if (symlink(remote_dir, link_path) != 0) {
-			fprintf(stderr, "Cannot link %s to %s\n", link_path, remote_dir);
-		}
-	}
+	link_remote_dir(webroot, remote_dir);
 
 	if (fetch_init() != 0) {
 		fprintf(stderr, "Cannot set up the downloads\n");
@@ -1297,6 +1446,10 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "download") == 0) {
 		return command_download(argc, argv);
+	}
+
+	if (strcmp(argv[1], "download_brand") == 0) {
+		return command_download_brand(argc, argv);
 	}
 
 	if (strcmp(argv[1], "clientif") == 0) {

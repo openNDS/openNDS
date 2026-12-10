@@ -1,4 +1,6 @@
 opennds (12.0.0)
+  * Fix - the 511 page shown to a client that is not logged in had a Read Terms of Service button with an empty link; it now goes to /login?terms=yes, and /login sends the client on to the splash page with a fas value and terms=yes, which shows the terms; no page shows a terms link with an empty link any more [bluewavenet]
+  * Fix - after a logout from the status page, a client that is not logged in and opens the gateway root, or an old logout link, was shown the 511 page without a fas value, so it had to press Continue twice to log in; the gateway root and an old logout link now send the client on to the splash page with a fas value, as a captured request for another site does [bluewavenet]
   * Add - opennds auto_run test, enable and disable: test runs openNDS for this boot only without changing the config (a reboot returns to the dormant state); enable commits auto_run to 1 and starts openNDS if it is not already running; disable commits auto_run to 0 and, if the portal is running, leaves it dormant now [bluewavenet]
   * Add - port libopennds.sh to C: the daemon no longer calls shell scripts for its own work; the opennds binary has a command line (opennds help) and ndsctl is a wrapper for it [bluewavenet]
   * Add - selectable crypto backend (mbedtls or openssl) and config reads through libuci [bluewavenet]

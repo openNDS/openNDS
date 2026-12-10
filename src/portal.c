@@ -425,6 +425,7 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	char logo[128];
 	char banner[128];
 	char background[128];
+	char terms_fallback[280];
 	char *html;
 
 	langs = safe_calloc(sizeof(*langs));
@@ -460,7 +461,15 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	pages_dict_set(&page.values, "asset_prefix", asset_prefix);
 	pages_dict_set(&page.values, "form_action", spec->form_action ? spec->form_action : asset_prefix);
 	pages_dict_set(&page.values, "lang_form_action", spec->lang_form_action ? spec->lang_form_action : asset_prefix);
-	pages_dict_set(&page.values, "terms_url", spec->terms_url ? spec->terms_url : "");
+	// No page may show a terms link with an empty href: without a terms URL of its own, the link starts the login with the terms
+	if (spec->terms_url != NULL && spec->terms_url[0] != '\0') {
+		pages_dict_set(&page.values, "terms_url", spec->terms_url);
+	} else {
+		portal_url(terms_fallback, sizeof(terms_fallback), NULL);
+		strncat(terms_fallback, "login?terms=yes", sizeof(terms_fallback) - strlen(terms_fallback) - 1);
+		pages_dict_set(&page.values, "terms_url", terms_fallback);
+	}
+
 	pages_dict_set(&page.values, "username", spec->username ? spec->username : "");
 	pages_dict_set(&page.values, "email", spec->email ? spec->email : "");
 	pages_dict_set(&page.values, "terms_checked", spec->agreed ? " checked" : "");
@@ -720,19 +729,30 @@ char *portal_wait_page(t_client *client)
 	return build(lang, &spec);
 }
 
-/* error and 511: the button and the language form go to /login, which starts the login again */
+/*
+ * error and 511: the button and the language form go to /login, which starts the login again.
+ * The 511 page is the splash page, so its Read Terms of Service button goes to /login?terms=yes:
+ * /login sends the client on to the preauth page with a fas value and terms=yes, which shows the terms.
+ */
 static char *login_again_page(const char *lang, const char *name)
 {
 	struct portal_page spec;
 	char login_url[256];
+	char terms_url[280];
 
 	portal_url(login_url, sizeof(login_url), NULL);
 	strncat(login_url, "login", sizeof(login_url) - strlen(login_url) - 1);
+	snprintf(terms_url, sizeof(terms_url), "%s?terms=yes", login_url);
 
 	memset(&spec, 0, sizeof(spec));
 	spec.name = name;
 	spec.form_action = login_url;
 	spec.lang_form_action = login_url;
+
+	if (strcmp(name, "splash") == 0) {
+		spec.terms_url = terms_url;
+	}
+
 	return build(lang, &spec);
 }
 

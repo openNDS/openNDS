@@ -1775,14 +1775,15 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 		return ret;
 	}
 
-	// Did user just access gatewayaddress:gatewayport directly or by redirect
+	// Did user just access gatewayaddress:gatewayport directly or by redirect: send it on to the splash page with a fas value,
+	// the same as a captured request for another site
 	if (strcmp(url, "/") == 0) {
 		if (is_foreign_hosts(connection, host) == 0) {
 			if (enrol_waiting()) {
 				return show_pending(connection, client);
 			}
 
-			return send_error(connection, 511);
+			return redirect_to_splashpage(connection, client, host, url);
 		}
 	}
 
@@ -1815,10 +1816,20 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 		return ret;
 	}
 
-	// Check for denydir
+	// Check for denydir: a client that is not logged in (after a logout, or an old logout link) is sent to the gateway root,
+	// which sends it on through the normal splash flow with a fas value
 	if (check_authdir_match(url, config->denydir)) {
+		char *gateway_url = NULL;
+
 		debug(LOG_DEBUG, "denydir url detected: %s", url);
-		return send_error(connection, 511);
+
+		if (safe_asprintf(&gateway_url, "http://%s/", portal_gw_address()) < 0) {
+			return send_error(connection, 503);
+		}
+
+		ret = send_redirect_temp(connection, client, gateway_url);
+		free(gateway_url);
+		return ret;
 	}
 
 	debug(LOG_DEBUG, "preauthenticated: Requested Host is [ %s ], url is [%s]", host, url);
@@ -1927,7 +1938,9 @@ static int redirect_to_splashpage(struct MHD_Connection *connection, t_client *c
 	char *query = NULL;
 	int ret = 0;
 	const char *separator = "&";
+	const char *terms;
 	char *querystr = NULL;
+	size_t used;
 
 	// FAS enrolment: instead of the FAS, the waiting page with the pairing code
 	if (enrol_waiting()) {
@@ -1987,7 +2000,21 @@ static int redirect_to_splashpage(struct MHD_Connection *connection, t_client *c
 	debug(LOG_DEBUG, "originurl_raw: %s", originurl_raw);
 	debug(LOG_DEBUG, "originurl: %s", originurl);
 
-	querystr=construct_querystring(connection, client, originurl, querystr);
+	querystr = construct_querystring(connection, client, originurl, querystr);
+
+	// The Read Terms of Service button of the 511 page goes to /login?terms=yes: carry terms=yes on to the preauth page, which shows the terms
+	if (strcmp(url, "/login") == 0) {
+		terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
+
+		if (terms != NULL && strcmp(terms, "yes") == 0 && querystr[0] == '?') {
+			used = strlen(querystr);
+
+			if (used + strlen("&terms=yes") < (size_t)ENC_QUERYSTR) {
+				snprintf(querystr + used, (size_t)ENC_QUERYSTR - used, "&terms=yes");
+			}
+		}
+	}
+
 	ret = encode_and_redirect_to_splashpage(connection, client, originurl, querystr);
 	free(originurl_raw);
 	free(originurl);

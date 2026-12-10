@@ -39,7 +39,7 @@ The text of each language is in /usr/lib/opennds/pages/lang/<language>.txt. A li
 Adding a language
 =================
 
-Your own language files go in /etc/opennds/lang/. openNDS reads them as well as the shipped ones in /usr/lib/opennds/pages/lang/, and a package upgrade does not touch them. (A firmware upgrade keeps only the files OpenWrt is told to keep: add /etc/opennds/lang/ and /etc/opennds/terms/ to /etc/sysupgrade.conf.)
+Your own language files go in /etc/opennds/lang/. openNDS reads them as well as the shipped ones in /usr/lib/opennds/pages/lang/, and a package upgrade does not touch them. (A firmware upgrade keeps only the files OpenWrt is told to keep: add /etc/opennds/lang/ and /etc/opennds/terms/, and /etc/opennds/themes/ if you use a theme, to /etc/sysupgrade.conf.)
 
 1. Copy the English file, naming the new one with the language code, for example Catalan (ca)::
 
@@ -169,6 +169,7 @@ Custom pages
 
 For pages of your own, you can still use:
 
+* a theme folder of your own templates, strings and pictures (login_option_enabled 5, see :doc:`themes`), or
 * a custom themespec script (login_option_enabled 3, see :doc:`themespec`), or
 * a custom status page script (``option statuspath``, see :doc:`clientstatus`), or
 * FAS (see :doc:`fas`).

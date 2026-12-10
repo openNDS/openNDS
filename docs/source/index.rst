@@ -64,6 +64,7 @@ Contents:
 
    splash
    pages
+   themes
    customize
    customparams
    themespec

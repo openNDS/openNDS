@@ -98,6 +98,15 @@ config opennds 'setup'
 	# Deprecated: a themespec script is run by the legacy helper /usr/lib/opennds/libopennds.sh
 	#
 	#option login_option_enabled '3'
+	#
+	# 4. Trusted only (an access denied page; only trusted devices get through)
+	#
+	# 5. Use a theme folder (option theme_path): your own page templates, strings, terms and
+	# pictures, with a plain text fields file. Nothing in it is run. Start one with
+	# opennds theme_copy <name>, which makes /etc/opennds/themes/<name>.
+	#
+	#option login_option_enabled '5'
+	#option theme_path '/etc/opennds/themes/cafe'
 	###########################################################################################
 
 	# Language

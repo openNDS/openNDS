@@ -215,6 +215,27 @@ The themespec script is run by the legacy helper /usr/lib/opennds/libopennds.sh.
 
 ``option login_option_enabled '3'``
 
+Mode 4
+======
+Trusted only: a built-in access denied page. Only trusted devices get through.
+
+Mode 5
+======
+Use a theme folder (option theme_path): your own templates, strings, terms of service and pictures, and a plain text fields file. Nothing in a theme is run. See :doc:`themes`.
+
+``option login_option_enabled '5'``
+
+.. _theme-path:
+
+theme_path - Theme Folder
+*************************
+
+Default: not set
+
+The theme folder for login_option_enabled 5, for example /etc/opennds/themes/cafe. ``opennds theme_copy <name>`` makes a new one. If it is not set or is not a folder, the built-in pages are used and a warning is logged. See :doc:`themes`.
+
+``option theme_path '/etc/opennds/themes/cafe'``
+
 .. _set-login-fields:
 
 login_fields - Fields of the Login Page

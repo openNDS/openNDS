@@ -335,7 +335,8 @@ img, svg { max-width: 100%; height: auto; }
 .msg { margin: 0 0 1.2rem; }
 
 .msg--error .kicker,
-.msg--error .title { color: #a3226f; color: var(--accent); }
+.msg--error .title,
+.msg--error .lede { color: #a3226f; color: var(--accent); }
 
 /* Wait meter stays at 40% and is static unless motion is allowed */
 .meter--wait .meter__bar { width: 40%; }

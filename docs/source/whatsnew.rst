@@ -54,6 +54,7 @@ opennds (12.0.0)
   * Add - kmod-nf-conntrack-netlink is a dependency of the openNDS OpenWrt package, for exact usage counting with flow offloading [bluewavenet]
   * Add - extended branding of the built-in pages: brand_colour (buttons and links, with black or white button text chosen from the colour), brand_background_colour, brand_background_image and brand_footer_text [bluewavenet]
   * Add - brand pictures are checked before use: PNG, JPEG, GIF or WebP found from the file itself (no SVG), 1 MB or less, 16 to 4096 pixels a side, at most 8 megapixels, 6 to 1 at most, 100 frames at most, and no script or markup in their text; files are served with X-Content-Type-Options: nosniff [bluewavenet]
+  * Add - list login_fields: the fields of the built-in login page (login_option_enabled 2) are set with up to 8 entries of name|type|required|label|max length (types text, email, tel, number and checkbox); the values are checked on the router, passed to BinAuth in the custom string as name=value pairs (username= and emailaddress= as before) and logged; a refused login shows the login page again with a message [bluewavenet]
   * Add - option prefetch_resources: brand pictures given as http(s) addresses are downloaded into RAM (opennds download_brand) and served by openNDS, so their server need not be in the walled garden [bluewavenet]
 
  -- Rob White <dot@blue-wave.net>  (12.0.0beta - release date to be added on release)

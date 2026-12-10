@@ -52,6 +52,7 @@ login.title=Вихід в Інтернет
 login.lede=Введіть свої дані, щоб отримати доступ до Інтернету в мережі %1.
 login.username=Ім’я користувача
 login.email=Ел. пошта
+login.invalid=Деякі дані відсутні або недійсні. Перевірте їх і спробуйте ще раз.
 login.password=Пароль
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Я погоджуюся з 

@@ -47,6 +47,7 @@ login.title=Mynd ar-lein
 login.lede=Rhowch eich manylion i gael mynediad i’r rhyngrwyd ar %1.
 login.username=Enw defnyddiwr
 login.email=E-bost
+login.invalid=Mae rhai manylion ar goll neu’n annilys. Gwiriwch nhw a rhowch gynnig arall arni.
 login.password=Cyfrinair
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Rwy’n cytuno â’r 

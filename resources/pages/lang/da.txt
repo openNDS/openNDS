@@ -47,6 +47,7 @@ login.title=Kom online
 login.lede=Angiv dine oplysninger for at få adgang til internettet på %1.
 login.username=Brugernavn
 login.email=E-mail
+login.invalid=Nogle oplysninger mangler eller er ugyldige. Kontrollér dem, og prøv igen.
 login.password=Adgangskode
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Jeg accepterer 

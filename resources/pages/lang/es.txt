@@ -43,6 +43,7 @@ login.title=Conectarse
 login.lede=Introduzca sus datos para acceder a Internet en %1.
 login.username=Usuario
 login.email=Correo electrónico
+login.invalid=Faltan algunos datos o no son válidos. Compruébalos e inténtalo de nuevo.
 login.password=Contraseña
 login.terms_prefix=Acepto los 
 login.terms_link=términos de uso

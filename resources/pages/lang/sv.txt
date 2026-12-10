@@ -47,6 +47,7 @@ login.title=Kom online
 login.lede=Ange dina uppgifter för att få tillgång till internet på %1.
 login.username=Användarnamn
 login.email=E-post
+login.invalid=Vissa uppgifter saknas eller är ogiltiga. Kontrollera dem och försök igen.
 login.password=Lösenord
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Jag godkänner 

@@ -47,6 +47,7 @@ login.title=Gå på nettet
 login.lede=Oppgi opplysningene dine for å få tilgang til internett på %1.
 login.username=Brukernavn
 login.email=E-post
+login.invalid=Noen opplysninger mangler eller er ugyldige. Sjekk dem og prøv igjen.
 login.password=Passord
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Jeg godtar 

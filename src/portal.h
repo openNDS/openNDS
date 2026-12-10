@@ -9,6 +9,7 @@
 #define _PORTAL_H_
 
 #include "client_list.h"
+#include "lib/loginfields.h"
 
 /** @brief Is the status page (and the 511 page) the built-in one? Returns 1 or 0.
  *
@@ -52,14 +53,19 @@ const char *portal_fas_url(void);
  * The caller frees the result. The caller must not hold the client list lock.
  */
 
+/** @brief The fields of the login page for login option 2: config->login_fields, or username and email */
+const struct loginfields *login_fields_in_use(void);
+
 /** @brief Values typed on the login page, carried to the terms page and back.
- * username and email are NULL or already checked (field_ok). agreed is 1 if the terms box was ticked.
+ * value[i] is what was typed in field i of config->login_fields: NULL, or already checked
+ * (loginfields_value_keep). A ticked checkbox is "yes". agreed is 1 if the terms box was ticked.
+ * invalid is 1 if the details were sent and not accepted: the login page then says so.
  * A NULL form pointer is the same as empty fields.
  */
 struct portal_login_form {
-	const char *username;
-	const char *email;
+	const char *value[LOGINFIELDS_MAX];
 	int agreed;
+	int invalid;
 };
 
 /** @brief The click to continue page (builtin_login 1) or the login page (2) */

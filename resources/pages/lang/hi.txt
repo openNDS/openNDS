@@ -47,6 +47,7 @@ login.title=ऑनलाइन हों
 login.lede=%1 पर इंटरनेट इस्तेमाल करने के लिए अपनी जानकारी दर्ज करें।
 login.username=उपयोगकर्ता नाम
 login.email=ईमेल
+login.invalid=कुछ जानकारी अधूरी या अमान्य है। कृपया उसे जाँचें और फिर से प्रयास करें।
 login.password=पासवर्ड
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=मैं 

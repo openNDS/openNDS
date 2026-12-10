@@ -55,6 +55,7 @@ login.title=Przejdź online
 login.lede=Wprowadź swoje dane, aby uzyskać dostęp do Internetu w sieci %1.
 login.username=Nazwa użytkownika
 login.email=E-mail
+login.invalid=Niektóre dane są brakujące lub nieprawidłowe. Sprawdź je i spróbuj ponownie.
 login.password=Hasło
 login.terms_prefix=Akceptuję 
 login.terms_link=regulamin

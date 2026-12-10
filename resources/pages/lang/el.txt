@@ -47,6 +47,7 @@ login.title=Συνδεθείτε στο διαδίκτυο
 login.lede=Εισαγάγετε τα στοιχεία σας για πρόσβαση στο διαδίκτυο στο %1.
 login.username=Όνομα χρήστη
 login.email=Email
+login.invalid=Ορισμένα στοιχεία λείπουν ή δεν είναι έγκυρα. Ελέγξτε τα και δοκιμάστε ξανά.
 login.password=Κωδικός
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Συμφωνώ με τους 

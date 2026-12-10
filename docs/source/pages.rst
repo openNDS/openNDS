@@ -6,7 +6,7 @@ openNDS v12 makes its own portal pages. No script is run for them.
 The pages are:
 
 * **Welcome** (login_option_enabled 1): an Accept Terms of Service button and, under it, a Read Terms of Service button. The template is templates/splash.html.
-* **Login** (login_option_enabled 2): asks for a name and an email address, a required checkbox agreeing to the terms of service, and a Read Terms of Service button (not a form submit) between the checkbox and Sign in.
+* **Login** (login_option_enabled 2): asks for a name and an email address (or the fields set with ``list login_fields``, see :ref:`set-login-fields`), a required checkbox agreeing to the terms of service, and a Read Terms of Service button (not a form submit) between the checkbox and Sign in.
 * **Terms of Service**: the venue's terms, with a button back to the welcome or login page, or to the status page if the visitor is already logged in.
 * **Wait**: shown for two seconds after a successful login. It then moves on to the online page by itself, without JavaScript.
 * **Online**: shown once, after the wait page. It tells the visitor they are online. It has one Continue button, which always opens the status page. It does not send the visitor on to the web page they first asked for, because that is usually the connectivity check address of the device. The template is templates/welcome.html.

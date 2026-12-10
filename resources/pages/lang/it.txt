@@ -43,6 +43,7 @@ login.title=Vai online
 login.lede=Inserisci i tuoi dati per accedere a Internet su %1.
 login.username=Nome utente
 login.email=E-mail
+login.invalid=Alcuni dati mancano o non sono validi. Controllali e riprova.
 login.password=Password
 login.terms_prefix=Accetto i 
 login.terms_link=termini di utilizzo

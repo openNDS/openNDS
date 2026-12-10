@@ -52,6 +52,7 @@ login.title=Intrați online
 login.lede=Introduceți datele pentru a accesa internetul pe %1.
 login.username=Nume de utilizator
 login.email=E-mail
+login.invalid=Unele date lipsesc sau nu sunt valide. Verificați-le și încercați din nou.
 login.password=Parolă
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Sunt de acord cu 

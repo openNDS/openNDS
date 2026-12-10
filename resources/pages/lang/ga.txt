@@ -62,6 +62,7 @@ login.title=Téigh ar líne
 login.lede=Cuir d’eolas isteach chun an t-idirlíon a úsáid ar %1.
 login.username=Ainm úsáideora
 login.email=Ríomhphost
+login.invalid=Tá roinnt sonraí ar iarraidh nó neamhbhailí. Seiceáil iad agus bain triail eile as.
 login.password=Focal faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Aontaím leis na 

@@ -47,6 +47,7 @@ login.title=Mulai daring
 login.lede=Masukkan data Anda untuk mengakses Internet di %1.
 login.username=Nama pengguna
 login.email=Email
+login.invalid=Beberapa data tidak lengkap atau tidak valid. Periksa kembali lalu coba lagi.
 login.password=Kata sandi
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Saya menyetujui 

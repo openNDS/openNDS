@@ -16,17 +16,10 @@
     <main>
       <p class="kicker">{{t:login.kicker}}</p>
       <h1 class="title">{{t:login.title}}</h1>
-      <p class="lede">{{t:login.lede:v:gateway_name}}</p>
+      <p class="lede">{{t:login.lede:v:gateway_name}}</p>{{v:login_error_html}}
       <form class="form" method="get" action="{{v:form_action}}">
         <!-- openNDS: hidden FAS / auth fields are inserted here -->
-        <div class="field">
-          <label for="username">{{t:login.username}}</label>
-          <input class="input" type="text" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="{{v:username}}" required>
-        </div>
-        <div class="field">
-          <label for="email">{{t:login.email}}</label>
-          <input class="input" type="email" id="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" value="{{v:email}}" required>
-        </div>
+        {{v:login_fields_html}}
         <label class="check">
           <input type="checkbox" name="terms" value="yes" required{{v:terms_checked}}>
           <span>{{t:login.terms_prefix}}{{t:login.terms_link}}{{t:login.terms_suffix}}</span>

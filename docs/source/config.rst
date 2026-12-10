@@ -201,7 +201,7 @@ Mode 2
 ======
 Name and email login (built in)
 
-A page asking for a name and an email address, and agreement to the terms of service.
+A page asking for a name and an email address, and agreement to the terms of service. The fields can be changed with ``list login_fields`` (see :ref:`set-login-fields`).
 
 Each login is recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
 
@@ -214,6 +214,41 @@ Use Theme defined in ThemeSpec path (option themespec_path)
 The themespec script is run by the legacy helper /usr/lib/opennds/libopennds.sh. This is deprecated.
 
 ``option login_option_enabled '3'``
+
+.. _set-login-fields:
+
+login_fields - Fields of the Login Page
+***************************************
+
+Default: not set (a username and an email address, both required)
+
+The fields that the built-in login page (login_option_enabled 2) asks for. One ``list login_fields`` entry per field, in the order shown on the page:
+
+``name|type|required|label|max length``
+
+* ``name`` - the name of the form field, also its name in the custom string and the log. A lower case letter, then lower case letters, digits and ``_``, at most 32 characters. The names fas, continue, terms, show_terms, lang, agreed, welcome and before are used by the portal and cannot be used.
+* ``type`` - ``text``, ``email`` (must contain an @), ``tel`` (digits, spaces and + - ( )), ``number`` (digits only) or ``checkbox``.
+* ``required`` - ``required`` or ``optional``. A required checkbox must be ticked.
+* ``label`` - the text shown by the field. If it is the key of a string in the language files (for example ``login.email``), the visitor sees the string in their language. Otherwise it is shown as it is, in every language. If it is left out, the name is used.
+* ``max length`` - the longest value, in bytes, from 1 to 128. The default is 64. A checkbox ignores it.
+
+At most 8 fields are used, and all the values together can be at most 512 bytes. A control character in a value is refused. An entry that is not good (a bad name, type or length, a name used twice, or a ninth field) is left out and a warning is logged. If no entry is good, the username and email fields are used. If a visitor sends a value that is not accepted, the login page is shown again with a message, and the values that can be shown again are kept. The terms of service box is always asked for.
+
+``list login_fields 'username|text|required|login.username|64'``
+
+``list login_fields 'email|email|required|login.email|128'``
+
+``list login_fields 'room|text|optional|Room number|16'``
+
+``list login_fields 'news|checkbox|optional|Send me news by email'``
+
+When the option is set, every login is passed to BinAuth in the custom string as the name=value pairs of the fields, in the order of the list, separated by spaces. The ``username`` field is written as ``username=`` and the field called ``email`` as ``emailaddress=``, as the v11 login ThemeSpec did, and a checkbox is ``yes`` or ``no``. A space, ``=``, ``&`` or ``%`` in a value is written as ``%20``, ``%3D``, ``%26`` or ``%25``. For the list above, the custom string is, for example:
+
+``username=Ann%20Lee emailaddress=ann@example.com room=12 news=yes``
+
+The custom string is sent to the binauth script base64 encoded, as before. If the custom string would be longer than 760 bytes (before base64) the login is refused and the error page is shown. Without the option, the custom string is as it was before, ``username=<name> emailaddress=<email>``, with the values as typed.
+
+The log line for the login has the same pairs, ``user=`` for the username field, for example ``user-email-login, user=Ann Lee, email=ann@example.com, room=12, news=yes, status=authenticated, mac=...``. See :doc:`pages`.
 
 .. _set-language:
 

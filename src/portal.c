@@ -45,8 +45,9 @@ struct portal_page {
 	const char *hidden_lang;
 	const char *continue_url;
 	const char *pairing_code;
-	const char *username;
-	const char *email;
+	const struct loginfields *login_fields;
+	const char *const *login_values;
+	int login_invalid;
 	int agreed;
 	const struct pages_status *status;
 };
@@ -329,19 +330,62 @@ static char *add_hidden(char *fields, const char *name, const char *value)
 	return joined;
 }
 
+/* The fields of the login page: login_fields, or username and email */
+const struct loginfields *login_fields_in_use(void)
+{
+	static struct loginfields standard;
+	s_config *config = config_get_config();
+
+	if (config->login_fields.count > 0) {
+		return &config->login_fields;
+	}
+
+	loginfields_default(&standard);
+	return &standard;
+}
+
+/* {{v:username}} and {{v:email}}, for a login template of the operator's that still uses them */
+static void login_named_values(struct pages_page *page, const struct portal_page *spec)
+{
+	const struct loginfields *fields = login_fields_in_use();
+	const char *username = "";
+	const char *email = "";
+	int i;
+
+	if (spec->login_values != NULL) {
+		for (i = 0; i < fields->count; i++) {
+			if (spec->login_values[i] == NULL) {
+				continue;
+			}
+
+			if (strcmp(fields->field[i].name, "username") == 0) {
+				username = spec->login_values[i];
+			} else if (strcmp(fields->field[i].name, "email") == 0) {
+				email = spec->login_values[i];
+			}
+		}
+	}
+
+	pages_dict_set(&page->values, "username", username);
+	pages_dict_set(&page->values, "email", email);
+}
+
 /* Carry the typed login fields as hidden inputs (Back, or a language change) */
 static char *add_login_hidden(char *fields, const struct portal_login_form *form)
 {
+	const struct loginfields *fields_in_use;
+	int i;
+
 	if (form == NULL) {
 		return fields;
 	}
 
-	if (form->username != NULL && form->username[0] != '\0') {
-		fields = add_hidden(fields, "username", form->username);
-	}
+	fields_in_use = login_fields_in_use();
 
-	if (form->email != NULL && form->email[0] != '\0') {
-		fields = add_hidden(fields, "email", form->email);
+	for (i = 0; i < fields_in_use->count; i++) {
+		if (form->value[i] != NULL && form->value[i][0] != '\0') {
+			fields = add_hidden(fields, fields_in_use->field[i].name, form->value[i]);
+		}
 	}
 
 	if (form->agreed) {
@@ -470,8 +514,10 @@ static char *build(const char *remembered, const struct portal_page *spec)
 		pages_dict_set(&page.values, "terms_url", terms_fallback);
 	}
 
-	pages_dict_set(&page.values, "username", spec->username ? spec->username : "");
-	pages_dict_set(&page.values, "email", spec->email ? spec->email : "");
+	page.login_fields = spec->login_fields;
+	page.login_values = spec->login_values;
+	page.login_invalid = spec->login_invalid;
+	login_named_values(&page, spec);
 	pages_dict_set(&page.values, "terms_checked", spec->agreed ? " checked" : "");
 	pages_dict_set(&page.values, "operator_name", config->terms_operator ? config->terms_operator : "");
 	pages_dict_set(&page.values, "contact_email", config->terms_email ? config->terms_email : "");
@@ -536,6 +582,7 @@ char *portal_login_page(t_client *client, const char *fas, const struct portal_l
 		spec.name = "splash";
 	}
 
+	spec.login_fields = login_fields_in_use();
 	spec.form_action = preauth_url;
 	spec.lang_form_action = preauth_url;
 	spec.terms_url = terms_url;
@@ -543,8 +590,8 @@ char *portal_login_page(t_client *client, const char *fas, const struct portal_l
 	spec.hidden_lang = hidden_lang;
 
 	if (form != NULL) {
-		spec.username = form->username;
-		spec.email = form->email;
+		spec.login_values = form->value;
+		spec.login_invalid = form->invalid;
 		spec.agreed = form->agreed;
 	}
 

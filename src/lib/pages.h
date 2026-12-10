@@ -27,6 +27,8 @@
 
 #include <stddef.h>
 
+#include "loginfields.h"
+
 /** @brief The installed pages folder */
 #define PAGES_DIR_DEFAULT "/usr/lib/opennds/pages"
 
@@ -111,6 +113,9 @@ struct pages_page {
 	const char *brand_background_colour;	/**< page background colour, "#rgb" or "#rrggbb", or NULL */
 	const char *brand_background_image;	/**< page background picture: a file under the web root or an http(s) address, or NULL */
 	const char *brand_footer_text;	/**< a line of text in the footer, or NULL */
+	const struct loginfields *login_fields;	/**< the fields of the login page, or NULL for username and email */
+	const char *const *login_values;	/**< what was typed in each field, or NULL for nothing (a ticked checkbox is "yes") */
+	int login_invalid;		/**< 1: the login page says the details were not accepted */
 };
 
 void pages_dict_init(struct pages_dict *dict);

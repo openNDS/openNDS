@@ -43,6 +43,7 @@ login.title=上网
 login.lede=请输入您的信息，以通过 %1 访问互联网。
 login.username=用户名
 login.email=电子邮箱
+login.invalid=有些信息缺失或无效。请检查后重试。
 login.password=密码
 login.terms_prefix=我同意
 login.terms_link=服务条款

@@ -47,6 +47,7 @@
 #include "lib/binauth.h"
 #include "lib/session.h"
 #include "lib/codec.h"
+#include "lib/loginfields.h"
 #include "enrol.h"
 #include "lib/crypto.h"
 #include "lib/faskey.h"
@@ -1380,46 +1381,27 @@ static void remember_origin(const char *fas, t_client *client)
 	UNLOCK_CLIENT_LIST();
 }
 
-/* A login form field: present, not too long, and no control characters */
-static int field_ok(const char *value, size_t max_len)
-{
-	size_t i;
-
-	if (value == NULL || value[0] == '\0' || strlen(value) > max_len) {
-		return 0;
-	}
-
-	for (i = 0; value[i] != '\0'; i++) {
-		if ((unsigned char)value[i] < 0x20 || value[i] == 0x7f) {
-			return 0;
-		}
-	}
-
-	return 1;
-}
-
-/* Username, email and the terms tick from the query, after the same checks as builtin_login */
+/* The login fields and the terms tick from the query. A value that cannot be shown again is left out. */
 static void login_form_from_query(struct MHD_Connection *connection, struct portal_login_form *form)
 {
-	const char *username;
-	const char *email;
+	const struct loginfields *fields = login_fields_in_use();
+	const char *value;
 	const char *terms;
 	const char *agreed;
+	int i;
 
 	memset(form, 0, sizeof(*form));
 
-	username = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "username");
-	email = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "email");
+	for (i = 0; i < fields->count; i++) {
+		value = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, fields->field[i].name);
+
+		if (loginfields_value_keep(&fields->field[i], value)) {
+			form->value[i] = value;
+		}
+	}
+
 	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
 	agreed = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "agreed");
-
-	if (field_ok(username, 64)) {
-		form->username = username;
-	}
-
-	if (field_ok(email, 128)) {
-		form->email = email;
-	}
 
 	if ((terms != NULL && strcmp(terms, "yes") == 0)
 			|| (agreed != NULL && strcmp(agreed, "yes") == 0)) {
@@ -1483,15 +1465,17 @@ static int builtin_auth(t_client *client, const char *custom)
 static int builtin_login(struct MHD_Connection *connection, t_client *client, const char *fas)
 {
 	s_config *config = config_get_config();
-	const char *username;
-	const char *email;
+	const struct loginfields *fields = login_fields_in_use();
+	const char *values[LOGINFIELDS_MAX];
 	const char *terms;
 	const char *user_agent = NULL;
-	char custom_raw[256];
-	char custom[384];
-	char userinfo[320];
-	char loginfo[1024];
+	char custom_raw[LOGINFIELDS_CUSTOM_MAX + 1];
+	char custom[SESSION_CUSTOM_SIZE];
+	char fieldinfo[1024];
+	char userinfo[1100];
+	char loginfo[2048];
 	char status_url[256];
+	int i;
 	int rc;
 
 	// Trusted only: a hand made continue=clicked request must not log anyone in
@@ -1502,28 +1486,34 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 	custom[0] = '\0';
 
 	if (config->builtin_login == 2) {
-		username = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "username");
-		email = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "email");
+		for (i = 0; i < fields->count; i++) {
+			values[i] = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, fields->field[i].name);
+		}
+
 		terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
 
 		// The browser checks these too, so this is only for a hand made request
-		if (!field_ok(username, 64) || !field_ok(email, 128) || strchr(email, '@') == NULL
-				|| terms == NULL || strcmp(terms, "yes") != 0) {
+		if (!loginfields_values_ok(fields, values) || terms == NULL || strcmp(terms, "yes") != 0) {
 			struct portal_login_form form;
 
-			debug(LOG_INFO, "Login from [%s] is missing a name, email or the terms", client->mac);
+			debug(LOG_INFO, "Login from [%s] is missing a field, has one that is not valid, or is missing the terms", client->mac);
 			login_form_from_query(connection, &form);
+			form.invalid = 1;
 			return send_page(connection, portal_login_page(client, fas, &form), MHD_HTTP_OK, NULL);
 		}
 
-		// BinAuth gets the name and email in the custom string, as with the v11 login themespec
-		snprintf(custom_raw, sizeof(custom_raw), "username=%s emailaddress=%s", username, email);
+		// BinAuth gets the fields in the custom string: name and email as with the v11 login themespec, and any others
+		if (loginfields_custom(fields, values, !config->login_fields_custom, custom_raw, sizeof(custom_raw)) != 0
+				|| loginfields_log(fields, values, fieldinfo, sizeof(fieldinfo)) != 0) {
+			debug(LOG_WARNING, "Login from [%s] refused: the login_fields values are too long for the custom string", client->mac);
+			return send_page(connection, portal_error_page(client), MHD_HTTP_OK, NULL);
+		}
 
 		if (codec_b64encode((const unsigned char *)custom_raw, strlen(custom_raw), custom, sizeof(custom)) != 0) {
 			custom[0] = '\0';
 		}
 
-		snprintf(userinfo, sizeof(userinfo), "user-email-login, user=%s, email=%s", username, email);
+		snprintf(userinfo, sizeof(userinfo), "user-email-login, %s", fieldinfo);
 	} else {
 		snprintf(userinfo, sizeof(userinfo), "click-to-continue");
 	}

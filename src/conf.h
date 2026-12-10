@@ -31,6 +31,8 @@
 #ifndef _CONF_H_
 #define _CONF_H_
 
+#include "lib/loginfields.h"
+
 #define VERSION "12.0.0beta"
 
 /*
@@ -250,6 +252,8 @@ typedef struct {
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on
 	unsigned int fas_port;					//@brief Port the fas server will run on
+	struct loginfields login_fields;			//@brief The fields of the login page for login option 2 (login_fields), username and email if not set
+	int login_fields_custom;				//@brief 1 if login_fields is set: the custom string has URL-encoded values and the log line has all the fields
 	int login_option_enabled;				//@brief 0 FAS or click to continue, 1 click to continue, 2 name and email, 3 ThemeSpec, 4 trusted only
 	unsigned long long int max_log_entries;			//@brief set the maximum number of log entries
 	int use_outdated_mhd;					//@brief Use outdated libmicrohttpd

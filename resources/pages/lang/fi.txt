@@ -47,6 +47,7 @@ login.title=Siirry verkkoon
 login.lede=Anna tietosi, jotta voit käyttää internetiä verkossa %1.
 login.username=Käyttäjätunnus
 login.email=Sähköposti
+login.invalid=Joitakin tietoja puuttuu tai ne eivät kelpaa. Tarkista ne ja yritä uudelleen.
 login.password=Salasana
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Hyväksyn 

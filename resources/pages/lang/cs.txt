@@ -52,6 +52,7 @@ login.title=Přejít online
 login.lede=Zadejte své údaje pro přístup k internetu v síti %1.
 login.username=Uživatelské jméno
 login.email=E-mail
+login.invalid=Některé údaje chybí nebo nejsou platné. Zkontrolujte je a zkuste to znovu.
 login.password=Heslo
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Souhlasím s 

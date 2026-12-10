@@ -319,6 +319,7 @@ static void test_login_prefill(const char *pages_dir)
 {
 	struct pages_langs langs;
 	struct pages_page page;
+	const char *typed[2] = { "Ann <b>\"&'", "ann@example.com" };
 	char *html;
 
 	pages_languages(pages_dir, NULL, &langs);
@@ -329,8 +330,7 @@ static void test_login_prefill(const char *pages_dir)
 	page.code = "en";
 	page.offered = &langs;
 	sample_values(&page, "login");
-	pages_dict_set(&page.values, "username", "Ann <b>\"&'");
-	pages_dict_set(&page.values, "email", "ann@example.com");
+	page.login_values = typed;
 	pages_dict_set(&page.values, "terms_checked", " checked");
 	html = pages_render_page(&page);
 	check(html && strstr(html, "value=\"Ann &lt;b&gt;&quot;&amp;&#x27;\" required") != NULL, "login prefill: username escaped");
@@ -339,6 +339,72 @@ static void test_login_prefill(const char *pages_dir)
 	check(html && strstr(html, "value=\"ann@example.com\" required") != NULL, "login prefill: email");
 	check(html && strstr(html, "name=\"terms\" value=\"yes\" required checked>") != NULL, "login prefill: checkbox ticked");
 	free(html);
+	pages_dict_free(&page.values);
+}
+
+/* login_fields: the form is built from the list, in order, with the values typed so far */
+static void test_login_fields(const char *pages_dir)
+{
+	struct pages_langs langs;
+	struct pages_page page;
+	struct loginfields fields;
+	const char *typed[LOGINFIELDS_MAX] = { "Ann", NULL, "12 <b>", "yes", NULL };
+	char *html;
+	char *first;
+	char *second;
+
+	loginfields_parse_list("username|text|required|login.username|20\n"
+		"email|email|optional|login.email\n"
+		"room|text|optional|Room <number>|16\n"
+		"news|checkbox|optional|Send me news\n"
+		"phone|tel|required|Phone|20\n"
+		"age|number|optional|Age|3", &fields, NULL);
+	pages_languages(pages_dir, NULL, &langs);
+	memset(&page, 0, sizeof(page));
+	pages_dict_init(&page.values);
+	page.pages_dir = pages_dir;
+	page.name = "login";
+	page.code = "en";
+	page.offered = &langs;
+	page.login_fields = &fields;
+	page.login_values = typed;
+	sample_values(&page, "login");
+	html = pages_render_page(&page);
+
+	check(fields.count == 6, "login fields: six fields parsed");
+	check(html && strstr(html, "<label for=\"username\">Username</label>") != NULL, "login fields: a language key gives the translated label");
+	check(html && strstr(html, "<label for=\"room\">Room &lt;number&gt;</label>") != NULL, "login fields: plain text label, escaped");
+	check(html && strstr(html, "id=\"username\" name=\"username\" autocomplete=\"username\"") != NULL, "login fields: the username field keeps its autocomplete");
+	check(html && strstr(html, "value=\"Ann\" maxlength=\"20\" required>") != NULL, "login fields: value, maxlength, required");
+	check(html && strstr(html, "type=\"email\" id=\"email\" name=\"email\" autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\" value=\"\" maxlength=\"64\">") != NULL, "login fields: optional email, default length 64, not required");
+	check(html && strstr(html, "value=\"12 &lt;b&gt;\" maxlength=\"16\">") != NULL, "login fields: value is escaped");
+	check(html && strstr(html, "<input type=\"checkbox\" id=\"news\" name=\"news\" value=\"yes\" checked>") != NULL, "login fields: ticked checkbox");
+	check(html && strstr(html, "<span>Send me news</span>") != NULL, "login fields: checkbox label");
+	check(html && strstr(html, "type=\"tel\" id=\"phone\" name=\"phone\" autocomplete=\"tel\" inputmode=\"tel\" pattern=\"[0-9 +()-]*\" value=\"\" maxlength=\"20\" required>") != NULL, "login fields: tel");
+	check(html && strstr(html, "type=\"text\" id=\"age\" name=\"age\" inputmode=\"numeric\" pattern=\"[0-9]*\" value=\"\" maxlength=\"3\">") != NULL, "login fields: number");
+	first = html ? strstr(html, "id=\"username\"") : NULL;
+	second = html ? strstr(html, "id=\"age\"") : NULL;
+	check(first != NULL && second != NULL && first < second, "login fields: in the order of the list");
+	check(html && strstr(html, "msg--error") == NULL, "login fields: no error message unless the details were refused");
+	free(html);
+
+	page.login_invalid = 1;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "<div class=\"msg msg--error\">") != NULL && strstr(html, "role=\"alert\"") != NULL, "login fields: the error message when the details were refused");
+	check(html && strstr(html, "Some details are missing or not valid.") != NULL, "login fields: the error message is the language string, not the key");
+	free(html);
+
+	page.login_values = NULL;
+	page.login_invalid = 0;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "id=\"news\" name=\"news\" value=\"yes\">") != NULL, "login fields: no values, unticked checkbox");
+	free(html);
+
+	page.login_fields = NULL;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "id=\"username\"") != NULL && strstr(html, "id=\"email\"") != NULL && strstr(html, "id=\"room\"") == NULL, "login fields: NULL list is username and email");
+	free(html);
+
 	pages_dict_free(&page.values);
 }
 
@@ -1405,6 +1471,7 @@ int main(void)
 	test_status_terms_link(PAGES);
 	test_login_terms_button(PAGES);
 	test_login_prefill(PAGES);
+	test_login_fields(PAGES);
 	test_operator_languages();
 	test_fallback_preview("tests/pages/previews");
 

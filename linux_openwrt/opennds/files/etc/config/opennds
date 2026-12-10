@@ -77,6 +77,23 @@ config opennds 'setup'
 	#
 	# Modes 1 and 2 show their pages in the visitor's language (see option language below).
 	#
+	# Login fields (mode 2 only)
+	# By default mode 2 asks for a username and an email address, both required.
+	# To ask for other things, list the fields, in the order to show them, one per line:
+	#   name|type|required|label|max length
+	# name: lower case letters, digits and _ (a letter first, 32 at most)
+	# type: text, email, tel, number or checkbox
+	# required: required or optional
+	# label: a language string key such as login.email, or plain text
+	# max length: 1 to 128 bytes (default 64)
+	# At most 8 fields. They are passed to BinAuth in the custom string as name=value pairs
+	# (username= and emailaddress= as before) and logged in the log file.
+	#
+	#list login_fields 'username|text|required|login.username|64'
+	#list login_fields 'email|email|required|login.email|128'
+	#list login_fields 'room|text|optional|Room number|16'
+	#list login_fields 'news|checkbox|optional|Send me news'
+	#
 	# 3. Use Theme defined in ThemeSpec path (option themespec_path)
 	# Deprecated: a themespec script is run by the legacy helper /usr/lib/opennds/libopennds.sh
 	#

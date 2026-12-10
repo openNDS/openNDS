@@ -47,6 +47,7 @@ login.title=Lên mạng
 login.lede=Nhập thông tin của bạn để truy cập Internet trên %1.
 login.username=Tên người dùng
 login.email=Email
+login.invalid=Một số thông tin bị thiếu hoặc không hợp lệ. Vui lòng kiểm tra và thử lại.
 login.password=Mật khẩu
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tôi đồng ý với 

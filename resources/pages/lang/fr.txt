@@ -43,6 +43,7 @@ login.title=Aller en ligne
 login.lede=Saisissez vos informations pour accéder à Internet sur %1.
 login.username=Nom d’utilisateur
 login.email=E-mail
+login.invalid=Certaines informations sont manquantes ou invalides. Vérifiez-les et réessayez.
 login.password=Mot de passe
 login.terms_prefix=J’accepte les 
 login.terms_link=conditions d’utilisation

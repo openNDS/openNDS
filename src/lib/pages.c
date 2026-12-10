@@ -71,6 +71,8 @@ static const char *const TRUSTED_VALUES[] = {
 	"brand_link_html",
 	"brand_style_html",
 	"brand_footer_html",
+	"login_fields_html",
+	"login_error_html",
 	"data_down",
 	"data_up",
 	NULL
@@ -2015,6 +2017,144 @@ static void brand_footer(struct pages_page *page)
 	free(html);
 }
 
+/* One text-like field of the login page (the first line has no indent: the placeholder is indented in the template) */
+static void login_input_html(struct buf *b, const struct loginfield *f, const char *value, const struct pages_dict *strings, int with_maxlength)
+{
+	char number[16];
+	char *label = pages_escape(lookup(strings, f->label));
+	char *name = pages_escape(f->name);
+	char *shown = pages_escape(value ? value : "");
+	const char *type = "text";
+	const char *attrs = "";
+
+	if (f->type == LOGINFIELD_EMAIL) {
+		type = "email";
+		attrs = " autocomplete=\"email\" autocapitalize=\"none\" spellcheck=\"false\"";
+	} else if (f->type == LOGINFIELD_TEL) {
+		type = "tel";
+		attrs = " autocomplete=\"tel\" inputmode=\"tel\" pattern=\"[0-9 +()-]*\"";
+	} else if (f->type == LOGINFIELD_NUMBER) {
+		attrs = " inputmode=\"numeric\" pattern=\"[0-9]*\"";
+	} else if (strcmp(f->name, "username") == 0) {
+		attrs = " autocomplete=\"username\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\"";
+	}
+
+	snprintf(number, sizeof(number), "%u", f->max_len);
+	buf_add(b, "<div class=\"field\">\n          <label for=\"");
+	buf_add(b, name ? name : "");
+	buf_add(b, "\">");
+	buf_add(b, label ? label : "");
+	buf_add(b, "</label>\n          <input class=\"input\" type=\"");
+	buf_add(b, type);
+	buf_add(b, "\" id=\"");
+	buf_add(b, name ? name : "");
+	buf_add(b, "\" name=\"");
+	buf_add(b, name ? name : "");
+	buf_add(b, "\"");
+	buf_add(b, attrs);
+	buf_add(b, " value=\"");
+	buf_add(b, shown ? shown : "");
+	buf_add(b, "\"");
+
+	if (with_maxlength) {
+		buf_add(b, " maxlength=\"");
+		buf_add(b, number);
+		buf_add(b, "\"");
+	}
+
+	if (f->required) {
+		buf_add(b, " required");
+	}
+
+	buf_add(b, ">\n        </div>");
+	free(label);
+	free(name);
+	free(shown);
+}
+
+/* One checkbox of the login page, in the style of the terms box */
+static void login_checkbox_html(struct buf *b, const struct loginfield *f, const char *value, const struct pages_dict *strings)
+{
+	char *label = pages_escape(lookup(strings, f->label));
+	char *name = pages_escape(f->name);
+
+	buf_add(b, "<label class=\"check\">\n          <input type=\"checkbox\" id=\"");
+	buf_add(b, name ? name : "");
+	buf_add(b, "\" name=\"");
+	buf_add(b, name ? name : "");
+	buf_add(b, "\" value=\"yes\"");
+
+	if (f->required) {
+		buf_add(b, " required");
+	}
+
+	if (value != NULL && strcmp(value, "yes") == 0) {
+		buf_add(b, " checked");
+	}
+
+	buf_add(b, ">\n          <span>");
+	buf_add(b, label ? label : "");
+	buf_add(b, "</span>\n        </label>");
+	free(label);
+	free(name);
+}
+
+/*
+ * login_fields_html (the fields of login_fields, or username and email) and login_error_html.
+ * Without login_fields the two standard fields are the kit's markup, which has no maxlength.
+ */
+static void login_values(struct pages_page *page, const struct pages_dict *strings)
+{
+	struct loginfields standard;
+	const struct loginfields *fields = page->login_fields;
+	struct buf b = {0};
+	struct buf e = {0};
+	char *html;
+	char *message;
+	int i;
+
+	if (fields == NULL || fields->count < 1) {
+		loginfields_default(&standard);
+		fields = &standard;
+	}
+
+	for (i = 0; i < fields->count; i++) {
+		const char *value = NULL;
+
+		if (i > 0) {
+			buf_add(&b, "\n        ");
+		}
+
+		if (page->login_values != NULL) {
+			value = page->login_values[i];
+		}
+
+		if (fields->field[i].type == LOGINFIELD_CHECKBOX) {
+			login_checkbox_html(&b, &fields->field[i], value, strings);
+		} else {
+			login_input_html(&b, &fields->field[i], value, strings, page->login_fields != NULL);
+		}
+	}
+
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "login_fields_html", html ? html : "");
+	free(html);
+
+	if (page->login_invalid) {
+		message = pages_escape(lookup(strings, "login.invalid"));
+		buf_add(&e, "\n      <div class=\"msg msg--error\">\n        <p class=\"lede\" role=\"alert\">");
+		buf_add(&e, message ? message : "");
+		buf_add(&e, "</p>\n      </div>");
+		free(message);
+		html = buf_done(&e);
+		pages_dict_set(&page->values, "login_error_html", html ? html : "");
+		free(html);
+	} else {
+		pages_dict_set(&page->values, "login_error_html", "");
+		free(e.data);
+	}
+}
+
 /* logo_url, banner_url, brand_text_html, brand_link_html, brand_style_html and brand_footer_html from the branding options */
 static void brand_values(struct pages_page *page)
 {
@@ -2724,6 +2864,10 @@ char *pages_render_page(struct pages_page *page)
 
 	if (strcmp(page->name, "terms") == 0) {
 		terms_values(page, &strings);
+	}
+
+	if (strcmp(page->name, "login") == 0) {
+		login_values(page, &strings);
 	}
 
 	html = pages_render(skip_bom(source), &strings, &page->values);

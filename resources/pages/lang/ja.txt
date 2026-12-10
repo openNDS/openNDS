@@ -47,6 +47,7 @@ login.title=オンラインになる
 login.lede=%1 でインターネットを使うための情報を入力してください。
 login.username=ユーザー名
 login.email=メールアドレス
+login.invalid=入力内容に不足または無効なものがあります。内容を確認して、もう一度お試しください。
 login.password=パスワード
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=

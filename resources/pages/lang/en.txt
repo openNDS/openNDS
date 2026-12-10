@@ -64,6 +64,7 @@ login.title=Go online
 login.lede=Enter your details to access the Internet on %1.
 login.username=Username
 login.email=Email
+login.invalid=Some details are missing or not valid. Please check them and try again.
 login.password=Password
 # Agreement sentence, shown as plain text: prefix + link + suffix.
 # Keep the trailing space on the prefix so the words do not run together.

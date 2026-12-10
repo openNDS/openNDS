@@ -61,6 +61,7 @@
 #include "lib/autorun.h"
 #include "lib/dns.h"
 #include "lib/pages.h"
+#include "lib/loginfields.h"
 #include "lib/brand.h"
 #include "lib/codec.h"
 #include "lib/ct.h"
@@ -208,6 +209,39 @@ static char *set_brand_footer_text(void)
 	}
 
 	return safe_strdup(text);
+}
+
+static void login_fields_warning(const char *text)
+{
+	debug(LOG_WARNING, "%s", text);
+}
+
+/*
+ * set_login_fields - the list login_fields. Entries that are not good are left
+ * out with a warning. If the list is not set, or nothing in it is good, the
+ * fields are username and email, as before.
+ */
+static void set_login_fields(void)
+{
+	char list[4096];
+	int rc;
+
+	rc = cfg_get_list("opennds", "opennds", "login_fields", "\n", list, sizeof(list));
+	config.login_fields_custom = 0;
+
+	if (rc == -1) {
+		debug(LOG_WARNING, "login_fields is too long to read, so username and email are used");
+	} else if (rc == 0) {
+		if (loginfields_parse_list(list, &config.login_fields, login_fields_warning) > 0) {
+			config.login_fields_custom = 1;
+			debug(LOG_NOTICE, "login_fields: %d fields", config.login_fields.count);
+			return;
+		}
+
+		debug(LOG_WARNING, "login_fields has no good entry, so username and email are used");
+	}
+
+	loginfields_default(&config.login_fields);
 }
 
 /*
@@ -626,6 +660,7 @@ config_init(int argc, char **argv)
 	config.brand_background_image = set_option_text("brand_background_image", "");
 	config.brand_footer_text = set_brand_footer_text();
 	config.prefetch_resources = (int)option_in_range("prefetch_resources", 0, 0, 1);
+	set_login_fields();
 	config.fas_enrol_url = set_option_text("fas_enrol_url", "");
 	config.fas_enrol_ca = set_option_text("fas_enrol_ca", "");
 

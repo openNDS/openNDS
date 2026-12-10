@@ -47,6 +47,7 @@ login.title=Lépjen online
 login.lede=Adja meg az adatait, hogy internetezhessen a(z) %1 hálózaton.
 login.username=Felhasználónév
 login.email=E-mail
+login.invalid=Néhány adat hiányzik vagy érvénytelen. Ellenőrizze őket, és próbálja újra.
 login.password=Jelszó
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Elfogadom a 

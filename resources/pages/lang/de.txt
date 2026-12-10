@@ -47,6 +47,7 @@ login.title=Jetzt ins Internet
 login.lede=Geben Sie Ihre Daten ein, um über %1 das Internet zu nutzen.
 login.username=Benutzername
 login.email=E-Mail-Adresse
+login.invalid=Einige Angaben fehlen oder sind ungültig. Bitte prüfen Sie sie und versuchen Sie es erneut.
 login.password=Passwort
 # Linked sentence: prefix + <a>link</a> + suffix. German needs “zu” after the link.
 # Keep the trailing space on the prefix.

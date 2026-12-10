@@ -57,6 +57,7 @@ login.title=Rach air loidhne
 login.lede=Cuir a-steach do dh’fhiosrachadh gus an eadar-lìon a chleachdadh air %1.
 login.username=Ainm-cleachdaiche
 login.email=Post-d
+login.invalid=Tha cuid de na mion-fhiosrachaidhean a dhìth no mì-dhligheach. Thoir sùil orra agus feuch a-rithist.
 login.password=Facal-faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tha mi ag aontachadh ris na 

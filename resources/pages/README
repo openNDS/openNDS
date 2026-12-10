@@ -21,7 +21,13 @@ terms/      The terms of service, one file per language. The main
 Changes from the kit:
 
 - login.html has no password field. The built-in login asks for a
-  name and an email address only, as v11 did.
+  name and an email address only, as v11 did, or for the fields of the
+  UCI list login_fields. The fields are built by openNDS and inserted
+  at {{v:login_fields_html}}; with the standard username and email
+  fields they are the kit's markup. After a refused login,
+  {{v:login_error_html}} holds a message (the string login.invalid),
+  which is empty otherwise. splash.css has the .msg--error .lede rule
+  for it.
 - status.html shows "No limit" when the session has no time limit,
   and hides the data meter and shows only the amount used when there
   is no data quota. It uses {{v:time_left}}, {{v:meter_hidden}} and

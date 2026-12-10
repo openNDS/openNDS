@@ -47,6 +47,7 @@ login.title=인터넷 사용
 login.lede=%1에서 인터넷을 사용하려면 정보를 입력하세요.
 login.username=사용자 이름
 login.email=이메일
+login.invalid=일부 정보가 없거나 올바르지 않습니다. 확인한 후 다시 시도해 주세요.
 login.password=비밀번호
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=

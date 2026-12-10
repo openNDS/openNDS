@@ -71,6 +71,7 @@ login.title=الاتصال بالإنترنت
 login.lede=أدخل بياناتك للوصول إلى الإنترنت عبر شبكة %1.
 login.username=اسم المستخدم
 login.email=البريد الإلكتروني
+login.invalid=بعض التفاصيل ناقصة أو غير صالحة. يرجى التحقق منها والمحاولة مرة أخرى.
 login.password=كلمة المرور
 # Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
 # on the prefix so the link does not run into the previous word.

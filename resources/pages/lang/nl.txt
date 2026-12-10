@@ -43,6 +43,7 @@ login.title=Online gaan
 login.lede=Voer uw gegevens in om internet te gebruiken via %1.
 login.username=Gebruikersnaam
 login.email=E-mail
+login.invalid=Sommige gegevens ontbreken of zijn ongeldig. Controleer ze en probeer het opnieuw.
 login.password=Wachtwoord
 login.terms_prefix=Ik ga akkoord met de 
 login.terms_link=gebruiksvoorwaarden

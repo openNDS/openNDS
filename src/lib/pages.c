@@ -53,7 +53,6 @@ static const char *const BARE_VALUES[] = {
 	"terms_dir",
 	"terms_lang",
 	"continue_url",
-	"continue_hidden",
 	"code_hidden",
 	"logo_url",
 	"banner_url",

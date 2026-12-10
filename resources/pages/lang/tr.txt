@@ -76,7 +76,6 @@ status.logout=Oturumu kapat
 welcome.kicker=Hoş geldiniz
 welcome.title=Çevrimiçisiniz
 welcome.lede=Bu cihaz artık %1 üzerinden İnternet’i kullanabilir. Tarayıcınız ve uygulamalarınız her zamanki gibi çalışır.
-welcome.origin=%1 adresine gitmek üzereydiniz.
 welcome.continue=Devam
 # --- Please wait ---
 wait.kicker=Lütfen bekleyin

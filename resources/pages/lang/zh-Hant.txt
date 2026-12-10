@@ -76,7 +76,6 @@ status.logout=登出
 welcome.kicker=歡迎
 welcome.title=您已上網
 welcome.lede=此裝置現在可以透過 %1 使用網際網路。瀏覽器和應用程式可照常使用。
-welcome.origin=您原先要前往 %1。
 welcome.continue=繼續
 # --- Please wait ---
 wait.kicker=請稍候

@@ -131,7 +131,6 @@ terms.retention_unset=90 يومًا
 welcome.kicker=مرحبًا
 welcome.title=أنت متصل
 welcome.lede=يمكن لهذا الجهاز الآن استخدام الإنترنت عبر %1. يعمل المتصفح والتطبيقات كالمعتاد.
-welcome.origin=كنت متجهًا إلى %1.
 welcome.continue=متابعة
 
 # --- Status page details (added for openNDS) ---

@@ -987,23 +987,18 @@ static void test_welcome_page(void)
 	page.hidden_lang = "<input type=\"hidden\" name=\"welcome\" value=\"yes\">";
 	pages_dict_set(&page.values, "gateway_name", "Cafe");
 	pages_dict_set(&page.values, "form_action", "http://192.168.1.1:2050/");
-	pages_dict_set(&page.values, "continue_url", "http://example.com/a?b=1&c=2");
-	pages_dict_set(&page.values, "origin_text", "http://example.com/a?b=1&c=2");
-	pages_dict_set(&page.values, "continue_hidden", "");
+	pages_dict_set(&page.values, "lang_form_action", "http://192.168.1.1:2050/");
+	pages_dict_set(&page.values, "continue_url", "http://192.168.1.1:2050/");
 	html = pages_render_page(&page);
-	check(html && strstr(html, "<a class=\"btn\" href=\"http://example.com/a?b=1&amp;c=2\">Continue</a>") != NULL, "welcome: continue link escaped");
-	check(html && strstr(html, "on your way to \xe2\x81\xa8http://example.com/a?b=1&amp;c=2\xe2\x81\xa9.") != NULL, "welcome: origin shown isolated");
-	check(html && strstr(html, "<p class=\"btn-row\">") != NULL, "welcome: continue shown");
+	check(html && strstr(html, "<p class=\"btn-row\"><a class=\"btn\" href=\"http://192.168.1.1:2050/\">Continue</a></p>") != NULL, "welcome: continue goes to the status page");
+	check(html && strstr(html, "on your way to") == NULL, "welcome: no origin line");
 	check(html && strstr(html, "name=\"welcome\" value=\"yes\">\n        <label") != NULL, "welcome: language form keeps the welcome page");
+	check(html && strstr(html, "Session details") == NULL && strstr(html, "<form class=\"form\"") == NULL, "welcome: no Session details button");
 	free(html);
 
-	pages_dict_set(&page.values, "continue_hidden", " hidden");
 	page.code = "de";
 	html = pages_render_page(&page);
-	check(html && strstr(html, "<p class=\"lede\" hidden>") != NULL, "welcome: no origin, origin line hidden");
-	check(html && strstr(html, "<p class=\"btn-row\"><a class=\"btn\" href=") != NULL, "welcome: no origin, continue still shown");
-	check(html && strstr(html, "Session details") == NULL && strstr(html, "<form class=\"form\"") == NULL, "welcome: no Session details button");
-	check(html && strstr(html, "Weiter") != NULL, "welcome: German strings");
+	check(html && strstr(html, "href=\"http://192.168.1.1:2050/\">Weiter</a>") != NULL, "welcome: German Continue goes to the status page");
 	free(html);
 	pages_dict_free(&page.values);
 }

@@ -97,7 +97,6 @@ terms.retention_unset=90 dagen
 welcome.kicker=Welkom
 welcome.title=U bent online
 welcome.lede=Dit apparaat kan nu via %1 het internet gebruiken. Uw browser en apps werken zoals gewoonlijk.
-welcome.origin=U was op weg naar %1.
 welcome.continue=Doorgaan
 
 # --- Status page details (added for openNDS) ---

@@ -76,7 +76,6 @@ status.logout=Đăng xuất
 welcome.kicker=Xin chào
 welcome.title=Bạn đang trực tuyến
 welcome.lede=Thiết bị này giờ có thể dùng Internet qua %1. Trình duyệt và ứng dụng hoạt động bình thường.
-welcome.origin=Bạn đang trên đường đến %1.
 welcome.continue=Tiếp tục
 # --- Please wait ---
 wait.kicker=Vui lòng chờ

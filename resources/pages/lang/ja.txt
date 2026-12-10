@@ -76,7 +76,6 @@ status.logout=ログアウト
 welcome.kicker=ようこそ
 welcome.title=オンラインです
 welcome.lede=この端末は %1 経由でインターネットを使えます。ブラウザーとアプリは通常どおり動作します。
-welcome.origin=%1 へ移動しようとしていました。
 welcome.continue=続ける
 # --- Please wait ---
 wait.kicker=お待ちください

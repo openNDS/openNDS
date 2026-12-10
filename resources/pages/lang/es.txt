@@ -97,7 +97,6 @@ terms.retention_unset=90 días
 welcome.kicker=Bienvenido
 welcome.title=Está en línea
 welcome.lede=Este dispositivo ya puede usar Internet a través de %1. Su navegador y sus aplicaciones funcionan con normalidad.
-welcome.origin=Se dirigía a %1.
 welcome.continue=Continuar
 
 # --- Status page details (added for openNDS) ---

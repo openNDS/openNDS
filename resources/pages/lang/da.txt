@@ -76,7 +76,6 @@ status.logout=Log ud
 welcome.kicker=Velkommen
 welcome.title=Du er online
 welcome.lede=Denne enhed kan nu bruge internettet via %1. Din browser og dine apps virker som sædvanligt.
-welcome.origin=Du var på vej til %1.
 welcome.continue=Fortsæt
 # --- Please wait ---
 wait.kicker=Vent venligst

@@ -76,7 +76,6 @@ status.logout=Logg ut
 welcome.kicker=Velkommen
 welcome.title=Du er på nettet
 welcome.lede=Denne enheten kan nå bruke internett via %1. Nettleseren og appene dine virker som vanlig.
-welcome.origin=Du var på vei til %1.
 welcome.continue=Fortsett
 # --- Please wait ---
 wait.kicker=Vent litt

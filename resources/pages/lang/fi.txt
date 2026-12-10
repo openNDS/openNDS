@@ -76,7 +76,6 @@ status.logout=Kirjaudu ulos
 welcome.kicker=Tervetuloa
 welcome.title=Olet verkossa
 welcome.lede=Tämä laite voi nyt käyttää internetiä verkon %1 kautta. Selain ja sovellukset toimivat tavalliseen tapaan.
-welcome.origin=Olit siirtymässä osoitteeseen %1.
 welcome.continue=Jatka
 # --- Please wait ---
 wait.kicker=Odota

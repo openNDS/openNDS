@@ -81,7 +81,6 @@ status.logout=Выйти
 welcome.kicker=Добро пожаловать
 welcome.title=Вы в сети
 welcome.lede=Это устройство теперь может выходить в Интернет через сеть %1. Браузер и приложения работают как обычно.
-welcome.origin=Вы собирались перейти на %1.
 welcome.continue=Продолжить
 # --- Please wait ---
 wait.kicker=Подождите

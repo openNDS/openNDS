@@ -78,7 +78,6 @@ welcome.title=온라인입니다
 welcome.lede=이 기기는 이제 %1을(를) 통해 인터넷을 사용할 수 있습니다. 브라우저와 앱은 평소처럼 동작합니다.
 welcome.origin=%1(으)로 이동하려 했습니다.
 welcome.continue=계속
-welcome.details=세션 세부 정보
 # --- Please wait ---
 wait.kicker=잠시만 기다리세요
 wait.title=연결하는 중

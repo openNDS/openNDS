@@ -83,7 +83,6 @@ welcome.title=Sunteți online
 welcome.lede=Acest dispozitiv poate folosi acum internetul prin %1. Browserul și aplicațiile funcționează ca de obicei.
 welcome.origin=Urmați să mergeți la %1.
 welcome.continue=Continuare
-welcome.details=Detaliile sesiunii
 # --- Please wait ---
 wait.kicker=Vă rugăm așteptați
 wait.title=Vă conectăm

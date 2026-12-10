@@ -30,8 +30,10 @@ Changes from the kit:
   status.no_limit. The translations of these two need a native
   speaker's check.
 - welcome.html is new (not in the kit): the page shown once after a
-  login, with a Continue link to the page the visitor asked for. Its
-  welcome.* strings need a native speaker's check.
+  login, with one Continue link, always shown. It goes to the page the
+  visitor asked for, or to the status page when there is none. The
+  "You were on your way to" line is shown only when there is such a
+  page. Its welcome.* strings need a native speaker's check.
 - status.html has {{v:details_html}} after the data caption: the
   "More details" summary, built by openNDS from the status.details,
   status.device, status.ipv4, status.ipv6 ... status.allowance, fmt.updown

@@ -93,7 +93,6 @@ welcome.title=Tá tú ar líne
 welcome.lede=Is féidir leis an ngléas seo an t-idirlíon a úsáid trí %1 anois. Oibríonn do bhrabhsálaí agus d’aipeanna mar is gnách.
 welcome.origin=Bhí tú ar do bhealach chuig %1.
 welcome.continue=Lean ar aghaidh
-welcome.details=Sonraí an tseisiúin
 # --- Please wait ---
 wait.kicker=Fan le do thoil
 wait.title=Á cheangal

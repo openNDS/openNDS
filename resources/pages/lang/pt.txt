@@ -101,7 +101,6 @@ welcome.title=Você está online
 welcome.lede=Este dispositivo já pode usar a Internet através de %1. O navegador e os aplicativos funcionam normalmente.
 welcome.origin=Você estava indo para %1.
 welcome.continue=Continuar
-welcome.details=Detalhes da sessão
 
 # --- Status page details (added for openNDS) ---
 status.details=Mais detalhes

@@ -88,7 +88,6 @@ welcome.title=Tha thu air loidhne
 welcome.lede=Faodaidh an t-uidheam seo an t-eadar-lìon a chleachdadh tro %1 a-nis. Obraichidh am brabhsair agus na h-aplacaidean agad mar as àbhaist.
 welcome.origin=Bha thu a’ dol gu %1.
 welcome.continue=Air adhart
-welcome.details=Mion-fhiosrachadh an t-seisein
 # --- Please wait ---
 wait.kicker=Fuirich ort
 wait.title=Ga do cheangal

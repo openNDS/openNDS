@@ -78,7 +78,6 @@ welcome.title=Anda sedang daring
 welcome.lede=Perangkat ini sekarang dapat menggunakan Internet melalui %1. Peramban dan aplikasi Anda berfungsi seperti biasa.
 welcome.origin=Anda sedang menuju ke %1.
 welcome.continue=Lanjutkan
-welcome.details=Rincian sesi
 # --- Please wait ---
 wait.kicker=Harap tunggu
 wait.title=Menghubungkan Anda

@@ -102,7 +102,6 @@ welcome.title=You are online
 welcome.lede=This device can now use the Internet through %1. Your browser and apps work as usual.
 welcome.origin=You were on your way to %1.
 welcome.continue=Continue
-welcome.details=Session details
 
 # --- Please wait ---
 wait.kicker=Please wait

@@ -78,7 +78,6 @@ welcome.title=Online van
 welcome.lede=Ez az eszköz mostantól a(z) %1 hálózaton keresztül használhatja az internetet. A böngésző és az alkalmazások a megszokott módon működnek.
 welcome.origin=Eredetileg ide tartott: %1.
 welcome.continue=Folytatás
-welcome.details=Munkamenet részletei
 # --- Please wait ---
 wait.kicker=Kérjük, várjon
 wait.title=Csatlakoztatjuk

@@ -78,7 +78,6 @@ welcome.title=您已上網
 welcome.lede=此裝置現在可以透過 %1 使用網際網路。瀏覽器和應用程式可照常使用。
 welcome.origin=您原先要前往 %1。
 welcome.continue=繼續
-welcome.details=工作階段詳細資料
 # --- Please wait ---
 wait.kicker=請稍候
 wait.title=正在為您連線

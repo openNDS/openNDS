@@ -1000,8 +1000,10 @@ static void test_welcome_page(void)
 	pages_dict_set(&page.values, "continue_hidden", " hidden");
 	page.code = "de";
 	html = pages_render_page(&page);
-	check(html && strstr(html, "<p class=\"btn-row\" hidden>") != NULL, "welcome: no origin, continue hidden");
-	check(html && strstr(html, "Details zur Sitzung") != NULL, "welcome: German strings");
+	check(html && strstr(html, "<p class=\"lede\" hidden>") != NULL, "welcome: no origin, origin line hidden");
+	check(html && strstr(html, "<p class=\"btn-row\"><a class=\"btn\" href=") != NULL, "welcome: no origin, continue still shown");
+	check(html && strstr(html, "Session details") == NULL && strstr(html, "<form class=\"form\"") == NULL, "welcome: no Session details button");
+	check(html && strstr(html, "Weiter") != NULL, "welcome: German strings");
 	free(html);
 	pages_dict_free(&page.values);
 }

@@ -78,7 +78,6 @@ welcome.title=Çevrimiçisiniz
 welcome.lede=Bu cihaz artık %1 üzerinden İnternet’i kullanabilir. Tarayıcınız ve uygulamalarınız her zamanki gibi çalışır.
 welcome.origin=%1 adresine gitmek üzereydiniz.
 welcome.continue=Devam
-welcome.details=Oturum ayrıntıları
 # --- Please wait ---
 wait.kicker=Lütfen bekleyin
 wait.title=Bağlanıyorsunuz

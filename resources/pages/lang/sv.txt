@@ -78,7 +78,6 @@ welcome.title=Du är online
 welcome.lede=Den här enheten kan nu använda internet via %1. Webbläsaren och apparna fungerar som vanligt.
 welcome.origin=Du var på väg till %1.
 welcome.continue=Fortsätt
-welcome.details=Sessionsuppgifter
 # --- Please wait ---
 wait.kicker=Vänta
 wait.title=Du ansluts

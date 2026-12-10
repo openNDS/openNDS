@@ -78,7 +78,6 @@ welcome.title=Du er på nettet
 welcome.lede=Denne enheten kan nå bruke internett via %1. Nettleseren og appene dine virker som vanlig.
 welcome.origin=Du var på vei til %1.
 welcome.continue=Fortsett
-welcome.details=Øktdetaljer
 # --- Please wait ---
 wait.kicker=Vent litt
 wait.title=Kobler deg til

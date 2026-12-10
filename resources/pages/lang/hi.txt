@@ -78,7 +78,6 @@ welcome.title=आप ऑनलाइन हैं
 welcome.lede=यह डिवाइस अब %1 के माध्यम से इंटरनेट का उपयोग कर सकता है। आपका ब्राउज़र और ऐप्स सामान्य रूप से काम करेंगे।
 welcome.origin=आप %1 पर जा रहे थे।
 welcome.continue=जारी रखें
-welcome.details=सत्र का विवरण
 # --- Please wait ---
 wait.kicker=कृपया प्रतीक्षा करें
 wait.title=आपको जोड़ा जा रहा है

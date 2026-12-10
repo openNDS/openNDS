@@ -44,6 +44,7 @@ struct portal_page {
 	const char *hidden_main;
 	const char *hidden_lang;
 	const char *continue_url;
+	int has_origin;
 	const char *pairing_code;
 	const char *username;
 	const char *email;
@@ -477,12 +478,17 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	pages_dict_set(&page.values, "contact_email", config->terms_email ? config->terms_email : "");
 	pages_dict_set(&page.values, "data_retention", config->terms_retention ? config->terms_retention : "");
 
+	// The Continue button is always shown; continue_hidden hides only the "You were on your way to" line, when there is no origin
 	if (spec->continue_url != NULL && spec->continue_url[0] != '\0') {
 		pages_dict_set(&page.values, "continue_url", spec->continue_url);
+	} else {
+		pages_dict_set(&page.values, "continue_url", asset_prefix);
+	}
+
+	if (spec->has_origin && spec->continue_url != NULL && spec->continue_url[0] != '\0') {
 		pages_dict_set(&page.values, "origin_text", spec->continue_url);
 		pages_dict_set(&page.values, "continue_hidden", "");
 	} else {
-		pages_dict_set(&page.values, "continue_url", asset_prefix);
 		pages_dict_set(&page.values, "origin_text", "");
 		pages_dict_set(&page.values, "continue_hidden", " hidden");
 	}
@@ -682,6 +688,56 @@ char *portal_status_page(t_client *client)
 	return build(lang, &spec);
 }
 
+/* 1 when url is base, or base followed by "/" only */
+static int url_is_base(const char *url, const char *base)
+{
+	size_t len = strlen(base);
+
+	if (base[0] == '\0' || strncmp(url, base, len) != 0) {
+		return 0;
+	}
+
+	return url[len] == '\0' || strcmp(url + len, "/") == 0;
+}
+
+/*
+ * 1 when origin is a web address the visitor can be sent on to: set, not empty, and not the portal itself
+ * (the status page, or the gateway by its address or FQDN, with or without the port and a trailing "/")
+ */
+static int origin_is_external(const char *origin, const char *status_url)
+{
+	s_config *config = config_get_config();
+	char base[PAGES_LINK_MAX];
+
+	if (origin == NULL || origin[0] == '\0' || !pages_link_ok(origin)) {
+		return 0;
+	}
+
+	if (url_is_base(origin, status_url)) {
+		return 0;
+	}
+
+	snprintf(base, sizeof(base), "http://%s", portal_gw_address());
+
+	if (url_is_base(origin, base)) {
+		return 0;
+	}
+
+	snprintf(base, sizeof(base), "http://%s", config->gw_fqdn ? config->gw_fqdn : "");
+
+	if (url_is_base(origin, base)) {
+		return 0;
+	}
+
+	snprintf(base, sizeof(base), "http://%s", portal_gw_host());
+
+	if (url_is_base(origin, base)) {
+		return 0;
+	}
+
+	return 1;
+}
+
 char *portal_welcome_page(t_client *client)
 {
 	struct portal_page spec;
@@ -707,7 +763,14 @@ char *portal_welcome_page(t_client *client)
 	spec.lang_form_action = status_url;
 	spec.hidden_main = "";
 	spec.hidden_lang = hidden_lang;
-	spec.continue_url = origin;
+
+	// Continue goes to the page the visitor was on the way to, or to the status page when there is none
+	if (origin_is_external(origin, status_url)) {
+		spec.continue_url = origin;
+		spec.has_origin = 1;
+	} else {
+		spec.continue_url = status_url;
+	}
 
 	html = build(lang, &spec);
 	free(hidden_lang);

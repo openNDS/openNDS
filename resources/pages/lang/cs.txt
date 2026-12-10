@@ -83,7 +83,6 @@ welcome.title=Jste online
 welcome.lede=Toto zařízení nyní může používat internet prostřednictvím sítě %1. Prohlížeč a aplikace fungují jako obvykle.
 welcome.origin=Mířili jste na %1.
 welcome.continue=Pokračovat
-welcome.details=Podrobnosti relace
 # --- Please wait ---
 wait.kicker=Čekejte prosím
 wait.title=Připojujeme vás

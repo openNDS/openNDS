@@ -78,7 +78,6 @@ welcome.title=Rydych ar-lein
 welcome.lede=Gall y ddyfais hon bellach ddefnyddio’r rhyngrwyd trwy %1. Mae eich porwr a’ch apiau yn gweithio fel arfer.
 welcome.origin=Roeddech ar eich ffordd i %1.
 welcome.continue=Parhau
-welcome.details=Manylion y sesiwn
 # --- Please wait ---
 wait.kicker=Arhoswch
 wait.title=Yn eich cysylltu

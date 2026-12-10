@@ -77,6 +77,7 @@
 #include "fas.h"
 #include "util.h"
 #include "gateway.h"
+#include "portal.h"
 
 #include <microhttpd.h>
 
@@ -592,8 +593,9 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
 
 	// Check if login script or custom preauth script is enabled
-	// Modes 1, 2 and 4 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
-	// 2 name and email, 4 trusted only (an access denied page, nobody is logged in by the portal).
+	// Modes 1, 2, 4 and 5 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
+	// 2 name and email, 4 trusted only (an access denied page, nobody is logged in by the portal),
+	// 5 a theme folder (theme_path) whose files win over the built-in ones.
 	// Mode 3 runs a themespec with the legacy helper.
 	if (config->login_option_enabled >= 1) {
 		debug(LOG_NOTICE, "Login option is Enabled using mode %d.\n", config->login_option_enabled);
@@ -605,6 +607,8 @@ setup_from_config(void)
 			config->builtin_login = 2;
 		} else if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
 			config->builtin_login = LOGIN_OPTION_TRUSTED_ONLY;
+		} else if (config->login_option_enabled == LOGIN_OPTION_THEME) {
+			config->builtin_login = LOGIN_OPTION_THEME;
 		}
 
 	} else if (config->login_option_enabled == 0 && config->fas_port == 0 && config->preauth == NULL) {
@@ -631,6 +635,9 @@ setup_from_config(void)
 		free(config->themespec_path);
 		config->themespec_path = safe_strdup("");
 	}
+
+	// Login option 5: say which theme is used, or why the built-in pages are used instead
+	portal_theme_startup();
 
 	if (config->login_option_enabled == 3) {
 		if (config->themespec_path == NULL || config->themespec_path[0] == '\0') {

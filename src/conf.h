@@ -77,6 +77,9 @@
 
 /* login_option_enabled 4: trusted only. Built-in page, nobody is logged in by the portal. */
 #define LOGIN_OPTION_TRUSTED_ONLY 4
+
+/* login_option_enabled 5: a theme folder (option theme_path) of the operator's own templates, strings and pictures */
+#define LOGIN_OPTION_THEME 5
 #define DEFAULT_MAX_LOG_ENTRIES "500"
 #define DEFAULT_USE_OUTDATED_MHD "0"
 #define DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION "1"
@@ -111,6 +114,7 @@
 #define DEFAULT_AUTHENTICATION_MARK "0x00030000"
 #define DEFAULT_FW_MARK_TRUSTED "0x20000"
 #define DEFAULT_THEMESPEC_PATH ""
+#define DEFAULT_THEME_PATH ""
 #define DEFAULT_FAS_REMOTEFQDN "disabled"
 #define DEFAULT_FAS_REMOTEIP "disabled"
 #define DEFAULT_FASKEY_DERIVED "0"
@@ -248,13 +252,13 @@ typedef struct {
 	char *brand_background_image;				//@brief Page background picture: a file under webroot or an http(s) address, or ""
 	char *brand_footer_text;				//@brief A line of text in the footer (at most 200 characters), or ""
 	int prefetch_resources;					//@brief 1: download remote brand pictures into the RAM cache, 0: the browser fetches them
-	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email, 4 trusted only (access denied page, no login)
+	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email, 4 trusted only (access denied page, no login), 5 theme folder
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on
 	unsigned int fas_port;					//@brief Port the fas server will run on
 	struct loginfields login_fields;			//@brief The fields of the login page for login option 2 (login_fields), username and email if not set
 	int login_fields_custom;				//@brief 1 if login_fields is set: the custom string has URL-encoded values and the log line has all the fields
-	int login_option_enabled;				//@brief 0 FAS or click to continue, 1 click to continue, 2 name and email, 3 ThemeSpec, 4 trusted only
+	int login_option_enabled;				//@brief 0 FAS or click to continue, 1 click to continue, 2 name and email, 3 ThemeSpec, 4 trusted only, 5 theme folder
 	unsigned long long int max_log_entries;			//@brief set the maximum number of log entries
 	int use_outdated_mhd;					//@brief Use outdated libmicrohttpd
 	unsigned long long int max_page_size;			//@brief Max page size to be served by libmicrohttpd
@@ -278,6 +282,7 @@ typedef struct {
 	char *fas_gatewayhash;					//@brief SHA-256 of the urlencoded gatewayname, as the FAS sees it
 	char *fas_hid;						//@brief Hash provider for FAS
 	char *themespec_path;					//@brief Path to the ThemeSpec file to use for login_option_enabled = 3
+	char *theme_path;					//@brief The theme folder for login_option_enabled = 5
 	char *tmpfsmountpoint;					//@brief Mountpoint of the tmpfs drive eg /tmp etc.
 	char *log_mountpoint;					//@brief Where logs go: the log_mountpoint option if it passed the checks, otherwise the tmpfs
 	char *log_mountpoint_refused;				//@brief The log_mountpoint option if it was refused, otherwise NULL

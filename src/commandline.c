@@ -57,6 +57,7 @@
 #include "lib/imgcheck.h"
 #include "lib/brand.h"
 #include "lib/pages.h"
+#include "lib/theme.h"
 #include "lib/autorun.h"
 #include "lib/spawn.h"
 
@@ -1413,6 +1414,206 @@ static int command_auto_run(int argc, char **argv)
 	return 1;
 }
 
+/* The fields file written by opennds theme_copy */
+static const char THEME_FIELDS_STARTER[] =
+	"# openNDS theme fields file (login_option_enabled 5)\n"
+	"#\n"
+	"# Settings: a line with = and no |\n"
+	"#   login = continue      the first login page is splash.html, with the Accept button\n"
+	"#   login = form          the first login page is login.html, with the fields below and the terms tick\n"
+	"#   before_login = yes    show templates/before.html before the first login page (default no)\n"
+	"# Without a login line, the first login page is the form if there are fields, otherwise continue.\n"
+	"login = continue\n"
+	"before_login = no\n"
+	"\n"
+	"# Fields, one per line, as the UCI list login_fields: name | type | required | label | max length\n"
+	"#   type: text, email, tel, number or checkbox. required: required or optional.\n"
+	"#   label: a language string key (for example login.email) or plain text. max length: 1 to 128 bytes.\n"
+	"# At most 8 fields. They are shown where login.html has {{v:theme_fields_html}}.\n"
+	"#username | text  | required | login.username | 64\n"
+	"#email    | email | required | login.email    | 128\n"
+	"#room     | text  | optional | Room number    | 16\n";
+
+/* The language file written by opennds theme_copy */
+static const char THEME_LANG_STARTER[] =
+	"# Theme strings, key=value. This file is read after the built-in and operator English files,\n"
+	"# so a key here changes that text for this theme only, and new keys (theme.*) can be added.\n"
+	"# Add <code>.txt files (for example de.txt) for other languages.\n"
+	"theme.before.lede=Information about %1, or an advert, can go here. Edit templates/before.html and lang/en.txt in the theme folder.\n";
+
+/* The style sheet written by opennds theme_copy */
+static const char THEME_CSS_STARTER[] =
+	"/* Theme style sheet: loaded after the built-in splash.css, so a rule here wins.\n"
+	"   Pictures, fonts and style sheets in this assets folder are served at\n"
+	"   {{v:asset_prefix}}theme/<file>. Allowed: png jpg jpeg gif webp svg ico css woff2,\n"
+	"   at most 512 KB each and 2 MB in total.\n"
+	"\n"
+	"   The colours of splash.css are CSS variables, for example:\n"
+	"\n"
+	":root {\n"
+	"  --sea: #1b4f86;\n"
+	"  --accent: #a3226f;\n"
+	"}\n"
+	"*/\n";
+
+/* Write text to a new file. Returns 0 or -1. */
+static int theme_write_file(const char *path, const char *text)
+{
+	FILE *fp;
+	size_t len = strlen(text);
+
+	fp = fopen(path, "wx");
+
+	if (fp == NULL) {
+		fprintf(stderr, "Cannot write %s: %s\n", path, strerror(errno));
+		return -1;
+	}
+
+	if (fwrite(text, 1, len, fp) != len) {
+		fprintf(stderr, "Cannot write %s\n", path);
+		fclose(fp);
+		return -1;
+	}
+
+	if (fclose(fp) != 0) {
+		fprintf(stderr, "Cannot write %s\n", path);
+		return -1;
+	}
+
+	return 0;
+}
+
+/* Copy a file to a new file. Returns 0 or -1. */
+static int theme_copy_file(const char *from, const char *to)
+{
+	char *text;
+	int rc;
+
+	text = theme_read_file(from, THEME_TEMPLATE_MAX);
+
+	if (text == NULL) {
+		fprintf(stderr, "Cannot read %s\n", from);
+		return -1;
+	}
+
+	rc = theme_write_file(to, text);
+	free(text);
+	return rc;
+}
+
+static int theme_mkdir(const char *path)
+{
+	if (mkdir(path, 0755) != 0 && errno != EEXIST) {
+		fprintf(stderr, "Cannot make the folder %s: %s\n", path, strerror(errno));
+		return -1;
+	}
+
+	return 0;
+}
+
+/**
+ * opennds theme_copy <name>: start a login option 5 theme in /etc/opennds/themes/<name>
+ *
+ * A copy of the built-in templates, with a starter fields file, lang/en.txt and assets/theme.css.
+ * An existing theme folder is never changed.
+ */
+static int command_theme_copy(int argc, char **argv)
+{
+	static const char *const pages[] = {"before", "splash", "login", "terms", "wait", "welcome", "status", "error", NULL};
+	char pages_dir[256];
+	char dir[THEME_PATH_MAX];
+	char path[THEME_PATH_MAX + 64];
+	char from[512];
+	struct stat st;
+	int i;
+
+	if (argc != 3 || !theme_name_ok(argv[2])) {
+		fprintf(stderr, "Usage: opennds theme_copy <name>\n");
+		fprintf(stderr, "The name is lower case letters, digits, _ and - (at most %d), starting with a letter or digit\n", THEME_NAME_MAX);
+		return 1;
+	}
+
+	snprintf(dir, sizeof(dir), "%s/%s", THEME_PARENT_DIR, argv[2]);
+
+	if (lstat(dir, &st) == 0) {
+		fprintf(stderr, "%s already exists, so nothing was changed\n", dir);
+		return 1;
+	}
+
+	// The built-in pages: option pagesdir, or the shipped folder
+	if (cfg_get_option("opennds", "opennds", "pagesdir", pages_dir, sizeof(pages_dir)) != 0 || pages_dir[0] == '\0') {
+		snprintf(pages_dir, sizeof(pages_dir), "%s", PAGES_DIR_DEFAULT);
+	}
+
+	if (theme_mkdir("/etc/opennds") != 0 || theme_mkdir(THEME_PARENT_DIR) != 0) {
+		return 1;
+	}
+
+	if (mkdir(dir, 0755) != 0) {
+		fprintf(stderr, "Cannot make the folder %s: %s\n", dir, strerror(errno));
+		return 1;
+	}
+
+	snprintf(path, sizeof(path), "%s/templates", dir);
+
+	if (theme_mkdir(path) != 0) {
+		return 1;
+	}
+
+	for (i = 0; pages[i] != NULL; i++) {
+		snprintf(from, sizeof(from), "%s/templates/%s.html", pages_dir, pages[i]);
+
+		if (access(from, R_OK) != 0) {
+			snprintf(from, sizeof(from), "%s/templates/%s.html", PAGES_DIR_DEFAULT, pages[i]);
+		}
+
+		snprintf(path, sizeof(path), "%s/templates/%s.html", dir, pages[i]);
+
+		if (theme_copy_file(from, path) != 0) {
+			return 1;
+		}
+	}
+
+	snprintf(path, sizeof(path), "%s/lang", dir);
+
+	if (theme_mkdir(path) != 0) {
+		return 1;
+	}
+
+	snprintf(path, sizeof(path), "%s/lang/en.txt", dir);
+
+	if (theme_write_file(path, THEME_LANG_STARTER) != 0) {
+		return 1;
+	}
+
+	snprintf(path, sizeof(path), "%s/assets", dir);
+
+	if (theme_mkdir(path) != 0) {
+		return 1;
+	}
+
+	snprintf(path, sizeof(path), "%s/assets/theme.css", dir);
+
+	if (theme_write_file(path, THEME_CSS_STARTER) != 0) {
+		return 1;
+	}
+
+	snprintf(path, sizeof(path), "%s/fields", dir);
+
+	if (theme_write_file(path, THEME_FIELDS_STARTER) != 0) {
+		return 1;
+	}
+
+	printf("Made the theme %s\n", dir);
+	printf("To use it:\n");
+	printf("  uci set opennds.@opennds[0].login_option_enabled='5'\n");
+	printf("  uci set opennds.@opennds[0].theme_path='%s'\n", dir);
+	printf("  uci commit opennds\n");
+	printf("  service opennds restart\n");
+	printf("Add %s to /etc/sysupgrade.conf to keep it over a firmware upgrade.\n", THEME_PARENT_DIR);
+	return 0;
+}
+
 /** Run a command such as "opennds status" (v12 item 12).
  *  Called when the first argument is not an option. The daemon is not started.
  */
@@ -1446,6 +1647,10 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "download") == 0) {
 		return command_download(argc, argv);
+	}
+
+	if (strcmp(argv[1], "theme_copy") == 0) {
+		return command_theme_copy(argc, argv);
 	}
 
 	if (strcmp(argv[1], "download_brand") == 0) {

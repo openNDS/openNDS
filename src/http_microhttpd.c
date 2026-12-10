@@ -73,6 +73,7 @@ static enum MHD_Result get_host_value_callback(void *cls, enum MHD_ValueKind kin
 static enum MHD_Result get_user_agent_callback(void *cls, enum MHD_ValueKind kind, const char *key, const char *value);
 static enum MHD_Result get_accept_callback(void *cls, enum MHD_ValueKind kind, const char *key, const char *value);
 static int serve_file(struct MHD_Connection *connection, t_client *client, const char *url);
+static int serve_theme_asset(struct MHD_Connection *connection, const char *name);
 static int show_preauthpage(struct MHD_Connection *connection, const char *query);
 static int send_json(struct MHD_Connection *connection, const char *json);
 static int encode_and_redirect_to_splashpage(struct MHD_Connection *connection, t_client *client, const char *originurl, const char *querystr);
@@ -1064,6 +1065,11 @@ static int authenticated(struct MHD_Connection *connection,
 		return ret;
 	}
 
+	// A login option 5 theme's picture, style sheet or font
+	if (strncmp(url, "/theme/", 7) == 0) {
+		return serve_theme_asset(connection, url + 7);
+	}
+
 	// Client wants a specific file eg /images/splash.jpg etc.:
 	return serve_file(connection, client, url);
 }
@@ -1475,6 +1481,7 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 	char userinfo[1100];
 	char loginfo[2048];
 	char status_url[256];
+	int legacy;
 	int i;
 	int rc;
 
@@ -1485,7 +1492,7 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 
 	custom[0] = '\0';
 
-	if (config->builtin_login == 2) {
+	if (portal_login_is_form()) {
 		for (i = 0; i < fields->count; i++) {
 			values[i] = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, fields->field[i].name);
 		}
@@ -1502,8 +1509,15 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 			return send_page(connection, portal_login_page(client, fas, &form), MHD_HTTP_OK, NULL);
 		}
 
+		// Login option 2 without login_fields writes the values as typed, as before
+		legacy = 0;
+
+		if (config->builtin_login == 2 && !config->login_fields_custom) {
+			legacy = 1;
+		}
+
 		// BinAuth gets the fields in the custom string: name and email as with the v11 login themespec, and any others
-		if (loginfields_custom(fields, values, !config->login_fields_custom, custom_raw, sizeof(custom_raw)) != 0
+		if (loginfields_custom(fields, values, legacy, custom_raw, sizeof(custom_raw)) != 0
 				|| loginfields_log(fields, values, fieldinfo, sizeof(fieldinfo)) != 0) {
 			debug(LOG_WARNING, "Login from [%s] refused: the login_fields values are too long for the custom string", client->mac);
 			return send_page(connection, portal_error_page(client), MHD_HTTP_OK, NULL);
@@ -1513,7 +1527,11 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 			custom[0] = '\0';
 		}
 
-		snprintf(userinfo, sizeof(userinfo), "user-email-login, %s", fieldinfo);
+		if (config->builtin_login == LOGIN_OPTION_THEME && portal_theme_active()) {
+			snprintf(userinfo, sizeof(userinfo), "theme-login, %s", fieldinfo);
+		} else {
+			snprintf(userinfo, sizeof(userinfo), "user-email-login, %s", fieldinfo);
+		}
 	} else {
 		snprintf(userinfo, sizeof(userinfo), "click-to-continue");
 	}
@@ -1545,12 +1563,13 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 /**
  * @brief show_builtin_preauth - the built-in click to continue and login pages
  *
- * Used for login_option_enabled 1 and 2 (and 0 without a FAS), and 4 (access denied for every request). The query is:
+ * Used for login_option_enabled 1, 2 and 5 (and 0 without a FAS), and 4 (access denied for every request). The query is:
  *  fas=...                     the welcome or login page
  *  fas=...&terms=yes           the terms of service (splash and status still use this link)
  *  fas=...&show_terms=yes      the terms of service from the login form (name and email are kept)
  *  fas=...&continue=clicked    log in (with username, email and terms=yes for the login page)
  *  fas=...&lang=xx             the same page in another language
+ *  fas=...&before=done         login option 5: the page before login has been shown
  */
 static int show_builtin_preauth(struct MHD_Connection *connection, t_client *client)
 {
@@ -1561,6 +1580,7 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 	const char *terms;
 	const char *show_terms;
 	const char *lang;
+	const char *before;
 	unsigned int state;
 
 	LOCK_CLIENT_LIST();
@@ -1588,7 +1608,15 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 	terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "terms");
 	show_terms = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "show_terms");
 	lang = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang");
+	before = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "before");
 	login_form_from_query(connection, &form);
+
+	// Login option 5: the theme's page before login, once, before the first login page
+	if (cont == NULL && terms == NULL && show_terms == NULL
+			&& (before == NULL || strcmp(before, "done") != 0)
+			&& portal_before_login()) {
+		return send_page(connection, portal_before_page(client, fas), MHD_HTTP_OK, NULL);
+	}
 
 	// Read Terms of Service from the login form also sends continue=clicked, so this comes first
 	if (show_terms != NULL && strcmp(show_terms, "yes") == 0) {
@@ -1869,6 +1897,11 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 
 		ret = authenticate_client(connection, redirect_url, client);
 		return ret;
+	}
+
+	// A login option 5 theme's picture, style sheet or font
+	if (strncmp(url, "/theme/", 7) == 0) {
+		return serve_theme_asset(connection, url + 7);
 	}
 
 	// no special handling left - try to serve static content to the user
@@ -2857,3 +2890,52 @@ static int serve_file(struct MHD_Connection *connection, t_client *client, const
 	return ret;
 }
 
+/**
+ * @brief serve_theme_asset - /theme/<name>: a file in the assets folder of a login option 5 theme
+ *
+ * Only a file directly in assets/, with an allowed name and extension, within the size limits and
+ * inside the theme folder (portal_theme_asset). Anything else is 404.
+ */
+static int serve_theme_asset(struct MHD_Connection *connection, const char *name)
+{
+	struct MHD_Response *response;
+	char path[PATH_MAX];
+	const char *mimetype;
+	off_t size;
+	int fd;
+	int ret;
+
+	if (portal_theme_asset(name, path, sizeof(path)) != 0) {
+		return send_error(connection, 404);
+	}
+
+	fd = open(path, O_RDONLY);
+
+	if (fd < 0) {
+		return send_error(connection, 404);
+	}
+
+	size = lseek(fd, 0, SEEK_END);
+
+	if (size < 0) {
+		close(fd);
+		return send_error(connection, 404);
+	}
+
+	response = MHD_create_response_from_fd(size, fd);
+
+	if (!response) {
+		close(fd);
+		return send_error(connection, 503);
+	}
+
+	mimetype = lookup_mimetype(path);
+	MHD_add_response_header(response, "Content-Type", mimetype);
+	MHD_add_response_header(response, "X-Content-Type-Options", "nosniff");
+
+	// A picture opened on its own must not run anything (an SVG can hold a script)
+	MHD_add_response_header(response, "Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'");
+	ret = MHD_queue_response(connection, MHD_HTTP_OK, response);
+	MHD_destroy_response(response);
+	return ret;
+}

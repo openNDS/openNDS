@@ -694,6 +694,7 @@ config_init(int argc, char **argv)
 	config.custombinauth = set_option_str("custombinauth", DEFAULT_CUSTOMBINAUTH, debug_level);
 	config.fas_path = set_option_str("faspath", DEFAULT_FASPATH, debug_level);
 	config.themespec_path = set_option_str("themespec_path", DEFAULT_THEMESPEC_PATH, debug_level);
+	config.theme_path = set_option_str("theme_path", DEFAULT_THEME_PATH, debug_level);
 	config.fas_remoteip = set_option_str("fasremoteip", DEFAULT_FAS_REMOTEIP, debug_level);
 	config.fas_remotefqdn = set_option_str("fasremotefqdn", DEFAULT_FAS_REMOTEFQDN, debug_level);
 

@@ -22,6 +22,7 @@
 #include <time.h>
 #include <pthread.h>
 #include <arpa/inet.h>
+#include <sys/stat.h>
 
 #include "common.h"
 #include "conf.h"
@@ -34,6 +35,9 @@
 #include "lib/pages.h"
 #include "lib/brand.h"
 #include "lib/net.h"
+#include "lib/theme.h"
+#include "lib/codec.h"
+#include "lib/session.h"
 
 /* What differs from page to page */
 struct portal_page {
@@ -50,11 +54,18 @@ struct portal_page {
 	int login_invalid;
 	int agreed;
 	const struct pages_status *status;
+	const char *before_continue_url;
+	int no_theme;
 };
 
 int portal_builtin_status(void)
 {
 	s_config *config = config_get_config();
+
+	// A theme has its own status page; a custom statuspath script is not used with login option 5
+	if (config->login_option_enabled == LOGIN_OPTION_THEME) {
+		return 1;
+	}
 
 	if (config->status_path == NULL || config->status_path[0] == '\0') {
 		return 1;
@@ -330,11 +341,334 @@ static char *add_hidden(char *fields, const char *name, const char *value)
 	return joined;
 }
 
-/* The fields of the login page: login_fields, or username and email */
+/*
+ * Login option 5: the theme in use. The folder is checked, and the fields file read again when it
+ * changes, at each page. A fields file with errors does not replace the last good one.
+ */
+#define THEME_WARNINGS_KEPT 32
+
+static pthread_mutex_t theme_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int theme_active;
+static char theme_reason[160];
+static struct theme_settings theme_settings;
+static int theme_have_good;
+static int theme_fields_found;
+static time_t theme_fields_mtime;
+static off_t theme_fields_size;
+
+/* The warnings already logged, so each is logged once (until the fields file changes) */
+static pthread_mutex_t theme_warn_mutex = PTHREAD_MUTEX_INITIALIZER;
+static char theme_warned[THEME_WARNINGS_KEPT][200];
+static int theme_warned_count;
+static int theme_warned_next;
+
+/* This request's copy of the theme settings: each web request is answered by one thread */
+static __thread struct theme_settings theme_request;
+
+/* Log a theme problem, once */
+static void theme_warn(const char *text)
+{
+	char shown[200];
+	int i;
+
+	snprintf(shown, sizeof(shown), "%s", text);
+	pthread_mutex_lock(&theme_warn_mutex);
+
+	for (i = 0; i < theme_warned_count; i++) {
+		if (strcmp(theme_warned[i], shown) == 0) {
+			pthread_mutex_unlock(&theme_warn_mutex);
+			return;
+		}
+	}
+
+	snprintf(theme_warned[theme_warned_next], sizeof(theme_warned[theme_warned_next]), "%s", shown);
+	theme_warned_next = (theme_warned_next + 1) % THEME_WARNINGS_KEPT;
+
+	if (theme_warned_count < THEME_WARNINGS_KEPT) {
+		theme_warned_count++;
+	}
+
+	pthread_mutex_unlock(&theme_warn_mutex);
+	debug(LOG_WARNING, "theme: %s", text);
+}
+
+/* Forget the warnings already logged, so the problems of a changed theme are logged again */
+static void theme_warn_reset(void)
+{
+	pthread_mutex_lock(&theme_warn_mutex);
+	theme_warned_count = 0;
+	theme_warned_next = 0;
+	pthread_mutex_unlock(&theme_warn_mutex);
+}
+
+/* Read the fields file again if it changed. Call with theme_mutex held. */
+static void theme_read_fields(const char *dir)
+{
+	struct theme_settings fresh;
+	struct stat st;
+	char path[512];
+	char reason[256];
+	char *text;
+	int rc;
+	int bad;
+
+	rc = theme_file(dir, NULL, "fields", THEME_FIELDS_MAX, path, sizeof(path), reason, sizeof(reason));
+
+	if (rc == THEME_FILE_MISSING) {
+		if (theme_fields_found || !theme_have_good) {
+			// No fields file: click to continue, no page before login
+			memset(&theme_settings, 0, sizeof(theme_settings));
+			theme_have_good = 1;
+			theme_fields_found = 0;
+		}
+
+		return;
+	}
+
+	if (rc == THEME_FILE_REFUSED) {
+		theme_warn(reason);
+		return;
+	}
+
+	if (stat(path, &st) != 0) {
+		return;
+	}
+
+	if (theme_fields_found && st.st_mtime == theme_fields_mtime && st.st_size == theme_fields_size) {
+		return;
+	}
+
+	theme_warn_reset();
+	theme_fields_found = 1;
+	theme_fields_mtime = st.st_mtime;
+	theme_fields_size = st.st_size;
+	text = theme_read_file(path, THEME_FIELDS_MAX);
+
+	if (text == NULL) {
+		theme_warn("the fields file cannot be read");
+		return;
+	}
+
+	bad = theme_parse_fields(text, &fresh, theme_warn);
+	free(text);
+
+	if (bad > 0 && theme_have_good) {
+		theme_warn("the fields file has errors, so the last good one is still used");
+		return;
+	}
+
+	theme_settings = fresh;
+	theme_have_good = 1;
+
+	if (fresh.login == THEME_LOGIN_CONTINUE && fresh.fields.count > 0) {
+		theme_warn("the fields file has fields but login = continue, so the fields are not shown");
+	}
+
+	debug(LOG_INFO, "theme: fields file read: %d fields, login %s, before_login %s",
+		fresh.fields.count,
+		theme_login_form(&fresh) ? "form" : "continue",
+		fresh.before_login ? "yes" : "no");
+}
+
+/* Check the theme. Returns 1 if login option 5 uses it, with this request's copy of the settings in theme_request. */
+static int theme_check(void)
+{
+	s_config *config = config_get_config();
+	struct stat st;
+	const char *dir = config->theme_path;
+	char reason[160];
+	int active = 0;
+
+	if (config->builtin_login != LOGIN_OPTION_THEME) {
+		return 0;
+	}
+
+	reason[0] = '\0';
+
+	if (dir == NULL || dir[0] == '\0') {
+		snprintf(reason, sizeof(reason), "theme_path is not set");
+	} else if (!theme_path_ok(dir)) {
+		snprintf(reason, sizeof(reason), "theme_path must be an absolute path without . or .. parts");
+	} else if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		snprintf(reason, sizeof(reason), "theme_path %s is not a folder", dir);
+	} else {
+		active = 1;
+	}
+
+	pthread_mutex_lock(&theme_mutex);
+
+	if (!active) {
+		if (theme_active || strcmp(theme_reason, reason) != 0) {
+			debug(LOG_WARNING, "theme: the built-in pages are used: %s", reason);
+		}
+
+		theme_active = 0;
+		snprintf(theme_reason, sizeof(theme_reason), "%s", reason);
+		pthread_mutex_unlock(&theme_mutex);
+		return 0;
+	}
+
+	if (!theme_active) {
+		theme_reason[0] = '\0';
+		theme_have_good = 0;
+		theme_fields_found = 0;
+		theme_warn_reset();
+	}
+
+	theme_active = 1;
+	theme_read_fields(dir);
+	theme_request = theme_settings;
+	pthread_mutex_unlock(&theme_mutex);
+	return 1;
+}
+
+int portal_theme_active(void)
+{
+	return theme_check();
+}
+
+int portal_login_is_form(void)
+{
+	s_config *config = config_get_config();
+
+	if (config->builtin_login == 2) {
+		return 1;
+	}
+
+	if (config->builtin_login != LOGIN_OPTION_THEME) {
+		return 0;
+	}
+
+	if (theme_check()) {
+		return theme_login_form(&theme_request);
+	}
+
+	// No usable theme: the built-in pages, with the login_fields form if that list is set
+	return config->login_fields_custom;
+}
+
+int portal_before_login(void)
+{
+	s_config *config = config_get_config();
+	char path[512];
+	char reason[256];
+	int rc;
+
+	if (!theme_check() || !theme_request.before_login) {
+		return 0;
+	}
+
+	rc = theme_file(config->theme_path, "templates", "before.html", THEME_TEMPLATE_MAX, path, sizeof(path), reason, sizeof(reason));
+
+	if (rc == THEME_FILE_MISSING) {
+		theme_warn("before_login is yes but templates/before.html is missing, so the page is skipped");
+		return 0;
+	}
+
+	if (rc != THEME_FILE_OK) {
+		theme_warn(reason);
+		return 0;
+	}
+
+	return 1;
+}
+
+int portal_theme_asset(const char *name, char *path, size_t path_size)
+{
+	s_config *config = config_get_config();
+	char reason[256];
+	int rc;
+
+	if (!theme_check()) {
+		return -1;
+	}
+
+	rc = theme_asset(config->theme_path, name, path, path_size, reason, sizeof(reason));
+
+	if (rc == THEME_FILE_REFUSED) {
+		theme_warn(reason);
+	}
+
+	if (rc != THEME_FILE_OK) {
+		return -1;
+	}
+
+	return 0;
+}
+
+void portal_theme_status(char *out, size_t out_size)
+{
+	s_config *config = config_get_config();
+
+	if (theme_check()) {
+		snprintf(out, out_size, "%s (ok, login %s, before_login %s)",
+			config->theme_path,
+			theme_login_form(&theme_request) ? "form" : "continue",
+			theme_request.before_login ? "yes" : "no");
+		return;
+	}
+
+	pthread_mutex_lock(&theme_mutex);
+	snprintf(out, out_size, "%s (built-in pages used: %s)",
+		(config->theme_path && config->theme_path[0]) ? config->theme_path : "-",
+		theme_reason);
+	pthread_mutex_unlock(&theme_mutex);
+}
+
+void portal_theme_startup(void)
+{
+	s_config *config = config_get_config();
+	static const char *const pages[] = {"before", "splash", "login", "terms", "wait", "welcome", "status", "error", NULL};
+	char found[256];
+	char name[32];
+	char path[512];
+	char reason[256];
+	char status[400];
+	int i;
+
+	if (config->builtin_login != LOGIN_OPTION_THEME) {
+		return;
+	}
+
+	if (config->status_path != NULL && config->status_path[0] != '\0' && strcmp(config->status_path, LEGACY_STATUSPATH) != 0) {
+		debug(LOG_NOTICE, "statuspath is not used with login option 5: the status page is the theme's (or the built-in one)");
+	}
+
+	portal_theme_status(status, sizeof(status));
+	debug(LOG_NOTICE, "Theme: %s", status);
+
+	if (!theme_check()) {
+		return;
+	}
+
+	found[0] = '\0';
+
+	for (i = 0; pages[i] != NULL; i++) {
+		snprintf(name, sizeof(name), "%s.html", pages[i]);
+
+		if (theme_file(config->theme_path, "templates", name, THEME_TEMPLATE_MAX, path, sizeof(path), reason, sizeof(reason)) == THEME_FILE_OK) {
+			strncat(found, " ", sizeof(found) - strlen(found) - 1);
+			strncat(found, pages[i], sizeof(found) - strlen(found) - 1);
+		}
+	}
+
+	debug(LOG_NOTICE, "Theme templates:%s (the others are the built-in ones)", found[0] ? found : " none");
+}
+
+/* The fields of the login page: login_fields, or username and email; in login option 5 the theme's */
 const struct loginfields *login_fields_in_use(void)
 {
 	static struct loginfields standard;
 	s_config *config = config_get_config();
+
+	if (config->builtin_login == LOGIN_OPTION_THEME && theme_check()) {
+		// Click to continue shows no fields
+		if (!theme_login_form(&theme_request)) {
+			theme_request.fields.count = 0;
+		}
+
+		return &theme_request.fields;
+	}
 
 	if (config->login_fields.count > 0) {
 		return &config->login_fields;
@@ -499,6 +833,12 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	page.brand_colour = config->brand_colour;
 	page.brand_background_colour = config->brand_background_colour;
 	page.brand_footer_text = config->brand_footer_text;
+	page.warn = theme_warn;
+
+	// Login option 5: the theme's files win over the pages folder (not for the 511 page)
+	if (!spec->no_theme && config->builtin_login == LOGIN_OPTION_THEME && theme_check()) {
+		page.theme_dir = config->theme_path;
+	}
 
 	portal_url(asset_prefix, sizeof(asset_prefix), NULL);
 	pages_dict_set(&page.values, "gateway_name", config->gw_name ? config->gw_name : "");
@@ -527,6 +867,10 @@ static char *build(const char *remembered, const struct portal_page *spec)
 		pages_dict_set(&page.values, "continue_url", spec->continue_url);
 	} else {
 		pages_dict_set(&page.values, "continue_url", asset_prefix);
+	}
+
+	if (spec->before_continue_url != NULL) {
+		pages_dict_set(&page.values, "before_continue_url", spec->before_continue_url);
 	}
 
 	if (spec->pairing_code != NULL && spec->pairing_code[0] != '\0') {
@@ -574,9 +918,15 @@ char *portal_login_page(t_client *client, const char *fas, const struct portal_l
 	hidden_lang = add_hidden(NULL, "fas", fas);
 	hidden_lang = add_login_hidden(hidden_lang, form);
 
+	// The page before login has been shown: a language change or a refused form does not show it again
+	if (portal_before_login()) {
+		hidden_main = add_hidden(hidden_main, "before", "done");
+		hidden_lang = add_hidden(hidden_lang, "before", "done");
+	}
+
 	memset(&spec, 0, sizeof(spec));
 
-	if (config->builtin_login == 2) {
+	if (portal_login_is_form()) {
 		spec.name = "login";
 	} else {
 		spec.name = "splash";
@@ -627,6 +977,12 @@ char *portal_terms_page(t_client *client, const char *fas, const struct portal_l
 		hidden_lang = add_hidden(NULL, "fas", fas);
 		hidden_lang = add_hidden(hidden_lang, "terms", "yes");
 		hidden_lang = add_login_hidden(hidden_lang, form);
+
+		if (portal_before_login()) {
+			hidden_main = add_hidden(hidden_main, "before", "done");
+			hidden_lang = add_hidden(hidden_lang, "before", "done");
+		}
+
 		spec.form_action = preauth_url;
 		spec.lang_form_action = preauth_url;
 	} else {
@@ -700,10 +1056,58 @@ static void session_figures(t_client *client, struct pages_status *status)
 	}
 }
 
+/*
+ * Login option 5: the values the client typed at login, from its custom string, for
+ * {{v:field:<name>}} on the welcome and status pages
+ */
+struct session_fields {
+	char text[LOGINFIELDS_MAX][LOGINFIELDS_LEN_MAX + 1];
+	const char *value[LOGINFIELDS_MAX];
+};
+
+static void session_field_values(t_client *client, struct portal_page *spec, struct session_fields *fields)
+{
+	const struct loginfields *in_use;
+	char custom_b64[SESSION_CUSTOM_SIZE];
+	unsigned char custom[SESSION_CUSTOM_SIZE];
+	size_t len = 0;
+	int i;
+
+	if (config_get_config()->builtin_login != LOGIN_OPTION_THEME || !theme_check()) {
+		return;
+	}
+
+	in_use = login_fields_in_use();
+	custom_b64[0] = '\0';
+
+	LOCK_CLIENT_LIST();
+
+	if (client->custom != NULL) {
+		snprintf(custom_b64, sizeof(custom_b64), "%s", client->custom);
+	}
+
+	UNLOCK_CLIENT_LIST();
+
+	if (codec_b64decode(custom_b64, custom, sizeof(custom) - 1, &len) != 0) {
+		len = 0;
+	}
+
+	custom[len] = '\0';
+	theme_custom_values((const char *)custom, in_use, fields->text);
+
+	for (i = 0; i < in_use->count; i++) {
+		fields->value[i] = fields->text[i];
+	}
+
+	spec->login_fields = in_use;
+	spec->login_values = fields->value;
+}
+
 char *portal_status_page(t_client *client)
 {
 	s_config *config = config_get_config();
 	struct portal_page spec;
+	struct session_fields fields;
 	char lang[PAGES_CODE_MAX];
 	struct pages_status status;
 	char status_url[256];
@@ -721,6 +1125,7 @@ char *portal_status_page(t_client *client)
 	spec.lang_form_action = status_url;
 	spec.terms_url = terms_url;
 	spec.status = &status;
+	session_field_values(client, &spec, &fields);
 	client_lang(client, lang, sizeof(lang));
 	return build(lang, &spec);
 }
@@ -728,6 +1133,7 @@ char *portal_status_page(t_client *client)
 char *portal_welcome_page(t_client *client)
 {
 	struct portal_page spec;
+	struct session_fields fields;
 	char lang[PAGES_CODE_MAX];
 	char status_url[256];
 	char *hidden_lang;
@@ -748,6 +1154,7 @@ char *portal_welcome_page(t_client *client)
 
 	// Continue always goes to the status page: the origin is usually the client's captive portal detection test URL
 	spec.continue_url = status_url;
+	session_field_values(client, &spec, &fields);
 
 	html = build(lang, &spec);
 	free(hidden_lang);
@@ -774,7 +1181,7 @@ char *portal_wait_page(t_client *client)
  * The 511 page is the splash page, so its Read Terms of Service button goes to /login?terms=yes:
  * /login sends the client on to the preauth page with a fas value and terms=yes, which shows the terms.
  */
-static char *login_again_page(const char *lang, const char *name)
+static char *login_again_page(const char *lang, const char *name, int no_theme)
 {
 	struct portal_page spec;
 	char login_url[256];
@@ -788,6 +1195,7 @@ static char *login_again_page(const char *lang, const char *name)
 	spec.name = name;
 	spec.form_action = login_url;
 	spec.lang_form_action = login_url;
+	spec.no_theme = no_theme;
 
 	if (strcmp(name, "splash") == 0) {
 		spec.terms_url = terms_url;
@@ -801,7 +1209,7 @@ char *portal_error_page(t_client *client)
 	char lang[PAGES_CODE_MAX];
 
 	client_lang(client, lang, sizeof(lang));
-	return login_again_page(lang, "error");
+	return login_again_page(lang, "error", 0);
 }
 
 /* The access denied page: always English, no language picker and no login control */
@@ -816,6 +1224,7 @@ static char *denied_page(void)
 	spec.name = "denied";
 	spec.form_action = root_url;
 	spec.lang_form_action = root_url;
+	spec.no_theme = 1;
 	return build("en", &spec);
 }
 
@@ -834,7 +1243,46 @@ char *portal_511_page(const char *lang)
 		return denied_page();
 	}
 
-	return login_again_page(lang ? lang : "", "splash");
+	// The 511 page is always the built-in one
+	return login_again_page(lang ? lang : "", "splash", 1);
+}
+
+char *portal_before_page(t_client *client, const char *fas)
+{
+	s_config *config = config_get_config();
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char preauth_url[256];
+	char *fas_enc;
+	char *continue_url = NULL;
+	char *hidden_lang;
+	char *html;
+	size_t fas_enc_size;
+
+	portal_url(preauth_url, sizeof(preauth_url), config->preauthdir);
+
+	fas_enc_size = strlen(fas) * 3 + 1;
+	fas_enc = safe_calloc(fas_enc_size);
+	uh_urlencode(fas_enc, (int)fas_enc_size, fas, (int)strlen(fas));
+	safe_asprintf(&continue_url, "%s?fas=%s&before=done", preauth_url, fas_enc);
+	free(fas_enc);
+
+	// A language change shows this page again
+	hidden_lang = add_hidden(NULL, "fas", fas);
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "before";
+	spec.form_action = preauth_url;
+	spec.lang_form_action = preauth_url;
+	spec.hidden_main = "";
+	spec.hidden_lang = hidden_lang;
+	spec.before_continue_url = continue_url;
+
+	client_lang(client, lang, sizeof(lang));
+	html = build(lang, &spec);
+	free(continue_url);
+	free(hidden_lang);
+	return html;
 }
 
 char *portal_pending_page(t_client *client, const char *pairing_code)
@@ -850,6 +1298,7 @@ char *portal_pending_page(t_client *client, const char *pairing_code)
 	spec.name = "pending";
 	spec.form_action = root_url;
 	spec.lang_form_action = root_url;
+	spec.no_theme = 1;
 	spec.pairing_code = pairing_code;
 	return build(lang, &spec);
 }

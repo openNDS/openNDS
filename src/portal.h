@@ -53,7 +53,10 @@ const char *portal_fas_url(void);
  * The caller frees the result. The caller must not hold the client list lock.
  */
 
-/** @brief The fields of the login page for login option 2: config->login_fields, or username and email */
+/** @brief The fields of the login page: for login option 2 config->login_fields, or username and email;
+ * for login option 5 the theme's fields (none for click to continue). In login option 5 the result is
+ * this thread's copy, good until the next call from the same thread.
+ */
 const struct loginfields *login_fields_in_use(void);
 
 /** @brief Values typed on the login page, carried to the terms page and back.
@@ -68,7 +71,28 @@ struct portal_login_form {
 	int invalid;
 };
 
-/** @brief The click to continue page (builtin_login 1) or the login page (2) */
+/** @brief Login option 5: is the theme folder in use? It is checked, and its fields file read again if it changed. Returns 1 or 0. */
+int portal_theme_active(void);
+
+/** @brief Is the first login page the form (login.html)? Login option 2, or a login option 5 theme with login = form. Returns 1 or 0. */
+int portal_login_is_form(void);
+
+/** @brief Login option 5: does the theme show its page before login (before_login = yes and templates/before.html)? Returns 1 or 0. */
+int portal_before_login(void);
+
+/** @brief Login option 5: the file to send for /theme/<name>, from the theme's assets folder. Returns 0, or -1 (not found or not allowed). */
+int portal_theme_asset(const char *name, char *path, size_t path_size);
+
+/** @brief Login option 5: "<theme_path> (ok, login form, before_login yes)" or "<theme_path> (built-in pages used: <reason>)" */
+void portal_theme_status(char *out, size_t out_size);
+
+/** @brief Login option 5: log the theme in use and its templates, at startup */
+void portal_theme_startup(void);
+
+/** @brief Login option 5: the page before login, whose Continue goes to the first login page with before=done */
+char *portal_before_page(t_client *client, const char *fas);
+
+/** @brief The click to continue page (builtin_login 1) or the login page (2, or 5 with login = form) */
 char *portal_login_page(t_client *client, const char *fas, const struct portal_login_form *form);
 
 /** @brief The terms of service page. Back returns to the login page, or to the status page when fas is NULL (already logged in). */

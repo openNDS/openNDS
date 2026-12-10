@@ -1846,6 +1846,14 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 		json_prop_string(fp, "    ", "custombinauth", "Disabled", 1);
 	}
 
+	if (config->login_option_enabled == LOGIN_OPTION_THEME) {
+		char theme_status[400];
+
+		portal_theme_status(theme_status, sizeof(theme_status));
+		json_prop_string(fp, "    ", "theme", config->theme_path ? config->theme_path : "", 1);
+		json_prop_string(fp, "    ", "theme_status", theme_status, 1);
+	}
+
 	if (config->preauth) {
 		json_prop_string(fp, "    ", "themespec", config->preauth, 1);
 	} else {
@@ -2026,6 +2034,14 @@ ndsctl_status_table(FILE *fp)
 	status_line(fp, "Auto run:", report.auto_run ? "1" : "0");
 	status_line(fp, "Portal type:", report.portal_type);
 	status_linef(fp, "Login option:", "%d", report.login_option);
+
+	if (report.login_option == LOGIN_OPTION_THEME) {
+		char theme_status[400];
+
+		portal_theme_status(theme_status, sizeof(theme_status));
+		status_line(fp, "Theme:", theme_status);
+	}
+
 	status_line(fp, "Label MAC:", report.label_mac);
 	status_line(fp, "Uptime:", durationbuf);
 	status_line(fp, "Gateway Name:", config->gw_name);

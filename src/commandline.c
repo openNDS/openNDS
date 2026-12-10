@@ -874,7 +874,7 @@ static int download_brand_picture(const char *option, const char *name, const ch
 
 	snprintf(download, sizeof(download), "%s/%s.download", cache_dir, name);
 
-	// A certificate that cannot be checked fails the download
+	// A certificate that fails the check, or any other failure, fails the download, and err says which
 	if (fetch_to_file(url, "openNDS(download;NDS:" VERSION ";)", download, IMGCHECK_MAX_BYTES, REMOTES_TIMEOUT_MS, err, sizeof(err)) != 0) {
 		snprintf(msg, sizeof(msg), "%s: cannot download [%s]: %s", option, url, err);
 		write_log_line(tmpfs, mountpoint, max_entries, "err", msg);
@@ -924,7 +924,7 @@ static int download_brand_picture(const char *option, const char *name, const ch
 	}
 
 	snprintf(msg, sizeof(msg), "%s: downloaded [%s] to [%s] (%lux%lu)", option, url, path, result.width, result.height);
-	write_log_line(tmpfs, mountpoint, max_entries, "info", msg);
+	write_log_line(tmpfs, mountpoint, max_entries, "notice", msg);
 	return 0;
 }
 

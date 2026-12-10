@@ -38,7 +38,12 @@ int fetch_init(void);
  * NUL; a longer reply is cut). timeout_ms limits the whole request.
  *
  * Returns 0 if the server answered with a 2xx status. Otherwise returns -1
- * and puts a short reason in err, eg "connection failed" or "HTTP 404".
+ * and puts a short reason in err. The reason says what went wrong:
+ * "name lookup failed for <host> (...)" (or "name lookup for <host> gave only 0.0.0.0 or ::"),
+ * "connection failed", "the secure connection failed: <what the TLS library said>",
+ * "the server certificate failed the check: <why>" (for example it has expired, or is self signed;
+ * it suggests installing ca-bundle only when no certificate authority is installed),
+ * "timed out", or "HTTP 404".
  */
 int fetch_post(const char *url, const char *user_agent, const char *content_type, const char *body,
 	char *reply, size_t reply_size, int timeout_ms, char *err, size_t err_size);

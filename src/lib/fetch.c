@@ -5,9 +5,13 @@
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
+#include <arpa/inet.h>
 #include <glob.h>
+#include <netdb.h>
+#include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <unistd.h>
 #include <time.h>
 
@@ -29,11 +33,13 @@ struct fetch_state {
 	int done;
 	int failed;
 	int status;
-	char err[96];
+	char err[192];
+	char detail[96];	/* what the TLS library said about a failed handshake or certificate check, or "" */
 };
 
 static int uloop_ready = 0;
 static int ssl_tried = 0;
+static int ca_loaded = 0;	/* how many certificate authority files were loaded */
 static struct ustream_ssl_ctx *ssl_ctx = NULL;
 static const struct ustream_ssl_ops *ssl_ops = NULL;
 
@@ -170,16 +176,61 @@ static void data_eof_cb(struct uclient *cl)
 	finish(cl, NULL);
 }
 
+/* What the TLS library said, kept for the reason shown when the request fails */
+static void log_cb(struct uclient *cl, enum uclient_log_type type, const char *msg)
+{
+	struct fetch_state *st = cl->priv;
+	size_t i;
+
+	if (st == NULL || msg == NULL) {
+		return;
+	}
+
+	if (type != UCLIENT_LOG_SSL_ERROR && type != UCLIENT_LOG_SSL_VERIFY_ERROR) {
+		return;
+	}
+
+	snprintf(st->detail, sizeof(st->detail), "%s", msg);
+
+	for (i = 0; st->detail[i] != '\0'; i++) {
+		if ((unsigned char)st->detail[i] < 0x20 || st->detail[i] == 0x7f) {
+			st->detail[i] = ' ';
+		}
+	}
+
+	i = strlen(st->detail);
+
+	while (i > 0 && st->detail[i - 1] == ' ') {
+		st->detail[i - 1] = '\0';
+		i--;
+	}
+}
+
 static void error_cb(struct uclient *cl, int code)
 {
+	struct fetch_state *st = cl->priv;
+	char reason[sizeof(st->err)];
+
 	if (code == UCLIENT_ERROR_CONNECT) {
-		finish(cl, "connection failed");
+		if (st->detail[0] != '\0') {
+			snprintf(reason, sizeof(reason), "the secure connection failed: %s", st->detail);
+			finish(cl, reason);
+		} else {
+			finish(cl, "connection failed");
+		}
 	} else if (code == UCLIENT_ERROR_TIMEDOUT) {
 		finish(cl, "timed out");
 	} else if (code == UCLIENT_ERROR_SSL_INVALID_CERT) {
-		finish(cl, "the server certificate is not trusted (is ca-bundle installed?)");
+		if (ca_loaded == 0) {
+			finish(cl, "the server certificate cannot be checked: no certificate authorities are installed (install ca-bundle)");
+		} else if (st->detail[0] != '\0') {
+			snprintf(reason, sizeof(reason), "the server certificate failed the check: %s", st->detail);
+			finish(cl, reason);
+		} else {
+			finish(cl, "the server certificate failed the check");
+		}
 	} else if (code == UCLIENT_ERROR_SSL_CN_MISMATCH) {
-		finish(cl, "the server certificate is for another name");
+		finish(cl, "the server certificate failed the check: it is for another name");
 	} else if (code == UCLIENT_ERROR_MISSING_SSL_CONTEXT) {
 		finish(cl, "HTTPS needs libustream-mbedtls or libustream-openssl");
 	} else {
@@ -192,6 +243,7 @@ static const struct uclient_cb callbacks = {
 	.data_read = data_read_cb,
 	.data_eof = data_eof_cb,
 	.error = error_cb,
+	.log_msg = log_cb,
 };
 
 /* Load libustream-ssl and the certificate authorities, once */
@@ -216,7 +268,9 @@ static void ssl_setup(void)
 
 	if (glob(FETCH_CA_GLOB, 0, NULL, &found) == 0) {
 		for (i = 0; i < found.gl_pathc; i++) {
-			ssl_ops->context_add_ca_crt_file(ssl_ctx, found.gl_pathv[i]);
+			if (ssl_ops->context_add_ca_crt_file(ssl_ctx, found.gl_pathv[i]) == 0) {
+				ca_loaded++;
+			}
 		}
 	}
 
@@ -262,6 +316,91 @@ int fetch_add_ca(const char *path)
 	return 0;
 }
 
+/*
+ * Look the host name up before the request, so a failed lookup is reported as that, and not as a failed
+ * connection. A name that resolves only to 0.0.0.0 or :: (as a blocked name does) has no real address.
+ * Returns 0 if the name is fine or the URL is not one to check, -1 with err set if not.
+ */
+static int check_host_name(const char *url, char *err, size_t err_size)
+{
+	struct addrinfo hints;
+	struct addrinfo *found = NULL;
+	struct addrinfo *entry;
+	const char *host;
+	const char *end;
+	const char *at;
+	char name[256];
+	size_t len;
+	int rc;
+	int usable = 0;
+
+	if (strncmp(url, "https://", 8) == 0) {
+		host = url + 8;
+	} else if (strncmp(url, "http://", 7) == 0) {
+		host = url + 7;
+	} else {
+		return 0;
+	}
+
+	at = strchr(host, '@');
+	end = strpbrk(host, "/?#");
+
+	if (at != NULL && (end == NULL || at < end)) {
+		host = at + 1;
+	}
+
+	if (host[0] == '[') {
+		host++;
+		end = strchr(host, ']');
+	} else {
+		end = strpbrk(host, ":/?#");
+	}
+
+	if (end == NULL) {
+		len = strlen(host);
+	} else {
+		len = (size_t)(end - host);
+	}
+
+	if (len == 0 || len >= sizeof(name)) {
+		return 0;
+	}
+
+	memcpy(name, host, len);
+	name[len] = '\0';
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_STREAM;
+	rc = getaddrinfo(name, NULL, &hints, &found);
+
+	if (rc != 0) {
+		snprintf(err, err_size, "name lookup failed for %s (%s)", name, gai_strerror(rc));
+		return -1;
+	}
+
+	for (entry = found; entry != NULL; entry = entry->ai_next) {
+		if (entry->ai_family == AF_INET) {
+			if (((struct sockaddr_in *)entry->ai_addr)->sin_addr.s_addr != 0) {
+				usable = 1;
+			}
+		} else if (entry->ai_family == AF_INET6) {
+			if (!IN6_IS_ADDR_UNSPECIFIED(&((struct sockaddr_in6 *)entry->ai_addr)->sin6_addr)) {
+				usable = 1;
+			}
+		}
+	}
+
+	freeaddrinfo(found);
+
+	if (!usable) {
+		snprintf(err, err_size, "name lookup for %s gave only 0.0.0.0 or :: (no real address)", name);
+		return -1;
+	}
+
+	return 0;
+}
+
 /* One request. body is NULL for a GET. The reply goes to reply, or to out if out is not NULL.
    status, if not NULL, gets the HTTP status, or 0 if no reply came. */
 static int fetch_request(const char *url, const char *user_agent, const char *content_type, const char *body,
@@ -295,6 +434,10 @@ static int fetch_request(const char *url, const char *user_agent, const char *co
 
 	if (fetch_init() != 0) {
 		snprintf(err, err_size, "uloop_init failed");
+		return -1;
+	}
+
+	if (check_host_name(url, err, err_size) != 0) {
 		return -1;
 	}
 

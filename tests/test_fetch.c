@@ -13,6 +13,7 @@
 */
 
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
@@ -207,6 +208,8 @@ static long file_size(const char *path)
 int main(void)
 {
 	struct sockaddr_in addr;
+	struct addrinfo hints;
+	struct addrinfo *found = NULL;
 	socklen_t addr_len = sizeof(addr);
 	char url[128];
 	char get_url[256];
@@ -288,6 +291,24 @@ int main(void)
 
 	rc = fetch_post(url, "test-agent", "text/plain", "x", out, sizeof(out), 2000, err, sizeof(err));
 	check(rc != 0, "a closed port fails");
+
+	// Some build hosts answer every name, so this is checked only where a name really fails to resolve
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_socktype = SOCK_STREAM;
+
+	if (getaddrinfo("nonexistent-name.invalid", NULL, &hints, &found) != 0) {
+		rc = fetch_get("http://nonexistent-name.invalid/x.png", "test-agent", out, sizeof(out), 3000, err, sizeof(err));
+		check(rc != 0 && strncmp(err, "name lookup failed for nonexistent-name.invalid", 47) == 0, "a name that does not resolve is reported as a failed name lookup");
+	} else {
+		freeaddrinfo(found);
+		printf("skip a name that does not resolve (this host resolves every name)\n");
+	}
+
+	rc = fetch_get("http://0.0.0.0:9/x.png", "test-agent", out, sizeof(out), 3000, err, sizeof(err));
+	check(rc != 0 && strncmp(err, "name lookup for 0.0.0.0 gave only 0.0.0.0 or ::", 47) == 0, "an address that is only 0.0.0.0 is reported, not a certificate or connection failure");
+
+	rc = fetch_get("https://[::]:9/x.png", "test-agent", out, sizeof(out), 3000, err, sizeof(err));
+	check(rc != 0 && strncmp(err, "name lookup for :: gave only 0.0.0.0 or ::", 42) == 0, "an address that is only :: is reported the same way");
 
 	rc = fetch_post("not a url", "test-agent", "text/plain", "x", out, sizeof(out), 2000, err, sizeof(err));
 	check(rc != 0, "a bad url fails");

@@ -28,6 +28,7 @@
 #include <stddef.h>
 
 #include "loginfields.h"
+#include "theme.h"
 
 /** @brief The installed pages folder */
 #define PAGES_DIR_DEFAULT "/usr/lib/opennds/pages"
@@ -116,6 +117,8 @@ struct pages_page {
 	const struct loginfields *login_fields;	/**< the fields of the login page, or NULL for username and email */
 	const char *const *login_values;	/**< what was typed in each field, or NULL for nothing (a ticked checkbox is "yes") */
 	int login_invalid;		/**< 1: the login page says the details were not accepted */
+	const char *theme_dir;		/**< login option 5: the theme folder, whose files win over the pages folder, or NULL */
+	void (*warn)(const char *text);	/**< called with each problem found in a theme, or NULL */
 };
 
 void pages_dict_init(struct pages_dict *dict);
@@ -193,7 +196,19 @@ const char *pages_choose_language(const struct pages_langs *langs, const char *r
  */
 const char *pages_match_accept_language(const struct pages_langs *langs, const char *header);
 
-/** @brief Build a page. The caller frees the result. Returns NULL if the template cannot be read. */
+/** @brief As pages_load_language_from, with a theme folder (or NULL): <theme_dir>/lang/en.txt is read
+ * after the operator's English, and <theme_dir>/lang/<code>.txt last, so a theme changes its own
+ * keys and the built-in ones for itself only. Returns 0, or -1 if none could be read.
+ */
+int pages_load_language_theme(const char *pages_dir, const char *lang_dir, const char *theme_dir, const char *code, struct pages_dict *strings);
+
+/**
+ * @brief Build a page. The caller frees the result. Returns NULL if the template cannot be read.
+ *
+ * The template is the first of: <theme_dir>/templates/<name>.html (if theme_dir is set and the
+ * file passes the theme checks), <pages_dir>/templates/<name>.html, then the shipped one in
+ * PAGES_DIR_DEFAULT. The page before login ("before") is only ever taken from the theme.
+ */
 char *pages_render_page(struct pages_page *page);
 
 /** @brief The longest web address pages_link_ok accepts, including the terminating NUL */

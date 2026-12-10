@@ -46,5 +46,14 @@ Changes from the kit:
 - splash.css has a [hidden] rule and styles for .btn-row and the
   details summary (.more, .facts, .fact).
 
+- Every template has {{v:theme_css_html}} after {{v:brand_style_html}}:
+  the <link> to a login option 5 theme's assets/theme.css, empty
+  otherwise, so the previews still match.
+- before.html is new (not in the kit): the page before login of a
+  login option 5 theme. It is only used from a theme folder (opennds
+  theme_copy puts a copy there), never from this folder. Its text is
+  the theme string theme.before.lede and its button is
+  {{v:before_continue_html}} (the string welcome.continue).
+
 The operator can put their own terms in /etc/opennds/terms/<code>.txt.
 Those are used before the shipped ones.

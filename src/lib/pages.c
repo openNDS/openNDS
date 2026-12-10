@@ -21,6 +21,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <stdarg.h>
 
 #include "pages.h"
 #include "brand.h"
@@ -59,6 +60,7 @@ static const char *const BARE_VALUES[] = {
 	"username",
 	"email",
 	"terms_checked",
+	"before_continue_url",
 	NULL
 };
 
@@ -73,6 +75,9 @@ static const char *const TRUSTED_VALUES[] = {
 	"brand_footer_html",
 	"login_fields_html",
 	"login_error_html",
+	"theme_fields_html",
+	"theme_css_html",
+	"before_continue_html",
 	"data_down",
 	"data_up",
 	NULL
@@ -485,7 +490,31 @@ static int load_lang_file(const char *dir, const char *code, struct pages_dict *
 	return 0;
 }
 
-int pages_load_language_from(const char *pages_dir, const char *lang_dir, const char *code, struct pages_dict *strings)
+/* A theme's language file, if it is there and passes the theme checks. Returns 1 if it was read. */
+static int load_theme_lang_file(const char *theme_dir, const char *code, struct pages_dict *strings)
+{
+	char name[PAGES_CODE_MAX + 8];
+	char path[640];
+	char reason[256];
+
+	if (theme_dir == NULL || theme_dir[0] == '\0') {
+		return 0;
+	}
+
+	snprintf(name, sizeof(name), "%s.txt", code);
+
+	if (theme_file(theme_dir, "lang", name, THEME_TEXT_MAX, path, sizeof(path), reason, sizeof(reason)) != THEME_FILE_OK) {
+		return 0;
+	}
+
+	if (pages_load_strings(path, strings) == 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
+int pages_load_language_theme(const char *pages_dir, const char *lang_dir, const char *theme_dir, const char *code, struct pages_dict *strings)
 {
 	char shipped[512];
 	const char *dir;
@@ -493,13 +522,16 @@ int pages_load_language_from(const char *pages_dir, const char *lang_dir, const 
 
 	snprintf(shipped, sizeof(shipped), "%s/lang", pages_dir);
 
-	// English first, so a missing key falls back to English; the operator's file after the shipped one
+	// English first, so a missing key falls back to English; the operator's file after the shipped one,
+	// and the theme's after that
 	loaded += load_lang_file(shipped, "en", strings);
 	loaded += load_lang_file(lang_dir, "en", strings);
+	loaded += load_theme_lang_file(theme_dir, "en", strings);
 
 	if (strcmp(code, "en") != 0 && pages_code_valid(code)) {
 		loaded += load_lang_file(shipped, code, strings);
 		loaded += load_lang_file(lang_dir, code, strings);
+		loaded += load_theme_lang_file(theme_dir, code, strings);
 	}
 
 	dir = pages_dict_get(strings, "dir");
@@ -525,6 +557,11 @@ int pages_load_language_from(const char *pages_dir, const char *lang_dir, const 
 	}
 
 	return -1;
+}
+
+int pages_load_language_from(const char *pages_dir, const char *lang_dir, const char *code, struct pages_dict *strings)
+{
+	return pages_load_language_theme(pages_dir, lang_dir, NULL, code, strings);
 }
 
 int pages_load_language(const char *pages_dir, const char *code, struct pages_dict *strings)
@@ -789,6 +826,12 @@ static char *resolve_placeholder(const char *inner, const struct pages_dict *str
 
 	if (count < 2 || tokens[0][0] == '\0') {
 		result = strdup("");
+	} else if (strcmp(tokens[0], "v") == 0 && count == 3 && strcmp(tokens[1], "field") == 0) {
+		// {{v:field:<name>}}: what the visitor typed in a field of the login form
+		char key[LOGINFIELDS_NAME_MAX + 8];
+
+		snprintf(key, sizeof(key), "field:%s", tokens[2]);
+		result = resolve_value(key, values);
 	} else if (strcmp(tokens[0], "v") == 0) {
 		result = resolve_value(tokens[1], values);
 	} else if (strcmp(tokens[0], "t") == 0) {
@@ -1409,6 +1452,40 @@ pages_format_retention(const struct pages_dict *strings, const char *text)
 }
 
 /* The terms page values: the terms body, its notices, and the UCI fill-ins */
+/*
+ * The terms file for the page: the theme's own for the language, then the operator's and the
+ * shipped ones (pages_find_terms). If those have only English, the theme's English wins.
+ */
+static int theme_terms(const struct pages_page *page, char *path, size_t path_size, int *fallback)
+{
+	char name[PAGES_CODE_MAX + 8];
+	char reason[256];
+	char theme_path[512];
+	int found;
+
+	*fallback = 0;
+
+	if (page->theme_dir != NULL && pages_code_valid(page->code)) {
+		snprintf(name, sizeof(name), "%s.txt", page->code);
+
+		if (theme_file(page->theme_dir, "terms", name, THEME_TEXT_MAX, path, path_size, reason, sizeof(reason)) == THEME_FILE_OK) {
+			return 0;
+		}
+	}
+
+	found = pages_find_terms(page->pages_dir, page->terms_dir, page->code, path, path_size, fallback);
+
+	if (page->theme_dir != NULL && (found != 0 || *fallback)) {
+		if (theme_file(page->theme_dir, "terms", "en.txt", THEME_TEXT_MAX, theme_path, sizeof(theme_path), reason, sizeof(reason)) == THEME_FILE_OK) {
+			snprintf(path, path_size, "%s", theme_path);
+			*fallback = (strcmp(page->code, "en") != 0);
+			return 0;
+		}
+	}
+
+	return found;
+}
+
 static void terms_values(struct pages_page *page, const struct pages_dict *strings)
 {
 	struct pages_dict *values = &page->values;
@@ -1429,7 +1506,7 @@ static void terms_values(struct pages_page *page, const struct pages_dict *strin
 		pages_dict_set(values, "operator_name", value_or_empty(values, "gateway_name"));
 	}
 
-	found = pages_find_terms(page->pages_dir, page->terms_dir, page->code, path, sizeof(path), &fallback);
+	found = theme_terms(page, path, sizeof(path), &fallback);
 
 	// English terms take the English defaults, so "90 days" is not in another language mid sentence
 	if (fallback) {
@@ -2113,7 +2190,8 @@ static void login_values(struct pages_page *page, const struct pages_dict *strin
 	char *message;
 	int i;
 
-	if (fields == NULL || fields->count < 1) {
+	// A theme's form may have no fields (only the terms tick)
+	if (fields == NULL || (fields->count < 1 && page->theme_dir == NULL)) {
 		loginfields_default(&standard);
 		fields = &standard;
 	}
@@ -2138,6 +2216,7 @@ static void login_values(struct pages_page *page, const struct pages_dict *strin
 
 	html = buf_done(&b);
 	pages_dict_set(&page->values, "login_fields_html", html ? html : "");
+	pages_dict_set(&page->values, "theme_fields_html", html ? html : "");
 	free(html);
 
 	if (page->login_invalid) {
@@ -2812,23 +2891,337 @@ const char *pages_choose_language(const struct pages_langs *langs, const char *r
 	return code;
 }
 
+/* Tell the caller about a problem with a theme */
+static void page_warn(const struct pages_page *page, const char *format, ...)
+{
+	char text[512];
+	va_list args;
+
+	if (page->warn == NULL) {
+		return;
+	}
+
+	va_start(args, format);
+	vsnprintf(text, sizeof(text), format, args);
+	va_end(args);
+	page->warn(text);
+}
+
+/* The template for the page. Returns 0 with the path, or -1. *from_theme is 1 for a theme's own template. */
+static int find_template(const struct pages_page *page, char *path, size_t path_size, int *from_theme)
+{
+	char name[96];
+	char reason[256];
+	int rc;
+
+	*from_theme = 0;
+	snprintf(name, sizeof(name), "%s.html", page->name);
+
+	if (page->theme_dir != NULL) {
+		rc = theme_file(page->theme_dir, "templates", name, THEME_TEMPLATE_MAX, path, path_size, reason, sizeof(reason));
+
+		if (rc == THEME_FILE_OK) {
+			*from_theme = 1;
+			return 0;
+		}
+
+		if (rc == THEME_FILE_REFUSED) {
+			page_warn(page, "the theme template %s is not used: %s", name, reason);
+		}
+	}
+
+	// The page before login is only ever a theme's own page
+	if (strcmp(page->name, "before") == 0) {
+		return -1;
+	}
+
+	snprintf(path, path_size, "%s/templates/%s", page->pages_dir, name);
+
+	if (is_file(path)) {
+		return 0;
+	}
+
+	if (strcmp(page->pages_dir, PAGES_DIR_DEFAULT) != 0) {
+		snprintf(path, path_size, "%s/templates/%s", PAGES_DIR_DEFAULT, name);
+
+		if (is_file(path)) {
+			return 0;
+		}
+	}
+
+	return -1;
+}
+
+/* theme_css_html, the field:<name> values and before_continue_html */
+static void theme_values(struct pages_page *page, const struct pages_dict *strings)
+{
+	struct buf b = {0};
+	char path[640];
+	char reason[256];
+	char key[LOGINFIELDS_NAME_MAX + 8];
+	const char *value;
+	char *escaped;
+	char *html;
+	int i;
+
+	// The theme's style sheet comes after splash.css and the branding colours, so it wins
+	if (page->theme_dir != NULL && theme_asset(page->theme_dir, "theme.css", path, sizeof(path), reason, sizeof(reason)) == THEME_FILE_OK) {
+		escaped = pages_escape(value_or_empty(&page->values, "asset_prefix"));
+		buf_add(&b, "\n  <link rel=\"stylesheet\" href=\"");
+		buf_add(&b, escaped ? escaped : "");
+		buf_add(&b, "theme/theme.css\">");
+		free(escaped);
+	}
+
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "theme_css_html", html ? html : "");
+	free(html);
+
+	// {{v:field:<name>}}: what the visitor typed, before and after login
+	if (page->login_fields != NULL) {
+		for (i = 0; i < page->login_fields->count; i++) {
+			value = NULL;
+
+			if (page->login_values != NULL) {
+				value = page->login_values[i];
+			}
+
+			snprintf(key, sizeof(key), "field:%s", page->login_fields->field[i].name);
+			pages_dict_set(&page->values, key, value ? value : "");
+		}
+	}
+
+	// The Continue button of the page before login
+	memset(&b, 0, sizeof(b));
+	value = value_or_empty(&page->values, "before_continue_url");
+
+	if (value[0] != '\0') {
+		escaped = pages_escape(value);
+		buf_add(&b, "<a class=\"btn\" href=\"");
+		buf_add(&b, escaped ? escaped : "");
+		buf_add(&b, "\">");
+		free(escaped);
+		escaped = pages_escape(lookup(strings, "welcome.continue"));
+		buf_add(&b, escaped ? escaped : "");
+		buf_add(&b, "</a>");
+		free(escaped);
+	}
+
+	html = buf_done(&b);
+	pages_dict_set(&page->values, "before_continue_html", html ? html : "");
+	free(html);
+}
+
+/* Insert text into html at offset. The caller frees the result. */
+static char *insert_at(const char *html, size_t offset, const char *text)
+{
+	struct buf b = {0};
+
+	buf_add_len(&b, html, offset);
+	buf_add(&b, text);
+	buf_add(&b, html + offset);
+	return buf_done(&b);
+}
+
+/*
+ * A theme login page that has neither {{v:theme_fields_html}} nor {{v:login_fields_html}} nor its
+ * own input for any field: the fields go before the terms tick (or the end of the form).
+ */
+static char *theme_login_fields(const struct pages_page *page, const char *source, char *html)
+{
+	const char *at;
+	const char *label;
+	char wanted[LOGINFIELDS_NAME_MAX + 16];
+	char *fixed;
+	int i;
+
+	if (page->login_fields == NULL || page->login_fields->count < 1) {
+		return html;
+	}
+
+	if (strstr(source, "{{v:theme_fields_html}}") != NULL || strstr(source, "{{v:login_fields_html}}") != NULL) {
+		return html;
+	}
+
+	for (i = 0; i < page->login_fields->count; i++) {
+		snprintf(wanted, sizeof(wanted), "name=\"%s\"", page->login_fields->field[i].name);
+
+		if (strstr(html, wanted) != NULL) {
+			return html;
+		}
+	}
+
+	at = strstr(html, "name=\"terms\"");
+	label = NULL;
+
+	if (at != NULL) {
+		// The start of the <label> around the terms tick
+		label = at;
+
+		while (label > html && strncmp(label, "<label", 6) != 0) {
+			label--;
+		}
+
+		if (strncmp(label, "<label", 6) != 0) {
+			label = NULL;
+		}
+	}
+
+	if (label == NULL) {
+		label = strstr(html, "</form>");
+	}
+
+	if (label == NULL) {
+		page_warn(page, "the theme login page has no form, so the fields cannot be shown");
+		return html;
+	}
+
+	page_warn(page, "the theme login page has no {{v:theme_fields_html}}, so the fields were put before the terms tick");
+	fixed = insert_at(html, (size_t)(label - html), value_or_empty(&page->values, "theme_fields_html"));
+
+	if (fixed == NULL) {
+		return html;
+	}
+
+	free(html);
+	return fixed;
+}
+
+/*
+ * Each form of a theme page that has no "<!-- openNDS: ... -->" comment gets one straight after
+ * its <form ...> tag, so the hidden fields (the fas value) are always sent.
+ */
+static char *theme_form_comments(const struct pages_page *page, char *html)
+{
+	struct buf b = {0};
+	const char *at = html;
+	const char *form;
+	const char *tag_end;
+	const char *close;
+	const char *comment;
+	char *tag;
+	int added = 0;
+
+	while ((form = strstr(at, "<form")) != NULL) {
+		tag_end = strchr(form, '>');
+
+		if (tag_end == NULL) {
+			break;
+		}
+
+		tag_end++;
+		buf_add_len(&b, at, (size_t)(tag_end - at));
+		close = strstr(tag_end, "</form>");
+		comment = strstr(tag_end, "<!-- openNDS:");
+
+		if (comment == NULL || (close != NULL && comment > close)) {
+			tag = strndup(form, (size_t)(tag_end - form));
+
+			// The language form's comment is the one that mentions the language
+			if (tag != NULL && strstr(tag, "langform") != NULL) {
+				buf_add(&b, "\n        <!-- openNDS: language form fields -->");
+			} else {
+				buf_add(&b, "\n        <!-- openNDS: form fields -->");
+			}
+
+			free(tag);
+			added++;
+		}
+
+		at = tag_end;
+	}
+
+	buf_add(&b, at);
+
+	if (added > 0) {
+		page_warn(page, "the theme %s page has a form without the <!-- openNDS: ... --> comment, so the hidden fields were put after <form>", page->name);
+	}
+
+	free(html);
+	return buf_done(&b);
+}
+
+/* A theme status page must keep a way to log out: without the logout form, the built-in one is added */
+static char *theme_logout_form(const struct pages_page *page, const struct pages_dict *strings, char *html)
+{
+	struct buf b = {0};
+	char wanted[600];
+	char *action;
+	char *label;
+	char *form;
+	char *fixed;
+	const char *main_end;
+
+	action = pages_escape(value_or_empty(&page->values, "form_action"));
+
+	if (action == NULL) {
+		return html;
+	}
+
+	snprintf(wanted, sizeof(wanted), "action=\"%s\"", action);
+
+	if (strstr(html, wanted) != NULL) {
+		free(action);
+		return html;
+	}
+
+	label = pages_escape(lookup(strings, "status.logout"));
+	buf_add(&b, "<form class=\"form\" method=\"get\" action=\"");
+	buf_add(&b, action);
+	buf_add(&b, "\">\n        <!-- openNDS: hidden logout fields -->\n        <button class=\"btn\" type=\"submit\">");
+	buf_add(&b, label ? label : "");
+	buf_add(&b, "</button>\n      </form>\n    ");
+	free(label);
+	free(action);
+	form = buf_done(&b);
+
+	if (form == NULL) {
+		return html;
+	}
+
+	main_end = strstr(html, "</main>");
+
+	if (main_end == NULL) {
+		main_end = strstr(html, "</body>");
+	}
+
+	if (main_end == NULL) {
+		main_end = html + strlen(html);
+	}
+
+	page_warn(page, "the theme status page has no logout form, so the built-in one was added");
+	fixed = insert_at(html, (size_t)(main_end - html), form);
+	free(form);
+
+	if (fixed == NULL) {
+		return html;
+	}
+
+	free(html);
+	return fixed;
+}
+
 char *pages_render_page(struct pages_page *page)
 {
 	struct pages_dict strings;
 	struct pages_langs none;
 	const struct pages_langs *offered = page->offered;
-	char path[512];
+	char path[640];
 	char *source;
 	char *options;
 	char *html;
 	char *result;
+	int from_theme;
 
 	if (offered == NULL) {
 		memset(&none, 0, sizeof(none));
 		offered = &none;
 	}
 
-	snprintf(path, sizeof(path), "%s/templates/%s.html", page->pages_dir, page->name);
+	if (find_template(page, path, sizeof(path), &from_theme) != 0) {
+		return NULL;
+	}
+
 	source = read_file(path);
 
 	if (source == NULL) {
@@ -2836,7 +3229,7 @@ char *pages_render_page(struct pages_page *page)
 	}
 
 	pages_dict_init(&strings);
-	pages_load_language_from(page->pages_dir, page->lang_dir, page->code, &strings);
+	pages_load_language_theme(page->pages_dir, page->lang_dir, page->theme_dir, page->code, &strings);
 
 	pages_dict_set(&page->values, "lang", value_or_empty(&strings, "lang"));
 	pages_dict_set(&page->values, "dir", value_or_empty(&strings, "dir"));
@@ -2852,6 +3245,7 @@ char *pages_render_page(struct pages_page *page)
 	}
 
 	brand_values(page);
+	theme_values(page, &strings);
 
 	if (page->status != NULL) {
 		status_numbers(&page->values, page->status);
@@ -2871,6 +3265,21 @@ char *pages_render_page(struct pages_page *page)
 	}
 
 	html = pages_render(skip_bom(source), &strings, &page->values);
+
+	if (html != NULL && from_theme) {
+		if (strcmp(page->name, "login") == 0) {
+			html = theme_login_fields(page, skip_bom(source), html);
+		}
+
+		if (strcmp(page->name, "status") == 0) {
+			html = theme_logout_form(page, &strings, html);
+		}
+
+		if (html != NULL) {
+			html = theme_form_comments(page, html);
+		}
+	}
+
 	free(source);
 	pages_dict_free(&strings);
 

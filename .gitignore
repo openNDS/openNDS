@@ -31,3 +31,4 @@
 /tests/test_loginfields
 /tests/test_autorun
 /.build_commit
+/tests/test_theme

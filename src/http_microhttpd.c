@@ -54,6 +54,7 @@
 #include "lib/fasapi.h"
 #include "main.h"
 #include "portal.h"
+#include "email.h"
 #include "lib/pages.h"
 #include "lib/net.h"
 
@@ -1475,6 +1476,7 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 	const char *values[LOGINFIELDS_MAX];
 	const char *terms;
 	const char *user_agent = NULL;
+	const char *email_address = NULL;
 	char custom_raw[LOGINFIELDS_CUSTOM_MAX + 1];
 	char custom[SESSION_CUSTOM_SIZE];
 	char fieldinfo[1024];
@@ -1507,6 +1509,32 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 			login_form_from_query(connection, &form);
 			form.invalid = 1;
 			return send_page(connection, portal_login_page(client, fas, &form), MHD_HTTP_OK, NULL);
+		}
+
+		// The email block list (and with email_enable 1, the MAC blacklist and known bounces)
+		for (i = 0; i < fields->count; i++) {
+			int refused;
+			int attempts_left = 0;
+
+			if (fields->field[i].type != LOGINFIELD_EMAIL || values[i] == NULL || values[i][0] == '\0') {
+				continue;
+			}
+
+			refused = email_login_check(client->mac, values[i], &attempts_left);
+
+			if (refused != 0) {
+				struct portal_login_form form;
+
+				debug(LOG_INFO, "Login from [%s] refused: the email address cannot be used", client->mac);
+				login_form_from_query(connection, &form);
+				form.invalid = refused;
+				form.attempts_left = attempts_left;
+				return send_page(connection, portal_login_page(client, fas, &form), MHD_HTTP_OK, NULL);
+			}
+
+			if (email_address == NULL) {
+				email_address = values[i];
+			}
 		}
 
 		// Login option 2 without login_fields writes the values as typed, as before
@@ -1555,6 +1583,24 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 
 	// Please wait, then on to the welcome page
 	remember_origin(fas, client);
+
+	if (email_address != NULL) {
+		char lang[32];
+		char origin[512];
+
+		LOCK_CLIENT_LIST();
+		snprintf(lang, sizeof(lang), "%s", client->lang);
+		snprintf(origin, sizeof(origin), "%s", client->origin_url);
+		UNLOCK_CLIENT_LIST();
+
+		if (lang[0] == '\0') {
+			portal_remembered_language(client->mac, lang, sizeof(lang));
+		}
+
+		email_login_done(client->mac, client->ip, email_address, lang, fieldinfo,
+			client->client_type ? client->client_type : "cpd_can", user_agent, origin);
+	}
+
 	portal_url(status_url, sizeof(status_url), NULL);
 	strncat(status_url, "?welcome=yes", sizeof(status_url) - strlen(status_url) - 1);
 	return send_page(connection, portal_wait_page(client), MHD_HTTP_OK, status_url);

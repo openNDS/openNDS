@@ -76,6 +76,8 @@ static const struct argument arguments[] = {
 	{"fas_deauthed", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
 	{"enrol_status", NULL, NULL},
 	{"enrol_request", "A new join request is being sent to the FAS. See: opennds enrol status\n", "Not done: FAS enrolment is not in use (fas_enrol).\n"},
+	{"email_status", NULL, NULL},
+	{"email_forget", "Forgotten: %s (and its mailbox records, if an imap section is set up).\n", "Not done: %s is not an email address or MAC address, or email is off (email_enable).\n"},
 	{"b64decode", NULL, NULL},
 	{"b64encode", NULL, NULL},
 	{NULL, NULL, NULL}
@@ -166,6 +168,10 @@ void cli_usage(const char *progname)
 			"  fw_cleanup\n"
 			"	Remove the openNDS firewall rules, after openNDS has stopped (used by\n"
 			"	/etc/init.d/opennds and on package removal)\n\n"
+			"  email_test <address>\n"
+			"	Send a test message to address with the smtp section of /etc/config/opennds_email,\n"
+			"	and log in to the mailbox if there is an imap section. Prints each step; with\n"
+			"	debuglevel 3 the whole conversation is logged, with every password shown as ***\n\n"
 			"  check_heartbeat\n"
 			"	Print the time since the last heartbeat of the running daemon. The exit code\n"
 			"	is 0 if it is alive, 1 if not\n\n"
@@ -216,6 +222,11 @@ void cli_usage(const char *progname)
 		"	Send a string to the FAS (action custom). Needs fas_secure_enabled 3 or 4\n\n"
 		"  send_to_fas_deauthed \"string\"\n"
 		"	Send a deauthentication notice to the FAS (action deauthed). Needs fas_secure_enabled 3 or 4\n\n"
+		"  email_status\n"
+		"	Show the state of email: block list, options, queue, cache and the last error\n\n"
+		"  email_forget <address|mac>\n"
+		"	Forget the blocked attempts, bounce and blacklist of an address or MAC, and\n"
+		"	delete its records from the mailbox (if an imap section is set up)\n\n"
 		"  b64decode \"string_to_decode\"\n"
 		"	Base 64 decode the given string\n\n"
 		"  b64encode \"string_to_encode\"\n"
@@ -580,6 +591,11 @@ int cli_main(const char *progname, int argc, char **argv)
 		}
 
 		str_b64[0] = '\0';
+	}
+
+	if (strcmp(argv[i], "email_forget") == 0 && argc != i + 2) {
+		fprintf(stderr, "Usage: %s email_forget <address|mac>\n", progname);
+		return 1;
 	}
 
 	// Check the command before reading the config

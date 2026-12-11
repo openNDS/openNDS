@@ -44,6 +44,7 @@
 #include "conf.h"
 #include "util.h"
 #include "cli.h"
+#include "emailjob.h"
 #include "lib/crypto.h"
 #include "lib/codec.h"
 #include "lib/log.h"
@@ -1040,6 +1041,65 @@ static int command_download(int argc, char **argv)
 }
 
 
+/* The email helper writes to openNDS's log as write_to_syslog does, if the debuglevel allows it */
+static void email_log(const char *type, const char *text)
+{
+	static char tmpfs[128];
+	static char mountpoint[256];
+	static long long max_entries;
+	static int level = -1;
+
+	if (level < 0) {
+		log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+		level = log_get_debuglevel(tmpfs);
+	}
+
+	if (level < log_type_level(type)) {
+		return;
+	}
+
+	write_log_line(tmpfs, mountpoint, max_entries, type, text);
+}
+
+/* Is the mail conversation to be logged (debuglevel 3)? */
+static int email_trace_on(void)
+{
+	char tmpfs[128];
+	char mountpoint[256];
+	long long max_entries;
+
+	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+	return log_get_debuglevel(tmpfs) >= log_type_level("debug");
+}
+
+/* opennds email_job <job file>: started by the daemon, one job at a time */
+static int command_email_job(int argc, char **argv)
+{
+	if (argc != 3) {
+		fprintf(stderr, "Usage: opennds email_job <job file> (started by openNDS)\n");
+		return 1;
+	}
+
+	return emailjob_run(argv[2], email_log, email_trace_on());
+}
+
+/* opennds email_test <address>: send a test message now and print each step */
+static int command_email_test(int argc, char **argv)
+{
+	char venue[128];
+
+	if (argc != 3) {
+		fprintf(stderr, "Usage: opennds email_test <address>\n");
+		return 1;
+	}
+
+	if (cfg_get_option("opennds", "opennds", "gatewayname", venue, sizeof(venue)) != 0 || venue[0] == '\0') {
+		snprintf(venue, sizeof(venue), "%s", "openNDS");
+	}
+
+	return emailjob_test(argv[2], venue, email_log, email_trace_on());
+}
+
 /* Is pid a running openNDS daemon (opennds -f or opennds -b), not this CLI? */
 static int is_opennds_daemon_pid(pid_t pid)
 {
@@ -1663,6 +1723,14 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "write_log") == 0) {
 		return command_write_log(argc, argv);
+	}
+
+	if (strcmp(argv[1], "email_job") == 0) {
+		return command_email_job(argc, argv);
+	}
+
+	if (strcmp(argv[1], "email_test") == 0) {
+		return command_email_test(argc, argv);
 	}
 
 	if (strcmp(argv[1], "check_heartbeat") == 0) {

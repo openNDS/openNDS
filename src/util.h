@@ -28,6 +28,8 @@
 #ifndef _UTIL_H_
 #define _UTIL_H_
 
+#include <sys/types.h>
+
 #define MIN(X, Y) (((X) < (Y)) ? (X) : (Y))
 #define MAX(X, Y) (((X) > (Y)) ? (X) : (Y))
 
@@ -112,6 +114,12 @@ int write_ndslog(const char *logname, const char *text, int date_inhibit);
 
 // @brief Start a program in the background. The SIGCHLD handler collects it.
 int spawn_background(char *const argv[]);
+
+/** @brief As spawn_background, and started (if not NULL) gets the pid, or 0 if it was not started */
+int spawn_background_pid(char *const argv[], pid_t *started);
+
+/** @brief Is this pid, started by spawn_background_pid, still running (not yet collected)? Returns 1 or 0. */
+int reap_pending(pid_t pid);
 
 /* @brief Returns the client local interface,
  * meshnode mac address (null if mesh not present) and

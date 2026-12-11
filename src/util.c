@@ -80,6 +80,7 @@
 #include "http_microhttpd_utils.h"
 #include "http_microhttpd.h"
 #include "json_fmt.h"
+#include "email.h"
 #include "lib/crypto.h"
 #include "lib/cfg.h"
 #include "lib/ident.h"
@@ -418,7 +419,12 @@ static int reap_register(pid_t pid)
 
 int spawn_background(char *const argv[])
 {
-	pid_t pid;
+	return spawn_background_pid(argv, NULL);
+}
+
+int spawn_background_pid(char *const argv[], pid_t *started)
+{
+	pid_t pid = 0;
 	posix_spawn_file_actions_t actions;
 	sigset_t block_chld;
 	sigset_t oldset;
@@ -474,7 +480,29 @@ int spawn_background(char *const argv[])
 		pthread_sigmask(SIG_SETMASK, &oldset, NULL);
 	}
 
+	if (started != NULL) {
+		*started = rc == 0 ? pid : 0;
+	}
+
 	return rc;
+}
+
+/* Is pid still waiting to be collected by the SIGCHLD handler? */
+int reap_pending(pid_t pid)
+{
+	int i;
+
+	if (pid <= 0) {
+		return 0;
+	}
+
+	for (i = 0; i < REAP_SLOTS; i++) {
+		if ((pid_t)reap_pids[i] == pid) {
+			return 1;
+		}
+	}
+
+	return 0;
 }
 
 int download_remotes(int refresh)
@@ -1971,6 +1999,7 @@ ndsctl_status(FILE *fp)
 	fputs(",\n", fp);
 	ndsctl_write_preemptive_array(fp);
 	fputs(",\n", fp);
+	email_status_json(fp, 1);
 
 	walledgarden_fqdns = status_legacy_list("walledgarden_fqdn_list", "none");
 	walledgarden_ports = status_legacy_list("walledgarden_port_list", "all");

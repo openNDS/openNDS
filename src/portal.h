@@ -62,13 +62,16 @@ const struct loginfields *login_fields_in_use(void);
 /** @brief Values typed on the login page, carried to the terms page and back.
  * value[i] is what was typed in field i of config->login_fields: NULL, or already checked
  * (loginfields_value_keep). A ticked checkbox is "yes". agreed is 1 if the terms box was ticked.
- * invalid is 1 if the details were sent and not accepted: the login page then says so.
+ * invalid is why the details were not accepted (PAGES_LOGIN_INVALID, PAGES_LOGIN_EMAIL_BLOCKED or
+ * PAGES_LOGIN_BLACKLISTED), or 0: the login page then says so. attempts_left, if above 0, is
+ * how many more blocked attempts this device has before it is blacklisted.
  * A NULL form pointer is the same as empty fields.
  */
 struct portal_login_form {
 	const char *value[LOGINFIELDS_MAX];
 	int agreed;
 	int invalid;
+	int attempts_left;
 };
 
 /** @brief Login option 5: is the theme folder in use? It is checked, and its fields file read again if it changed. Returns 1 or 0. */

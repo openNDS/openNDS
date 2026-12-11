@@ -65,6 +65,10 @@ login.lede=Enter your details to access the Internet on %1.
 login.username=Username
 login.email=Email
 login.invalid=Some details are missing or not valid. Please check them and try again.
+# Email (login with an email address). login.attempts_left: %1 = a number. English first: other languages fall back to these
+login.email_blocked=This email address cannot be used. Please enter a different email address.
+login.blacklisted=This device cannot log in here. Please ask a member of staff for help.
+login.attempts_left=%1 attempts left before this device is blocked
 login.password=Password
 # Agreement sentence, shown as plain text: prefix + link + suffix.
 # Keep the trailing space on the prefix so the words do not run together.
@@ -154,3 +158,23 @@ unit.kbps=kbit/s
 pending.title=Portal configuration pending.
 pending.lede=If this persists, please inform a responsible person.
 pending.code=Pairing code: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Welcome to %1
+mail.welcome.body=Hello,\n\nWelcome to the Internet service at %1. You are now online.\n\nThis email was sent because this address was entered on the login page.\nIf that was not you, you can ignore this email.\n\nEmail: %2\n
+mail.welcome_back.subject=Welcome back to %1
+mail.welcome_back.body=Hello,\n\nWelcome back to the Internet service at %1. You are now online.\n\nThis email was sent because this address was entered on the login page.\nIf that was not you, you can ignore this email.\n\nEmail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=New Hotspot Login at %1
+mail.admin.login.body=A client logged in to the WiFi Hotspot.
+mail.admin.blocked.subject=New Blocked Login at %1
+mail.admin.blocked.body=A login attempt was refused.
+mail.admin.blacklisted.subject=New Blacklisted Login at %1
+mail.admin.blacklisted.body=A device reached the blocked attempt limit and can no longer log in.
+mail.admin.bounce.subject=Address Bounced at %1
+mail.admin.bounce.body=A welcome email bounced, so this address can no longer be used to log in.
+mail.admin.start.subject=openNDS Started at %1
+mail.admin.start.body=openNDS started or restarted.

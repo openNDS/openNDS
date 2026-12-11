@@ -1,0 +1,1110 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file email.c
+    @brief Email in the daemon: the block list check at login, and (with email_enable 1) welcome
+    emails, bounce learning, blocked-attempt counting and the MAC blacklist, and the operator digest
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    Everything here is local and quick. Mail server work is done by "opennds email_job <file>",
+    started from the email thread, one job at a time. The job file and its result are in RAM.
+*/
+
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "common.h"
+#include "conf.h"
+#include "debug.h"
+#include "email.h"
+#include "emailjob.h"
+#include "json_fmt.h"
+#include "util.h"
+#include "lib/cfg.h"
+#include "lib/emailcheck.h"
+#include "lib/mailcfg.h"
+#include "lib/mailjob.h"
+#include "lib/mailnet.h"
+#include "lib/mailstate.h"
+#include "lib/pages.h"
+
+#define EMAIL_NOTIFY_TO_MAX 5
+#define MAC_BLACKLIST_FILE "/etc/opennds/mac_blacklist"
+#define MAC_BLACKLIST_MAX 1000
+#define HOUSEKEEPING_SECONDS (24 * 3600)
+#define HELPER_GRACE_SECONDS 10
+#define UA_MAX 200
+
+struct email_settings {
+	int enable;
+	int welcome;
+	int bounce_learn;
+	int blacklist_after;
+	int notify;
+	int notify_count;
+	char notify_to[EMAIL_NOTIFY_TO_MAX][EMAILCHECK_ADDR_MAX + 1];
+};
+
+struct mac_list {
+	char (*mac)[MAILSTATE_MAC_MAX + 1];
+	int count;
+	time_t mtime;
+};
+
+struct running_job {
+	pid_t pid;
+	int type;
+	time_t started;
+	char path[256];
+	char address[EMAILCHECK_ADDR_MAX + 1];
+	char mac[MAILSTATE_MAC_MAX + 1];
+};
+
+static pthread_mutex_t email_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t email_cond = PTHREAD_COND_INITIALIZER;
+static struct email_settings settings;
+static struct emailcheck_lists lists;
+static struct mac_list operator_macs;
+static struct mailstate *state = NULL;
+static struct pages_dict admin_strings;
+static int admin_loaded = 0;
+static struct running_job job;
+static unsigned long job_number = 0;
+static char job_dir[192];
+static time_t cfg_mtime = -1;
+static int smtp_present = 0;
+static int imap_present = 0;
+static int cfg_mode_warned = 0;
+static time_t last_poll = 0;
+static time_t last_housekeeping = 0;
+static unsigned long messages_sent = 0;
+static unsigned long jobs_failed = 0;
+static unsigned long bounces_learned = 0;
+static char last_error[256];
+static time_t last_error_time = 0;
+
+static void list_warn(const char *text)
+{
+	debug(LOG_WARNING, "Email block list: %s", text);
+}
+
+static void cfg_warn(const char *text)
+{
+	debug(LOG_WARNING, "Email: %s", text);
+}
+
+static int option_int(const char *name, int fallback)
+{
+	char value[32];
+
+	if (cfg_get_option("opennds", "opennds", name, value, sizeof(value)) != 0 || value[0] == '\0') {
+		return fallback;
+	}
+
+	return atoi(value);
+}
+
+static void read_settings(void)
+{
+	char list[1024];
+	char *line;
+	char *save = NULL;
+
+	memset(&settings, 0, sizeof(settings));
+	settings.enable = option_int("email_enable", 0) == 1;
+	settings.welcome = option_int("email_welcome", 0) == 1;
+	settings.bounce_learn = option_int("email_bounce_learn", 0) == 1;
+	settings.blacklist_after = option_int("email_blacklist_after", 0);
+	settings.notify = option_int("email_notify", 0) == 1;
+
+	if (settings.blacklist_after < 0) {
+		settings.blacklist_after = 0;
+	}
+
+	if (cfg_get_list("opennds", "opennds", "email_notify_to", "\n", list, sizeof(list)) != 0) {
+		return;
+	}
+
+	for (line = strtok_r(list, "\n", &save); line != NULL; line = strtok_r(NULL, "\n", &save)) {
+		if (!emailcheck_syntax_ok(line)) {
+			debug(LOG_WARNING, "Email: email_notify_to [%s] is not a good address, ignored", line);
+			continue;
+		}
+
+		if (settings.notify_count >= EMAIL_NOTIFY_TO_MAX) {
+			debug(LOG_WARNING, "Email: email_notify_to has more than %d addresses, the rest are ignored", EMAIL_NOTIFY_TO_MAX);
+			break;
+		}
+
+		snprintf(settings.notify_to[settings.notify_count], sizeof(settings.notify_to[0]), "%s", line);
+		settings.notify_count++;
+	}
+}
+
+/* Read the block lists again if a file has changed. Called with email_mutex held. */
+static void lists_refresh(void)
+{
+	struct stat st;
+	time_t shipped = 0;
+	time_t operator = 0;
+
+	if (stat(EMAILCHECK_DEFAULT_LIST, &st) == 0) {
+		shipped = st.st_mtime;
+	}
+
+	if (stat(EMAILCHECK_OPERATOR_LIST, &st) == 0) {
+		operator = st.st_mtime;
+	}
+
+	if (shipped == lists.shipped_mtime && operator == lists.operator_mtime && lists.total > 0) {
+		return;
+	}
+
+	if (shipped == lists.shipped_mtime && operator == lists.operator_mtime && shipped == 0 && operator == 0) {
+		return;
+	}
+
+	emailcheck_lists_load(&lists, EMAILCHECK_DEFAULT_LIST, EMAILCHECK_OPERATOR_LIST, list_warn);
+	debug(LOG_INFO, "Email block list read: %d entries", lists.total);
+}
+
+static void mac_lower(const char *in, char *out, size_t out_size)
+{
+	size_t i;
+
+	for (i = 0; i + 1 < out_size && in[i] != '\0'; i++) {
+		out[i] = (char)tolower((unsigned char)in[i]);
+	}
+
+	out[i] = '\0';
+}
+
+/* Is text a MAC address, aa:bb:cc:dd:ee:ff? */
+static int mac_ok(const char *text)
+{
+	int i;
+
+	if (strlen(text) != 17) {
+		return 0;
+	}
+
+	for (i = 0; i < 17; i++) {
+		if (i % 3 == 2) {
+			if (text[i] != ':') {
+				return 0;
+			}
+		} else if (!isxdigit((unsigned char)text[i])) {
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+/* Read /etc/opennds/mac_blacklist again if it has changed. Called with email_mutex held. */
+static void macs_refresh(void)
+{
+	struct stat st;
+	FILE *fp;
+	char line[128];
+
+	if (stat(MAC_BLACKLIST_FILE, &st) != 0) {
+		free(operator_macs.mac);
+		memset(&operator_macs, 0, sizeof(operator_macs));
+		return;
+	}
+
+	if (st.st_mtime == operator_macs.mtime && operator_macs.mac != NULL) {
+		return;
+	}
+
+	free(operator_macs.mac);
+	memset(&operator_macs, 0, sizeof(operator_macs));
+	operator_macs.mtime = st.st_mtime;
+	operator_macs.mac = calloc(MAC_BLACKLIST_MAX, sizeof(*operator_macs.mac));
+	fp = fopen(MAC_BLACKLIST_FILE, "r");
+
+	if (operator_macs.mac == NULL || fp == NULL) {
+		if (fp != NULL) {
+			fclose(fp);
+		}
+
+		return;
+	}
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		char *p = line;
+		size_t len;
+
+		while (*p == ' ' || *p == '\t') {
+			p++;
+		}
+
+		len = strcspn(p, " \t\r\n#");
+		p[len] = '\0';
+
+		if (p[0] == '\0') {
+			continue;
+		}
+
+		if (!mac_ok(p)) {
+			debug(LOG_WARNING, "Email: %s: [%s] is not a MAC address, ignored", MAC_BLACKLIST_FILE, p);
+			continue;
+		}
+
+		if (operator_macs.count >= MAC_BLACKLIST_MAX) {
+			debug(LOG_WARNING, "Email: %s has more than %d entries, the rest are ignored", MAC_BLACKLIST_FILE, MAC_BLACKLIST_MAX);
+			break;
+		}
+
+		mac_lower(p, operator_macs.mac[operator_macs.count], sizeof(operator_macs.mac[0]));
+		operator_macs.count++;
+	}
+
+	fclose(fp);
+}
+
+static int operator_mac_listed(const char *mac)
+{
+	char lower[MAILSTATE_MAC_MAX + 1];
+	int i;
+
+	mac_lower(mac, lower, sizeof(lower));
+
+	for (i = 0; i < operator_macs.count; i++) {
+		if (strcmp(operator_macs.mac[i], lower) == 0) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+/* Check /etc/config/opennds_email again if it has changed: its mode, and which sections it has.
+ * The passwords are wiped at once; only the helper keeps them, for one job. */
+static void mailcfg_refresh(void)
+{
+	struct stat st;
+	struct mailcfg cfg;
+	unsigned int mode = 0;
+	time_t mtime = 0;
+
+	if (stat(MAILCFG_PATH, &st) == 0) {
+		mtime = st.st_mtime;
+	}
+
+	if (mtime == cfg_mtime) {
+		return;
+	}
+
+	cfg_mtime = mtime;
+	smtp_present = 0;
+	imap_present = 0;
+
+	if (mtime == 0) {
+		debug(LOG_WARNING, "Email: %s is missing, so no email can be sent", MAILCFG_PATH);
+		return;
+	}
+
+	if (mailcfg_mode_open(MAILCFG_PATH, &mode) == 1) {
+		debug(LOG_WARNING, "Email: %s can be read by other users (mode %03o). It holds passwords: chmod 600 %s", MAILCFG_PATH, mode, MAILCFG_PATH);
+		cfg_mode_warned = 1;
+	} else {
+		cfg_mode_warned = 0;
+	}
+
+	if (mailcfg_load(&cfg, cfg_warn) == 0) {
+		smtp_present = cfg.smtp.present;
+		imap_present = cfg.imap.present;
+	}
+
+	mailcfg_wipe(&cfg);
+	debug(LOG_INFO, "Email: %s read: smtp %s, imap %s", MAILCFG_PATH, smtp_present ? "set up" : "not set up", imap_present ? "set up" : "not set up");
+}
+
+/* Load the English strings for the operator digest (with the operator's own en.txt) */
+static void admin_strings_load(void)
+{
+	s_config *config = config_get_config();
+
+	if (admin_loaded) {
+		return;
+	}
+
+	pages_dict_init(&admin_strings);
+	pages_load_language_from(config->pages_dir, PAGES_OPERATOR_LANG_DIR, "en", &admin_strings);
+	admin_loaded = 1;
+}
+
+static void utc_now(time_t now, char *out, size_t out_size)
+{
+	struct tm tm;
+
+	gmtime_r(&now, &tm);
+	strftime(out, out_size, "%Y-%m-%d %H:%M:%S UTC", &tm);
+}
+
+/* Add an operator digest event: heading and first line from mail.admin.<kind>.*, then the details */
+static void event_add(const char *kind, const char *details, time_t now)
+{
+	s_config *config = config_get_config();
+	char key[64];
+	char when[64];
+	char text[MAILSTATE_EVENT_TEXT_MAX];
+	char *args[1];
+	char *heading = NULL;
+	char *intro = NULL;
+	const char *template;
+
+	if (!settings.notify || settings.notify_count == 0) {
+		return;
+	}
+
+	admin_strings_load();
+	args[0] = config->gw_name;
+	snprintf(key, sizeof(key), "mail.admin.%s.subject", kind);
+	template = pages_dict_get(&admin_strings, key);
+
+	if (template != NULL) {
+		heading = pages_format(template, args, 1);
+	}
+
+	snprintf(key, sizeof(key), "mail.admin.%s.body", kind);
+	template = pages_dict_get(&admin_strings, key);
+
+	if (template != NULL) {
+		intro = pages_format(template, args, 1);
+	}
+
+	utc_now(now, when, sizeof(when));
+	snprintf(text, sizeof(text), "%s\n%s\nEvent: %s\nDate and Time: %s\nGateway: %s\n%s",
+		heading != NULL ? heading : kind,
+		intro != NULL ? intro : "",
+		kind,
+		when,
+		config->gw_name,
+		details != NULL ? details : "");
+	free(heading);
+	free(intro);
+	mailstate_event_add(state, now, text);
+}
+
+static void wake(void)
+{
+	pthread_cond_signal(&email_cond);
+}
+
+static void queue(int type, const char *address, const char *mac, const char *lang, time_t now)
+{
+	struct mailstate_job j;
+
+	memset(&j, 0, sizeof(j));
+	j.type = type;
+	j.queued = now;
+
+	if (address != NULL) {
+		snprintf(j.address, sizeof(j.address), "%s", address);
+	}
+
+	if (mac != NULL) {
+		mac_lower(mac, j.mac, sizeof(j.mac));
+	}
+
+	if (lang != NULL) {
+		snprintf(j.lang, sizeof(j.lang), "%s", lang);
+	}
+
+	if (mailstate_queue_add(state, &j) != 0) {
+		debug(LOG_INFO, "Email: the job queue is full, a job was dropped");
+	}
+
+	wake();
+}
+
+/* A MAC has just been blacklisted */
+static void blacklisted_now(const char *mac, time_t now)
+{
+	char line[256];
+	char details[256];
+
+	snprintf(line, sizeof(line), "email-blacklisted, mac=%s, attempts=%d", mac, settings.blacklist_after);
+	write_ndslog(NULL, line, 0);
+	snprintf(details, sizeof(details), "MAC Address: %s\nBlocked attempts: %d\n", mac, settings.blacklist_after);
+	event_add("blacklisted", details, now);
+}
+
+/* A blocked attempt: log it, count it and record it. Called with email_mutex held. */
+static void blocked_attempt(const char *mac, const char *address, const char *reason, int *attempts_left, time_t now)
+{
+	char line[512];
+	char details[512];
+
+	snprintf(line, sizeof(line), "email-blocked, reason=%s, mac=%s", reason, mac);
+	write_ndslog(NULL, line, 0);
+
+	if (!settings.enable) {
+		return;
+	}
+
+	snprintf(details, sizeof(details), "Reason: %s\nEmail: %s\nMAC Address: %s\n", reason, address, mac);
+	event_add("blocked", details, now);
+
+	if (settings.blacklist_after <= 0) {
+		return;
+	}
+
+	if (mailstate_blocked(state, mac, address, settings.blacklist_after, now, attempts_left)) {
+		blacklisted_now(mac, now);
+	}
+
+	if (smtp_present && imap_present) {
+		struct mailstate_job j;
+
+		memset(&j, 0, sizeof(j));
+		j.type = MAILJOB_RECORD;
+		j.queued = now;
+		snprintf(j.address, sizeof(j.address), "%s", address);
+		mac_lower(mac, j.mac, sizeof(j.mac));
+		// the reason goes in the lang field of a record job
+		snprintf(j.lang, sizeof(j.lang), "%s", strncmp(reason, "list", 4) == 0 ? "list" : reason);
+
+		if (mailstate_queue_add(state, &j) != 0) {
+			debug(LOG_INFO, "Email: the job queue is full, a job was dropped");
+		}
+	}
+
+	if (imap_present && mailstate_mailbox_count_due(state, mac, now)) {
+		queue(MAILJOB_MAC_COUNT, NULL, mac, NULL, now);
+	}
+
+	wake();
+}
+
+int email_login_check(const char *mac, const char *address, int *attempts_left)
+{
+	char reason[EMAILCHECK_ENTRY_MAX + 16];
+	char lower[MAILSTATE_MAC_MAX + 1];
+	time_t now = time(NULL);
+	int rc;
+
+	*attempts_left = 0;
+
+	if (address == NULL || address[0] == '\0') {
+		return 0;
+	}
+
+	mac_lower(mac, lower, sizeof(lower));
+	pthread_mutex_lock(&email_mutex);
+	lists_refresh();
+	rc = emailcheck_address(&lists, address, reason, sizeof(reason));
+
+	if (rc == EMAILCHECK_SYNTAX) {
+		char line[256];
+
+		snprintf(line, sizeof(line), "email-blocked, reason=syntax, mac=%s", lower);
+		write_ndslog(NULL, line, 0);
+		pthread_mutex_unlock(&email_mutex);
+		return PAGES_LOGIN_INVALID;
+	}
+
+	if (rc != EMAILCHECK_OK) {
+		blocked_attempt(lower, address, reason, attempts_left, now);
+		pthread_mutex_unlock(&email_mutex);
+		return PAGES_LOGIN_EMAIL_BLOCKED;
+	}
+
+	if (!settings.enable || state == NULL) {
+		pthread_mutex_unlock(&email_mutex);
+		return 0;
+	}
+
+	macs_refresh();
+	rc = mailstate_check_login(state, lower, address, now);
+
+	if (operator_mac_listed(lower) || rc == MAILSTATE_LOGIN_BLACKLISTED) {
+		char line[256];
+		char details[512];
+
+		snprintf(line, sizeof(line), "email-blocked, reason=blacklisted, mac=%s", lower);
+		write_ndslog(NULL, line, 0);
+		snprintf(details, sizeof(details), "Reason: blacklisted device\nEmail: %s\nMAC Address: %s\n", address, lower);
+		event_add("blocked", details, now);
+		wake();
+		pthread_mutex_unlock(&email_mutex);
+		return PAGES_LOGIN_BLACKLISTED;
+	}
+
+	if (rc == MAILSTATE_LOGIN_BOUNCED) {
+		blocked_attempt(lower, address, "bounced", attempts_left, now);
+		pthread_mutex_unlock(&email_mutex);
+		return PAGES_LOGIN_EMAIL_BLOCKED;
+	}
+
+	pthread_mutex_unlock(&email_mutex);
+	return 0;
+}
+
+void email_login_done(const char *mac, const char *ip, const char *address, const char *lang, const char *details, const char *client_type, const char *user_agent, const char *url)
+{
+	char lower[MAILSTATE_MAC_MAX + 1];
+	char text[MAILSTATE_EVENT_TEXT_MAX];
+	time_t now = time(NULL);
+	int type;
+
+	if (!settings.enable || state == NULL || address == NULL || address[0] == '\0') {
+		return;
+	}
+
+	mac_lower(mac, lower, sizeof(lower));
+	pthread_mutex_lock(&email_mutex);
+
+	if (settings.notify) {
+		snprintf(text, sizeof(text), "Login: %s\nMAC Address: %s\nIP Address: %s\nClient Type: %s\nUser Agent: %.*s\nRequested URL: %s\n",
+			details != NULL ? details : "",
+			lower,
+			ip != NULL ? ip : "",
+			client_type != NULL ? client_type : "",
+			UA_MAX,
+			user_agent != NULL ? user_agent : "",
+			url != NULL ? url : "");
+		event_add("login", text, now);
+	}
+
+	if (settings.welcome && smtp_present) {
+		type = mailstate_take_welcome(state, lower, address, now);
+
+		if (type != 0) {
+			queue(type, address, lower, lang, now);
+		}
+	}
+
+	wake();
+	pthread_mutex_unlock(&email_mutex);
+}
+
+/* Write the job file for j and start the helper. Called with email_mutex held. */
+static int job_start(const struct mailstate_job *j, time_t now)
+{
+	s_config *config = config_get_config();
+	struct mailjob_file *f;
+	char *argv[4];
+	pid_t pid = 0;
+	int i;
+
+	f = calloc(1, sizeof(*f));
+
+	if (f == NULL) {
+		return -1;
+	}
+
+	f->type = j->type;
+	snprintf(f->pages, sizeof(f->pages), "%s", config->pages_dir);
+	snprintf(f->venue, sizeof(f->venue), "%s", config->gw_name);
+	snprintf(f->mac, sizeof(f->mac), "%s", j->mac);
+
+	if (j->type == MAILJOB_WELCOME || j->type == MAILJOB_WELCOME_BACK) {
+		snprintf(f->lang, sizeof(f->lang), "%s", j->lang[0] != '\0' ? j->lang : config->language);
+		snprintf(f->to[0], sizeof(f->to[0]), "%s", j->address);
+		f->to_count = 1;
+	} else if (j->type == MAILJOB_RECORD) {
+		snprintf(f->reason, sizeof(f->reason), "%s", j->lang);
+		snprintf(f->to[0], sizeof(f->to[0]), "%s", j->address);
+		f->to_count = 1;
+	} else if (j->type == MAILJOB_DIGEST) {
+		int n = mailstate_digest_take(state, f->body, sizeof(f->body));
+
+		if (n <= 0) {
+			free(f);
+			return -1;
+		}
+
+		snprintf(f->subject, sizeof(f->subject), "openNDS: %d event%s at %s", n, n == 1 ? "" : "s", config->gw_name);
+
+		for (i = 0; i < settings.notify_count && i < MAILJOB_TO_MAX; i++) {
+			snprintf(f->to[i], sizeof(f->to[0]), "%s", settings.notify_to[i]);
+		}
+
+		f->to_count = i;
+	} else if (j->type == MAILJOB_BOUNCE_POLL || j->type == MAILJOB_MAC_COUNT) {
+		if (j->type == MAILJOB_BOUNCE_POLL) {
+			f->to_count = mailstate_pending_for_poll(state, now, f->to, MAILSTATE_POLL_ADDRESSES);
+			last_poll = now;
+		}
+
+		if (now - last_housekeeping >= HOUSEKEEPING_SECONDS) {
+			f->housekeeping = 1;
+			last_housekeeping = now;
+		}
+
+		if (j->type == MAILJOB_BOUNCE_POLL && f->to_count == 0 && !f->housekeeping) {
+			free(f);
+			return -1;
+		}
+	} else if (j->type == MAILJOB_FORGET) {
+		if (j->address[0] != '\0') {
+			snprintf(f->to[0], sizeof(f->to[0]), "%s", j->address);
+			f->to_count = 1;
+		}
+	}
+
+	job_number++;
+	snprintf(job.path, sizeof(job.path), "%s/job-%lu", job_dir, job_number);
+	unlink(job.path);
+
+	if (mailjob_write(job.path, f) != 0) {
+		debug(LOG_WARNING, "Email: cannot write the job file %s", job.path);
+		free(f);
+		return -1;
+	}
+
+	free(f);
+	argv[0] = "/usr/bin/opennds";
+	argv[1] = "email_job";
+	argv[2] = job.path;
+	argv[3] = NULL;
+
+	if (spawn_background_pid(argv, &pid) != 0 || pid <= 0) {
+		debug(LOG_WARNING, "Email: cannot start the email helper");
+		unlink(job.path);
+		return -1;
+	}
+
+	job.pid = pid;
+	job.type = j->type;
+	job.started = now;
+	snprintf(job.address, sizeof(job.address), "%s", j->address);
+	snprintf(job.mac, sizeof(job.mac), "%s", j->mac);
+	debug(LOG_DEBUG, "Email: started job %lu (%s), pid %d", job_number, mailjob_type_name(j->type), (int)pid);
+	return 0;
+}
+
+static void job_failed(const char *reason, time_t now)
+{
+	jobs_failed++;
+	snprintf(last_error, sizeof(last_error), "%s: %s", mailjob_type_name(job.type) != NULL ? mailjob_type_name(job.type) : "job", reason);
+	last_error_time = now;
+	debug(LOG_NOTICE, "Email: %s", last_error);
+
+	if (mailstate_job_done(state, 0, now)) {
+		debug(LOG_WARNING, "Email: paused for %d minutes after %d failed jobs in a row", MAILSTATE_PAUSE_SECONDS / 60, MAILSTATE_FAILS_BEFORE_PAUSE);
+	}
+}
+
+/* Apply one result line */
+static void result_line(char *line, time_t now)
+{
+	char address[EMAILCHECK_ADDR_MAX + 1];
+	char word[16];
+	char log[512];
+	int n;
+
+	if (sscanf(line, "bounced %128s %15s", address, word) == 2) {
+		int confirmed = strcmp(word, "confirmed") == 0;
+
+		if (mailstate_bounce_result(state, address, 1, confirmed, now)) {
+			char details[512];
+
+			bounces_learned++;
+			snprintf(log, sizeof(log), "email-bounce, email=%s, delivery_status=%s", address, confirmed ? "confirmed" : "unconfirmed");
+			write_ndslog(NULL, log, 0);
+			snprintf(details, sizeof(details), "Email: %s\nDelivery status report: %s\n", address, confirmed ? "yes (confirmed)" : "no (unconfirmed)");
+			event_add("bounce", details, now);
+		}
+	} else if (sscanf(line, "count %d", &n) == 1) {
+		if (mailstate_mailbox_count(state, job.mac, n, settings.blacklist_after, now)) {
+			blacklisted_now(job.mac, now);
+		}
+	} else if (strncmp(line, "housekeeping ", 13) == 0 || strncmp(line, "deleted ", 8) == 0) {
+		debug(LOG_INFO, "Email: mailbox %s", line);
+	}
+}
+
+/* Has the running job ended? Called with email_mutex held. */
+static void job_check(time_t now)
+{
+	char result_path[300];
+	char line[600];
+	FILE *fp;
+	int ok;
+
+	if (job.pid == 0) {
+		return;
+	}
+
+	snprintf(result_path, sizeof(result_path), "%s.result", job.path);
+	fp = fopen(result_path, "r");
+
+	if (fp == NULL) {
+		if (now - job.started > EMAILJOB_SECONDS + HELPER_GRACE_SECONDS) {
+			if (reap_pending(job.pid)) {
+				kill(job.pid, SIGTERM);
+			}
+
+			job_failed("timed out", now);
+		} else if (!reap_pending(job.pid) && access(result_path, F_OK) != 0) {
+			job_failed("the email helper ended without a result (the 40 second limit, or it could not run)", now);
+		} else {
+			return;
+		}
+
+		unlink(job.path);
+		memset(&job, 0, sizeof(job));
+		return;
+	}
+
+	ok = 0;
+
+	if (fgets(line, sizeof(line), fp) != NULL) {
+		line[strcspn(line, "\r\n")] = '\0';
+
+		if (strcmp(line, "ok") == 0) {
+			ok = 1;
+		} else {
+			job_failed(strncmp(line, "fail ", 5) == 0 ? line + 5 : line, now);
+		}
+	}
+
+	if (ok) {
+		while (fgets(line, sizeof(line), fp) != NULL) {
+			line[strcspn(line, "\r\n")] = '\0';
+			result_line(line, now);
+		}
+
+		if (mailstate_job_is_message(job.type)) {
+			messages_sent++;
+		}
+
+		if ((job.type == MAILJOB_WELCOME || job.type == MAILJOB_WELCOME_BACK) && settings.bounce_learn && imap_present) {
+			mailstate_set_pending(state, job.address, now);
+		}
+
+		mailstate_job_done(state, 1, now);
+		debug(LOG_DEBUG, "Email: job %s done", mailjob_type_name(job.type));
+	}
+
+	fclose(fp);
+	unlink(result_path);
+	unlink(job.path);
+	memset(&job, 0, sizeof(job));
+}
+
+/* One turn of the email thread. Called with email_mutex held. */
+static void email_turn(time_t now)
+{
+	s_config *config = config_get_config();
+	struct mailstate_job j;
+	int warn = 0;
+
+	mailcfg_refresh();
+	job_check(now);
+	mailstate_tick(state, now);
+
+	if (settings.bounce_learn && imap_present && mailstate_any_pending(state)
+			&& !mailstate_queue_has(state, MAILJOB_BOUNCE_POLL)
+			&& now - last_poll >= config->checkinterval) {
+		queue(MAILJOB_BOUNCE_POLL, NULL, NULL, NULL, now);
+	}
+
+	if (settings.notify && settings.notify_count > 0 && smtp_present
+			&& mailstate_digest_due(state, now) && !mailstate_queue_has(state, MAILJOB_DIGEST)) {
+		queue(MAILJOB_DIGEST, NULL, NULL, NULL, now);
+	}
+
+	while (job.pid == 0 && mailstate_queue_next(state, now, &j)) {
+		if (mailstate_job_is_message(j.type) && !mailstate_outgoing_allowed(state, now, 2 * config->maxclients, &warn)) {
+			if (warn) {
+				debug(LOG_WARNING, "Email: more than %d messages this hour (2 x maxclients); messages are dropped until the hour ends", 2 * config->maxclients);
+			}
+
+			continue;
+		}
+
+		if ((mailstate_job_is_message(j.type) && !smtp_present) || (!mailstate_job_is_message(j.type) && !imap_present)) {
+			continue;
+		}
+
+		job_start(&j, now);
+	}
+}
+
+static void *email_thread(void *arg)
+{
+	s_config *config = config_get_config();
+	struct timespec timeout;
+	int busy;
+
+	(void)arg;
+
+	while (1) {
+		time_t now = time(NULL);
+
+		pthread_mutex_lock(&email_mutex);
+		email_turn(now);
+		busy = job.pid != 0 || state->queue_len > 0;
+
+		if (busy) {
+			timeout.tv_sec = time(NULL) + 1;
+		} else {
+			timeout.tv_sec = time(NULL) + config->checkinterval;
+		}
+
+		timeout.tv_nsec = 0;
+		pthread_cond_timedwait(&email_cond, &email_mutex, &timeout);
+		pthread_mutex_unlock(&email_mutex);
+	}
+
+	return NULL;
+}
+
+/* Make the job folder in RAM, and remove what a last run left there */
+static int job_dir_make(void)
+{
+	s_config *config = config_get_config();
+	char parent[160];
+	char path[460];
+	DIR *dir;
+	struct dirent *entry;
+
+	snprintf(parent, sizeof(parent), "%s/opennds", config->tmpfsmountpoint);
+	mkdir(parent, 0755);
+	snprintf(job_dir, sizeof(job_dir), "%s/%s", config->tmpfsmountpoint, MAILJOB_DIR_NAME);
+
+	if (mkdir(job_dir, 0700) != 0 && errno != EEXIST) {
+		debug(LOG_ERR, "Email: cannot make %s", job_dir);
+		return -1;
+	}
+
+	chmod(job_dir, 0700);
+
+	// Job numbers start again at 1, so the files a last run left are removed
+	dir = opendir(job_dir);
+
+	if (dir != NULL) {
+		while ((entry = readdir(dir)) != NULL) {
+			if (strncmp(entry->d_name, "job-", 4) == 0) {
+				snprintf(path, sizeof(path), "%s/%s", job_dir, entry->d_name);
+				unlink(path);
+			}
+		}
+
+		closedir(dir);
+	}
+
+	return 0;
+}
+
+void email_start(void)
+{
+	pthread_t tid;
+
+	pthread_mutex_lock(&email_mutex);
+	emailcheck_lists_init(&lists);
+	lists_refresh();
+	read_settings();
+
+	if (!settings.enable) {
+		pthread_mutex_unlock(&email_mutex);
+		debug(LOG_INFO, "Email is off (email_enable 0): only the email block list is used");
+		return;
+	}
+
+	state = calloc(1, sizeof(*state));
+
+	if (state == NULL || job_dir_make() != 0) {
+		free(state);
+		state = NULL;
+		settings.enable = 0;
+		pthread_mutex_unlock(&email_mutex);
+		debug(LOG_ERR, "Email: cannot start, email is off");
+		return;
+	}
+
+	mailstate_init(state);
+	macs_refresh();
+	mailcfg_refresh();
+
+	if (!mailnet_tls_available()) {
+		debug(LOG_WARNING, "Email: email needs libustream-mbedtls (or -openssl or -wolfssl) and ca-bundle; nothing can be sent until one is installed");
+	}
+
+	debug(LOG_NOTICE, "Email is on: welcome %d, bounce learning %d, blacklist after %d, notify %d (%d recipients)",
+		settings.welcome, settings.bounce_learn, settings.blacklist_after, settings.notify, settings.notify_count);
+	event_add("start", "openNDS started.\n", time(NULL));
+
+	if (pthread_create(&tid, NULL, email_thread, NULL) != 0) {
+		debug(LOG_ERR, "Email: cannot start the email thread, email is off");
+		settings.enable = 0;
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	pthread_detach(tid);
+	pthread_mutex_unlock(&email_mutex);
+}
+
+int email_forget(const char *what)
+{
+	char lower[EMAILCHECK_ADDR_MAX + 1];
+	char line[256];
+	int is_mac;
+	size_t i;
+
+	if (what == NULL || strlen(what) > EMAILCHECK_ADDR_MAX) {
+		return -1;
+	}
+
+	for (i = 0; what[i] != '\0'; i++) {
+		lower[i] = (char)tolower((unsigned char)what[i]);
+	}
+
+	lower[i] = '\0';
+
+	if (mac_ok(lower)) {
+		is_mac = 1;
+	} else if (emailcheck_syntax_ok(lower)) {
+		is_mac = 0;
+	} else {
+		return -1;
+	}
+
+	pthread_mutex_lock(&email_mutex);
+
+	if (state == NULL) {
+		pthread_mutex_unlock(&email_mutex);
+		return -1;
+	}
+
+	mailstate_forget(state, is_mac, lower);
+	snprintf(line, sizeof(line), "email-forget, %s=%s", is_mac ? "mac" : "email", lower);
+	write_ndslog(NULL, line, 0);
+
+	if (imap_present) {
+		if (is_mac) {
+			queue(MAILJOB_FORGET, NULL, lower, NULL, time(NULL));
+		} else {
+			queue(MAILJOB_FORGET, lower, NULL, NULL, time(NULL));
+		}
+	}
+
+	pthread_mutex_unlock(&email_mutex);
+	return 0;
+}
+
+static const char *on_off(int value)
+{
+	return value ? "on" : "off";
+}
+
+void email_status(FILE *fp)
+{
+	int addresses = 0;
+	int pending = 0;
+	int bounced = 0;
+	int macs = 0;
+	int blacklisted = 0;
+	time_t now = time(NULL);
+	s_config *config = config_get_config();
+
+	pthread_mutex_lock(&email_mutex);
+	lists_refresh();
+	fprintf(fp, "Email block list: %d entries (shipped %d, operator blocks %d, operator allows %d)\n",
+		lists.total, lists.shipped.count, lists.blocked.count, lists.allowed.count);
+
+	if (!settings.enable || state == NULL) {
+		fprintf(fp, "Email: off (email_enable 0)\n");
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	mailcfg_refresh();
+	macs_refresh();
+	mailstate_counts(state, &addresses, &pending, &bounced, &macs, &blacklisted);
+	fprintf(fp, "Email: on\n");
+	fprintf(fp, "  welcome %s, bounce learning %s, blacklist after %d%s, notify %s (%d recipients)\n",
+		on_off(settings.welcome), on_off(settings.bounce_learn), settings.blacklist_after,
+		settings.blacklist_after > 0 ? "" : " (off)", on_off(settings.notify), settings.notify_count);
+	fprintf(fp, "  %s: smtp %s, imap %s%s\n", MAILCFG_PATH, smtp_present ? "set up" : "not set up",
+		imap_present ? "set up" : "not set up", cfg_mode_warned ? " (WARNING: readable by other users, use chmod 600)" : "");
+	fprintf(fp, "  TLS library: %s\n", mailnet_tls_available() ? "found" : "missing (install libustream-mbedtls and ca-bundle)");
+	fprintf(fp, "  Cache: %d addresses (%d pending, %d bounced), %d MACs (%d blacklisted); %s: %d MACs\n",
+		addresses, pending, bounced, macs, blacklisted, MAC_BLACKLIST_FILE, operator_macs.count);
+	fprintf(fp, "  Queue: %d jobs (%d dropped)", state->queue_len, state->queue_dropped);
+
+	if (job.pid != 0) {
+		fprintf(fp, ", running: %s for %ld s\n", mailjob_type_name(job.type), (long)(now - job.started));
+	} else {
+		fprintf(fp, ", nothing running\n");
+	}
+
+	if (mailstate_paused(state, now) > 0) {
+		fprintf(fp, "  Paused for %d s after failed jobs\n", mailstate_paused(state, now));
+	}
+
+	fprintf(fp, "  Messages this hour: %d (limit %d, dropped %d)\n", state->hour_sent, 2 * config->maxclients, state->hour_dropped);
+	fprintf(fp, "  Messages sent: %lu, failed jobs: %lu, bounces learned: %lu\n", messages_sent, jobs_failed, bounces_learned);
+	fprintf(fp, "  Digest: %d events waiting\n", state->event_count);
+
+	if (last_error_time > 0) {
+		char when[64];
+
+		utc_now(last_error_time, when, sizeof(when));
+		fprintf(fp, "  Last error: %s (%s)\n", last_error, when);
+	}
+
+	pthread_mutex_unlock(&email_mutex);
+}
+
+static void json_text(FILE *fp, const char *key, const char *value, int comma)
+{
+	fprintf(fp, "    \"%s\":", key);
+	json_write_string(fp, value);
+	fputs(comma ? ",\n" : "\n", fp);
+}
+
+static void json_number(FILE *fp, const char *key, unsigned long value, int comma)
+{
+	char text[32];
+
+	snprintf(text, sizeof(text), "%lu", value);
+	json_text(fp, key, text, comma);
+}
+
+void email_status_json(FILE *fp, int comma)
+{
+	int addresses = 0;
+	int pending = 0;
+	int bounced = 0;
+	int macs = 0;
+	int blacklisted = 0;
+
+	pthread_mutex_lock(&email_mutex);
+	fprintf(fp, "  \"email\":{\n");
+	json_number(fp, "blocklist_entries", (unsigned long)lists.total, 1);
+
+	if (!settings.enable || state == NULL) {
+		json_text(fp, "enabled", "no", 0);
+	} else {
+		mailstate_counts(state, &addresses, &pending, &bounced, &macs, &blacklisted);
+		json_text(fp, "enabled", "yes", 1);
+		json_text(fp, "smtp", smtp_present ? "set up" : "not set up", 1);
+		json_text(fp, "imap", imap_present ? "set up" : "not set up", 1);
+		json_number(fp, "queue", (unsigned long)state->queue_len, 1);
+		json_number(fp, "pending", (unsigned long)pending, 1);
+		json_number(fp, "bounced", (unsigned long)bounced, 1);
+		json_number(fp, "blacklisted", (unsigned long)blacklisted, 1);
+		json_number(fp, "sent", (unsigned long)messages_sent, 1);
+		json_number(fp, "failed", (unsigned long)jobs_failed, 1);
+		json_text(fp, "last_error", last_error, 0);
+	}
+
+	fprintf(fp, "  }%s\n", comma ? "," : "");
+	pthread_mutex_unlock(&email_mutex);
+}

@@ -93,6 +93,14 @@ struct pages_status {
 	unsigned long long up_quota_bytes;	/**< the upload quota, or 0 for none */
 };
 
+/* Why the login page is shown again (pages_page.login_invalid) */
+/** @brief Details missing or not valid (login.invalid) */
+#define PAGES_LOGIN_INVALID 1
+/** @brief The email address cannot be used (login.email_blocked) */
+#define PAGES_LOGIN_EMAIL_BLOCKED 2
+/** @brief This device cannot log in (login.blacklisted) */
+#define PAGES_LOGIN_BLACKLISTED 3
+
 /** @brief Everything needed to build one page */
 struct pages_page {
 	const char *pages_dir;		/**< the pages folder */
@@ -116,7 +124,8 @@ struct pages_page {
 	const char *brand_footer_text;	/**< a line of text in the footer, or NULL */
 	const struct loginfields *login_fields;	/**< the fields of the login page, or NULL for username and email */
 	const char *const *login_values;	/**< what was typed in each field, or NULL for nothing (a ticked checkbox is "yes") */
-	int login_invalid;		/**< 1: the login page says the details were not accepted */
+	int login_invalid;		/**< PAGES_LOGIN_INVALID, PAGES_LOGIN_EMAIL_BLOCKED or PAGES_LOGIN_BLACKLISTED: the login page says why the details were not accepted; 0: nothing */
+	int login_attempts_left;	/**< above 0: the login page also says how many attempts are left before the device is blocked */
 	const char *theme_dir;		/**< login option 5: the theme folder, whose files win over the pages folder, or NULL */
 	void (*warn)(const char *text);	/**< called with each problem found in a theme, or NULL */
 };

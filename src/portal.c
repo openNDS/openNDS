@@ -52,6 +52,7 @@ struct portal_page {
 	const struct loginfields *login_fields;
 	const char *const *login_values;
 	int login_invalid;
+	int login_attempts_left;
 	int agreed;
 	const struct pages_status *status;
 	const char *before_continue_url;
@@ -857,6 +858,7 @@ static char *build(const char *remembered, const struct portal_page *spec)
 	page.login_fields = spec->login_fields;
 	page.login_values = spec->login_values;
 	page.login_invalid = spec->login_invalid;
+	page.login_attempts_left = spec->login_attempts_left;
 	login_named_values(&page, spec);
 	pages_dict_set(&page.values, "terms_checked", spec->agreed ? " checked" : "");
 	pages_dict_set(&page.values, "operator_name", config->terms_operator ? config->terms_operator : "");
@@ -942,6 +944,7 @@ char *portal_login_page(t_client *client, const char *fas, const struct portal_l
 	if (form != NULL) {
 		spec.login_values = form->value;
 		spec.login_invalid = form->invalid;
+		spec.login_attempts_left = form->attempts_left;
 		spec.agreed = form->agreed;
 	}
 

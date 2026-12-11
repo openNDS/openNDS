@@ -1,0 +1,33 @@
+# openNDS email: mail server settings and passwords.
+#
+# This file holds passwords, so it must be readable by root only (mode 600).
+# openNDS logs a warning if other users can read it. A config backup
+# (sysupgrade -b, LuCI backup) contains this file, passwords and all.
+#
+# Used only with "option email_enable '1'" in /etc/config/opennds.
+# TLS is always used and the server certificate is always checked against
+# the installed CAs (needs libustream-mbedtls, -openssl or -wolfssl, and
+# ca-bundle). There is no plain text setting.
+#
+# Test the settings with: opennds email_test <your address>
+#
+#config smtp 'smtp'
+#	option host 'smtp.example.org'
+#	option port '465'
+#	# implicit (port 465, the default) or starttls (port 587)
+#	option tls 'implicit'
+#	option user 'portal@example.org'
+#	option password 'change-me'
+#	# The sender address. If missing, the user is used if it is an address.
+#	option from 'portal@example.org'
+#
+# The imap section is needed for bounce learning and for the blocked
+# attempt records (email_bounce_learn, email_blacklist_after).
+#
+#config imap 'imap'
+#	option host 'imap.example.org'
+#	option port '993'
+#	# implicit (port 993, the default) or starttls (port 143)
+#	option tls 'implicit'
+#	# user and password: if missing, the smtp values are used
+#	option folder 'INBOX'

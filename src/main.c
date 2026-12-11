@@ -76,6 +76,7 @@
 #include "firewall.h"
 #include "fas.h"
 #include "util.h"
+#include "email.h"
 #include "gateway.h"
 #include "portal.h"
 
@@ -878,6 +879,9 @@ main_loop(int argc, char **argv)
 		debug(LOG_INFO, "Caught termination signal %d", (int)shutdown_signal);
 		termination_handler(0);
 	}
+
+	// The email block list, and with email_enable 1 the email thread
+	email_start();
 
 	// Queue the sessions saved by the last run. The thread below restores them.
 	auth_restore_sessions();

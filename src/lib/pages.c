@@ -2220,11 +2220,37 @@ static void login_values(struct pages_page *page, const struct pages_dict *strin
 	free(html);
 
 	if (page->login_invalid) {
-		message = pages_escape(lookup(strings, "login.invalid"));
+		const char *key = "login.invalid";
+
+		if (page->login_invalid == PAGES_LOGIN_EMAIL_BLOCKED) {
+			key = "login.email_blocked";
+		} else if (page->login_invalid == PAGES_LOGIN_BLACKLISTED) {
+			key = "login.blacklisted";
+		}
+
+		message = pages_escape(lookup(strings, key));
 		buf_add(&e, "\n      <div class=\"msg msg--error\">\n        <p class=\"lede\" role=\"alert\">");
 		buf_add(&e, message ? message : "");
-		buf_add(&e, "</p>\n      </div>");
+		buf_add(&e, "</p>");
 		free(message);
+
+		if (page->login_attempts_left > 0) {
+			char count[16];
+			char *args[1];
+			char *formatted;
+
+			snprintf(count, sizeof(count), "%d", page->login_attempts_left);
+			args[0] = count;
+			formatted = format_key(strings, "login.attempts_left", args, 1);
+			message = pages_escape(formatted ? formatted : "");
+			free(formatted);
+			buf_add(&e, "\n        <p class=\"lede\">");
+			buf_add(&e, message ? message : "");
+			buf_add(&e, "</p>");
+			free(message);
+		}
+
+		buf_add(&e, "\n      </div>");
 		html = buf_done(&e);
 		pages_dict_set(&page->values, "login_error_html", html ? html : "");
 		free(html);

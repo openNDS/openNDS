@@ -394,6 +394,23 @@ static void test_login_fields(const char *pages_dir)
 	check(html && strstr(html, "Some details are missing or not valid.") != NULL, "login fields: the error message is the language string, not the key");
 	free(html);
 
+	page.login_invalid = PAGES_LOGIN_EMAIL_BLOCKED;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "This email address cannot be used. Please enter a different email address.") != NULL, "login: the email blocked message");
+	check(html && strstr(html, "attempts left") == NULL, "login: no attempts line unless counting is on");
+	free(html);
+
+	page.login_attempts_left = 3;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "<p class=\"lede\">3 attempts left before this device is blocked</p>") != NULL, "login: the attempts left line");
+	free(html);
+
+	page.login_invalid = PAGES_LOGIN_BLACKLISTED;
+	page.login_attempts_left = 0;
+	html = pages_render_page(&page);
+	check(html && strstr(html, "This device cannot log in here.") != NULL, "login: the blacklisted message");
+	free(html);
+
 	page.login_values = NULL;
 	page.login_invalid = 0;
 	html = pages_render_page(&page);
@@ -872,6 +889,15 @@ static void test_language_keys(const char *pages_dir)
 
 			// The access denied page (login_option_enabled 4) is not translated yet: other languages show the English words
 			if (strncmp(english.keys[i], "denied.", 7) == 0 && strcmp(ent->d_name, "en.txt") != 0) {
+				continue;
+			}
+
+			// The email keys are English first (themespec question 41): other languages fall back to English
+			if (strcmp(ent->d_name, "en.txt") != 0
+					&& (strncmp(english.keys[i], "mail.", 5) == 0
+						|| strcmp(english.keys[i], "login.email_blocked") == 0
+						|| strcmp(english.keys[i], "login.blacklisted") == 0
+						|| strcmp(english.keys[i], "login.attempts_left") == 0)) {
 				continue;
 			}
 

@@ -52,7 +52,8 @@ endif
 
 NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 	src/debug.o src/firewall.o src/main.o src/http_microhttpd.o src/http_microhttpd_utils.o \
-	src/ndsctl_thread.o src/gateway.o src/portal.o src/fas.o src/enrol.o src/safe.o src/util.o
+	src/ndsctl_thread.o src/gateway.o src/portal.o src/fas.o src/enrol.o src/safe.o src/util.o \
+	src/email.o src/emailjob.o
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o src/lib/autorun.o \
@@ -246,6 +247,7 @@ install:
 	mkdir -p $(DESTDIR)/usr/lib/opennds
 	cp resources/email/email_blocklist.default $(DESTDIR)/usr/lib/opennds/
 	if [ ! -e $(DESTDIR)/etc/opennds/email_blocklist ]; then cp resources/email/email_blocklist $(DESTDIR)/etc/opennds/; fi
+	if [ ! -e $(DESTDIR)/etc/config/opennds_email ]; then install -m 600 resources/email/opennds_email $(DESTDIR)/etc/config/opennds_email; fi
 	cp forward_authentication_service/binauth/custombinauth.sh $(DESTDIR)/usr/lib/opennds/
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/custombinauth.sh
 	cp forward_authentication_service/libs/libopennds.sh $(DESTDIR)/usr/lib/opennds/

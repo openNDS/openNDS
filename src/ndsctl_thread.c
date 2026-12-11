@@ -59,6 +59,7 @@
 #include "lib/session.h"
 
 #include "ndsctl_thread.h"
+#include "email.h"
 #include "http_microhttpd_utils.h"
 
 #define MAX_EVENT_SIZE 30
@@ -414,6 +415,14 @@ ndsctl_handler(int fd)
 		ndsctl_status_table(fp);
 	} else if (strncmp(request, "status ", 7) == 0) {
 		fprintf(fp, "Unknown status option. Use 'status' or 'status table'.\n");
+	} else if (strcmp(request, "email_status") == 0) {
+		email_status(fp);
+	} else if (strncmp(request, "email_forget ", 13) == 0) {
+		if (email_forget(request + 13) == 0) {
+			fprintf(fp, "Yes");
+		} else {
+			fprintf(fp, "No");
+		}
 	} else if (strcmp(request, "clients") == 0) {
 		ndsctl_clients(fp, "");
 	} else if (strncmp(request, "clients ", 8) == 0) {

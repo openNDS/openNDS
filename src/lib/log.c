@@ -1212,13 +1212,14 @@ const char *log_priority_type(int priority)
 	}
 }
 
-int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entries, int trim,
-	const char *type, int pid, const char *text, time_t now)
+/* Append one line to <mountpoint>/opennds/<name>, as log_main_write does */
+static int log_file_write(const char *mountpoint, const char *tmpfs, long long max_entries, int trim,
+	const char *name, const char *head, const char *text, time_t now)
 {
 	char logdir[512];
 	char logfile[768];
 	char prefix[96];
-	char head[160];
+	char line_head[256];
 	struct stat st;
 	int is_new;
 	int fd;
@@ -1239,7 +1240,9 @@ int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entr
 		return -1;
 	}
 
-	if (log_main_path(mountpoint, logfile, sizeof(logfile)) != 0) {
+	n = snprintf(logfile, sizeof(logfile), "%s/%s", logdir, name);
+
+	if (n < 0 || (size_t)n >= sizeof(logfile)) {
 		return -1;
 	}
 
@@ -1253,7 +1256,7 @@ int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entr
 		prefix[n - 1] = '\0';
 	}
 
-	snprintf(head, sizeof(head), "%sdaemon.%s opennds[%d]: ", prefix, type, pid);
+	snprintf(line_head, sizeof(line_head), "%s%s", prefix, head);
 
 	is_new = (stat(logfile, &st) != 0);
 
@@ -1290,11 +1293,54 @@ int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entr
 	}
 
 	if (rc == 0) {
-		if (write_all(fd, head, strlen(head)) != 0 || write_all(fd, text, strlen(text)) != 0 || write_all(fd, "\n", 1) != 0) {
+		if (write_all(fd, line_head, strlen(line_head)) != 0 || write_all(fd, text, strlen(text)) != 0 || write_all(fd, "\n", 1) != 0) {
 			rc = -1;
 		}
 	}
 
 	close(fd);
 	return rc;
+}
+
+int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entries, int trim,
+	const char *type, int pid, const char *text, time_t now)
+{
+	char head[160];
+
+	snprintf(head, sizeof(head), "daemon.%s opennds[%d]: ", type, pid);
+	return log_file_write(mountpoint, tmpfs, max_entries, trim, LOG_MAIN_NAME, head, text, now);
+}
+
+int log_email_path(const char *mountpoint, char *out, size_t out_size)
+{
+	int n;
+
+	n = snprintf(out, out_size, "%s/%s/%s", mountpoint, LOG_MAIN_DIR, LOG_EMAIL_NAME);
+
+	if (n < 0 || (size_t)n >= out_size) {
+		return -1;
+	}
+
+	return 0;
+}
+
+int log_email_write(const char *mountpoint, const char *tmpfs, long long max_entries, const char *text, time_t now)
+{
+	char line[1024];
+	size_t i;
+
+	if (text == NULL) {
+		return -1;
+	}
+
+	// One line: a control character (a line break in a reply from a mail server, say) becomes a space
+	snprintf(line, sizeof(line), "%s", text);
+
+	for (i = 0; line[i] != '\0'; i++) {
+		if ((unsigned char)line[i] < 0x20 || line[i] == 0x7f) {
+			line[i] = ' ';
+		}
+	}
+
+	return log_file_write(mountpoint, tmpfs, max_entries, 1, LOG_EMAIL_NAME, "email: ", line, now);
 }

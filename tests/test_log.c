@@ -393,6 +393,20 @@ int main(void)
 		log_main_write(dir, dir, 3, 1, "debug", 42, "four", when);
 		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025 daemon.info opennds[42]: two\nSun Nov 30 00:00:00 UTC 2025 daemon.info opennds[42]: three\nSun Nov 30 00:00:00 UTC 2025 daemon.debug opennds[42]: four\n") == 0, "a trim keeps max_log_entries lines, the new one included");
 		check(log_main_write(dir, dir, 3, 1, "info", 42, "", when) == -1, "an empty line is refused");
+
+		// The email log: beside openNDS's own log, kept the same way
+		check(log_email_path(dir, logfile, sizeof(logfile)) == 0 && strstr(logfile, "/opennds/email_log.log") != NULL, "the email log is in the folder of the openNDS log");
+		check(log_email_write(dir, dir, 3, "welcome sent, email=a@example.com", when) == LOG_WRITE_DONE, "the email log is written");
+		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025 New log file created\nSun Nov 30 00:00:00 UTC 2025 email: welcome sent, email=a@example.com\n") == 0, "its lines have the date and email:");
+		log_email_write(dir, dir, 3, "two", when);
+		log_email_write(dir, dir, 3, "three\nwith a break", when);
+		log_email_write(dir, dir, 3, "four", when);
+		check(strcmp(read_text(logfile), "Sun Nov 30 00:00:00 UTC 2025 email: two\nSun Nov 30 00:00:00 UTC 2025 email: three with a break\nSun Nov 30 00:00:00 UTC 2025 email: four\n") == 0, "the email log keeps max_log_entries lines, and a line break becomes a space");
+		check(log_email_write(dir, dir, 3, "", when) == -1, "an empty email log line is refused");
+		log_email_write(dir, dir, 0, "five", when);
+		check(strstr(read_text(logfile), "email: five\n") != NULL && strstr(read_text(logfile), "email: two\n") != NULL, "max_log_entries 0 keeps every line");
+		snprintf(line, sizeof(line), "%s/opennds/opennds_log.log", dir);
+		check(strstr(read_text(line), "email:") == NULL, "email lines are not in the openNDS log");
 	}
 
 	test_entrynum(dir);

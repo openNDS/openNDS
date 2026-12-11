@@ -37,6 +37,8 @@
 #define MAILSTATE_EVENTS_MAX 100
 #define MAILSTATE_EVENT_TEXT_MAX 1024
 #define MAILSTATE_POLL_ADDRESSES 5
+#define MAILSTATE_POLL_COOLDOWN_SECONDS 300	/* at least this long between two mailbox searches for bounces */
+#define MAILSTATE_POLL_MIN_SECONDS 300		/* the periodic search is never more often than this */
 
 /* The state of an address */
 #define MAILSTATE_NONE 0
@@ -105,6 +107,8 @@ struct mailstate {
 	int fails_in_row;
 	time_t paused_until;
 	struct mailstate_event events[MAILSTATE_EVENTS_MAX];
+	time_t last_poll;		/* when the last bounce search was started */
+	int poll_wanted;		/* an email was sent: search again as soon as the cooldown allows */
 	int event_count;
 	int events_dropped;
 };
@@ -155,6 +159,28 @@ int mailstate_take_welcome(struct mailstate *st, const char *mac, const char *ad
 
 /** @brief The address is waiting for a possible bounce (it stays pending for 48 hours, unless found) */
 void mailstate_set_pending(struct mailstate *st, const char *address, time_t now);
+
+/**
+ * @brief The seconds between periodic bounce searches: the sessiontimeout option (minutes) as seconds,
+ * but never less than MAILSTATE_POLL_MIN_SECONDS (also if sessiontimeout is 0 or negative).
+ */
+int mailstate_poll_period(long sessiontimeout_minutes);
+
+/** @brief An email has been sent: a bounce search is wanted (it starts when mailstate_poll_due says so) */
+void mailstate_poll_wanted(struct mailstate *st);
+
+/**
+ * @brief Should a bounce search be started now? Returns 1 or 0.
+ *
+ * Never with no pending address, and never within MAILSTATE_POLL_COOLDOWN_SECONDS of the last search
+ * (a burst of logins makes one search, not many). After the cooldown: yes if an email was sent since
+ * the last search (mailstate_poll_wanted), or if period seconds have passed since it (the slow
+ * periodic search, from mailstate_poll_period).
+ */
+int mailstate_poll_due(const struct mailstate *st, time_t now, int period);
+
+/** @brief A bounce search has been started: the cooldown and the period run from now, and the wish is met */
+void mailstate_poll_started(struct mailstate *st, time_t now);
 
 /** @brief Is any address pending? Returns 1 or 0. */
 int mailstate_any_pending(const struct mailstate *st);

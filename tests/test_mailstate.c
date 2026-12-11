@@ -335,6 +335,57 @@ static void test_job_files(void)
 	free(out);
 }
 
+/* When a bounce search starts: after an email is sent, with a cooldown, and slowly in between */
+static void test_poll_cadence(void)
+{
+	struct mailstate *st = calloc(1, sizeof(*st));
+	time_t t = 1000000;
+	int period;
+
+	mailstate_init(st);
+
+	// The period is sessiontimeout in seconds, at least 5 minutes
+	check(mailstate_poll_period(1440) == 86400, "poll period: sessiontimeout 1440 minutes is a day");
+	check(mailstate_poll_period(30) == 1800, "poll period: 30 minutes");
+	check(mailstate_poll_period(5) == 300, "poll period: 5 minutes");
+	check(mailstate_poll_period(2) == 300, "poll period: a tiny sessiontimeout is raised to 300 s");
+	check(mailstate_poll_period(0) == 300, "poll period: sessiontimeout 0 gives 300 s");
+	check(mailstate_poll_period(-4) == 300, "poll period: a negative one gives 300 s");
+	check(mailstate_poll_period(99999999L) == 300, "poll period: an absurd one gives 300 s");
+	period = mailstate_poll_period(30);
+
+	// Nothing pending: never, whatever is wanted
+	mailstate_poll_wanted(st);
+	check(!mailstate_poll_due(st, t, period), "no pending address: no search");
+
+	// An email was sent to a new address: the first search is due at once
+	mailstate_set_pending(st, "a@example.com", t);
+	check(mailstate_poll_due(st, t, period), "pending and wanted: due");
+	mailstate_poll_started(st, t);
+	check(!mailstate_poll_due(st, t + 1, period), "just searched: not due");
+
+	// A burst: more emails, more wishes, but one search per cooldown
+	mailstate_set_pending(st, "b@example.com", t + 10);
+	mailstate_poll_wanted(st);
+	check(!mailstate_poll_due(st, t + 10, period), "wanted again within the cooldown: not due");
+	check(!mailstate_poll_due(st, t + 299, period), "299 s after the search: still in the cooldown");
+	check(mailstate_poll_due(st, t + 300, period), "300 s after the search: the wanted search is due");
+	mailstate_poll_started(st, t + 300);
+	check(!mailstate_poll_due(st, t + 301, period), "the wish was met: not due");
+	check(!mailstate_poll_due(st, t + 300 + 1000, period), "no email sent, before the period: not due");
+	check(!mailstate_poll_due(st, t + 300 + period - 1, period), "one second before the period: not due");
+	check(mailstate_poll_due(st, t + 300 + period, period), "the period has passed with an address pending: the periodic search is due");
+	mailstate_poll_started(st, t + 300 + period);
+	check(!mailstate_poll_due(st, t + 300 + period + 5, period), "after the periodic search: not due");
+
+	// The periodic search stops when nothing is pending any more
+	check(mailstate_bounce_result(st, "a@example.com", 1, 0, t + 400 + period) == 1, "a bounce is found");
+	check(mailstate_bounce_result(st, "b@example.com", 1, 1, t + 400 + period) == 1, "another bounce is found");
+	check(!mailstate_poll_due(st, t + 3 * period, period), "nothing pending: no periodic search");
+
+	free(st);
+}
+
 int main(void)
 {
 	test_hash();
@@ -344,5 +395,6 @@ int main(void)
 	test_queue_and_limits();
 	test_digest();
 	test_job_files();
+	test_poll_cadence();
 	return finish("mailstate");
 }

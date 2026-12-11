@@ -312,6 +312,55 @@ void mailstate_set_pending(struct mailstate *st, const char *address, time_t now
 	a->state_time = now;
 }
 
+int mailstate_poll_period(long sessiontimeout_minutes)
+{
+	long seconds;
+
+	if (sessiontimeout_minutes <= 0 || sessiontimeout_minutes > 24L * 60 * 365) {
+		return MAILSTATE_POLL_MIN_SECONDS;
+	}
+
+	seconds = sessiontimeout_minutes * 60;
+
+	if (seconds < MAILSTATE_POLL_MIN_SECONDS) {
+		return MAILSTATE_POLL_MIN_SECONDS;
+	}
+
+	return (int)seconds;
+}
+
+void mailstate_poll_wanted(struct mailstate *st)
+{
+	st->poll_wanted = 1;
+}
+
+int mailstate_poll_due(const struct mailstate *st, time_t now, int period)
+{
+	if (!mailstate_any_pending(st)) {
+		return 0;
+	}
+
+	if (st->last_poll != 0 && now - st->last_poll < MAILSTATE_POLL_COOLDOWN_SECONDS) {
+		return 0;
+	}
+
+	if (st->poll_wanted) {
+		return 1;
+	}
+
+	if (st->last_poll == 0 || now - st->last_poll >= period) {
+		return 1;
+	}
+
+	return 0;
+}
+
+void mailstate_poll_started(struct mailstate *st, time_t now)
+{
+	st->last_poll = now;
+	st->poll_wanted = 0;
+}
+
 int mailstate_any_pending(const struct mailstate *st)
 {
 	int i;

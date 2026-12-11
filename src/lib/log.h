@@ -205,4 +205,20 @@ const char *log_priority_type(int priority);
 int log_main_write(const char *mountpoint, const char *tmpfs, long long max_entries, int trim,
 	const char *type, int pid, const char *text, time_t now);
 
+/* The email log, in the same folder as openNDS's own log and kept the same way */
+#define LOG_EMAIL_NAME "email_log.log"
+
+/** @brief The path of the email log: "<mountpoint>/opennds/email_log.log" */
+int log_email_path(const char *mountpoint, char *out, size_t out_size);
+
+/** @brief Append one line to the email log
+ *
+ * The line is "<date> email: <text>". The file is made in the folder of openNDS's own log, and
+ * cut to its last max_entries lines (0 for no limit) on every write, exactly as log_main_write
+ * cuts opennds_log.log, with the same free space check. A new file starts with a
+ * "New log file created" line. The daemon and the email helper both write, so the file is locked.
+ * Returns LOG_WRITE_DONE, LOG_WRITE_TOO_BIG (skipped), or -1 on error.
+ */
+int log_email_write(const char *mountpoint, const char *tmpfs, long long max_entries, const char *text, time_t now);
+
 #endif /* _NDS_LOG_H_ */

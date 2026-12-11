@@ -111,6 +111,14 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``opennds email_forget <address|mac>``
 
+* To print the email log, ``<log_mountpoint>/opennds/email_log.log`` (an ``opennds`` command, not available as ``ndsctl``), or to keep printing new lines as they are written:
+
+    ``opennds read_email_log``
+
+    ``opennds read_email_log -f``
+
+  See :doc:`email`.
+
 * To send a test message and log in to the mailbox with the settings in ``/etc/config/opennds_email`` (an ``opennds`` command, not available as ``ndsctl``; it works without the daemon):
 
     ``opennds email_test <address>``

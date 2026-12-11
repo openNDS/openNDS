@@ -170,6 +170,8 @@ To read it and then keep printing new lines as they are written (Ctrl-C to stop)
 
 ``opennds read_log -f``
 
+The email features (:doc:`email`) have their own log in the same folder, kept the same way and with the same ``max_log_entries``: ``opennds read_email_log``.
+
 Scripts, including the custom binauth script, can write to it with ``opennds write_to_syslog "<message>" [emerg|err|warn|notice|info|debug]``.
 
 .. _login-option:

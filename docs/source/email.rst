@@ -137,7 +137,12 @@ Welcome emails are plain text, with no links and nothing that tracks the reader.
 Bounce learning
 ***************
 
-With ``email_bounce_learn 1``, an address that a welcome email was sent to is **pending** for 48 hours. While any address is pending, the mailbox is searched every ``checkinterval`` for a bounce (a message from postmaster, mailer-daemon or "mail delivery" that names the address); at most 5 addresses in one session. A router with nothing pending never connects to the mailbox.
+With ``email_bounce_learn 1``, an address that a welcome email was sent to is **pending** for 48 hours. While any address is pending, the mailbox is searched for a bounce (a message from postmaster, mailer-daemon or "mail delivery" that names the address); at most 5 addresses in one session. A router with nothing pending never connects to the mailbox.
+
+The search is started in the background, so a login never waits for it, and it is not made at a fixed short interval, so a busy venue does not make a login to the mailbox every few seconds:
+
+* **After an email is sent** (a welcome email, say) and an address is pending, a search is started, but never within 5 minutes of the last one. Emails sent in a burst, for a dozen logins, make one search, 5 minutes after the last.
+* **Slowly in between:** while any address is pending, a search is also made every ``sessiontimeout`` (the option, in minutes, converted to seconds), but never more often than every 5 minutes, also if ``sessiontimeout`` is 0 or very small. With the default ``sessiontimeout`` of 1440 minutes that is once a day.
 
 An address that bounced is refused at the next login, with the ``login.email_blocked`` message, and is logged::
 
@@ -172,6 +177,34 @@ With ``email_notify 1`` and ``email_notify_to``, openNDS sends a digest of event
 
 The headings come from the English strings ``mail.admin.*``, which you can change in ``/etc/opennds/lang/en.txt``.
 
+The email log
+*************
+
+Email events have their own log file, kept apart from the openNDS log so they are easy to find:
+
+``<log_mountpoint>/opennds/email_log.log``
+
+(``/tmp/opennds/email_log.log`` unless ``log_mountpoint`` is set; it is in the folder of the openNDS log, ``opennds_log.log``). It is kept in exactly the same way as the openNDS log: it is on ``log_mountpoint`` (never on the router's flash), it is cut, in place, to the last ``max_log_entries`` lines, and when free space is low lines are skipped. Read it with:
+
+``opennds read_email_log``
+
+and, to keep printing new lines as they are written (Ctrl-C to stop):
+
+``opennds read_email_log -f``
+
+Each line has the date and time, then ``email:`` and the event, for example::
+
+   Fri Dec 11 12:30:01 UTC 2026 email: started, welcome=1, bounce_learn=1, blacklist_after=5, notify=1 (1 recipients), smtp=set up, imap=set up
+   Fri Dec 11 12:31:10 UTC 2026 email: welcome done, email=someone@example.com, mac=aa:bb:cc:dd:ee:ff
+   Fri Dec 11 12:36:12 UTC 2026 email: bounce_poll done, addresses=1
+   Fri Dec 11 12:36:12 UTC 2026 email: bounce_poll result: bounced someone@example.com unconfirmed
+   Fri Dec 11 12:36:12 UTC 2026 email: bounce learned, email=someone@example.com, delivery_status=unconfirmed, the address can no longer be used to log in
+   Fri Dec 11 12:40:00 UTC 2026 email: login blocked, reason=list user:test, email=test@example.com, mac=aa:bb:cc:dd:ee:ff
+   Fri Dec 11 12:41:00 UTC 2026 email: device blacklisted, mac=aa:bb:cc:dd:ee:ff, blocked attempts=5
+   Fri Dec 11 12:45:00 UTC 2026 email: welcome failed, email=other@example.com, reason=the server certificate failed the check: certificate has expired
+
+It records welcome and welcome-back emails (sent or failed, and why), the digest, bounce searches and what they found, mailbox records and housekeeping, blocked logins and blacklisted devices, ``opennds email_forget``, pauses and dropped messages, warnings about the settings, and every ``opennds email_test``. Passwords are never in it. The log is not encrypted: it holds the email addresses and MAC addresses of visitors, so treat it as you treat the openNDS log. The mail conversation itself (with ``debuglevel 3``, passwords shown as ``***``) goes to the openNDS log, not to the email log.
+
 Limits and failures
 *******************
 
@@ -184,7 +217,8 @@ Limits and failures
 Privacy
 *******
 
-* Email addresses and MAC addresses are kept in RAM only, as hashes, except an address that is pending a bounce check, which is kept in RAM until the check is done (it is needed for the search). Nothing is written to the router's flash.
+* The email log holds addresses and MAC addresses in clear (see above), on ``log_mountpoint`` and cut to ``max_log_entries`` lines.
+* Email addresses and MAC addresses are kept in the daemon's RAM only, as hashes, except an address that is pending a bounce check, which is kept in RAM until the check is done (it is needed for the search). Nothing is written to the router's flash.
 * The mailbox holds the records of blocked attempts and the bounces, for at most 90 days.
 * The visitor's address is only ever in the ``To:`` and ``Comments:`` headers and the body of their own welcome email, after the form check, which allows no spaces, quotes, brackets or line breaks.
 * Tell your visitors that the address they enter may be sent a welcome email, for example in your terms of service.

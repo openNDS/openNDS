@@ -122,6 +122,8 @@ config opennds 'setup'
 	# Needs libustream-mbedtls (or -openssl or -wolfssl) and ca-bundle. TLS is always used.
 	# Test the mail server with: opennds email_test <your address>
 	# See the state with: opennds email_status
+	# Email events are in their own log, <log_mountpoint>/opennds/email_log.log, kept like the
+	# openNDS log (max_log_entries). Read it with: opennds read_email_log [-f]
 	#
 	#option email_enable '1'
 	#
@@ -133,6 +135,8 @@ config opennds 'setup'
 	#
 	# Learn addresses that bounce: after a welcome email, the mailbox is checked for a bounce
 	# for 48 hours, and an address that bounced cannot be used to log in again.
+	# The mailbox is searched in the background after an email is sent (not more than once in
+	# 5 minutes), and, while an address is pending, every sessiontimeout (at least 5 minutes).
 	# Needs the smtp and imap sections.
 	#option email_bounce_learn '1'
 	#

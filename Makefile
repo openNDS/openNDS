@@ -57,7 +57,7 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o src/lib/autorun.o \
 	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/enrol.o src/lib/fetch.o src/lib/remotes.o src/lib/fw.o src/lib/ct.o src/lib/ctacct.o src/lib/ratelimit.o src/lib/labelmac.o src/lib/ident.o src/lib/imgcheck.o src/lib/brand.o src/lib/loginfields.o src/lib/theme.o \
-	src/lib/emailcheck.o \
+	src/lib/emailcheck.o src/lib/smtp.o src/lib/imap.o src/lib/mailnet.o \
 	src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
@@ -88,10 +88,10 @@ TEST_RUN?=
 TEST_UCI?=0
 TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_debuglevel tests/test_json_fmt tests/test_crypto tests/test_faskey tests/test_autorun \
 	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_enrol tests/test_remotes tests/test_labelmac tests/test_ident tests/test_ct tests/test_ctacct tests/test_ratelimit tests/test_brand tests/test_loginfields tests/test_theme \
-	tests/test_emailcheck
+	tests/test_emailcheck tests/test_mail
 
 ifeq ($(TEST_UCI),1)
-TESTS+=tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw
+TESTS+=tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw tests/test_mailnet
 endif
 
 # TEST_NET=1 adds the network test, run in new network and mount namespaces (unshare -rnm)
@@ -173,6 +173,12 @@ tests/test_enrol: tests/test_enrol.c src/lib/enrol.c src/lib/faskey.c src/lib/co
 tests/test_emailcheck: tests/test_emailcheck.c src/lib/emailcheck.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
 
+tests/test_mail: tests/test_mail.c src/lib/smtp.c src/lib/imap.c src/lib/emailcheck.c src/lib/codec.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)
+
+tests/test_mailnet: tests/test_mailnet.c src/lib/mailnet.c src/lib/smtp.c src/lib/imap.c src/lib/emailcheck.c src/lib/codec.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luclient -lubox $(CRYPTO_LIBS) -lssl -lcrypto
+
 tests/test_fetch: tests/test_fetch.c src/lib/fetch.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luclient -lubox
 
@@ -204,7 +210,8 @@ ifeq ($(TEST_NFT),1)
 endif
 
 clean:
-	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw tests/test_net tests/test_autorun
+	rm -f opennds ndsctl src/*.o src/lib/*.o $(NDS_LIB) $(TESTS) tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw tests/test_net tests/test_autorun \
+		tests/test_mailnet
 	rm -rf dist
 
 install:

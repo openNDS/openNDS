@@ -56,7 +56,7 @@ OAuth is not supported: for providers that need it (for example some Gmail and M
 The mail server settings: /etc/config/opennds_email
 ===================================================
 
-The server names and passwords are in their own file, ``/etc/config/opennds_email``, readable by root only (mode 600), never in ``/etc/config/opennds``, which is readable by everyone and often pasted into support questions. If other users can read the file, openNDS logs a warning (without its contents) and still uses it. The file is installed with every line commented out:
+The server names and passwords are in their own file, ``/etc/config/opennds_email``, readable by root only (mode 600), never in ``/etc/config/opennds``, which is readable by everyone and often pasted into support questions. If other users can read the file, openNDS logs a warning (without its contents) and still uses it. The file is installed with placeholder defaults so it can be configured directly with ``uci set``:
 
 .. code-block:: text
 

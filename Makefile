@@ -56,7 +56,9 @@ NDS_OBJS=src/auth.o src/cli.o src/client_list.o src/commandline.o src/conf.o \
 
 # The openNDS C library (src/lib), linked into opennds and ndsctl
 NDS_LIB_OBJS=src/lib/spawn.o src/lib/codec.o src/lib/log.o src/lib/cfg.o src/lib/faskey.o src/lib/autorun.o \
-	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/enrol.o src/lib/fetch.o src/lib/remotes.o src/lib/fw.o src/lib/ct.o src/lib/ctacct.o src/lib/ratelimit.o src/lib/labelmac.o src/lib/ident.o src/lib/imgcheck.o src/lib/brand.o src/lib/loginfields.o src/lib/theme.o src/lib/crypto.o $(CRYPTO_OBJ)
+	src/lib/net.o src/lib/clientif.o src/lib/session.o src/lib/binauth.o src/lib/dns.o src/lib/pages.o src/lib/fasapi.o src/lib/enrol.o src/lib/fetch.o src/lib/remotes.o src/lib/fw.o src/lib/ct.o src/lib/ctacct.o src/lib/ratelimit.o src/lib/labelmac.o src/lib/ident.o src/lib/imgcheck.o src/lib/brand.o src/lib/loginfields.o src/lib/theme.o \
+	src/lib/emailcheck.o \
+	src/lib/crypto.o $(CRYPTO_OBJ)
 NDS_LIB=src/lib/libnds.a
 
 .PHONY: all clean install test
@@ -85,7 +87,8 @@ ndsctl: src/ndsctl.o src/cli.o $(NDS_LIB)
 TEST_RUN?=
 TEST_UCI?=0
 TESTS=tests/test_spawn tests/test_codec tests/test_log tests/test_debuglevel tests/test_json_fmt tests/test_crypto tests/test_faskey tests/test_autorun \
-	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_enrol tests/test_remotes tests/test_labelmac tests/test_ident tests/test_ct tests/test_ctacct tests/test_ratelimit tests/test_brand tests/test_loginfields tests/test_theme
+	tests/test_session tests/test_binauth tests/test_pages tests/test_fasapi tests/test_enrol tests/test_remotes tests/test_labelmac tests/test_ident tests/test_ct tests/test_ctacct tests/test_ratelimit tests/test_brand tests/test_loginfields tests/test_theme \
+	tests/test_emailcheck
 
 ifeq ($(TEST_UCI),1)
 TESTS+=tests/test_cfg tests/test_dns tests/test_fetch tests/test_fw
@@ -167,6 +170,9 @@ tests/test_fasapi: tests/test_fasapi.c src/lib/fasapi.c src/lib/faskey.c src/lib
 tests/test_enrol: tests/test_enrol.c src/lib/enrol.c src/lib/faskey.c src/lib/codec.c src/lib/crypto.c $(CRYPTO_OBJ:.o=.c)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) $(CRYPTO_LIBS)
 
+tests/test_emailcheck: tests/test_emailcheck.c src/lib/emailcheck.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS)
+
 tests/test_fetch: tests/test_fetch.c src/lib/fetch.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests -o $@ $^ $(LDFLAGS) -luclient -lubox
 
@@ -225,6 +231,8 @@ install:
 	mkdir -p $(DESTDIR)/etc/systemd/system
 	cp resources/opennds.service $(DESTDIR)/etc/systemd/system/
 	mkdir -p $(DESTDIR)/usr/lib/opennds
+	cp resources/email/email_blocklist.default $(DESTDIR)/usr/lib/opennds/
+	if [ ! -e $(DESTDIR)/etc/opennds/email_blocklist ]; then cp resources/email/email_blocklist $(DESTDIR)/etc/opennds/; fi
 	cp forward_authentication_service/binauth/custombinauth.sh $(DESTDIR)/usr/lib/opennds/
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/custombinauth.sh
 	cp forward_authentication_service/libs/libopennds.sh $(DESTDIR)/usr/lib/opennds/

@@ -17,6 +17,12 @@
 /** @brief How a helper writes to openNDS's log: type is "err", "warn", "notice", "info" or "debug" */
 typedef void (*emailjob_log_fn)(const char *type, const char *text);
 
+/** @brief Where the helper writes the lines of the email log (log_email_write on the log mountpoint) */
+typedef void (*emailjob_event_fn)(const char *text);
+
+/** @brief Set the email log writer for emailjob_run and emailjob_test (NULL: none) */
+void emailjob_set_event_log(emailjob_event_fn event);
+
 /**
  * @brief Run a job file and write <job file>.result. With trace 1 the mail conversation is logged
  * (type "debug"), with every password replaced by ***.

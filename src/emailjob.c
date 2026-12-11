@@ -9,6 +9,7 @@
     ends it after EMAILJOB_SECONDS whatever the server does.
 */
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,29 @@
 #define HOUSEKEEPING_WINDOW_DAYS 30
 
 static emailjob_log_fn job_log = NULL;
+static emailjob_event_fn event_log = NULL;
 static int print_steps = 0;
+
+void emailjob_set_event_log(emailjob_event_fn event)
+{
+	event_log = event;
+}
+
+/* One line of the email log. A password is never in what is passed here. */
+static void event(const char *format, ...)
+{
+	char text[700];
+	va_list ap;
+
+	if (event_log == NULL) {
+		return;
+	}
+
+	va_start(ap, format);
+	vsnprintf(text, sizeof(text), format, ap);
+	va_end(ap);
+	event_log(text);
+}
 
 static void say(const char *type, const char *text)
 {
@@ -483,6 +506,51 @@ static int job_forget(const struct mailcfg *cfg, const struct mailjob_file *job,
 	return rc;
 }
 
+/* The email log line for a job that has ended */
+static void log_job_result(const struct mailjob_file *job, const char *name, int ok, const char *result, const char *err)
+{
+	char who[EMAILCHECK_ADDR_MAX + 40];
+	const char *line;
+
+	who[0] = '\0';
+
+	if (job->type == MAILJOB_DIGEST) {
+		snprintf(who, sizeof(who), ", to=%d recipients, subject=%.100s", job->to_count, job->subject);
+	} else if (job->type == MAILJOB_BOUNCE_POLL) {
+		snprintf(who, sizeof(who), ", addresses=%d", job->to_count);
+	} else if (job->to_count > 0) {
+		snprintf(who, sizeof(who), ", email=%s", job->to[0]);
+	}
+
+	if (job->mac[0] != '\0') {
+		size_t used = strlen(who);
+
+		snprintf(who + used, sizeof(who) - used, ", mac=%s", job->mac);
+	}
+
+	if (!ok) {
+		event("%s failed%s, reason=%s", name, who, err);
+		return;
+	}
+
+	event("%s done%s", name, who);
+	line = result;
+
+	// What the mailbox said: "bounced a@b confirmed", "clear a@b", "count 3", "deleted 2 expunged", "housekeeping 4 expunged"
+	while (line != NULL && line[0] != '\0') {
+		const char *end = strchr(line, '\n');
+		int len = end != NULL ? (int)(end - line) : (int)strlen(line);
+
+		event("%s result: %.*s", name, len, line);
+
+		if (end == NULL) {
+			break;
+		}
+
+		line = end + 1;
+	}
+}
+
 int emailjob_run(const char *job_path, emailjob_log_fn log, int trace)
 {
 	struct mailjob_file *job;
@@ -546,6 +614,8 @@ int emailjob_run(const char *job_path, emailjob_log_fn log, int trace)
 		name = "job";
 	}
 
+	log_job_result(job, name, rc == 0, result, err);
+
 	if (rc == 0) {
 		char out[2100];
 
@@ -598,6 +668,7 @@ int emailjob_test(const char *address, const char *venue, emailjob_log_fn log, i
 
 	if (!mailnet_tls_available()) {
 		printf("Email needs libustream-mbedtls (or -openssl or -wolfssl) and ca-bundle\n");
+		event("email_test: failed, reason=%s", "no TLS library (libustream-mbedtls, -openssl or -wolfssl, and ca-bundle)");
 		return 1;
 	}
 
@@ -607,12 +678,14 @@ int emailjob_test(const char *address, const char *venue, emailjob_log_fn log, i
 
 	if (mailcfg_load(&cfg, warn_config) != 0) {
 		printf("%s cannot be read\n", MAILCFG_PATH);
+		event("email_test: failed, reason=%s cannot be read", MAILCFG_PATH);
 		return 1;
 	}
 
 	if (!cfg.smtp.present) {
 		printf("There is no smtp section in %s\n", MAILCFG_PATH);
 		mailcfg_wipe(&cfg);
+		event("email_test: failed, reason=%s", "there is no smtp section");
 		return 1;
 	}
 
@@ -628,8 +701,10 @@ int emailjob_test(const char *address, const char *venue, emailjob_log_fn log, i
 
 	if (send_message(&cfg, to, 1, subject, body, NULL, err, sizeof(err)) == 0) {
 		printf("SMTP: the server took the message\n");
+		event("email_test: smtp done, email=%s, server=%s:%d", address, cfg.smtp.host, cfg.smtp.port);
 	} else {
 		printf("SMTP failed: %s\n", err);
+		event("email_test: smtp failed, email=%s, server=%s:%d, reason=%s", address, cfg.smtp.host, cfg.smtp.port, err);
 		failed = 1;
 	}
 
@@ -640,8 +715,10 @@ int emailjob_test(const char *address, const char *venue, emailjob_log_fn log, i
 		if (net != NULL) {
 			printf("IMAP: logged in and the folder was selected%s\n", (session.caps & IMAP_CAP_UIDPLUS) ? " (UIDPLUS: yes)" : " (UIDPLUS: no, records are flagged but not expunged)");
 			mailbox_close(&session, net);
+			event("email_test: imap done, server=%s:%d", cfg.imap.host, cfg.imap.port);
 		} else {
 			printf("IMAP failed: %s\n", err);
+			event("email_test: imap failed, server=%s:%d, reason=%s", cfg.imap.host, cfg.imap.port, err);
 			failed = 1;
 		}
 	} else {

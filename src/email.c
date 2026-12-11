@@ -14,6 +14,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +31,7 @@
 #include "util.h"
 #include "lib/cfg.h"
 #include "lib/emailcheck.h"
+#include "lib/log.h"
 #include "lib/mailcfg.h"
 #include "lib/mailjob.h"
 #include "lib/mailnet.h"
@@ -83,7 +85,6 @@ static time_t cfg_mtime = -1;
 static int smtp_present = 0;
 static int imap_present = 0;
 static int cfg_mode_warned = 0;
-static time_t last_poll = 0;
 static time_t last_housekeeping = 0;
 static unsigned long messages_sent = 0;
 static unsigned long jobs_failed = 0;
@@ -99,6 +100,25 @@ static void list_warn(const char *text)
 static void cfg_warn(const char *text)
 {
 	debug(LOG_WARNING, "Email: %s", text);
+}
+
+/* One line of the email log, <log_mountpoint>/opennds/email_log.log. Never a password. */
+static void elog(const char *format, ...)
+{
+	s_config *config = config_get_config();
+	char text[700];
+	va_list ap;
+	const char *mountpoint = config->log_mountpoint;
+
+	va_start(ap, format);
+	vsnprintf(text, sizeof(text), format, ap);
+	va_end(ap);
+
+	if (mountpoint == NULL || mountpoint[0] == '\0') {
+		mountpoint = config->tmpfsmountpoint;
+	}
+
+	log_email_write(mountpoint, config->tmpfsmountpoint, (long long)config->max_log_entries, text, time(NULL));
 }
 
 static int option_int(const char *name, int fallback)
@@ -311,11 +331,13 @@ static void mailcfg_refresh(void)
 
 	if (mtime == 0) {
 		debug(LOG_WARNING, "Email: %s is missing, so no email can be sent", MAILCFG_PATH);
+		elog("warning, %s is missing, so no email can be sent", MAILCFG_PATH);
 		return;
 	}
 
 	if (mailcfg_mode_open(MAILCFG_PATH, &mode) == 1) {
 		debug(LOG_WARNING, "Email: %s can be read by other users (mode %03o). It holds passwords: chmod 600 %s", MAILCFG_PATH, mode, MAILCFG_PATH);
+		elog("warning, %s can be read by other users (mode %03o); it holds passwords, use chmod 600", MAILCFG_PATH, mode);
 		cfg_mode_warned = 1;
 	} else {
 		cfg_mode_warned = 0;
@@ -424,6 +446,7 @@ static void queue(int type, const char *address, const char *mac, const char *la
 
 	if (mailstate_queue_add(state, &j) != 0) {
 		debug(LOG_INFO, "Email: the job queue is full, a job was dropped");
+		elog("warning, the job queue is full: a job was dropped");
 	}
 
 	wake();
@@ -437,6 +460,7 @@ static void blacklisted_now(const char *mac, time_t now)
 
 	snprintf(line, sizeof(line), "email-blacklisted, mac=%s, attempts=%d", mac, settings.blacklist_after);
 	write_ndslog(NULL, line, 0);
+	elog("device blacklisted, mac=%s, blocked attempts=%d", mac, settings.blacklist_after);
 	snprintf(details, sizeof(details), "MAC Address: %s\nBlocked attempts: %d\n", mac, settings.blacklist_after);
 	event_add("blacklisted", details, now);
 }
@@ -449,6 +473,7 @@ static void blocked_attempt(const char *mac, const char *address, const char *re
 
 	snprintf(line, sizeof(line), "email-blocked, reason=%s, mac=%s", reason, mac);
 	write_ndslog(NULL, line, 0);
+	elog("login blocked, reason=%s, email=%s, mac=%s", reason, address, mac);
 
 	if (!settings.enable) {
 		return;
@@ -511,6 +536,7 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 
 		snprintf(line, sizeof(line), "email-blocked, reason=syntax, mac=%s", lower);
 		write_ndslog(NULL, line, 0);
+		elog("login refused, reason=not a good address, mac=%s", lower);
 		pthread_mutex_unlock(&email_mutex);
 		return PAGES_LOGIN_INVALID;
 	}
@@ -535,6 +561,7 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 
 		snprintf(line, sizeof(line), "email-blocked, reason=blacklisted, mac=%s", lower);
 		write_ndslog(NULL, line, 0);
+		elog("login blocked, reason=blacklisted device, email=%s, mac=%s", address, lower);
 		snprintf(details, sizeof(details), "Reason: blacklisted device\nEmail: %s\nMAC Address: %s\n", address, lower);
 		event_add("blocked", details, now);
 		wake();
@@ -636,7 +663,7 @@ static int job_start(const struct mailstate_job *j, time_t now)
 	} else if (j->type == MAILJOB_BOUNCE_POLL || j->type == MAILJOB_MAC_COUNT) {
 		if (j->type == MAILJOB_BOUNCE_POLL) {
 			f->to_count = mailstate_pending_for_poll(state, now, f->to, MAILSTATE_POLL_ADDRESSES);
-			last_poll = now;
+			mailstate_poll_started(state, now);
 		}
 
 		if (now - last_housekeeping >= HOUSEKEEPING_SECONDS) {
@@ -661,6 +688,7 @@ static int job_start(const struct mailstate_job *j, time_t now)
 
 	if (mailjob_write(job.path, f) != 0) {
 		debug(LOG_WARNING, "Email: cannot write the job file %s", job.path);
+		elog("failed, cannot write the job file %s", job.path);
 		free(f);
 		return -1;
 	}
@@ -673,6 +701,7 @@ static int job_start(const struct mailstate_job *j, time_t now)
 
 	if (spawn_background_pid(argv, &pid) != 0 || pid <= 0) {
 		debug(LOG_WARNING, "Email: cannot start the email helper");
+		elog("failed, cannot start the email helper (opennds email_job)");
 		unlink(job.path);
 		return -1;
 	}
@@ -695,6 +724,7 @@ static void job_failed(const char *reason, time_t now)
 
 	if (mailstate_job_done(state, 0, now)) {
 		debug(LOG_WARNING, "Email: paused for %d minutes after %d failed jobs in a row", MAILSTATE_PAUSE_SECONDS / 60, MAILSTATE_FAILS_BEFORE_PAUSE);
+		elog("paused for %d minutes after %d failed jobs in a row", MAILSTATE_PAUSE_SECONDS / 60, MAILSTATE_FAILS_BEFORE_PAUSE);
 	}
 }
 
@@ -715,6 +745,7 @@ static void result_line(char *line, time_t now)
 			bounces_learned++;
 			snprintf(log, sizeof(log), "email-bounce, email=%s, delivery_status=%s", address, confirmed ? "confirmed" : "unconfirmed");
 			write_ndslog(NULL, log, 0);
+			elog("bounce learned, email=%s, delivery_status=%s, the address can no longer be used to log in", address, confirmed ? "confirmed" : "unconfirmed");
 			snprintf(details, sizeof(details), "Email: %s\nDelivery status report: %s\n", address, confirmed ? "yes (confirmed)" : "no (unconfirmed)");
 			event_add("bounce", details, now);
 		}
@@ -749,8 +780,10 @@ static void job_check(time_t now)
 			}
 
 			job_failed("timed out", now);
+			elog("%s failed, reason=timed out, the helper was stopped", mailjob_type_name(job.type));
 		} else if (!reap_pending(job.pid) && access(result_path, F_OK) != 0) {
 			job_failed("the email helper ended without a result (the 40 second limit, or it could not run)", now);
+			elog("%s failed, reason=the email helper ended without a result", mailjob_type_name(job.type));
 		} else {
 			return;
 		}
@@ -780,6 +813,8 @@ static void job_check(time_t now)
 
 		if (mailstate_job_is_message(job.type)) {
 			messages_sent++;
+			// An email has gone: look for bounces, as soon as the cooldown allows (not for each of a burst)
+			mailstate_poll_wanted(state);
 		}
 
 		if ((job.type == MAILJOB_WELCOME || job.type == MAILJOB_WELCOME_BACK) && settings.bounce_learn && imap_present) {
@@ -807,9 +842,10 @@ static void email_turn(time_t now)
 	job_check(now);
 	mailstate_tick(state, now);
 
-	if (settings.bounce_learn && imap_present && mailstate_any_pending(state)
-			&& !mailstate_queue_has(state, MAILJOB_BOUNCE_POLL)
-			&& now - last_poll >= config->checkinterval) {
+	// Bounces are searched for after an email is sent (not more than once in 5 minutes), and slowly
+	// every sessiontimeout while an address is pending. Never one search after another.
+	if (settings.bounce_learn && imap_present && !mailstate_queue_has(state, MAILJOB_BOUNCE_POLL)
+			&& mailstate_poll_due(state, now, mailstate_poll_period(config->sessiontimeout))) {
 		queue(MAILJOB_BOUNCE_POLL, NULL, NULL, NULL, now);
 	}
 
@@ -822,6 +858,7 @@ static void email_turn(time_t now)
 		if (mailstate_job_is_message(j.type) && !mailstate_outgoing_allowed(state, now, 2 * config->maxclients, &warn)) {
 			if (warn) {
 				debug(LOG_WARNING, "Email: more than %d messages this hour (2 x maxclients); messages are dropped until the hour ends", 2 * config->maxclients);
+				elog("warning, more than %d messages this hour (2 x maxclients): messages are dropped until the hour ends", 2 * config->maxclients);
 			}
 
 			continue;
@@ -937,6 +974,9 @@ void email_start(void)
 
 	debug(LOG_NOTICE, "Email is on: welcome %d, bounce learning %d, blacklist after %d, notify %d (%d recipients)",
 		settings.welcome, settings.bounce_learn, settings.blacklist_after, settings.notify, settings.notify_count);
+	elog("started, welcome=%d, bounce_learn=%d, blacklist_after=%d, notify=%d (%d recipients), smtp=%s, imap=%s",
+		settings.welcome, settings.bounce_learn, settings.blacklist_after, settings.notify, settings.notify_count,
+		smtp_present ? "set up" : "not set up", imap_present ? "set up" : "not set up");
 	event_add("start", "openNDS started.\n", time(NULL));
 
 	if (pthread_create(&tid, NULL, email_thread, NULL) != 0) {
@@ -985,6 +1025,7 @@ int email_forget(const char *what)
 	mailstate_forget(state, is_mac, lower);
 	snprintf(line, sizeof(line), "email-forget, %s=%s", is_mac ? "mac" : "email", lower);
 	write_ndslog(NULL, line, 0);
+	elog("forgotten, %s=%s%s", is_mac ? "mac" : "email", lower, imap_present ? ", its mailbox records are being deleted" : "");
 
 	if (imap_present) {
 		if (is_mac) {

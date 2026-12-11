@@ -383,8 +383,8 @@ static long offset_after(FILE *fp, const char *last)
 	return found;
 }
 
-/* opennds read_log [-f]: print openNDS's own log; with -f, keep printing new lines until stopped */
-static int command_read_log(int argc, char **argv)
+/* Print a log, <log mountpoint>/opennds/<name>; with -f, keep printing new lines until stopped */
+static int read_log_file(int argc, char **argv, int email)
 {
 	char tmpfs[128];
 	char mountpoint[256];
@@ -402,7 +402,7 @@ static int command_read_log(int argc, char **argv)
 
 	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
 
-	if (log_main_path(mountpoint, path, sizeof(path)) != 0) {
+	if ((email ? log_email_path(mountpoint, path, sizeof(path)) : log_main_path(mountpoint, path, sizeof(path))) != 0) {
 		return 1;
 	}
 
@@ -449,6 +449,18 @@ static int command_read_log(int argc, char **argv)
 	}
 
 	return 0;
+}
+
+/* opennds read_log [-f]: print openNDS's own log; with -f, keep printing new lines until stopped */
+static int command_read_log(int argc, char **argv)
+{
+	return read_log_file(argc, argv, 0);
+}
+
+/* opennds read_email_log [-f]: the same for the email log, <log mountpoint>/opennds/email_log.log */
+static int command_read_email_log(int argc, char **argv)
+{
+	return read_log_file(argc, argv, 1);
 }
 
 /* opennds write_log <text> [logname] [date_inhibit], as libopennds.sh write_log.
@@ -1061,6 +1073,17 @@ static void email_log(const char *type, const char *text)
 	write_log_line(tmpfs, mountpoint, max_entries, type, text);
 }
 
+/* A line for the email log, <log mountpoint>/opennds/email_log.log. It is written at every debuglevel. */
+static void email_event(const char *text)
+{
+	char tmpfs[128];
+	char mountpoint[256];
+	long long max_entries;
+
+	log_settings(tmpfs, sizeof(tmpfs), mountpoint, sizeof(mountpoint), &max_entries);
+	log_email_write(mountpoint, tmpfs, max_entries, text, time(NULL));
+}
+
 /* Is the mail conversation to be logged (debuglevel 3)? */
 static int email_trace_on(void)
 {
@@ -1080,6 +1103,7 @@ static int command_email_job(int argc, char **argv)
 		return 1;
 	}
 
+	emailjob_set_event_log(email_event);
 	return emailjob_run(argv[2], email_log, email_trace_on());
 }
 
@@ -1097,6 +1121,7 @@ static int command_email_test(int argc, char **argv)
 		snprintf(venue, sizeof(venue), "%s", "openNDS");
 	}
 
+	emailjob_set_event_log(email_event);
 	return emailjob_test(argv[2], venue, email_log, email_trace_on());
 }
 
@@ -1703,6 +1728,10 @@ int run_command(int argc, char **argv)
 
 	if (strcmp(argv[1], "read_log") == 0) {
 		return command_read_log(argc, argv);
+	}
+
+	if (strcmp(argv[1], "read_email_log") == 0) {
+		return command_read_email_log(argc, argv);
 	}
 
 	if (strcmp(argv[1], "download") == 0) {

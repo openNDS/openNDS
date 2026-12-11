@@ -109,6 +109,47 @@ config opennds 'setup'
 	#option theme_path '/etc/opennds/themes/cafe'
 	###########################################################################################
 
+	# Email addresses on the login page (mode 2, or an email field of a mode 5 theme)
+	# An address is always checked: its form, the old minimum lengths (2 characters before
+	# the @ and in the first part of the domain, 6 before the @ for the big free providers),
+	# and the block lists: the shipped list /usr/lib/opennds/email_blocklist.default and
+	# your own list /etc/opennds/email_blocklist (see the comments in it; an allow: line
+	# there allows an entry of the shipped list). A refused address gets a message on the
+	# login page and a line in the log; the visitor can enter another address.
+	#
+	# Email (default: off). Nothing below runs unless email_enable is 1.
+	# Mail server settings and passwords are in /etc/config/opennds_email (mode 600), never here.
+	# Needs libustream-mbedtls (or -openssl or -wolfssl) and ca-bundle. TLS is always used.
+	# Test the mail server with: opennds email_test <your address>
+	# See the state with: opennds email_status
+	#
+	#option email_enable '1'
+	#
+	# Send a welcome email to an address used to log in (at most one a day to an address;
+	# later ones are "welcome back"). Needs the smtp section.
+	# The text is the mail.welcome.* language strings, in the visitor's language, or your own
+	# text in /etc/opennds/email_welcome.txt and /etc/opennds/email_welcome_back.txt.
+	#option email_welcome '1'
+	#
+	# Learn addresses that bounce: after a welcome email, the mailbox is checked for a bounce
+	# for 48 hours, and an address that bounced cannot be used to log in again.
+	# Needs the smtp and imap sections.
+	#option email_bounce_learn '1'
+	#
+	# Count blocked login attempts, and block a device (MAC address) after this many.
+	# 0 (the default) is off. 5 was the value of the old BlueWave portal.
+	# Each blocked attempt is also written to the mailbox if the imap section is set up, so
+	# routers sharing a mailbox share the counts. Records older than 90 days are deleted.
+	# You can also list MAC addresses to block in /etc/opennds/mac_blacklist, one per line.
+	# Clear an address or a device with: opennds email_forget <address|mac>
+	#option email_blacklist_after '5'
+	#
+	# Send a digest of events (logins, blocked attempts, blocked devices, bounces, starts)
+	# to up to 5 addresses: every 20 events, or 24 hours after the first, in English.
+	#option email_notify '1'
+	#list email_notify_to 'manager@example.org'
+	###########################################################################################
+
 	# Language
 	# Default: en
 	# The language of the portal pages (welcome, login, terms of service, status and error pages),

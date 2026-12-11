@@ -20,7 +20,8 @@ PKG_LICENSE:=GPL-2.0-or-later
 PKG_LICENSE_FILES:=COPYING
 PKG_CPE_ID:=cpe:/a:opennds:captive_portal
 
-# libuclient loads libustream-ssl at run time for https; it is needed only when building
+# libuclient loads libustream-ssl at run time for https and for email (TLS only); it is needed only when building.
+# No runtime dependency: email needs libustream-mbedtls (or -openssl or -wolfssl) and ca-bundle, and says so if missing
 PKG_BUILD_DEPENDS:=ustream-ssl
 
 PKG_FIXUP:=autoreconf
@@ -124,6 +125,7 @@ define Package/opennds/install
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_DIR) $(1)/usr/lib/opennds
 	$(INSTALL_CONF) $(PKG_BUILD_DIR)/linux_openwrt/opennds/files/etc/config/opennds $(1)/etc/config/
+	$(INSTALL_CONF) $(PKG_BUILD_DIR)/resources/email/opennds_email $(1)/etc/config/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/opennds $(1)/usr/bin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/ndsctl $(1)/usr/bin/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/ndscfg $(1)/usr/bin/
@@ -145,6 +147,8 @@ define Package/opennds/install
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/images/splash.jpg $(1)/etc/opennds/htdocs/images/
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/images/logo.png $(1)/etc/opennds/htdocs/images/
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/htdocs/images/favicon.png $(1)/etc/opennds/htdocs/images/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/email/email_blocklist.default $(1)/usr/lib/opennds/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/resources/email/email_blocklist $(1)/etc/opennds/
 
 endef
 
@@ -159,6 +163,8 @@ endef
 
 define Package/opennds/conffiles
 /etc/config/opennds
+/etc/config/opennds_email
+/etc/opennds/email_blocklist
 /etc/opennds/htdocs/splash.css
 /etc/opennds/htdocs/images/splash.jpg
 /etc/opennds/htdocs/images/logo.png

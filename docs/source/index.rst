@@ -74,6 +74,7 @@ Contents:
    :caption: Authentication and Integration
 
    binauth
+   email
    fas
    fas_api
    enrol

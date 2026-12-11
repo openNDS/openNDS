@@ -103,5 +103,19 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``test`` starts openNDS for this boot only, without changing the config; a reboot or power cycle returns to the committed auto_run value. ``enable`` commits auto_run to 1 and starts openNDS if it is not already running. ``disable`` commits auto_run to 0, and if the portal is running it becomes dormant now. Each action asks ``Do you want to continue? [yes/no]``; only the exact answer ``yes`` proceeds. See :ref:`set-auto-run`.
 
+* To see the state of email (the block lists, and with email on the options, queue, counts and the last error):
+
+    ``opennds email_status``
+
+* To clear an email address or a device (MAC address) of blocked attempts, a learned bounce or a blacklist, and delete its records from the mailbox:
+
+    ``opennds email_forget <address|mac>``
+
+* To send a test message and log in to the mailbox with the settings in ``/etc/config/opennds_email`` (an ``opennds`` command, not available as ``ndsctl``; it works without the daemon):
+
+    ``opennds email_test <address>``
+
+  See :doc:`email`.
+
 For details, run ``opennds help``. (Note that the effect of ndsctl commands does not persist across openNDS restarts, except ``opennds auto_run enable`` and ``opennds auto_run disable``, which change the committed auto_run option.)
 

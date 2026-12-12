@@ -10,7 +10,7 @@ name=日本語
 logo.alt=openNDS
 hero.alt=openNDSキャプティブポータル
 # %1 = gateway / network name
-footer.provided=%1 によるWi-Fiアクセス。
+footer.provided=Wi-Fiアクセスは %1 が提供しています。
 # %1 = page title, %2 = gateway name
 fmt.title=%1 — %2
 # Durations: %1 and %2 are numbers already formatted for display
@@ -37,42 +37,42 @@ fmt.years.one=%1年
 # --- Welcome / splash ---
 splash.title=ようこそ
 # %1 = gateway name
-splash.lede=%1 に接続しています。インターネットを使うには、利用規約に同意する必要があります。
+splash.lede=%1 に接続しています。インターネットをご利用いただくには、利用規約への同意が必要です。
 splash.continue=利用規約に同意する
 splash.terms_link=利用規約を読む
 # --- Sign in / login ---
-login.kicker=サインイン
-login.title=オンラインになる
+login.kicker=ログイン
+login.title=インターネットに接続
 # %1 = gateway name
-login.lede=%1 でインターネットを使うための情報を入力してください。
+login.lede=%1 でインターネットをご利用いただくために、必要事項を入力してください。
 login.username=ユーザー名
 login.email=メールアドレス
-login.invalid=入力内容に不足または無効なものがあります。内容を確認して、もう一度お試しください。
+login.invalid=入力されていない項目、または正しくない項目があります。入力内容をご確認のうえ、もう一度お試しください。
 login.email_blocked=このメールアドレスは使用できません。別のメールアドレスを入力してください。
-login.blacklisted=無効なログインが繰り返されたため、この端末はブロックされました。誤りだと思われる場合は、ネットワークの運営者にお問い合わせください。
-login.attempts_left=この端末がブロックされるまでの残りの試行回数: %1
+login.blacklisted=ログインに繰り返し失敗したため、この端末はブロックされました。お心当たりがない場合は、ネットワークの運営者にお問い合わせください。
+login.attempts_left=この端末がブロックされるまで、あと %1 回試行できます
 login.password=パスワード
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=
 login.terms_link=利用規約
 login.terms_suffix=に同意します。
-login.submit=サインイン
+login.submit=ログイン
 login.terms_heading=利用規約
-login.terms_body=これはモックアップ用の仮の規約文です。アクセスを認める前に同意が必要な、運営者の条件、フェアユース方針、プライバシーに関する説明に置き換えてください。
+login.terms_body=これは仮の規約文です。アクセスを許可する前に同意が必要な、運営者の利用条件、適正利用に関する方針、プライバシーに関する説明に置き換えてください。
 # --- Status / CPI (user portal) ---
 status.kicker=ステータス
 status.title=オンラインです
 status.connected=接続中
 # %1 = gateway name
-status.lede=%1 におけるこの端末のセッション情報です。
+status.lede=%1 でのこの端末のセッション情報です。
 status.time_left=残り時間
 status.downloaded=ダウンロード
 status.uploaded=アップロード
 status.data_label=使用データ量
 # %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
-status.data_used=%2 中 %1 を使用（%3%%）
+status.data_used=%2 のうち %1 を使用（%3%%）
 # %1 = amount used (with unit), %2 = quota (with unit)
-status.data_of=%2 中 %1
+status.data_of=%2 のうち %1
 status.data_total=%1 使用
 status.no_limit=制限なし
 status.logout=ログアウト
@@ -85,14 +85,14 @@ welcome.continue=続ける
 wait.kicker=お待ちください
 wait.title=接続しています
 # %1 = gateway name
-wait.lede=%1 がこの端末を承認しています。通常は数秒で完了します。このページを開いたままにしてください。
-wait.aria=承認中です。お待ちください
+wait.lede=%1 がこの端末を認証しています。通常は数秒で完了します。このページを開いたままお待ちください。
+wait.aria=認証中です。お待ちください
 wait.caption=オンラインになるまで、このウィンドウを閉じないでください。
 # --- Error ---
 error.kicker=エラー
 error.title=問題が発生しました
 # %1 = gateway name
-error.lede=%1 はこの端末を承認できませんでした。もう一度試すか、繰り返す場合はネットワークの運営者に問い合わせてください。
+error.lede=%1 はこの端末を認証できませんでした。もう一度お試しください。問題が続く場合は、ネットワークの運営者にお問い合わせください。
 error.retry=再試行
 
 # --- Access denied (login_option_enabled 4, trusted only) ---
@@ -106,7 +106,7 @@ ui.language_go=変更
 terms.kicker=規約
 terms.title=利用規約
 terms.back=戻る
-terms.fallback=これらの規約の翻訳はインストールされていません。以下に英語の規約を表示します。
+terms.fallback=これらの規約の翻訳は用意されていません。以下に英語の規約を表示します。
 terms.informational=これは参考用の翻訳です。相違がある場合は、英語版が優先されます。
 terms.contact_unset=ネットワークの運営者
 terms.retention_unset=90日
@@ -126,7 +126,7 @@ unit.kbps=kbit/s
 # --- FAS enrolment waiting page (added for openNDS) ---
 # pending.code: %1 = the pairing code, eg 1234 5678
 pending.title=ポータルの設定はまだ完了していません。
-pending.lede=この状態が続く場合は、担当者にお知らせください。
+pending.lede=この状態が続く場合は、担当者にご連絡ください。
 pending.code=ペアリングコード: %1
 
 # --- Email messages (email_enable 1) ---
@@ -134,17 +134,17 @@ pending.code=ペアリングコード: %1
 # /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
 # Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
 mail.welcome.subject=%1 へようこそ
-mail.welcome.body=こんにちは。\n\n%1 のインターネットサービスへようこそ。現在オンラインです。\n\nこのメールアドレスがログインページで入力されたため、このメールが送信されました。\n心当たりがない場合は、このメールを無視してください。\n\nメールアドレス: %2\n
-mail.welcome_back.subject=%1 へおかえりなさい
-mail.welcome_back.body=こんにちは。\n\n%1 のインターネットサービスへおかえりなさい。現在オンラインです。\n\nこのメールアドレスがログインページで入力されたため、このメールが送信されました。\n心当たりがない場合は、このメールを無視してください。\n\nメールアドレス: %2\n
+mail.welcome.body=こんにちは。\n\n%1 のインターネットサービスへようこそ。ご利用の端末は現在オンラインです。\n\nログインページでこのメールアドレスが入力されたため、本メールをお送りしています。\nお心当たりがない場合は、このメールを無視してください。\n\nメールアドレス: %2\n
+mail.welcome_back.subject=%1 へようこそ（おかえりなさい）
+mail.welcome_back.body=こんにちは。\n\nおかえりなさい。%1 のインターネットサービスを再びご利用いただき、ありがとうございます。ご利用の端末は現在オンラインです。\n\nログインページでこのメールアドレスが入力されたため、本メールをお送りしています。\nお心当たりがない場合は、このメールを無視してください。\n\nメールアドレス: %2\n
 # To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
-mail.admin.login.subject=%1 での新しいホットスポットログイン
-mail.admin.login.body=クライアントが WiFi ホットスポットにログインしました。
-mail.admin.blocked.subject=%1 での新しいブロックされたログイン
+mail.admin.login.subject=%1 のホットスポットへの新しいログイン
+mail.admin.login.body=端末が Wi-Fi ホットスポットにログインしました。
+mail.admin.blocked.subject=%1 で新しいログインが拒否されました
 mail.admin.blocked.body=ログインの試行が拒否されました。
-mail.admin.blacklisted.subject=%1 でのブロックされた端末による新しいログイン
-mail.admin.blacklisted.body=端末がブロックされた試行回数の上限に達したため、ログインできなくなりました。
-mail.admin.bounce.subject=%1 でのアドレスの不達
+mail.admin.blacklisted.subject=%1 でブロックされた端末による新しいログインがありました
+mail.admin.blacklisted.body=端末がログイン失敗の上限回数に達したため、ログインできなくなりました。
+mail.admin.bounce.subject=%1 でメールアドレスが不達になりました
 mail.admin.bounce.body=ウェルカムメールが届かなかったため、このアドレスはログインに使用できなくなりました。
 mail.admin.start.subject=%1 で openNDS が起動しました
 mail.admin.start.body=openNDS が起動または再起動しました。

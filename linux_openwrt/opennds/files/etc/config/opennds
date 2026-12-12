@@ -141,11 +141,13 @@ config opennds 'setup'
 	#option email_bounce_learn '1'
 	#
 	# Count blocked login attempts, and block a device (MAC address) after this many.
-	# 0 (the default) is off. 5 was the value of the old BlueWave portal.
+	# 0 (the default) is off. 5 is suggested (the value of the old BlueWave portal): with
+	# fewer, some visitors are blocked before they have read the message.
 	# Each blocked attempt is also written to the mailbox if the imap section is set up, so
 	# routers sharing a mailbox share the counts. Records older than 90 days are deleted.
 	# You can also list MAC addresses to block in /etc/opennds/mac_blacklist, one per line.
-	# Clear an address or a device with: opennds email_forget <address|mac>
+	# List, check or clear blacklisted devices with: opennds blacklist [<mac> [remove]]
+	# List, check or clear learned blocked addresses with: opennds blocklist [<address> [remove]]
 	#option email_blacklist_after '5'
 	#
 	# Send a digest of events (logins, blocked attempts, blocked devices, bounces, starts)

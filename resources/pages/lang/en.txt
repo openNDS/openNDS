@@ -68,7 +68,7 @@ login.invalid=Some details are missing or not valid. Please check them and try a
 # Email (login with an email address). login.attempts_left: %1 = a number. English first: other languages fall back to these
 login.email_blocked=This email address cannot be used. Please enter a different email address.
 login.blacklisted=This device cannot log in here. Please ask a member of staff for help.
-login.attempts_left=%1 attempts left before this device is blocked
+login.attempts_left=%1 attempt(s) left before this device is blocked
 login.password=Password
 # Agreement sentence, shown as plain text: prefix + link + suffix.
 # Keep the trailing space on the prefix so the words do not run together.

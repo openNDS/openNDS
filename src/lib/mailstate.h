@@ -8,6 +8,8 @@
     Nothing here is written to flash. Addresses and MAC addresses are kept as SHA-256 hashes. The
     one exception is an address that is waiting for a possible bounce (pending): the mailbox must be
     searched for it, so it is kept in RAM, in this process only, until it is settled (at most 48 hours).
+    A bounced address and a blacklisted MAC are also kept in clear, in RAM only, so the operator can
+    list them (opennds blocklist and opennds blacklist); they are in the email log too.
 
     All functions take the time as an argument, so they can be tested, and do no locking: the
     caller holds its own lock.
@@ -81,6 +83,7 @@ struct mailstate_entry {
 	time_t polled;			/**< a pending address: when the mailbox was last searched for it */
 	time_t touched;
 	char *address;			/**< a pending address, in clear, until it is settled */
+	char *shown;			/**< a bounced address or a blacklisted MAC, in clear, for opennds blocklist and blacklist */
 };
 
 struct mailstate_job {
@@ -202,10 +205,19 @@ int mailstate_pending_for_poll(struct mailstate *st, time_t now, char out[][EMAI
 int mailstate_bounce_result(struct mailstate *st, const char *address, int bounced, int confirmed, time_t now);
 
 /**
- * @brief Forget an address or a MAC (opennds email_forget): its counts, state and learned blacklist.
- * Returns 1 if there was something to forget.
+ * @brief Forget an address or a MAC (opennds blocklist|blacklist <x> remove): its counts, state and
+ * learned blacklist. Returns 1 if there was something to forget.
  */
 int mailstate_forget(struct mailstate *st, int is_mac, const char *text);
+
+/** @brief The entry of an address (is_mac 0) or a MAC (1), or NULL if it is not known */
+const struct mailstate_entry *mailstate_lookup(const struct mailstate *st, int is_mac, const char *text);
+
+/**
+ * @brief The next listed entry from index from on: a blacklisted MAC (is_mac 1) or a bounced
+ * address (is_mac 0), with its text in clear. Returns its index in st->cache, or -1 if there is none.
+ */
+int mailstate_listed_next(const struct mailstate *st, int is_mac, int from);
 
 /** @brief Housekeeping: pending to good after 48 hours, good forgotten after 24 hours, the rest after 90 days */
 void mailstate_tick(struct mailstate *st, time_t now);

@@ -38,7 +38,18 @@ void email_status(FILE *fp);
 /** @brief The "email" object of "opennds status" (with a comma after it if comma is 1) */
 void email_status_json(FILE *fp, int comma);
 
-/** @brief "opennds email_forget <address|mac>". Returns 0, or -1 if it is not an address or MAC, or email is off. */
-int email_forget(const char *what);
+/**
+ * @brief "opennds blacklist [<mac> [remove]]": list the blacklisted MACs (learned and from
+ * /etc/opennds/mac_blacklist), check one, or remove a learned one (from RAM, and its records from
+ * the mailbox). args is "", "<mac>" or "<mac>,remove". The answer is written to fp as text.
+ */
+void email_blacklist(FILE *fp, const char *args);
+
+/**
+ * @brief "opennds blocklist [<address> [remove]]": list the learned (bounced) addresses, check one
+ * against them and the block lists, or remove a learned one (from RAM, and its bounces and records
+ * from the mailbox). args is "", "<address>" or "<address>,remove".
+ */
+void email_blocklist(FILE *fp, const char *args);
 
 #endif /* _EMAIL_H_ */

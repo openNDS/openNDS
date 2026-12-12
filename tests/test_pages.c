@@ -397,12 +397,12 @@ static void test_login_fields(const char *pages_dir)
 	page.login_invalid = PAGES_LOGIN_EMAIL_BLOCKED;
 	html = pages_render_page(&page);
 	check(html && strstr(html, "This email address cannot be used. Please enter a different email address.") != NULL, "login: the email blocked message");
-	check(html && strstr(html, "attempts left") == NULL, "login: no attempts line unless counting is on");
+	check(html && strstr(html, "left before this device is blocked") == NULL, "login: no attempts line unless counting is on");
 	free(html);
 
 	page.login_attempts_left = 3;
 	html = pages_render_page(&page);
-	check(html && strstr(html, "<p class=\"lede\">3 attempts left before this device is blocked</p>") != NULL, "login: the attempts left line");
+	check(html && strstr(html, "<p class=\"lede\">3 attempt(s) left before this device is blocked</p>") != NULL, "login: the attempts left line");
 	free(html);
 
 	page.login_invalid = PAGES_LOGIN_BLACKLISTED;

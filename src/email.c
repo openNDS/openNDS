@@ -494,29 +494,32 @@ static void blacklisted_now(const char *mac, time_t now)
 	event_add("blacklisted", details, now);
 }
 
-/* A blocked attempt: log it, count it and record it. Called with email_mutex held. */
-static void blocked_attempt(const char *mac, const char *address, const char *reason, int *attempts_left, time_t now)
+/* A blocked attempt: log it, count it and record it. Called with email_mutex held.
+ * Returns 1 if this attempt has just blacklisted the MAC, else 0. */
+static int blocked_attempt(const char *mac, const char *address, const char *reason, int *attempts_left, time_t now)
 {
 	char line[512];
 	char details[512];
+	int newly = 0;
 
 	snprintf(line, sizeof(line), "email-blocked, reason=%s, mac=%s", reason, mac);
 	write_ndslog(NULL, line, 0);
 	elog("login blocked, reason=%s, email=%s, mac=%s", reason, address, mac);
 
 	if (!settings.enable) {
-		return;
+		return 0;
 	}
 
 	snprintf(details, sizeof(details), "Reason: %s\nEmail: %s\nMAC Address: %s\n", reason, address, mac);
 	event_add("blocked", details, now);
 
 	if (settings.blacklist_after <= 0) {
-		return;
+		return 0;
 	}
 
 	if (mailstate_blocked(state, mac, address, settings.blacklist_after, now, attempts_left)) {
 		blacklisted_now(mac, now);
+		newly = 1;
 	}
 
 	if (smtp_present && imap_present) {
@@ -540,6 +543,7 @@ static void blocked_attempt(const char *mac, const char *address, const char *re
 	}
 
 	wake();
+	return newly;
 }
 
 int email_login_check(const char *mac, const char *address, int *attempts_left)
@@ -571,7 +575,12 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 	}
 
 	if (rc != EMAILCHECK_OK) {
-		blocked_attempt(lower, address, reason, attempts_left, now);
+		// The attempt that blacklists the device gets the blacklisted message at once
+		if (blocked_attempt(lower, address, reason, attempts_left, now)) {
+			pthread_mutex_unlock(&email_mutex);
+			return PAGES_LOGIN_BLACKLISTED;
+		}
+
 		pthread_mutex_unlock(&email_mutex);
 		return PAGES_LOGIN_EMAIL_BLOCKED;
 	}
@@ -599,7 +608,11 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 	}
 
 	if (rc == MAILSTATE_LOGIN_BOUNCED) {
-		blocked_attempt(lower, address, "bounced", attempts_left, now);
+		if (blocked_attempt(lower, address, "bounced", attempts_left, now)) {
+			pthread_mutex_unlock(&email_mutex);
+			return PAGES_LOGIN_BLACKLISTED;
+		}
+
 		pthread_mutex_unlock(&email_mutex);
 		return PAGES_LOGIN_EMAIL_BLOCKED;
 	}
@@ -1019,53 +1032,308 @@ void email_start(void)
 	pthread_mutex_unlock(&email_mutex);
 }
 
-int email_forget(const char *what)
+/* An operator's MAC: lower case, '-' becomes ':'. Returns 1 if it is a MAC address. */
+static int mac_normalise(const char *in, char *out, size_t out_size)
 {
-	char lower[EMAILCHECK_ADDR_MAX + 1];
-	char line[256];
-	int is_mac;
 	size_t i;
 
-	if (what == NULL || strlen(what) > EMAILCHECK_ADDR_MAX) {
-		return -1;
+	if (strlen(in) + 1 > out_size) {
+		return 0;
 	}
 
-	for (i = 0; what[i] != '\0'; i++) {
-		lower[i] = (char)tolower((unsigned char)what[i]);
+	for (i = 0; in[i] != '\0'; i++) {
+		char c = (char)tolower((unsigned char)in[i]);
+
+		if (c == '-') {
+			c = ':';
+		}
+
+		out[i] = c;
 	}
 
-	lower[i] = '\0';
+	out[i] = '\0';
+	return mac_ok(out);
+}
 
-	if (mac_ok(lower)) {
-		is_mac = 1;
-	} else if (emailcheck_syntax_ok(lower)) {
-		is_mac = 0;
+/* "what" or "what,remove" (the cli joins its arguments with commas). Returns 0, or -1 if it is anything else. */
+static int split_remove(const char *args, char *what, size_t what_size, int *remove)
+{
+	const char *comma = strchr(args, ',');
+	size_t len;
+
+	*remove = 0;
+
+	if (comma == NULL) {
+		len = strlen(args);
 	} else {
+		if (strcmp(comma + 1, "remove") != 0) {
+			return -1;
+		}
+
+		*remove = 1;
+		len = (size_t)(comma - args);
+	}
+
+	if (len == 0 || len >= what_size) {
 		return -1;
 	}
+
+	memcpy(what, args, len);
+	what[len] = '\0';
+	return 0;
+}
+
+/* opennds blacklist: every blacklisted MAC, learned and from /etc/opennds/mac_blacklist. Called with email_mutex held. */
+static void blacklist_list(FILE *fp)
+{
+	const struct mailstate_entry *e;
+	int found = 0;
+	int i;
+
+	i = mailstate_listed_next(state, 1, 0);
+
+	while (i >= 0) {
+		e = &state->cache[i];
+		fprintf(fp, "%s  learned, %d blocked attempts%s\n", e->shown, e->blocked,
+			operator_mac_listed(e->shown) ? ", also in " MAC_BLACKLIST_FILE : "");
+		found++;
+		i = mailstate_listed_next(state, 1, i + 1);
+	}
+
+	for (i = 0; i < operator_macs.count; i++) {
+		e = mailstate_lookup(state, 1, operator_macs.mac[i]);
+
+		// Already listed as learned
+		if (e != NULL && e->blacklisted && e->shown != NULL) {
+			continue;
+		}
+
+		fprintf(fp, "%s  %s\n", operator_macs.mac[i], MAC_BLACKLIST_FILE);
+		found++;
+	}
+
+	if (found == 0) {
+		fprintf(fp, "No blacklisted MAC addresses.\n");
+	} else {
+		fprintf(fp, "%d blacklisted MAC address(es).\n", found);
+	}
+}
+
+void email_blacklist(FILE *fp, const char *args)
+{
+	char what[EMAILCHECK_ADDR_MAX + 1];
+	char mac[MAILSTATE_MAC_MAX + 1];
+	char line[256];
+	const struct mailstate_entry *e;
+	int remove = 0;
+	int learned;
+	int in_file;
+	int blocked = 0;
+	int had;
 
 	pthread_mutex_lock(&email_mutex);
 
-	if (state == NULL) {
+	if (!settings.enable || state == NULL) {
+		fprintf(fp, "Email: off (email_enable 0), so no device is blacklisted.\n");
 		pthread_mutex_unlock(&email_mutex);
-		return -1;
+		return;
 	}
 
-	mailstate_forget(state, is_mac, lower);
-	snprintf(line, sizeof(line), "email-forget, %s=%s", is_mac ? "mac" : "email", lower);
+	macs_refresh();
+
+	if (args == NULL || args[0] == '\0') {
+		blacklist_list(fp);
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	if (split_remove(args, what, sizeof(what), &remove) != 0 || !mac_normalise(what, mac, sizeof(mac))) {
+		fprintf(fp, "Not a MAC address. Usage: opennds blacklist [<mac> [remove]], with a MAC such as aa:bb:cc:dd:ee:ff\n");
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	e = mailstate_lookup(state, 1, mac);
+	learned = (e != NULL && e->blacklisted);
+	in_file = operator_mac_listed(mac);
+
+	if (e != NULL) {
+		blocked = e->blocked;
+	}
+
+	if (!remove) {
+		if (learned) {
+			fprintf(fp, "%s: blacklisted (learned, %d blocked attempts)\n", mac, blocked);
+		}
+
+		if (in_file) {
+			fprintf(fp, "%s: blacklisted (listed in %s)\n", mac, MAC_BLACKLIST_FILE);
+		}
+
+		if (!learned && !in_file) {
+			if (settings.blacklist_after > 0) {
+				fprintf(fp, "%s: not blacklisted (%d blocked attempts, blacklisted after %d)\n", mac, blocked, settings.blacklist_after);
+			} else {
+				fprintf(fp, "%s: not blacklisted (%d blocked attempts, blacklisting is off: email_blacklist_after 0)\n", mac, blocked);
+			}
+		}
+
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	had = mailstate_forget(state, 1, mac);
+	snprintf(line, sizeof(line), "email-blacklist-remove, mac=%s", mac);
 	write_ndslog(NULL, line, 0);
-	elog("forgotten, %s=%s%s", is_mac ? "mac" : "email", lower, imap_present ? ", its mailbox records are being deleted" : "");
+	elog("blacklist remove, mac=%s%s", mac, imap_present ? ", its mailbox records are being deleted" : "");
+
+	if (learned) {
+		fprintf(fp, "%s: removed from the learned blacklist (%d blocked attempts cleared)\n", mac, blocked);
+	} else if (had) {
+		fprintf(fp, "%s: was not blacklisted; its %d blocked attempts are cleared\n", mac, blocked);
+	} else {
+		fprintf(fp, "%s: not in the learned blacklist\n", mac);
+	}
 
 	if (imap_present) {
-		if (is_mac) {
-			queue(MAILJOB_FORGET, NULL, lower, NULL, time(NULL));
+		queue(MAILJOB_FORGET, NULL, mac, NULL, time(NULL));
+		fprintf(fp, "Its blocked-attempt records are being deleted from the mailbox.\n");
+	}
+
+	if (in_file) {
+		fprintf(fp, "Note: %s is %s listed in %s; remove it from that file to unblock the device.\n",
+			mac, (learned || had) ? "also" : "still", MAC_BLACKLIST_FILE);
+	}
+
+	pthread_mutex_unlock(&email_mutex);
+}
+
+/* opennds blocklist: the learned (bounced) addresses, and the block list counts. Called with email_mutex held. */
+static void blocklist_list(FILE *fp)
+{
+	const struct mailstate_entry *e;
+	int found = 0;
+	int i;
+
+	if (!settings.enable || state == NULL) {
+		fprintf(fp, "Email: off (email_enable 0), so no addresses are learned.\n");
+	} else {
+		i = mailstate_listed_next(state, 0, 0);
+
+		while (i >= 0) {
+			e = &state->cache[i];
+			fprintf(fp, "%s  bounced (delivery status %s), %d blocked attempts\n", e->shown,
+				e->confirmed ? "confirmed" : "unconfirmed", e->blocked);
+			found++;
+			i = mailstate_listed_next(state, 0, i + 1);
+		}
+
+		if (found == 0) {
+			fprintf(fp, "No learned blocked email addresses.\n");
 		} else {
-			queue(MAILJOB_FORGET, lower, NULL, NULL, time(NULL));
+			fprintf(fp, "%d learned blocked email address(es).\n", found);
+		}
+	}
+
+	fprintf(fp, "Email block list: %d entries (shipped %d, operator blocks %d, operator allows %d)\n",
+		lists.total, lists.shipped.count, lists.blocked.count, lists.allowed.count);
+}
+
+void email_blocklist(FILE *fp, const char *args)
+{
+	char what[EMAILCHECK_ADDR_MAX + 1];
+	char reason[EMAILCHECK_ENTRY_MAX + 16];
+	char line[256];
+	const struct mailstate_entry *e = NULL;
+	int remove = 0;
+	int learned;
+	int rc;
+	int had;
+	size_t i;
+
+	pthread_mutex_lock(&email_mutex);
+	lists_refresh();
+
+	if (args == NULL || args[0] == '\0') {
+		blocklist_list(fp);
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	if (split_remove(args, what, sizeof(what), &remove) != 0) {
+		fprintf(fp, "Usage: opennds blocklist [<address> [remove]]\n");
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	for (i = 0; what[i] != '\0'; i++) {
+		what[i] = (char)tolower((unsigned char)what[i]);
+	}
+
+	if (!emailcheck_syntax_ok(what)) {
+		fprintf(fp, "Not an email address: %s\n", what);
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	reason[0] = '\0';
+	rc = emailcheck_address(&lists, what, reason, sizeof(reason));
+
+	if (settings.enable && state != NULL) {
+		e = mailstate_lookup(state, 0, what);
+	}
+
+	learned = (e != NULL && e->state == MAILSTATE_BOUNCED);
+
+	if (!remove) {
+		if (learned) {
+			fprintf(fp, "%s: blocked (learned: it bounced, delivery status %s)\n", what, e->confirmed ? "confirmed" : "unconfirmed");
+		}
+
+		if (rc != EMAILCHECK_OK) {
+			fprintf(fp, "%s: blocked by the block list check (%s)\n", what, reason);
+		}
+
+		if (!learned && rc == EMAILCHECK_OK) {
+			fprintf(fp, "%s: not blocked\n", what);
+		}
+
+		pthread_mutex_unlock(&email_mutex);
+		return;
+	}
+
+	if (!settings.enable || state == NULL) {
+		fprintf(fp, "Email: off (email_enable 0), so no addresses are learned and there is nothing to remove.\n");
+	} else {
+		had = mailstate_forget(state, 0, what);
+		snprintf(line, sizeof(line), "email-blocklist-remove, email=%s", what);
+		write_ndslog(NULL, line, 0);
+		elog("blocklist remove, email=%s%s", what, imap_present ? ", its mailbox records are being deleted" : "");
+
+		if (learned) {
+			fprintf(fp, "%s: removed from the learned blocked addresses\n", what);
+		} else if (had) {
+			fprintf(fp, "%s: was not learned as blocked; its blocked attempts are cleared\n", what);
+		} else {
+			fprintf(fp, "%s: not in the learned blocked addresses\n", what);
+		}
+
+		if (imap_present) {
+			queue(MAILJOB_FORGET, what, NULL, NULL, time(NULL));
+			fprintf(fp, "Its bounces and records are being deleted from the mailbox.\n");
+		}
+	}
+
+	if (rc != EMAILCHECK_OK) {
+		if (strncmp(reason, "list ", 5) == 0) {
+			fprintf(fp, "Note: %s is %s blocked by the block list (%s). To allow it, add allow:%s to %s (or, if that entry is in %s, remove it there).\n",
+				what, learned ? "also" : "still", reason, reason + 5, EMAILCHECK_OPERATOR_LIST, EMAILCHECK_OPERATOR_LIST);
+		} else {
+			fprintf(fp, "Note: %s is %s refused by the block list check (%s).\n", what, learned ? "also" : "still", reason);
 		}
 	}
 
 	pthread_mutex_unlock(&email_mutex);
-	return 0;
 }
 
 static const char *on_off(int value)

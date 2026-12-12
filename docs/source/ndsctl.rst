@@ -107,9 +107,21 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``opennds email_status``
 
-* To clear an email address or a device (MAC address) of blocked attempts, a learned bounce or a blacklist, and delete its records from the mailbox:
+* To list the blacklisted devices (MAC addresses, learned and from ``/etc/opennds/mac_blacklist``), check one, or remove a learned one (its blocked attempts too, and its records in the mailbox):
 
-    ``opennds email_forget <address|mac>``
+    ``opennds blacklist``
+
+    ``opennds blacklist <mac>``
+
+    ``opennds blacklist <mac> remove``
+
+* To list the learned blocked (bounced) email addresses with the block list counts, check an address (against them and the block lists), or remove a learned one (and its bounces and records in the mailbox):
+
+    ``opennds blocklist``
+
+    ``opennds blocklist <address>``
+
+    ``opennds blocklist <address> remove``
 
 * To print the email log, ``<log_mountpoint>/opennds/email_log.log`` (an ``opennds`` command, not available as ``ndsctl``), or to keep printing new lines as they are written:
 

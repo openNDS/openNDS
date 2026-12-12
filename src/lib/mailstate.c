@@ -21,6 +21,7 @@ void mailstate_init(struct mailstate *st)
 static void entry_clear(struct mailstate_entry *e)
 {
 	free(e->address);
+	free(e->shown);
 	memset(e, 0, sizeof(*e));
 }
 
@@ -58,7 +59,7 @@ void mailstate_key(int is_mac, const char *text, unsigned char key[32])
 	crypto_sha256(lower, len, key);
 }
 
-static struct mailstate_entry *find(struct mailstate *st, int is_mac, const char *text)
+static int find_index(const struct mailstate *st, int is_mac, const char *text)
 {
 	unsigned char key[32];
 	int i;
@@ -67,11 +68,77 @@ static struct mailstate_entry *find(struct mailstate *st, int is_mac, const char
 
 	for (i = 0; i < MAILSTATE_CACHE_MAX; i++) {
 		if (st->cache[i].in_use && memcmp(st->cache[i].key, key, sizeof(key)) == 0) {
-			return &st->cache[i];
+			return i;
 		}
 	}
 
-	return NULL;
+	return -1;
+}
+
+static struct mailstate_entry *find(struct mailstate *st, int is_mac, const char *text)
+{
+	int i = find_index(st, is_mac, text);
+
+	if (i < 0) {
+		return NULL;
+	}
+
+	return &st->cache[i];
+}
+
+const struct mailstate_entry *mailstate_lookup(const struct mailstate *st, int is_mac, const char *text)
+{
+	int i = find_index(st, is_mac, text);
+
+	if (i < 0) {
+		return NULL;
+	}
+
+	return &st->cache[i];
+}
+
+int mailstate_listed_next(const struct mailstate *st, int is_mac, int from)
+{
+	int i;
+
+	if (from < 0) {
+		from = 0;
+	}
+
+	for (i = from; i < MAILSTATE_CACHE_MAX; i++) {
+		const struct mailstate_entry *e = &st->cache[i];
+
+		if (!e->in_use || e->is_mac != is_mac || e->shown == NULL) {
+			continue;
+		}
+
+		if (is_mac && e->blacklisted) {
+			return i;
+		}
+
+		if (!is_mac && e->state == MAILSTATE_BOUNCED) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+/* Keep the text in clear, in lower case, for opennds blacklist and blocklist */
+static void show_text(struct mailstate_entry *e, const char *text)
+{
+	size_t i;
+
+	free(e->shown);
+	e->shown = strdup(text);
+
+	if (e->shown == NULL) {
+		return;
+	}
+
+	for (i = 0; e->shown[i] != '\0'; i++) {
+		e->shown[i] = (char)tolower((unsigned char)e->shown[i]);
+	}
 }
 
 /* Find the entry, or make one. When the cache is full, the entry touched longest ago (but never keep) is forgotten. */
@@ -178,10 +245,11 @@ int mailstate_check_login(struct mailstate *st, const char *mac, const char *add
 	return MAILSTATE_LOGIN_OK;
 }
 
-static int blacklist_if_over(struct mailstate_entry *m, int blacklist_after)
+static int blacklist_if_over(struct mailstate_entry *m, const char *mac, int blacklist_after)
 {
 	if (blacklist_after > 0 && !m->blacklisted && m->blocked >= blacklist_after) {
 		m->blacklisted = 1;
+		show_text(m, mac);
 		return 1;
 	}
 
@@ -203,7 +271,7 @@ int mailstate_blocked(struct mailstate *st, const char *mac, const char *address
 	m = find_or_add_keep(st, 1, mac, now, a);
 	m->blocked++;
 	m->blocked_time = now;
-	newly = blacklist_if_over(m, blacklist_after);
+	newly = blacklist_if_over(m, mac, blacklist_after);
 
 	if (attempts_left != NULL) {
 		*attempts_left = 0;
@@ -227,7 +295,7 @@ int mailstate_mailbox_count(struct mailstate *st, const char *mac, int count, in
 		m->blocked_time = now;
 	}
 
-	return blacklist_if_over(m, blacklist_after);
+	return blacklist_if_over(m, mac, blacklist_after);
 }
 
 int mailstate_mailbox_count_due(struct mailstate *st, const char *mac, time_t now)
@@ -452,6 +520,7 @@ int mailstate_bounce_result(struct mailstate *st, const char *address, int bounc
 	a->confirmed = confirmed;
 	free(a->address);
 	a->address = NULL;
+	show_text(a, address);
 	return 1;
 }
 
@@ -491,11 +560,18 @@ void mailstate_tick(struct mailstate *st, time_t now)
 
 		if (e->state == MAILSTATE_BOUNCED && now - e->state_time >= MAILSTATE_KEEP_SECONDS) {
 			e->state = MAILSTATE_NONE;
+			free(e->shown);
+			e->shown = NULL;
 		}
 
 		if (e->blocked > 0 && now - e->blocked_time >= MAILSTATE_KEEP_SECONDS) {
 			e->blocked = 0;
 			e->blacklisted = 0;
+
+			if (e->is_mac) {
+				free(e->shown);
+				e->shown = NULL;
+			}
 		}
 
 		// Nothing left to remember once the repeat and rate windows have passed

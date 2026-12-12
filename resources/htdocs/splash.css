@@ -338,6 +338,9 @@ img, svg { max-width: 100%; height: auto; }
 .msg--error .title,
 .msg--error .lede { color: #a3226f; color: var(--accent); }
 
+/* Error messages are larger, bold and italic so a visitor notices them */
+.msg--error .lede { font-size: 1.1em; font-weight: 700; font-style: italic; }
+
 /* Wait meter stays at 40% and is static unless motion is allowed */
 .meter--wait .meter__bar { width: 40%; }
 

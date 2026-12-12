@@ -70,7 +70,16 @@ static void test_login_and_blacklist(void)
 	mailstate_counts(&st, &addresses, &pending, &bounced, &macs, &blacklisted);
 	check(macs == 2 && blacklisted == 1 && addresses == 2, "counts");
 
+	// opennds blacklist: the learned MAC is listed in clear, in lower case
+	i = mailstate_listed_next(&st, 1, 0);
+	check(i >= 0 && st.cache[i].shown != NULL && strcmp(st.cache[i].shown, "aa:bb:cc:dd:ee:02") == 0, "blacklist: listed in clear");
+	check(i >= 0 && mailstate_listed_next(&st, 1, i + 1) == -1, "blacklist: only the blacklisted MAC is listed");
+	check(mailstate_listed_next(&st, 0, 0) == -1, "blocklist: no bounced address yet");
+	check(mailstate_lookup(&st, 1, "AA:BB:CC:DD:EE:02") != NULL && mailstate_lookup(&st, 1, "AA:BB:CC:DD:EE:02")->blocked == 6, "lookup a MAC: 6 blocked attempts");
+	check(mailstate_lookup(&st, 1, "aa:bb:cc:dd:ee:98") == NULL, "lookup an unknown MAC");
+
 	check(mailstate_forget(&st, 1, "aa:bb:cc:dd:ee:02") == 1, "forget a MAC");
+	check(mailstate_listed_next(&st, 1, 0) == -1, "blacklist: empty after forget");
 	check(mailstate_check_login(&st, "aa:bb:cc:dd:ee:02", "rob@blue-wave.net", T0) == MAILSTATE_LOGIN_OK, "a forgotten MAC can log in again");
 	check(mailstate_forget(&st, 1, "aa:bb:cc:dd:ee:99") == 0, "forget something not known");
 
@@ -85,6 +94,7 @@ static void test_login_and_blacklist(void)
 	// 90 days on: the blacklist ages out
 	mailstate_tick(&st, T0 + MAILSTATE_KEEP_SECONDS);
 	check(mailstate_check_login(&st, "aa:bb:cc:dd:ee:03", "rob@blue-wave.net", T0 + MAILSTATE_KEEP_SECONDS) == MAILSTATE_LOGIN_OK, "a learned blacklist is gone after 90 days");
+	check(mailstate_listed_next(&st, 1, 0) == -1, "blacklist: nothing listed after 90 days");
 	mailstate_free(&st);
 }
 
@@ -124,6 +134,9 @@ static void test_welcome_and_bounce(void)
 	check(mailstate_bounce_result(&st, "p1@example.com", 1, 1, T0 + 30) == 1, "a bounce is learned");
 	check(mailstate_check_login(&st, "aa:00:00:00:00:05", "P1@example.com", T0 + 31) == MAILSTATE_LOGIN_BOUNCED, "a bounced address cannot log in");
 	check(mailstate_bounce_result(&st, "p1@example.com", 1, 1, T0 + 32) == 0, "not learned twice");
+	n = mailstate_listed_next(&st, 0, 0);
+	check(n >= 0 && strcmp(st.cache[n].shown, "p1@example.com") == 0 && st.cache[n].confirmed == 1, "blocklist: the bounced address is listed in clear");
+	check(n >= 0 && mailstate_listed_next(&st, 0, n + 1) == -1, "blocklist: only the bounced address is listed");
 	check(mailstate_bounce_result(&st, "nobody@example.com", 1, 0, T0 + 32) == 0, "a bounce for an address that is not pending is ignored");
 	mailstate_set_pending(&st, "p1@example.com", T0 + 40);
 	check(mailstate_check_login(&st, "aa:00:00:00:00:05", "p1@example.com", T0 + 41) == MAILSTATE_LOGIN_BOUNCED, "a bounced address does not go back to pending");
@@ -132,7 +145,9 @@ static void test_welcome_and_bounce(void)
 	mailstate_tick(&st, T0 + 7 + MAILSTATE_PENDING_SECONDS);
 	check(!mailstate_any_pending(&st), "after 48 hours nothing is pending");
 	check(mailstate_check_login(&st, "aa:00:00:00:00:05", "p2@example.com", T0 + 7 + MAILSTATE_PENDING_SECONDS) == MAILSTATE_LOGIN_OK, "a good address logs in");
+	check(mailstate_listed_next(&st, 0, 0) >= 0, "blocklist: a bounced address is still listed after 48 hours");
 	check(mailstate_forget(&st, 0, "p1@example.com") == 1, "forget a bounced address");
+	check(mailstate_listed_next(&st, 0, 0) == -1, "blocklist: empty after forget");
 	check(mailstate_check_login(&st, "aa:00:00:00:00:05", "p1@example.com", T0 + 50) == MAILSTATE_LOGIN_OK, "a forgotten address logs in");
 	mailstate_free(&st);
 }

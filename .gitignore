@@ -32,3 +32,6 @@
 /tests/test_autorun
 /.build_commit
 /tests/test_theme
+/tests/test_emailcheck
+/tests/test_mail
+/tests/test_mailstate

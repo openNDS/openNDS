@@ -113,7 +113,7 @@ In ``/etc/config/opennds``:
      - Learn the addresses that bounce, and refuse them. Needs the smtp and imap sections.
    * - ``email_blacklist_after``
      - 0
-     - 0: off. Above 0: count blocked login attempts, and block a device after this many (5 was the value of the original portal).
+     - 0: off. Above 0: count blocked login attempts, and block a device after this many. ``5`` is suggested (the value of the original portal): with fewer, some visitors are blocked before they have read the message.
    * - ``email_notify``
      - 0
      - Send the digest of events. Needs the smtp section and ``email_notify_to``.
@@ -153,12 +153,12 @@ An address that bounced is refused at the next login, with the ``login.email_blo
 
 The first login with an address that does not work always gets in, because the bounce cannot exist yet; the next one is refused once the bounce has been seen (usually within minutes).
 
-Only the pending addresses are searched for, so a bounce for an address that never logged in on this router does nothing. Someone who knows the mailbox address could still send a fake bounce naming a visitor's address; keep the mailbox address private, and use ``opennds email_forget`` to clear a wrong block.
+Only the pending addresses are searched for, so a bounce for an address that never logged in on this router does nothing. Someone who knows the mailbox address could still send a fake bounce naming a visitor's address; keep the mailbox address private, and use ``opennds blocklist <address> remove`` to clear a wrong block.
 
 Blocked attempts and the device blacklist
 *****************************************
 
-With ``email_blacklist_after`` above 0, each refused login (a listed or too short address, or an address known to bounce) is counted for the device (MAC address) and the address. The login page then also says how many attempts are left ("3 attempts left before this device is blocked", string ``login.attempts_left``). When a device reaches the number, it is blacklisted: it can still open the portal pages, but it cannot log in ("This device cannot log in here. Please ask a member of staff for help.", string ``login.blacklisted``).
+With ``email_blacklist_after`` above 0, each refused login (a listed or too short address, or an address known to bounce) is counted for the device (MAC address) and the address. The login page then also says how many attempts are left ("3 attempt(s) left before this device is blocked", string ``login.attempts_left``). When a device reaches the number, it is blacklisted: it can still open the portal pages, but it cannot log in; the attempt that blacklists it already shows that message ("This device cannot log in here. Please ask a member of staff for help.", string ``login.blacklisted``).
 
 If the imap section is set up, each blocked attempt is also written to the mailbox, as a message from the router's address to itself with the subject "New Blocked Login" and the lines ``Email: <address>`` and ``MAC Address: <mac>``, the same format as the original portal. All routers that use the same mailbox count these records, so a device blocked at one entry point is counted at the others. Records and bounces older than 90 days are deleted from the mailbox once a day, so a blacklist ages out.
 
@@ -166,10 +166,21 @@ You can also block devices yourself: list MAC addresses in ``/etc/opennds/mac_bl
 
 Phones and laptops now often use a private (random) MAC address, usually the same each time for one network, so counting by MAC normally works, but a visitor can change it. The device blacklist is a deterrent, not a barrier; the address checks are the stronger part.
 
-To clear an address or a device (its counts, a bounce, a learned blacklist, and its records in the mailbox)::
+Example: ``option email_blacklist_after '5'`` in ``/etc/config/opennds``.
 
-   opennds email_forget someone@example.com
-   opennds email_forget aa:bb:cc:dd:ee:ff
+Blacklisted devices are listed, checked and removed with ``opennds blacklist``::
+
+   opennds blacklist                            # every blacklisted MAC: learned, and from /etc/opennds/mac_blacklist
+   opennds blacklist aa:bb:cc:dd:ee:ff          # is this device blacklisted, and how many blocked attempts
+   opennds blacklist aa:bb:cc:dd:ee:ff remove   # clear a learned blacklist, its count and its records in the mailbox
+
+Bounced addresses are kept apart from devices, so a visitor who comes back with another (random) MAC address, at this or another entry point, still cannot use them. They are listed, checked and removed with ``opennds blocklist``::
+
+   opennds blocklist                            # the learned (bounced) addresses, and the block list counts
+   opennds blocklist someone@example.com        # is this address blocked: learned, or by a block list entry
+   opennds blocklist someone@example.com remove # clear a learned bounce, its count and its records in the mailbox
+
+``remove`` never writes to the router's flash: a MAC in ``/etc/opennds/mac_blacklist`` must be taken out of that file, and an address blocked by a block list entry needs an ``allow:<entry>`` line in ``/etc/opennds/email_blocklist`` (or the entry removed from that file); the command says so. The learned blacklist and bounces are in RAM, so a restart clears them; the mailbox records count again at the device's next blocked attempt.
 
 Notifications to you
 ********************
@@ -204,7 +215,7 @@ Each line has the date and time, then ``email:`` and the event, for example::
    Fri Dec 11 12:41:00 UTC 2026 email: device blacklisted, mac=aa:bb:cc:dd:ee:ff, blocked attempts=5
    Fri Dec 11 12:45:00 UTC 2026 email: welcome failed, email=other@example.com, reason=the server certificate failed the check: certificate has expired
 
-It records welcome and welcome-back emails (sent or failed, and why), the digest, bounce searches and what they found, mailbox records and housekeeping, blocked logins and blacklisted devices, ``opennds email_forget``, pauses and dropped messages, warnings about the settings, and every ``opennds email_test``. Passwords are never in it. The log is not encrypted: it holds the email addresses and MAC addresses of visitors, so treat it as you treat the openNDS log. The mail conversation itself (with ``debuglevel 3``, passwords shown as ``***``) goes to the openNDS log, not to the email log.
+It records welcome and welcome-back emails (sent or failed, and why), the digest, bounce searches and what they found, mailbox records and housekeeping, blocked logins and blacklisted devices, ``opennds blacklist`` and ``opennds blocklist`` removals, pauses and dropped messages, warnings about the settings, and every ``opennds email_test``. Passwords are never in it. The log is not encrypted: it holds the email addresses and MAC addresses of visitors, so treat it as you treat the openNDS log. The mail conversation itself (with ``debuglevel 3``, passwords shown as ``***``) goes to the openNDS log, not to the email log.
 
 Limits and failures
 *******************

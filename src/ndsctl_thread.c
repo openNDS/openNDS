@@ -417,12 +417,14 @@ ndsctl_handler(int fd)
 		fprintf(fp, "Unknown status option. Use 'status' or 'status table'.\n");
 	} else if (strcmp(request, "email_status") == 0) {
 		email_status(fp);
-	} else if (strncmp(request, "email_forget ", 13) == 0) {
-		if (email_forget(request + 13) == 0) {
-			fprintf(fp, "Yes");
-		} else {
-			fprintf(fp, "No");
-		}
+	} else if (strcmp(request, "blacklist") == 0) {
+		email_blacklist(fp, "");
+	} else if (strncmp(request, "blacklist ", 10) == 0) {
+		email_blacklist(fp, request + 10);
+	} else if (strcmp(request, "blocklist") == 0) {
+		email_blocklist(fp, "");
+	} else if (strncmp(request, "blocklist ", 10) == 0) {
+		email_blocklist(fp, request + 10);
 	} else if (strcmp(request, "clients") == 0) {
 		ndsctl_clients(fp, "");
 	} else if (strncmp(request, "clients ", 8) == 0) {

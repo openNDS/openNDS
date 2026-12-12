@@ -77,7 +77,8 @@ static const struct argument arguments[] = {
 	{"enrol_status", NULL, NULL},
 	{"enrol_request", "A new join request is being sent to the FAS. See: opennds enrol status\n", "Not done: FAS enrolment is not in use (fas_enrol).\n"},
 	{"email_status", NULL, NULL},
-	{"email_forget", "Forgotten: %s (and its mailbox records, if an imap section is set up).\n", "Not done: %s is not an email address or MAC address, or email is off (email_enable).\n"},
+	{"blacklist", NULL, NULL},
+	{"blocklist", NULL, NULL},
 	{"b64decode", NULL, NULL},
 	{"b64encode", NULL, NULL},
 	{NULL, NULL, NULL}
@@ -228,9 +229,12 @@ void cli_usage(const char *progname)
 		"	Send a deauthentication notice to the FAS (action deauthed). Needs fas_secure_enabled 3 or 4\n\n"
 		"  email_status\n"
 		"	Show the state of email: block list, options, queue, cache and the last error\n\n"
-		"  email_forget <address|mac>\n"
-		"	Forget the blocked attempts, bounce and blacklist of an address or MAC, and\n"
-		"	delete its records from the mailbox (if an imap section is set up)\n\n"
+		"  blacklist [mac [remove]]\n"
+		"	List the blacklisted MAC addresses (learned, and from /etc/opennds/mac_blacklist),\n"
+		"	check one, or remove a learned one (and its records in the mailbox)\n\n"
+		"  blocklist [address [remove]]\n"
+		"	List the learned blocked (bounced) email addresses, check an address against them\n"
+		"	and the block lists, or remove a learned one (and its records in the mailbox)\n\n"
 		"  b64decode \"string_to_decode\"\n"
 		"	Base 64 decode the given string\n\n"
 		"  b64encode \"string_to_encode\"\n"
@@ -597,9 +601,27 @@ int cli_main(const char *progname, int argc, char **argv)
 		str_b64[0] = '\0';
 	}
 
-	if (strcmp(argv[i], "email_forget") == 0 && argc != i + 2) {
-		fprintf(stderr, "Usage: %s email_forget <address|mac>\n", progname);
-		return 1;
+	// opennds blacklist|blocklist [<mac|address> [remove]]
+	if (strcmp(argv[i], "blacklist") == 0 || strcmp(argv[i], "blocklist") == 0) {
+		int usage_bad = 0;
+
+		if (argc > i + 3) {
+			usage_bad = 1;
+		} else if (argc == i + 3 && strcmp(argv[i + 2], "remove") != 0) {
+			usage_bad = 1;
+		} else if (argc >= i + 2 && strchr(argv[i + 1], ',') != NULL) {
+			usage_bad = 1;
+		}
+
+		if (usage_bad) {
+			if (strcmp(argv[i], "blacklist") == 0) {
+				fprintf(stderr, "Usage: %s blacklist [<mac> [remove]]\n", progname);
+			} else {
+				fprintf(stderr, "Usage: %s blocklist [<address> [remove]]\n", progname);
+			}
+
+			return 1;
+		}
 	}
 
 	// Check the command before reading the config

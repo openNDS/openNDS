@@ -1464,7 +1464,7 @@ static void test_denied_page(void)
 	const char *titles[] = {"Access Denied", "Zugriff verweigert", "تم رفض الوصول"};
 	const char *ledes[] = {
 		"You are not authorised to access the Internet on this network",
-		"Sie sind nicht berechtigt, in diesem Netz auf das Internet zuzugreifen",
+		"Sie sind nicht berechtigt, über dieses Netzwerk auf das Internet zuzugreifen",
 		"غير مصرّح لك بالوصول إلى الإنترنت على هذه الشبكة"
 	};
 	struct pages_langs langs;

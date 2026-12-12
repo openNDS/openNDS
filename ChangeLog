@@ -1,4 +1,5 @@
 opennds (12.0.0)
+  * Change - pages: the German language and terms are polished line by line, in formal Sie, for more natural guest-facing wording [bluewavenet]
   * Change - pages: the remaining email strings (login.email_blocked, login.attempts_left, the 14 mail.* strings) and the access denied strings (denied.title, denied.lede) are now translated in all thirty languages; the access denied page itself is still always shown in English, and the operator digest headings still come from the English strings [bluewavenet]
   * Change - the blocked page message (string login.blacklisted) now says "This device has been blocked after repeated invalid login attempts. If you think this is a mistake, please contact the network operator.", in all thirty languages [bluewavenet]
   * Add - opennds blacklist [<mac> [remove]] and opennds blocklist [<address> [remove]]: list the blacklisted MAC addresses (learned, and from /etc/opennds/mac_blacklist) and the learned blocked (bounced) email addresses, check one (an address is also checked against the block lists), or remove a learned one and its records in the mailbox [bluewavenet]

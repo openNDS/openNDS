@@ -40,17 +40,18 @@ splash.title=Willkommen
 splash.lede=Sie sind mit %1 verbunden. Um das Internet zu nutzen, stimmen Sie bitte den Nutzungsbedingungen zu.
 splash.continue=Nutzungsbedingungen zustimmen
 splash.terms_link=Nutzungsbedingungen lesen
+
 # --- Sign in / login ---
 login.kicker=Anmeldung
-login.title=Jetzt ins Internet
+login.title=Online gehen
 # %1 = gateway name
-login.lede=Geben Sie Ihre Daten ein, um über %1 das Internet zu nutzen.
+login.lede=Bitte geben Sie Ihre Daten ein, um über %1 auf das Internet zuzugreifen.
 login.username=Benutzername
 login.email=E-Mail-Adresse
-login.invalid=Einige Angaben fehlen oder sind ungültig. Bitte prüfen Sie sie und versuchen Sie es erneut.
-login.email_blocked=Diese E-Mail-Adresse kann nicht verwendet werden. Bitte geben Sie eine andere E-Mail-Adresse ein.
-login.blacklisted=Dieses Gerät wurde nach wiederholten ungültigen Anmeldeversuchen gesperrt. Wenn Sie der Meinung sind, dass dies ein Fehler ist, wenden Sie sich bitte an den Betreiber dieses Netzes.
-login.attempts_left=Noch %1 Versuch(e), bevor dieses Gerät gesperrt wird
+login.invalid=Einige Angaben fehlen oder sind ungültig. Bitte überprüfen Sie Ihre Eingaben und versuchen Sie es erneut.
+login.email_blocked=Diese E-Mail-Adresse kann nicht verwendet werden. Bitte geben Sie eine andere Adresse ein.
+login.blacklisted=Dieses Gerät wurde nach wiederholten ungültigen Anmeldeversuchen gesperrt. Falls es sich dabei um einen Irrtum handelt, wenden Sie sich bitte an den Netzwerkbetreiber.
+login.attempts_left=Noch %1 Versuch(e), bis dieses Gerät gesperrt wird
 login.password=Passwort
 # Linked sentence: prefix + <a>link</a> + suffix. German needs “zu” after the link.
 # Keep the trailing space on the prefix.
@@ -59,14 +60,14 @@ login.terms_link=Nutzungsbedingungen
 login.terms_suffix= zu.
 login.submit=Anmelden
 login.terms_heading=Nutzungsbedingungen
-login.terms_body=Dies ist ein Platzhaltertext für die Nutzungsbedingungen. Ersetzen Sie ihn durch die Bedingungen des Betreibers, die Fair-Use-Regeln und die Datenschutzerklärung, denen vor dem Zugang zugestimmt werden muss.
+login.terms_body=Dies ist ein Platzhaltertext für die Nutzungsbedingungen. Ersetzen Sie ihn durch die Bedingungen des Betreibers, die Regeln zur fairen Nutzung und den Datenschutzhinweis, denen vor dem Zugang zugestimmt werden muss.
 
 # --- Status / CPI (user portal) ---
 status.kicker=Status
 status.title=Sie sind online
 status.connected=Verbunden
 # %1 = gateway name
-status.lede=Angaben zu dieser Verbindung bei %1.
+status.lede=Angaben zur Sitzung dieses Geräts bei %1.
 status.time_left=Verbleibende Zeit
 status.downloaded=Heruntergeladen
 status.uploaded=Hochgeladen
@@ -83,20 +84,20 @@ status.logout=Abmelden
 wait.kicker=Bitte warten
 wait.title=Verbindung wird hergestellt
 # %1 = gateway name
-wait.lede=%1 gibt dieses Gerät frei. Das dauert in der Regel nur wenige Sekunden. Lassen Sie diese Seite geöffnet.
-wait.aria=Freigabe, bitte warten
+wait.lede=%1 schaltet dieses Gerät frei. Das dauert in der Regel nur wenige Sekunden. Bitte lassen Sie diese Seite geöffnet.
+wait.aria=Freischaltung läuft, bitte warten
 wait.caption=Schließen Sie dieses Fenster nicht, bis Sie online sind.
 
 # --- Error ---
 error.kicker=Fehler
 error.title=Etwas ist schiefgegangen
 # %1 = gateway name
-error.lede=%1 konnte dieses Gerät nicht freigeben. Bitte versuchen Sie es erneut. Wenn das Problem weiterhin besteht, wenden Sie sich an den Betreiber dieses Netzes.
+error.lede=%1 konnte dieses Gerät nicht freischalten. Bitte versuchen Sie es erneut. Falls das Problem weiterhin besteht, wenden Sie sich bitte an den Netzwerkbetreiber.
 error.retry=Erneut versuchen
 
 # --- Access denied (login_option_enabled 4, trusted only) ---
 denied.title=Zugriff verweigert
-denied.lede=Sie sind nicht berechtigt, in diesem Netz auf das Internet zuzugreifen
+denied.lede=Sie sind nicht berechtigt, über dieses Netzwerk auf das Internet zuzugreifen
 
 # --- Language selector ---
 ui.language=Sprache
@@ -106,9 +107,9 @@ ui.language_go=OK
 terms.kicker=Bedingungen
 terms.title=Nutzungsbedingungen
 terms.back=Zurück
-terms.fallback=Eine Übersetzung dieser Bedingungen liegt nicht vor. Nachstehend werden die englischen Bedingungen angezeigt.
+terms.fallback=Eine Übersetzung dieser Bedingungen ist nicht verfügbar. Unten wird die englische Fassung angezeigt.
 terms.informational=Diese Übersetzung dient nur zur Information. Bei Abweichungen ist die englische Fassung maßgeblich.
-terms.contact_unset=den Betreiber dieses Netzes
+terms.contact_unset=den Netzwerkbetreiber
 terms.retention_unset=90 Tage
 
 # --- Welcome after login (added for openNDS) ---
@@ -132,26 +133,26 @@ unit.kbps=kbit/s
 
 # --- FAS enrolment waiting page (added for openNDS) ---
 # pending.code: %1 = the pairing code, eg 1234 5678
-pending.title=Die Portalkonfiguration steht noch aus
-pending.lede=Sollte das länger dauern, wenden Sie sich bitte an eine zuständige Person.
-pending.code=Pairing-Code: %1
+pending.title=Die Einrichtung des Portals ist noch nicht abgeschlossen
+pending.lede=Falls dies länger andauert, wenden Sie sich bitte an eine zuständige Person.
+pending.code=Kopplungscode: %1
 
 # --- Email messages (email_enable 1) ---
 # To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
 # /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
 # Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
 mail.welcome.subject=Willkommen bei %1
-mail.welcome.body=Hallo,\n\nwillkommen beim Internetdienst von %1. Sie sind jetzt online.\n\nDiese E-Mail wurde gesendet, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nWenn Sie das nicht waren, können Sie diese E-Mail ignorieren.\n\nE-Mail: %2\n
+mail.welcome.body=Hallo,\n\nherzlich willkommen beim Internetzugang von %1. Sie sind jetzt online.\n\nSie erhalten diese E-Mail, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nFalls Sie das nicht waren, können Sie diese E-Mail einfach ignorieren.\n\nE-Mail: %2\n
 mail.welcome_back.subject=Willkommen zurück bei %1
-mail.welcome_back.body=Hallo,\n\nwillkommen zurück beim Internetdienst von %1. Sie sind jetzt online.\n\nDiese E-Mail wurde gesendet, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nWenn Sie das nicht waren, können Sie diese E-Mail ignorieren.\n\nE-Mail: %2\n
+mail.welcome_back.body=Hallo,\n\nschön, dass Sie wieder da sind! Willkommen zurück beim Internetzugang von %1. Sie sind jetzt online.\n\nSie erhalten diese E-Mail, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nFalls Sie das nicht waren, können Sie diese E-Mail einfach ignorieren.\n\nE-Mail: %2\n
 # To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
 mail.admin.login.subject=Neue Hotspot-Anmeldung bei %1
-mail.admin.login.body=Ein Client hat sich am WLAN-Hotspot angemeldet.
-mail.admin.blocked.subject=Neue blockierte Anmeldung bei %1
+mail.admin.login.body=Ein Gerät hat sich am WLAN-Hotspot angemeldet.
+mail.admin.blocked.subject=Neuer abgelehnter Anmeldeversuch bei %1
 mail.admin.blocked.body=Ein Anmeldeversuch wurde abgelehnt.
 mail.admin.blacklisted.subject=Neue Anmeldung von einem gesperrten Gerät bei %1
-mail.admin.blacklisted.body=Ein Gerät hat die Grenze für blockierte Versuche erreicht und kann sich nicht mehr anmelden.
+mail.admin.blacklisted.body=Ein Gerät hat die zulässige Anzahl fehlgeschlagener Anmeldeversuche erreicht und kann sich nicht mehr anmelden.
 mail.admin.bounce.subject=Adresse unzustellbar bei %1
 mail.admin.bounce.body=Eine Willkommens-E-Mail war unzustellbar, daher kann diese Adresse nicht mehr zur Anmeldung verwendet werden.
-mail.admin.start.subject=openNDS gestartet bei %1
+mail.admin.start.subject=openNDS bei %1 gestartet
 mail.admin.start.body=openNDS wurde gestartet oder neu gestartet.

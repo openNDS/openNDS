@@ -11,19 +11,19 @@ Der Betreiber ist dafür verantwortlich, dass diese Bedingungen und der Betrieb 
 Um den Dienst betreiben zu können, speichern wir:
 
 - die Daten, die Sie bei der Anmeldung angeben, zum Beispiel einen Benutzernamen oder eine E-Mail-Adresse
-- technische Daten Ihres Geräts, die der Dienst zum Betrieb benötigt, zum Beispiel seine Netzadressen
+- technische Daten Ihres Geräts, die der Dienst zum Betrieb benötigt, zum Beispiel seine Netzwerkadressen
 
-Wir speichern diese Informationen, damit der Dienst funktionieren kann, zur Unterstützung sowie zu Ihrem Schutz und dem des Betreibers. Sie werden sicher aufbewahrt und nicht an Dritte weitergegeben, außer wenn das Gesetz es verlangt oder sie als Nachweis bei missbräuchlicher Nutzung benötigt werden.
+Wir speichern diese Informationen, damit der Dienst funktioniert, für die Unterstützung bei Problemen sowie zu Ihrem Schutz und zum Schutz des Betreibers. Sie werden sicher aufbewahrt und nicht an Dritte weitergegeben, außer wenn das Gesetz es verlangt oder sie als Nachweis bei missbräuchlicher Nutzung benötigt werden.
 
 Wir bewahren diese Angaben für {{v:data_retention}} auf. Bei Fragen zu Ihren Daten wenden Sie sich an {{v:contact_email}}.
 
 ## Zulässige Nutzung
 
-Der Zugang wird in dem Vertrauen gewährt, dass Sie den Dienst nicht missbrauchen.
+Der Zugang wird unter der Voraussetzung gewährt, dass Sie den Dienst nicht missbrauchen.
 
 Sie sind für die Sicherheit Ihres eigenen Geräts und Ihrer Daten verantwortlich.
 
-Sie dürfen den Dienst nur für den hier vorgesehenen Internetzugang nutzen. Sie dürfen ihn nicht weiterverkaufen und Ihrem Gerät keine andere Netzadresse zuweisen, um Einschränkungen zu umgehen.
+Sie dürfen den Dienst nur für den hier vorgesehenen Internetzugang nutzen. Sie dürfen ihn nicht weiterverkaufen und Ihrem Gerät keine andere Netzwerkadresse zuweisen, um Einschränkungen zu umgehen.
 
 Sie dürfen nicht:
 
@@ -42,11 +42,11 @@ Der Betreiber darf Datenverkehr sperren, um den Dienst und andere Nutzerinnen un
 
 Der Betreiber kontrolliert nicht die Daten, Inhalte, Dienste oder Produkte, die Sie über diese Internetverbindung erreichen, und ist dafür nicht verantwortlich.
 
-Der Dienst wird so bereitgestellt, wie er ist. Soweit das Gesetz es zulässt, übernimmt der Betreiber keine Gewährleistung – auch nicht für eine bestimmte Beschaffenheit, die Eignung für einen bestimmten Zweck oder die Nichtverletzung von Rechten Dritter.
+Der Dienst wird in der vorliegenden Form bereitgestellt. Soweit das Gesetz es zulässt, übernimmt der Betreiber keine Gewährleistung – auch nicht für eine bestimmte Beschaffenheit, die Eignung für einen bestimmten Zweck oder die Nichtverletzung von Rechten Dritter.
 
 ## Haftung
 
-Soweit das Gesetz es zulässt, haftet der Betreiber nicht für Ihre Nutzung, Ihren Missbrauch oder Ihr Vertrauen auf den Dienst und nicht für das Handeln anderer Nutzerinnen und Nutzer (einschließlich der Verletzung von Urheberrechten oder anderen Schutzrechten). Anmeldedaten und Gerätekennungen können gespeichert und, soweit das Gesetz es zulässt, als Nachweis verwendet werden.
+Soweit das Gesetz es zulässt, haftet der Betreiber weder für Ihre Nutzung oder Ihren Missbrauch des Dienstes noch dafür, dass Sie sich auf den Dienst verlassen, noch für das Handeln anderer Nutzerinnen und Nutzer (einschließlich der Verletzung von Urheberrechten oder anderen Schutzrechten). Anmeldedaten und Gerätekennungen können gespeichert und, soweit das Gesetz es zulässt, als Nachweis verwendet werden.
 
 Sie verpflichten sich, den Betreiber von Ansprüchen Dritter freizustellen, die aus Ihrer Nutzung des Dienstes entstehen.
 

@@ -58,6 +58,7 @@ login.lede=Cuir a-steach do dh’fhiosrachadh gus an eadar-lìon a chleachdadh a
 login.username=Ainm-cleachdaiche
 login.email=Post-d
 login.invalid=Tha cuid de na mion-fhiosrachaidhean a dhìth no mì-dhligheach. Thoir sùil orra agus feuch a-rithist.
+login.blacklisted=Chaidh casg a chur air an uidheam seo an dèidh oidhirpean logadh a-steach mì-dhligheach a-rithist ’s a-rithist. Ma tha thu den bheachd gur e mearachd a tha seo, cuir fios gu gnìomhaiche an lìonraidh.
 login.password=Facal-faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tha mi ag aontachadh ris na 

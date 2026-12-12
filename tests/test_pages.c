@@ -408,7 +408,7 @@ static void test_login_fields(const char *pages_dir)
 	page.login_invalid = PAGES_LOGIN_BLACKLISTED;
 	page.login_attempts_left = 0;
 	html = pages_render_page(&page);
-	check(html && strstr(html, "This device cannot log in here.") != NULL, "login: the blacklisted message");
+	check(html && strstr(html, "This device has been blocked after repeated invalid login attempts.") != NULL, "login: the blacklisted message");
 	free(html);
 
 	page.login_values = NULL;
@@ -428,7 +428,13 @@ static void test_login_fields(const char *pages_dir)
 /* The blocked device page (a blacklisted MAC): the login.blacklisted message in every language, no way to log in */
 static void test_blacklisted_page(void)
 {
+	/* en, and de and ar in their own language (login.blacklisted is translated in every language) */
 	const char *codes[] = {"en", "de", "ar"};
+	const char *texts[] = {
+		"This device has been blocked after repeated invalid login attempts.",
+		"Dieses Gerät wurde nach wiederholten ungültigen Anmeldeversuchen gesperrt.",
+		"تم حظر هذا الجهاز بعد محاولات تسجيل دخول غير صالحة متكررة."
+	};
 	struct pages_langs langs;
 	struct pages_page page;
 	char what[128];
@@ -450,7 +456,7 @@ static void test_blacklisted_page(void)
 		snprintf(what, sizeof(what), "%s blacklisted page has the error box", codes[i]);
 		check(html != NULL && strstr(html, "class=\"msg msg--error\"") != NULL, what);
 		snprintf(what, sizeof(what), "%s blacklisted page has the blacklisted message", codes[i]);
-		check(html != NULL && strstr(html, "Please ask a member of staff for help.") != NULL, what);
+		check(html != NULL && strstr(html, texts[i]) != NULL, what);
 		snprintf(what, sizeof(what), "%s blacklisted page has no login control", codes[i]);
 		check(html != NULL && strstr(html, "<form") == NULL && strstr(html, "class=\"btn\"") == NULL && strstr(html, "continue") == NULL
 			&& strstr(html, "type=\"password\"") == NULL && strstr(html, "name=\"username\"") == NULL && strstr(html, "name=\"email\"") == NULL, what);

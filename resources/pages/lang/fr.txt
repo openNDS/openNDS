@@ -44,6 +44,7 @@ login.lede=Saisissez vos informations pour accéder à Internet sur %1.
 login.username=Nom d’utilisateur
 login.email=E-mail
 login.invalid=Certaines informations sont manquantes ou invalides. Vérifiez-les et réessayez.
+login.blacklisted=Cet appareil a été bloqué après des tentatives de connexion non valides répétées. Si vous pensez qu’il s’agit d’une erreur, veuillez contacter l’opérateur du réseau.
 login.password=Mot de passe
 login.terms_prefix=J’accepte les 
 login.terms_link=conditions d’utilisation

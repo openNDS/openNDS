@@ -53,6 +53,7 @@ login.lede=Introduceți datele pentru a accesa internetul pe %1.
 login.username=Nume de utilizator
 login.email=E-mail
 login.invalid=Unele date lipsesc sau nu sunt valide. Verificați-le și încercați din nou.
+login.blacklisted=Acest dispozitiv a fost blocat după încercări repetate de autentificare nevalide. Dacă considerați că este o greșeală, vă rugăm să contactați operatorul rețelei.
 login.password=Parolă
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Sunt de acord cu 

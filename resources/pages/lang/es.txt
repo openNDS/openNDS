@@ -44,6 +44,7 @@ login.lede=Introduzca sus datos para acceder a Internet en %1.
 login.username=Usuario
 login.email=Correo electrónico
 login.invalid=Faltan algunos datos o no son válidos. Compruébalos e inténtalo de nuevo.
+login.blacklisted=Este dispositivo ha sido bloqueado tras repetidos intentos de inicio de sesión no válidos. Si cree que se trata de un error, póngase en contacto con el operador de la red.
 login.password=Contraseña
 login.terms_prefix=Acepto los 
 login.terms_link=términos de uso

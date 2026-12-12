@@ -48,6 +48,7 @@ login.lede=%1 üzerinde İnternet’e erişmek için bilgilerinizi girin.
 login.username=Kullanıcı adı
 login.email=E-posta
 login.invalid=Bazı bilgiler eksik veya geçersiz. Lütfen kontrol edip tekrar deneyin.
+login.blacklisted=Bu cihaz, tekrarlanan geçersiz oturum açma denemelerinden sonra engellendi. Bunun bir hata olduğunu düşünüyorsanız lütfen ağ işletmecisiyle iletişime geçin.
 login.password=Parola
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=

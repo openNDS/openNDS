@@ -48,6 +48,7 @@ login.lede=Rhowch eich manylion i gael mynediad i’r rhyngrwyd ar %1.
 login.username=Enw defnyddiwr
 login.email=E-bost
 login.invalid=Mae rhai manylion ar goll neu’n annilys. Gwiriwch nhw a rhowch gynnig arall arni.
+login.blacklisted=Mae’r ddyfais hon wedi’i rhwystro ar ôl ymdrechion mewngofnodi annilys dro ar ôl tro. Os ydych yn meddwl bod hyn yn gamgymeriad, cysylltwch â gweithredwr y rhwydwaith.
 login.password=Cyfrinair
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Rwy’n cytuno â’r 

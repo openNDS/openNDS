@@ -56,6 +56,7 @@ login.lede=Wprowadź swoje dane, aby uzyskać dostęp do Internetu w sieci %1.
 login.username=Nazwa użytkownika
 login.email=E-mail
 login.invalid=Niektóre dane są brakujące lub nieprawidłowe. Sprawdź je i spróbuj ponownie.
+login.blacklisted=To urządzenie zostało zablokowane po wielokrotnych nieprawidłowych próbach logowania. Jeśli uważasz, że to pomyłka, skontaktuj się z operatorem sieci.
 login.password=Hasło
 login.terms_prefix=Akceptuję 
 login.terms_link=regulamin

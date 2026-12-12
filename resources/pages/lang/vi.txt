@@ -48,6 +48,7 @@ login.lede=Nhập thông tin của bạn để truy cập Internet trên %1.
 login.username=Tên người dùng
 login.email=Email
 login.invalid=Một số thông tin bị thiếu hoặc không hợp lệ. Vui lòng kiểm tra và thử lại.
+login.blacklisted=Thiết bị này đã bị chặn sau nhiều lần đăng nhập không hợp lệ. Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ với nhà khai thác mạng.
 login.password=Mật khẩu
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tôi đồng ý với 

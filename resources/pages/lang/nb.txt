@@ -48,6 +48,7 @@ login.lede=Oppgi opplysningene dine for å få tilgang til internett på %1.
 login.username=Brukernavn
 login.email=E-post
 login.invalid=Noen opplysninger mangler eller er ugyldige. Sjekk dem og prøv igjen.
+login.blacklisted=Denne enheten er blokkert etter gjentatte ugyldige innloggingsforsøk. Hvis du mener at dette er en feil, ber vi deg kontakte nettverksoperatøren.
 login.password=Passord
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Jeg godtar 

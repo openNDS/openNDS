@@ -44,6 +44,7 @@ login.lede=Voer uw gegevens in om internet te gebruiken via %1.
 login.username=Gebruikersnaam
 login.email=E-mail
 login.invalid=Sommige gegevens ontbreken of zijn ongeldig. Controleer ze en probeer het opnieuw.
+login.blacklisted=Dit apparaat is geblokkeerd na herhaalde ongeldige aanmeldpogingen. Als u denkt dat dit een vergissing is, neem dan contact op met de netwerkbeheerder.
 login.password=Wachtwoord
 login.terms_prefix=Ik ga akkoord met de 
 login.terms_link=gebruiksvoorwaarden

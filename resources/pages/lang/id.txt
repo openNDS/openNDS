@@ -48,6 +48,7 @@ login.lede=Masukkan data Anda untuk mengakses Internet di %1.
 login.username=Nama pengguna
 login.email=Email
 login.invalid=Beberapa data tidak lengkap atau tidak valid. Periksa kembali lalu coba lagi.
+login.blacklisted=Perangkat ini telah diblokir setelah percobaan masuk yang tidak valid berulang kali. Jika Anda merasa ini adalah kesalahan, silakan hubungi operator jaringan.
 login.password=Kata sandi
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Saya menyetujui 

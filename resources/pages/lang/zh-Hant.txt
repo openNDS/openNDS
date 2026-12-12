@@ -48,6 +48,7 @@ login.lede=請輸入資料，以便在 %1 使用網際網路。
 login.username=使用者名稱
 login.email=電子郵件
 login.invalid=部分資料缺漏或無效。請檢查後再試一次。
+login.blacklisted=此裝置因多次無效的登入嘗試已被封鎖。如果您認為這是誤判，請聯絡網路營運者。
 login.password=密碼
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=我同意

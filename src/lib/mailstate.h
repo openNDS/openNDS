@@ -38,6 +38,7 @@
 #define MAILSTATE_EVENT_TEXT_MAX 1024
 #define MAILSTATE_POLL_ADDRESSES 5
 #define MAILSTATE_POLL_COOLDOWN_SECONDS 300	/* at least this long between two mailbox searches for bounces */
+#define MAILSTATE_POLL_DELAY_SECONDS 60		/* after an email is sent, wait this long before the search: the bounce takes time to arrive */
 #define MAILSTATE_POLL_MIN_SECONDS 300		/* the periodic search is never more often than this */
 
 /* The state of an address */
@@ -109,6 +110,7 @@ struct mailstate {
 	struct mailstate_event events[MAILSTATE_EVENTS_MAX];
 	time_t last_poll;		/* when the last bounce search was started */
 	int poll_wanted;		/* an email was sent: search again as soon as the cooldown allows */
+	time_t poll_not_before;		/* the wanted search waits until then (set by the first email since the last search) */
 	int event_count;
 	int events_dropped;
 };
@@ -166,15 +168,20 @@ void mailstate_set_pending(struct mailstate *st, const char *address, time_t now
  */
 int mailstate_poll_period(long sessiontimeout_minutes);
 
-/** @brief An email has been sent: a bounce search is wanted (it starts when mailstate_poll_due says so) */
-void mailstate_poll_wanted(struct mailstate *st);
+/**
+ * @brief An email has been sent: a bounce search is wanted (it starts when mailstate_poll_due says so)
+ *
+ * The search waits MAILSTATE_POLL_DELAY_SECONDS from the first email since the last search, so the
+ * bounce has time to reach the mailbox. Later emails of a burst do not postpone it.
+ */
+void mailstate_poll_wanted(struct mailstate *st, time_t now);
 
 /**
  * @brief Should a bounce search be started now? Returns 1 or 0.
  *
  * Never with no pending address, and never within MAILSTATE_POLL_COOLDOWN_SECONDS of the last search
  * (a burst of logins makes one search, not many). After the cooldown: yes if an email was sent since
- * the last search (mailstate_poll_wanted), or if period seconds have passed since it (the slow
+ * the last search (mailstate_poll_wanted) and MAILSTATE_POLL_DELAY_SECONDS have passed since it, or if period seconds have passed since it (the slow
  * periodic search, from mailstate_poll_period).
  */
 int mailstate_poll_due(const struct mailstate *st, time_t now, int period);

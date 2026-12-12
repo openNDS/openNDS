@@ -170,6 +170,57 @@ int main(void)
 	check(mailcfg_load(&cfg, warn) == 0 && cfg.smtp.present == 0 && cfg.imap.present == 1, "imap only");
 	mailcfg_wipe(&cfg);
 
+	// An imap section without a host uses the smtp host
+	write_conf(
+		"config smtp 'smtp'\n"
+		"\toption host 'mail.example.com'\n"
+		"\toption user 'portal@example.com'\n"
+		"\toption password 'secret'\n"
+		"\n"
+		"config imap 'imap'\n"
+		"\toption folder 'Bounces'\n");
+	check(mailcfg_load(&cfg, warn) == 0 && cfg.imap.present == 1 && cfg.imap.section == 1, "imap without host: set up");
+	check(strcmp(cfg.imap.host, "mail.example.com") == 0, "imap without host: the smtp host is used");
+	check(cfg.imap.port == 993 && strcmp(cfg.imap.folder, "Bounces") == 0, "imap without host: own port default and folder kept");
+	check(strcmp(cfg.imap.user, "portal@example.com") == 0 && strcmp(cfg.imap.password, "secret") == 0, "imap without host: the smtp login is used");
+	mailcfg_wipe(&cfg);
+
+	// An empty host option falls back too, and an own host is not replaced
+	write_conf(
+		"config smtp 'smtp'\n"
+		"\toption host 'mail.example.com'\n"
+		"\toption user 'portal@example.com'\n"
+		"\n"
+		"config imap 'imap'\n"
+		"\toption host ''\n");
+	check(mailcfg_load(&cfg, warn) == 0 && cfg.imap.present == 1 && strcmp(cfg.imap.host, "mail.example.com") == 0, "imap with an empty host: the smtp host is used");
+	mailcfg_wipe(&cfg);
+	write_conf(
+		"config smtp 'smtp'\n"
+		"\toption host 'mail.example.com'\n"
+		"\toption user 'portal@example.com'\n"
+		"\n"
+		"config imap 'imap'\n"
+		"\toption host 'imap.example.com'\n");
+	check(mailcfg_load(&cfg, warn) == 0 && strcmp(cfg.imap.host, "imap.example.com") == 0, "imap with its own host: kept");
+	mailcfg_wipe(&cfg);
+
+	// No imap section at all: not set up, and it says so (no fallback)
+	write_conf(
+		"config smtp 'smtp'\n"
+		"\toption host 'mail.example.com'\n"
+		"\toption user 'portal@example.com'\n");
+	check(mailcfg_load(&cfg, warn) == 0 && cfg.smtp.present == 1 && cfg.smtp.section == 1, "no imap section: smtp set up");
+	check(cfg.imap.present == 0 && cfg.imap.section == 0 && cfg.imap.host[0] == '\0', "no imap section: imap not set up, no section");
+	mailcfg_wipe(&cfg);
+
+	// An imap section, but no host anywhere: the section is there but not usable
+	write_conf(
+		"config imap 'imap'\n"
+		"\toption folder 'INBOX'\n");
+	check(mailcfg_load(&cfg, warn) == 0 && cfg.imap.present == 0 && cfg.imap.section == 1, "imap without host and no smtp host: section but not usable");
+	mailcfg_wipe(&cfg);
+
 	// Mode check
 	chmod(path, 0600);
 	check(mailcfg_mode_open(path, &mode) == 0 && mode == 0600, "mode 600: not open");

@@ -40,8 +40,16 @@ static int get(const char *type, const char *option, char *out, size_t out_size)
 	return 0;
 }
 
-/* Read host, port, tls, user and password of one section. Returns 0 if the section is usable. */
-static int read_server(const char *type, struct mailcfg_server *s, int implicit_port, int starttls_port, void (*warn)(const char *text))
+/* Does the file have a section of this type? */
+static int section_exists(const char *type)
+{
+	char name[64];
+
+	return cfg_find_section(MAILCFG_PACKAGE, type, NULL, NULL, name, sizeof(name)) == 0;
+}
+
+/* Read host, port, tls, user and password of one section. If the section has no host, fallback_host (if not NULL or empty) is used. Returns 0 if the section is usable. */
+static int read_server(const char *type, struct mailcfg_server *s, int implicit_port, int starttls_port, const char *fallback_host, void (*warn)(const char *text))
 {
 	char value[64];
 	char *end;
@@ -49,7 +57,13 @@ static int read_server(const char *type, struct mailcfg_server *s, int implicit_
 
 	memset(s, 0, sizeof(*s));
 
-	if (get(type, "host", s->host, sizeof(s->host)) != 0 || s->host[0] == '\0') {
+	get(type, "host", s->host, sizeof(s->host));
+
+	if (s->host[0] == '\0' && fallback_host != NULL) {
+		snprintf(s->host, sizeof(s->host), "%s", fallback_host);
+	}
+
+	if (s->host[0] == '\0') {
 		return -1;
 	}
 
@@ -97,6 +111,7 @@ static int read_server(const char *type, struct mailcfg_server *s, int implicit_
 int mailcfg_load(struct mailcfg *cfg, void (*warn)(const char *text))
 {
 	char probe[256];
+	int imap_section;
 
 	memset(cfg, 0, sizeof(*cfg));
 
@@ -106,7 +121,7 @@ int mailcfg_load(struct mailcfg *cfg, void (*warn)(const char *text))
 		return -1;
 	}
 
-	if (read_server("smtp", &cfg->smtp, 465, 587, warn) == 0) {
+	if (read_server("smtp", &cfg->smtp, 465, 587, NULL, warn) == 0) {
 		get("smtp", "from", cfg->smtp.from, sizeof(cfg->smtp.from));
 
 		// The user name is usually the address
@@ -120,7 +135,10 @@ int mailcfg_load(struct mailcfg *cfg, void (*warn)(const char *text))
 		}
 	}
 
-	if (read_server("imap", &cfg->imap, 993, 143, warn) == 0) {
+	// An imap section without a host uses the smtp host (as the user and password already fall back)
+	imap_section = section_exists("imap");
+
+	if (read_server("imap", &cfg->imap, 993, 143, imap_section ? cfg->smtp.host : NULL, warn) == 0) {
 		if (cfg->imap.user[0] == '\0') {
 			snprintf(cfg->imap.user, sizeof(cfg->imap.user), "%s", cfg->smtp.user);
 		}
@@ -136,6 +154,8 @@ int mailcfg_load(struct mailcfg *cfg, void (*warn)(const char *text))
 		}
 	}
 
+	cfg->smtp.section = section_exists("smtp");
+	cfg->imap.section = imap_section;
 	return 0;
 }
 

@@ -69,7 +69,7 @@ The server names and passwords are in their own file, ``/etc/config/opennds_emai
    	option from 'portal@example.org'
 
    config imap 'imap'
-   	option host 'imap.example.org'
+   	option host 'imap.example.org'    # if missing, the smtp host is used
    	option port '993'
    	option tls 'implicit'          # implicit (993, the default) or starttls (143)
    	# user and password: if missing, the smtp values are used
@@ -77,6 +77,7 @@ The server names and passwords are in their own file, ``/etc/config/opennds_emai
 
 * ``port``: if missing, the usual port for the ``tls`` setting.
 * ``from``: if missing, ``user`` is used if it is an address.
+* imap ``host``, ``user`` and ``password``: if missing, the smtp values are used (a server that does both needs only the smtp section and an ``imap`` section with no host). Without an ``imap`` section there is no bounce learning and no mailbox records, and ``opennds email_test`` says ``There is no imap section``.
 * ``host`` is a host name, or an IPv4 address (the certificate must then be for that address).
 
 **Backups:** a config backup (``sysupgrade -b``, or the LuCI backup) contains this file, passwords and all, and so do ``/etc/opennds/email_blocklist`` and ``/etc/opennds/mac_blacklist``. Keep backups safe. A sysupgrade keeps the files.
@@ -141,7 +142,7 @@ With ``email_bounce_learn 1``, an address that a welcome email was sent to is **
 
 The search is started in the background, so a login never waits for it, and it is not made at a fixed short interval, so a busy venue does not make a login to the mailbox every few seconds:
 
-* **After an email is sent** (a welcome email, say) and an address is pending, a search is started, but never within 5 minutes of the last one. Emails sent in a burst, for a dozen logins, make one search, 5 minutes after the last.
+* **After an email is sent** (a welcome email, say) and an address is pending, a search is started 60 seconds later, so a bounce has time to reach the mailbox, but never within 5 minutes of the last search. Emails sent in a burst, for a dozen logins, make one search: the 60 seconds are counted from the first of them.
 * **Slowly in between:** while any address is pending, a search is also made every ``sessiontimeout`` (the option, in minutes, converted to seconds), but never more often than every 5 minutes, also if ``sessiontimeout`` is 0 or very small. With the default ``sessiontimeout`` of 1440 minutes that is once a day.
 
 An address that bounced is refused at the next login, with the ``login.email_blocked`` message, and is logged::

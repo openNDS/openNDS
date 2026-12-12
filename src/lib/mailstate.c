@@ -329,8 +329,13 @@ int mailstate_poll_period(long sessiontimeout_minutes)
 	return (int)seconds;
 }
 
-void mailstate_poll_wanted(struct mailstate *st)
+void mailstate_poll_wanted(struct mailstate *st, time_t now)
 {
+	// Only the first email of a burst sets the time, so a burst does not postpone the search again and again
+	if (!st->poll_wanted) {
+		st->poll_not_before = now + MAILSTATE_POLL_DELAY_SECONDS;
+	}
+
 	st->poll_wanted = 1;
 }
 
@@ -341,6 +346,11 @@ int mailstate_poll_due(const struct mailstate *st, time_t now, int period)
 	}
 
 	if (st->last_poll != 0 && now - st->last_poll < MAILSTATE_POLL_COOLDOWN_SECONDS) {
+		return 0;
+	}
+
+	// An email was just sent: its bounce has not arrived yet, not even for the slow periodic search
+	if (st->poll_wanted && now < st->poll_not_before) {
 		return 0;
 	}
 
@@ -359,6 +369,7 @@ void mailstate_poll_started(struct mailstate *st, time_t now)
 {
 	st->last_poll = now;
 	st->poll_wanted = 0;
+	st->poll_not_before = 0;
 }
 
 int mailstate_any_pending(const struct mailstate *st)

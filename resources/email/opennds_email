@@ -25,6 +25,7 @@ config smtp 'smtp'
 # attempt records (email_bounce_learn, email_blacklist_after).
 #
 config imap 'imap'
+	# host: if missing, the smtp host is used
 	option host 'imap.example.org'
 	option port '993'
 	# implicit (port 993, the default) or starttls (port 143)

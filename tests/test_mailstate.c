@@ -355,33 +355,51 @@ static void test_poll_cadence(void)
 	period = mailstate_poll_period(30);
 
 	// Nothing pending: never, whatever is wanted
-	mailstate_poll_wanted(st);
-	check(!mailstate_poll_due(st, t, period), "no pending address: no search");
+	mailstate_poll_wanted(st, t);
+	check(!mailstate_poll_due(st, t + 100, period), "no pending address: no search");
 
-	// An email was sent to a new address: the first search is due at once
+	// An email was sent to a new address: the search waits for the bounce to arrive (60 s)
 	mailstate_set_pending(st, "a@example.com", t);
-	check(mailstate_poll_due(st, t, period), "pending and wanted: due");
-	mailstate_poll_started(st, t);
-	check(!mailstate_poll_due(st, t + 1, period), "just searched: not due");
+	check(!mailstate_poll_due(st, t, period), "just sent: not due, even for the first search");
+	check(!mailstate_poll_due(st, t + MAILSTATE_POLL_DELAY_SECONDS - 1, period), "one second before the delay ends: not due");
+	check(mailstate_poll_due(st, t + MAILSTATE_POLL_DELAY_SECONDS, period), "pending and wanted, delay passed: due");
+	mailstate_poll_started(st, t + 60);
+	check(st->poll_not_before == 0, "a started search clears the delay");
+	check(!mailstate_poll_due(st, t + 61, period), "just searched: not due");
 
 	// A burst: more emails, more wishes, but one search per cooldown
-	mailstate_set_pending(st, "b@example.com", t + 10);
-	mailstate_poll_wanted(st);
-	check(!mailstate_poll_due(st, t + 10, period), "wanted again within the cooldown: not due");
-	check(!mailstate_poll_due(st, t + 299, period), "299 s after the search: still in the cooldown");
-	check(mailstate_poll_due(st, t + 300, period), "300 s after the search: the wanted search is due");
-	mailstate_poll_started(st, t + 300);
-	check(!mailstate_poll_due(st, t + 301, period), "the wish was met: not due");
-	check(!mailstate_poll_due(st, t + 300 + 1000, period), "no email sent, before the period: not due");
-	check(!mailstate_poll_due(st, t + 300 + period - 1, period), "one second before the period: not due");
-	check(mailstate_poll_due(st, t + 300 + period, period), "the period has passed with an address pending: the periodic search is due");
-	mailstate_poll_started(st, t + 300 + period);
-	check(!mailstate_poll_due(st, t + 300 + period + 5, period), "after the periodic search: not due");
+	mailstate_set_pending(st, "b@example.com", t + 70);
+	mailstate_poll_wanted(st, t + 70);
+	check(!mailstate_poll_due(st, t + 200, period), "wanted again within the cooldown: not due");
+	check(!mailstate_poll_due(st, t + 359, period), "299 s after the search: still in the cooldown");
+	check(mailstate_poll_due(st, t + 360, period), "300 s after the search: the wanted search is due");
+	mailstate_poll_started(st, t + 360);
+	check(!mailstate_poll_due(st, t + 361, period), "the wish was met: not due");
+	check(!mailstate_poll_due(st, t + 360 + 1000, period), "no email sent, before the period: not due");
+	check(!mailstate_poll_due(st, t + 360 + period - 1, period), "one second before the period: not due");
+	check(mailstate_poll_due(st, t + 360 + period, period), "the period has passed with an address pending: the periodic search is due");
+	mailstate_poll_started(st, t + 360 + period);
+	check(!mailstate_poll_due(st, t + 360 + period + 5, period), "after the periodic search: not due");
 
 	// The periodic search stops when nothing is pending any more
 	check(mailstate_bounce_result(st, "a@example.com", 1, 0, t + 400 + period) == 1, "a bounce is found");
 	check(mailstate_bounce_result(st, "b@example.com", 1, 1, t + 400 + period) == 1, "another bounce is found");
 	check(!mailstate_poll_due(st, t + 3 * period, period), "nothing pending: no periodic search");
+
+	// A burst of emails does not keep postponing the search: the first one sets the time
+	mailstate_free(st);
+	mailstate_set_pending(st, "c@example.com", t);
+	mailstate_poll_wanted(st, t);
+	mailstate_poll_wanted(st, t + 30);
+	mailstate_poll_wanted(st, t + 59);
+	check(!mailstate_poll_due(st, t + 59, period), "burst: not due before 60 s from the first email");
+	check(mailstate_poll_due(st, t + 60, period), "burst: due 60 s after the first email, the later ones did not postpone it");
+	mailstate_poll_started(st, t + 60);
+
+	// After the cooldown, a new email starts a new 60 s delay
+	mailstate_poll_wanted(st, t + 1000);
+	check(!mailstate_poll_due(st, t + 1059, period), "a later email: not due before 60 s");
+	check(mailstate_poll_due(st, t + 1060, period), "a later email: due after 60 s");
 
 	free(st);
 }

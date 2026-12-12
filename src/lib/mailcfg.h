@@ -13,7 +13,7 @@
           option from 'portal@example.org'
 
       config imap 'imap'
-          option host 'imap.example.org'
+          option host 'imap.example.org'    # if missing, the smtp host is used
           option port '993'
           option tls 'implicit'          # implicit (993) or starttls (143)
           option folder 'INBOX'
@@ -33,7 +33,8 @@
 #define MAILCFG_PATH "/etc/config/opennds_email"
 
 struct mailcfg_server {
-	int present;		/**< 1 if the section has a host and is usable */
+	int section;		/**< 1 if the file has a section of this type, usable or not */
+	int present;		/**< 1 if the section has a host (its own, or for imap the smtp host) and is usable */
 	char host[256];
 	int port;
 	int starttls;		/**< 0: TLS at once (465, 993); 1: STARTTLS (587, 143) */

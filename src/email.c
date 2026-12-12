@@ -82,6 +82,9 @@ static struct running_job job;
 static unsigned long job_number = 0;
 static char job_dir[192];
 static time_t cfg_mtime = -1;
+static int lists_loaded = 0;
+static int lists_shipped_exists = 0;
+static int lists_operator_exists = 0;
 static int smtp_present = 0;
 static int imap_present = 0;
 static int cfg_mode_warned = 0;
@@ -169,30 +172,55 @@ static void read_settings(void)
 	}
 }
 
-/* Read the block lists again if a file has changed. Called with email_mutex held. */
+/* The gateway name for use in text. The serial number suffix added at startup ends with a space
+ * ("Name Node:001122334455 "), which would show as "Name Node:001122334455 ." in a sentence. */
+static void gateway_name(char *out, size_t out_size)
+{
+	s_config *config = config_get_config();
+	size_t len;
+
+	snprintf(out, out_size, "%s", config->gw_name != NULL ? config->gw_name : "");
+	len = strlen(out);
+
+	while (len > 0 && isspace((unsigned char)out[len - 1])) {
+		len--;
+		out[len] = '\0';
+	}
+}
+
+/* Read the block lists if they have not been read yet, or if a file has appeared, gone or changed.
+ * Whether a file exists is kept apart from its mtime: a package manager can install a file with
+ * mtime 0 (1 January 1970), and that file must be read. Called with email_mutex held. */
 static void lists_refresh(void)
 {
 	struct stat st;
 	time_t shipped = 0;
 	time_t operator = 0;
+	int shipped_exists = 0;
+	int operator_exists = 0;
 
 	if (stat(EMAILCHECK_DEFAULT_LIST, &st) == 0) {
 		shipped = st.st_mtime;
+		shipped_exists = 1;
 	}
 
 	if (stat(EMAILCHECK_OPERATOR_LIST, &st) == 0) {
 		operator = st.st_mtime;
+		operator_exists = 1;
 	}
 
-	if (shipped == lists.shipped_mtime && operator == lists.operator_mtime && lists.total > 0) {
-		return;
-	}
-
-	if (shipped == lists.shipped_mtime && operator == lists.operator_mtime && shipped == 0 && operator == 0) {
+	if (lists_loaded
+			&& shipped_exists == lists_shipped_exists
+			&& operator_exists == lists_operator_exists
+			&& shipped == lists.shipped_mtime
+			&& operator == lists.operator_mtime) {
 		return;
 	}
 
 	emailcheck_lists_load(&lists, EMAILCHECK_DEFAULT_LIST, EMAILCHECK_OPERATOR_LIST, list_warn);
+	lists_loaded = 1;
+	lists_shipped_exists = shipped_exists;
+	lists_operator_exists = operator_exists;
 	debug(LOG_INFO, "Email block list read: %d entries", lists.total);
 }
 
@@ -377,11 +405,11 @@ static void utc_now(time_t now, char *out, size_t out_size)
 /* Add an operator digest event: heading and first line from mail.admin.<kind>.*, then the details */
 static void event_add(const char *kind, const char *details, time_t now)
 {
-	s_config *config = config_get_config();
 	char key[64];
 	char when[64];
 	char text[MAILSTATE_EVENT_TEXT_MAX];
 	char *args[1];
+	char gw[128];
 	char *heading = NULL;
 	char *intro = NULL;
 	const char *template;
@@ -391,7 +419,8 @@ static void event_add(const char *kind, const char *details, time_t now)
 	}
 
 	admin_strings_load();
-	args[0] = config->gw_name;
+	gateway_name(gw, sizeof(gw));
+	args[0] = gw;
 	snprintf(key, sizeof(key), "mail.admin.%s.subject", kind);
 	template = pages_dict_get(&admin_strings, key);
 
@@ -412,7 +441,7 @@ static void event_add(const char *kind, const char *details, time_t now)
 		intro != NULL ? intro : "",
 		kind,
 		when,
-		config->gw_name,
+		gw,
 		details != NULL ? details : "");
 	free(heading);
 	free(intro);
@@ -634,7 +663,7 @@ static int job_start(const struct mailstate_job *j, time_t now)
 
 	f->type = j->type;
 	snprintf(f->pages, sizeof(f->pages), "%s", config->pages_dir);
-	snprintf(f->venue, sizeof(f->venue), "%s", config->gw_name);
+	gateway_name(f->venue, sizeof(f->venue));
 	snprintf(f->mac, sizeof(f->mac), "%s", j->mac);
 
 	if (j->type == MAILJOB_WELCOME || j->type == MAILJOB_WELCOME_BACK) {
@@ -653,7 +682,7 @@ static int job_start(const struct mailstate_job *j, time_t now)
 			return -1;
 		}
 
-		snprintf(f->subject, sizeof(f->subject), "openNDS: %d event%s at %s", n, n == 1 ? "" : "s", config->gw_name);
+		snprintf(f->subject, sizeof(f->subject), "openNDS: %d event%s at %s", n, n == 1 ? "" : "s", f->venue);
 
 		for (i = 0; i < settings.notify_count && i < MAILJOB_TO_MAX; i++) {
 			snprintf(f->to[i], sizeof(f->to[0]), "%s", settings.notify_to[i]);
@@ -814,7 +843,7 @@ static void job_check(time_t now)
 		if (mailstate_job_is_message(job.type)) {
 			messages_sent++;
 			// An email has gone: look for bounces, as soon as the cooldown allows (not for each of a burst)
-			mailstate_poll_wanted(state);
+			mailstate_poll_wanted(state, now);
 		}
 
 		if ((job.type == MAILJOB_WELCOME || job.type == MAILJOB_WELCOME_BACK) && settings.bounce_learn && imap_present) {

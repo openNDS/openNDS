@@ -722,7 +722,11 @@ int emailjob_test(const char *address, const char *venue, emailjob_log_fn log, i
 			failed = 1;
 		}
 	} else {
-		printf("There is no imap section: bounce learning and mailbox records cannot be used\n");
+		if (cfg.imap.section) {
+			printf("The imap section in %s cannot be used (see the warnings above, or it has no host and the smtp section has none to use): bounce learning and mailbox records cannot be used\n", MAILCFG_PATH);
+		} else {
+			printf("There is no imap section in %s: bounce learning and mailbox records cannot be used\n", MAILCFG_PATH);
+		}
 	}
 
 	mailcfg_wipe(&cfg);

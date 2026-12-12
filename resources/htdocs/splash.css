@@ -17,7 +17,9 @@
   --ink: #142235;      /* text and borders */
   --ink-soft: #3b4a5e; /* secondary text */
   --sea: #1b4f86;      /* links, hover, progress */
-  --accent: #a3226f;   /* focus ring and errors */
+  --accent: #a3226f;   /* focus ring */
+  --error: #b3261e;    /* error messages: text, border */
+  --error-bg: #fbe4e1; /* error messages: background tint */
   --shoal: #cfe2ea;    /* shadows, meter track */
   --ok: #1f7a4d;       /* connected / success */
   --font-latin: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -334,9 +336,22 @@ img, svg { max-width: 100%; height: auto; }
 .meter-caption { margin: 0 0 1.1rem; font-size: .85rem; }
 .msg { margin: 0 0 1.2rem; }
 
+/* Errors: red text, a red border and a light red background, so they cannot be missed */
+.msg--error {
+  padding: .8rem 1rem;
+  border: 2px solid #b3261e;
+  border: 2px solid var(--error);
+  border-left-width: .5rem;
+  border-radius: 4px;
+  background: #fbe4e1;
+  background: var(--error-bg);
+}
+
 .msg--error .kicker,
 .msg--error .title,
-.msg--error .lede { color: #a3226f; color: var(--accent); }
+.msg--error .lede { color: #b3261e; color: var(--error); }
+
+.msg--error .lede:last-child { margin-bottom: 0; }
 
 /* Error messages are larger, bold and italic so a visitor notices them */
 .msg--error .lede { font-size: 1.1em; font-weight: 700; font-style: italic; }
@@ -519,6 +534,8 @@ img, svg { max-width: 100%; height: auto; }
     --ink-soft: #a8b0bc;
     --sea: #8cb8e0;
     --accent: #e08ab8;
+    --error: #ff8a80;
+    --error-bg: #3a1c1f;
     --shoal: #2a3848;
     --ok: #6fbf90;
   }

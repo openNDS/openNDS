@@ -425,6 +425,43 @@ static void test_login_fields(const char *pages_dir)
 	pages_dict_free(&page.values);
 }
 
+/* The blocked device page (a blacklisted MAC): the login.blacklisted message in every language, no way to log in */
+static void test_blacklisted_page(void)
+{
+	const char *codes[] = {"en", "de", "ar"};
+	struct pages_langs langs;
+	struct pages_page page;
+	char what[128];
+	char *html;
+	size_t i;
+
+	pages_languages(PAGES, NULL, &langs);
+
+	for (i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+		memset(&page, 0, sizeof(page));
+		pages_dict_init(&page.values);
+		page.pages_dir = PAGES;
+		page.name = "blacklisted";
+		page.code = codes[i];
+		page.offered = &langs;
+		sample_values(&page, "blacklisted");
+		html = pages_render_page(&page);
+
+		snprintf(what, sizeof(what), "%s blacklisted page has the error box", codes[i]);
+		check(html != NULL && strstr(html, "class=\"msg msg--error\"") != NULL, what);
+		snprintf(what, sizeof(what), "%s blacklisted page has the blacklisted message", codes[i]);
+		check(html != NULL && strstr(html, "Please ask a member of staff for help.") != NULL, what);
+		snprintf(what, sizeof(what), "%s blacklisted page has no login control", codes[i]);
+		check(html != NULL && strstr(html, "<form") == NULL && strstr(html, "class=\"btn\"") == NULL && strstr(html, "continue") == NULL
+			&& strstr(html, "type=\"password\"") == NULL && strstr(html, "name=\"username\"") == NULL && strstr(html, "name=\"email\"") == NULL, what);
+		snprintf(what, sizeof(what), "%s blacklisted page has no placeholders left", codes[i]);
+		check(html != NULL && strstr(html, "{{") == NULL, what);
+
+		free(html);
+		pages_dict_free(&page.values);
+	}
+}
+
 static void test_previews(const char *previews, int all)
 {
 	static const char *const pages[] = {"splash", "login", "terms", "status", "wait", "error", NULL};
@@ -1488,6 +1525,7 @@ int main(void)
 	test_html_lang();
 	test_terms_page();
 	test_denied_page();
+	test_blacklisted_page();
 	test_welcome_page();
 	test_link_ok();
 	test_branding();

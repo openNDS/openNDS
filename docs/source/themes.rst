@@ -42,7 +42,7 @@ Every file is optional. For each page, the first of these that exists is used:
 
 So a theme only needs the pages it changes. A template is read for each page, so an edited template shows at once, without a restart. A template larger than 64 KB, or a symbolic link that leads out of the theme folder, is not used, and a warning is logged.
 
-The 511 page, the FAS enrolment page and the access denied page of login option 4 are always the built-in ones.
+The 511 page, the FAS enrolment page, the access denied page of login option 4 and the blocked device page (blacklisted.html) are always the built-in ones.
 
 The fields file
 ***************

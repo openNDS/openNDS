@@ -10,7 +10,8 @@ kit's previews.
 templates/  The pages: splash (click to continue), login, terms,
             status, wait, welcome (after login), error, pending
             (FAS enrolment: waiting for approval, with the pairing code)
-            and denied (login_option_enabled 4, trusted only: no login).
+            denied (login_option_enabled 4, trusted only: no login)
+            and blacklisted (a blacklisted device: no login).
 lang/       One strings file per language. English (en.txt) is the
             source; a string missing from another file is shown in
             English.

@@ -1231,6 +1231,23 @@ static char *denied_page(void)
 	return build("en", &spec);
 }
 
+char *portal_blacklisted_page(t_client *client)
+{
+	struct portal_page spec;
+	char lang[PAGES_CODE_MAX];
+	char root_url[256];
+
+	portal_url(root_url, sizeof(root_url), NULL);
+
+	memset(&spec, 0, sizeof(spec));
+	spec.name = "blacklisted";
+	spec.form_action = root_url;
+	spec.lang_form_action = root_url;
+	spec.no_theme = 1;
+	client_lang(client, lang, sizeof(lang));
+	return build(lang, &spec);
+}
+
 char *portal_denied_page(t_client *client)
 {
 	(void)client;

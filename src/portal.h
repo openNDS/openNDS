@@ -101,6 +101,9 @@ char *portal_login_page(t_client *client, const char *fas, const struct portal_l
 /** @brief The terms of service page. Back returns to the login page, or to the status page when fas is NULL (already logged in). */
 char *portal_terms_page(t_client *client, const char *fas, const struct portal_login_form *form);
 
+/** @brief The blocked device page (a blacklisted MAC). It has no login control and no form. */
+char *portal_blacklisted_page(t_client *client);
+
 /** @brief The access denied page (login_option_enabled 4, trusted only). It has no login control. */
 char *portal_denied_page(t_client *client);
 

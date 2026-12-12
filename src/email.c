@@ -561,6 +561,26 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 
 	mac_lower(mac, lower, sizeof(lower));
 	pthread_mutex_lock(&email_mutex);
+
+	// A device that is already blacklisted is refused first: no further attempt is counted or recorded
+	if (settings.enable && state != NULL) {
+		macs_refresh();
+
+		if (operator_mac_listed(lower) || mailstate_check_login(state, lower, "", now) == MAILSTATE_LOGIN_BLACKLISTED) {
+			char line[256];
+			char details[512];
+
+			snprintf(line, sizeof(line), "email-blocked, reason=blacklisted, mac=%s", lower);
+			write_ndslog(NULL, line, 0);
+			elog("login blocked, reason=blacklisted device, email=%s, mac=%s", address, lower);
+			snprintf(details, sizeof(details), "Reason: blacklisted device\nEmail: %s\nMAC Address: %s\n", address, lower);
+			event_add("blocked", details, now);
+			wake();
+			pthread_mutex_unlock(&email_mutex);
+			return PAGES_LOGIN_BLACKLISTED;
+		}
+	}
+
 	lists_refresh();
 	rc = emailcheck_address(&lists, address, reason, sizeof(reason));
 
@@ -590,22 +610,7 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 		return 0;
 	}
 
-	macs_refresh();
 	rc = mailstate_check_login(state, lower, address, now);
-
-	if (operator_mac_listed(lower) || rc == MAILSTATE_LOGIN_BLACKLISTED) {
-		char line[256];
-		char details[512];
-
-		snprintf(line, sizeof(line), "email-blocked, reason=blacklisted, mac=%s", lower);
-		write_ndslog(NULL, line, 0);
-		elog("login blocked, reason=blacklisted device, email=%s, mac=%s", address, lower);
-		snprintf(details, sizeof(details), "Reason: blacklisted device\nEmail: %s\nMAC Address: %s\n", address, lower);
-		event_add("blocked", details, now);
-		wake();
-		pthread_mutex_unlock(&email_mutex);
-		return PAGES_LOGIN_BLACKLISTED;
-	}
 
 	if (rc == MAILSTATE_LOGIN_BOUNCED) {
 		if (blocked_attempt(lower, address, "bounced", attempts_left, now)) {
@@ -619,6 +624,28 @@ int email_login_check(const char *mac, const char *address, int *attempts_left)
 
 	pthread_mutex_unlock(&email_mutex);
 	return 0;
+}
+
+int email_mac_blacklisted(const char *mac)
+{
+	char lower[MAILSTATE_MAC_MAX + 1];
+	time_t now = time(NULL);
+	int blacklisted = 0;
+
+	if (!settings.enable || state == NULL || mac == NULL) {
+		return 0;
+	}
+
+	mac_lower(mac, lower, sizeof(lower));
+	pthread_mutex_lock(&email_mutex);
+	macs_refresh();
+
+	if (operator_mac_listed(lower) || mailstate_check_login(state, lower, "", now) == MAILSTATE_LOGIN_BLACKLISTED) {
+		blacklisted = 1;
+	}
+
+	pthread_mutex_unlock(&email_mutex);
+	return blacklisted;
 }
 
 void email_login_done(const char *mac, const char *ip, const char *address, const char *lang, const char *details, const char *client_type, const char *user_agent, const char *url)

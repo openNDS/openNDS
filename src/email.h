@@ -27,6 +27,12 @@ void email_start(void);
 int email_login_check(const char *mac, const char *address, int *attempts_left);
 
 /**
+ * @brief Is this MAC blacklisted (learned, or in /etc/opennds/mac_blacklist)? Always 0 without email_enable 1.
+ * Nothing is logged or counted: the login page and the login form use it to show the blocked page at once.
+ */
+int email_mac_blacklisted(const char *mac);
+
+/**
  * @brief A client has logged in with an address: queue the welcome email, mark the address pending
  * and add the login event. details is the log text of the login fields (name=value, ...).
  */

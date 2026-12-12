@@ -66,6 +66,8 @@ static void test_login_and_blacklist(void)
 	check(mailstate_blocked(&st, "aa:bb:cc:dd:ee:02", "test@example.com", 5, T0, &left) == 1 && left == 0, "5th: blacklisted now");
 	check(mailstate_blocked(&st, "aa:bb:cc:dd:ee:02", "test@example.com", 5, T0, &left) == 0 && left == 0, "6th: already blacklisted, not again");
 	check(mailstate_check_login(&st, "aa:bb:cc:dd:ee:02", "rob@blue-wave.net", T0) == MAILSTATE_LOGIN_BLACKLISTED, "a blacklisted MAC cannot log in with a good address");
+	check(mailstate_check_login(&st, "aa:bb:cc:dd:ee:02", "", T0) == MAILSTATE_LOGIN_BLACKLISTED, "a blacklisted MAC is found with no address (blocked page check)");
+	check(mailstate_check_login(&st, "aa:bb:cc:dd:ee:77", "", T0) == MAILSTATE_LOGIN_OK, "an unknown MAC with no address is not blacklisted");
 
 	mailstate_counts(&st, &addresses, &pending, &bounced, &macs, &blacklisted);
 	check(macs == 2 && blacklisted == 1 && addresses == 2, "counts");

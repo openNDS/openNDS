@@ -1492,6 +1492,12 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 		return show_trusted_only(connection, client);
 	}
 
+	// A blacklisted device gets the blocked page, never a login
+	if (email_mac_blacklisted(client->mac)) {
+		debug(LOG_INFO, "Login from [%s] refused: the device is blacklisted", client->mac);
+		return send_page(connection, portal_blacklisted_page(client), MHD_HTTP_OK, NULL);
+	}
+
 	custom[0] = '\0';
 
 	if (portal_login_is_form()) {
@@ -1526,6 +1532,12 @@ static int builtin_login(struct MHD_Connection *connection, t_client *client, co
 				struct portal_login_form form;
 
 				debug(LOG_INFO, "Login from [%s] refused: the email address cannot be used", client->mac);
+
+				// The device is blacklisted: the blocked page has no login form
+				if (refused == PAGES_LOGIN_BLACKLISTED) {
+					return send_page(connection, portal_blacklisted_page(client), MHD_HTTP_OK, NULL);
+				}
+
 				login_form_from_query(connection, &form);
 				form.invalid = refused;
 				form.attempts_left = attempts_left;
@@ -1640,6 +1652,12 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 	// Trusted only: every request, with any query, gets the access denied page
 	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
 		return show_trusted_only(connection, client);
+	}
+
+	// A blacklisted device gets the blocked page for any request, with or without a valid fas value
+	if (email_mac_blacklisted(client->mac)) {
+		debug(LOG_INFO, "Login page request from [%s]: the device is blacklisted", client->mac);
+		return send_page(connection, portal_blacklisted_page(client), MHD_HTTP_OK, NULL);
 	}
 
 	fas = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "fas");

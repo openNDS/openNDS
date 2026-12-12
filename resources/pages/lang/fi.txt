@@ -48,7 +48,9 @@ login.lede=Anna tietosi, jotta voit käyttää internetiä verkossa %1.
 login.username=Käyttäjätunnus
 login.email=Sähköposti
 login.invalid=Joitakin tietoja puuttuu tai ne eivät kelpaa. Tarkista ne ja yritä uudelleen.
+login.email_blocked=Tätä sähköpostiosoitetta ei voi käyttää. Anna toinen sähköpostiosoite.
 login.blacklisted=Tämä laite on estetty toistuvien virheellisten kirjautumisyritysten jälkeen. Jos uskot, että kyseessä on virhe, ota yhteyttä verkon operaattoriin.
+login.attempts_left=Yrityksiä jäljellä ennen tämän laitteen estämistä: %1
 login.password=Salasana
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Hyväksyn 
@@ -92,6 +94,11 @@ error.title=Jokin meni pieleen
 # %1 = gateway name
 error.lede=%1 ei voinut valtuuttaa tätä laitetta. Voit yrittää uudelleen tai pyytää apua verkon operaattorilta, jos tämä toistuu.
 error.retry=Yritä uudelleen
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Pääsy estetty
+denied.lede=Sinulla ei ole oikeutta käyttää internetiä tässä verkossa
+
 # --- Language selector ---
 ui.language=Kieli
 ui.language_go=OK
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Portaalin määritys on vielä kesken.
 pending.lede=Jos tämä jatkuu, ilmoita asiasta vastuuhenkilölle.
 pending.code=Parituskoodi: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Tervetuloa: %1
+mail.welcome.body=Hei,\n\ntervetuloa internet-palveluun: %1. Olet nyt verkossa.\n\nTämä sähköposti lähetettiin, koska tämä osoite annettiin kirjautumissivulla.\nJos et tehnyt sitä itse, voit jättää tämän viestin huomiotta.\n\nSähköposti: %2\n
+mail.welcome_back.subject=Tervetuloa takaisin: %1
+mail.welcome_back.body=Hei,\n\ntervetuloa takaisin internet-palveluun: %1. Olet nyt verkossa.\n\nTämä sähköposti lähetettiin, koska tämä osoite annettiin kirjautumissivulla.\nJos et tehnyt sitä itse, voit jättää tämän viestin huomiotta.\n\nSähköposti: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Uusi hotspot-kirjautuminen: %1
+mail.admin.login.body=Asiakas kirjautui WiFi-hotspotiin.
+mail.admin.blocked.subject=Uusi estetty kirjautuminen: %1
+mail.admin.blocked.body=Kirjautumisyritys hylättiin.
+mail.admin.blacklisted.subject=Uusi kirjautuminen estetystä laitteesta: %1
+mail.admin.blacklisted.body=Laite saavutti estettyjen yritysten rajan eikä voi enää kirjautua.
+mail.admin.bounce.subject=Osoite palautui: %1
+mail.admin.bounce.body=Tervetulosähköposti palautui, joten tätä osoitetta ei voi enää käyttää kirjautumiseen.
+mail.admin.start.subject=openNDS käynnistyi: %1
+mail.admin.start.body=openNDS käynnistyi tai käynnistyi uudelleen.

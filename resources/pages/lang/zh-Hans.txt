@@ -44,7 +44,9 @@ login.lede=请输入您的信息，以通过 %1 访问互联网。
 login.username=用户名
 login.email=电子邮箱
 login.invalid=有些信息缺失或无效。请检查后重试。
+login.email_blocked=无法使用此电子邮箱地址。请输入其他电子邮箱地址。
 login.blacklisted=此设备因多次无效的登录尝试已被阻止。如果您认为这是误判，请联系网络运营商。
+login.attempts_left=此设备被阻止前剩余的尝试次数：%1
 login.password=密码
 login.terms_prefix=我同意
 login.terms_link=服务条款
@@ -81,6 +83,10 @@ error.kicker=错误
 error.title=出了点问题
 error.lede=%1 无法授权此设备。您可以重试；如果仍然出现此问题，请向网络运营商求助。
 error.retry=重试
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=访问被拒绝
+denied.lede=您无权在此网络上访问互联网
 
 # --- Language selector ---
 ui.language=语言
@@ -119,3 +125,23 @@ unit.kbps=kbit/s
 pending.title=门户配置待完成。
 pending.lede=如果此情况持续，请告知负责人。
 pending.code=配对码：%1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=欢迎来到 %1
+mail.welcome.body=您好，\n\n欢迎使用 %1 的互联网服务。您现在已上线。\n\n发送此邮件是因为此地址在登录页面上被输入。\n如果这不是您本人操作，可以忽略此邮件。\n\n电子邮箱: %2\n
+mail.welcome_back.subject=欢迎回到 %1
+mail.welcome_back.body=您好，\n\n欢迎再次使用 %1 的互联网服务。您现在已上线。\n\n发送此邮件是因为此地址在登录页面上被输入。\n如果这不是您本人操作，可以忽略此邮件。\n\n电子邮箱: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1 有新的热点登录
+mail.admin.login.body=一个客户端登录了 WiFi 热点。
+mail.admin.blocked.subject=%1 有新的被阻止的登录
+mail.admin.blocked.body=一次登录尝试被拒绝。
+mail.admin.blacklisted.subject=%1 有来自被阻止设备的新登录
+mail.admin.blacklisted.body=一个设备达到了被阻止尝试次数的上限，无法再登录。
+mail.admin.bounce.subject=%1 有地址退信
+mail.admin.bounce.body=一封欢迎邮件被退回，因此此地址无法再用于登录。
+mail.admin.start.subject=%1 的 openNDS 已启动
+mail.admin.start.body=openNDS 已启动或重新启动。

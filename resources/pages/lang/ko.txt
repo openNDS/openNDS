@@ -48,7 +48,9 @@ login.lede=%1에서 인터넷을 사용하려면 정보를 입력하세요.
 login.username=사용자 이름
 login.email=이메일
 login.invalid=일부 정보가 없거나 올바르지 않습니다. 확인한 후 다시 시도해 주세요.
+login.email_blocked=이 이메일 주소는 사용할 수 없습니다. 다른 이메일 주소를 입력해 주세요.
 login.blacklisted=유효하지 않은 로그인이 반복되어 이 기기가 차단되었습니다. 실수라고 생각되시면 네트워크 운영자에게 문의해 주세요.
+login.attempts_left=이 기기가 차단되기까지 남은 시도 횟수: %1
 login.password=비밀번호
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=
@@ -92,6 +94,11 @@ error.title=문제가 발생했습니다
 # %1 = gateway name
 error.lede=%1이(가) 이 기기를 승인하지 못했습니다. 다시 시도하거나, 계속되면 네트워크 운영자에게 문의하세요.
 error.retry=다시 시도
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=액세스가 거부되었습니다
+denied.lede=이 네트워크에서 인터넷에 접근할 권한이 없습니다
+
 # --- Language selector ---
 ui.language=언어
 ui.language_go=확인
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=포털 설정이 아직 완료되지 않았습니다.
 pending.lede=이 상태가 계속되면 담당자에게 알려 주세요.
 pending.code=페어링 코드: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=%1에 오신 것을 환영합니다
+mail.welcome.body=안녕하세요,\n\n%1의 인터넷 서비스에 오신 것을 환영합니다. 이제 온라인 상태입니다.\n\n이 주소가 로그인 페이지에 입력되어 이 이메일이 발송되었습니다.\n본인이 입력하지 않았다면 이 이메일을 무시하셔도 됩니다.\n\n이메일: %2\n
+mail.welcome_back.subject=%1에 다시 오신 것을 환영합니다
+mail.welcome_back.body=안녕하세요,\n\n%1의 인터넷 서비스에 다시 오신 것을 환영합니다. 이제 온라인 상태입니다.\n\n이 주소가 로그인 페이지에 입력되어 이 이메일이 발송되었습니다.\n본인이 입력하지 않았다면 이 이메일을 무시하셔도 됩니다.\n\n이메일: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1의 새 핫스팟 로그인
+mail.admin.login.body=클라이언트가 WiFi 핫스팟에 로그인했습니다.
+mail.admin.blocked.subject=%1의 새 차단된 로그인
+mail.admin.blocked.body=로그인 시도가 거부되었습니다.
+mail.admin.blacklisted.subject=%1의 차단된 기기에 의한 새 로그인
+mail.admin.blacklisted.body=기기가 차단된 시도 한도에 도달하여 더 이상 로그인할 수 없습니다.
+mail.admin.bounce.subject=%1의 반송된 주소
+mail.admin.bounce.body=환영 이메일이 반송되어 이 주소는 더 이상 로그인에 사용할 수 없습니다.
+mail.admin.start.subject=%1에서 openNDS 시작됨
+mail.admin.start.body=openNDS가 시작되었거나 다시 시작되었습니다.

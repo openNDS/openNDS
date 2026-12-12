@@ -48,7 +48,9 @@ login.lede=%1 üzerinde İnternet’e erişmek için bilgilerinizi girin.
 login.username=Kullanıcı adı
 login.email=E-posta
 login.invalid=Bazı bilgiler eksik veya geçersiz. Lütfen kontrol edip tekrar deneyin.
+login.email_blocked=Bu e-posta adresi kullanılamaz. Lütfen farklı bir e-posta adresi girin.
 login.blacklisted=Bu cihaz, tekrarlanan geçersiz oturum açma denemelerinden sonra engellendi. Bunun bir hata olduğunu düşünüyorsanız lütfen ağ işletmecisiyle iletişime geçin.
+login.attempts_left=Bu cihaz engellenmeden önce kalan deneme sayısı: %1
 login.password=Parola
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=
@@ -92,6 +94,11 @@ error.title=Bir sorun oluştu
 # %1 = gateway name
 error.lede=%1 bu cihazı yetkilendiremedi. Yeniden deneyebilir veya bu durum sürerse ağ işletmecisinden yardım isteyebilirsiniz.
 error.retry=Yeniden dene
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Erişim Reddedildi
+denied.lede=Bu ağda İnternet’e erişim yetkiniz yok
+
 # --- Language selector ---
 ui.language=Dil
 ui.language_go=Tamam
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Portal yapılandırması henüz tamamlanmadı.
 pending.lede=Bu durum sürerse lütfen sorumlu bir kişiye bildirin.
 pending.code=Eşleme kodu: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=%1 hizmetine hoş geldiniz
+mail.welcome.body=Merhaba,\n\n%1 İnternet hizmetine hoş geldiniz. Artık çevrimiçisiniz.\n\nBu e-posta, bu adres oturum açma sayfasına girildiği için gönderildi.\nBunu siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\nE-posta: %2\n
+mail.welcome_back.subject=%1 hizmetine tekrar hoş geldiniz
+mail.welcome_back.body=Merhaba,\n\n%1 İnternet hizmetine tekrar hoş geldiniz. Artık çevrimiçisiniz.\n\nBu e-posta, bu adres oturum açma sayfasına girildiği için gönderildi.\nBunu siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\nE-posta: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1 konumunda Yeni Hotspot Oturumu
+mail.admin.login.body=Bir istemci WiFi hotspot’una oturum açtı.
+mail.admin.blocked.subject=%1 konumunda Yeni Engellenen Oturum
+mail.admin.blocked.body=Bir oturum açma denemesi reddedildi.
+mail.admin.blacklisted.subject=%1 konumunda Engellenen Cihazdan Yeni Oturum
+mail.admin.blacklisted.body=Bir cihaz engellenen deneme sınırına ulaştı ve artık oturum açamaz.
+mail.admin.bounce.subject=%1 konumunda Geri Dönen Adres
+mail.admin.bounce.body=Bir hoş geldiniz e-postası geri döndü, bu nedenle bu adres artık oturum açmak için kullanılamaz.
+mail.admin.start.subject=%1 konumunda openNDS Başlatıldı
+mail.admin.start.body=openNDS başlatıldı veya yeniden başlatıldı.

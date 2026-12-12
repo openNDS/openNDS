@@ -48,7 +48,9 @@ login.lede=Oppgi opplysningene dine for å få tilgang til internett på %1.
 login.username=Brukernavn
 login.email=E-post
 login.invalid=Noen opplysninger mangler eller er ugyldige. Sjekk dem og prøv igjen.
+login.email_blocked=Denne e-postadressen kan ikke brukes. Skriv inn en annen e-postadresse.
 login.blacklisted=Denne enheten er blokkert etter gjentatte ugyldige innloggingsforsøk. Hvis du mener at dette er en feil, ber vi deg kontakte nettverksoperatøren.
+login.attempts_left=%1 forsøk igjen før denne enheten blir blokkert
 login.password=Passord
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Jeg godtar 
@@ -92,6 +94,11 @@ error.title=Noe gikk galt
 # %1 = gateway name
 error.lede=%1 kunne ikke autorisere denne enheten. Du kan prøve på nytt, eller be nettverksoperatøren om hjelp hvis dette gjentar seg.
 error.retry=Prøv på nytt
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Ingen tilgang
+denied.lede=Du har ikke tilgang til Internett på dette nettverket
+
 # --- Language selector ---
 ui.language=Språk
 ui.language_go=OK
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Portaloppsettet er ikke ferdig ennå.
 pending.lede=Hvis dette vedvarer, gi beskjed til en ansvarlig person.
 pending.code=Paringskode: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Velkommen til %1
+mail.welcome.body=Hei,\n\nvelkommen til internettjenesten hos %1. Du er nå på nettet.\n\nDenne e-posten ble sendt fordi denne adressen ble skrevet inn på innloggingssiden.\nHvis det ikke var deg, kan du se bort fra denne e-posten.\n\nE-post: %2\n
+mail.welcome_back.subject=Velkommen tilbake til %1
+mail.welcome_back.body=Hei,\n\nvelkommen tilbake til internettjenesten hos %1. Du er nå på nettet.\n\nDenne e-posten ble sendt fordi denne adressen ble skrevet inn på innloggingssiden.\nHvis det ikke var deg, kan du se bort fra denne e-posten.\n\nE-post: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Ny hotspot-innlogging hos %1
+mail.admin.login.body=En klient logget inn på WiFi-hotspotet.
+mail.admin.blocked.subject=Ny blokkert innlogging hos %1
+mail.admin.blocked.body=Et innloggingsforsøk ble avvist.
+mail.admin.blacklisted.subject=Ny innlogging fra en blokkert enhet hos %1
+mail.admin.blacklisted.body=En enhet nådde grensen for blokkerte forsøk og kan ikke lenger logge inn.
+mail.admin.bounce.subject=Adresse returnert hos %1
+mail.admin.bounce.body=En velkomst-e-post ble returnert, så denne adressen kan ikke lenger brukes til å logge inn.
+mail.admin.start.subject=openNDS startet hos %1
+mail.admin.start.body=openNDS ble startet eller startet på nytt.

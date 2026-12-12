@@ -930,20 +930,6 @@ static void test_language_keys(const char *pages_dir)
 		for (i = 0; i < english.count; i++) {
 			const char *value;
 
-			// The access denied page (login_option_enabled 4) is not translated yet: other languages show the English words
-			if (strncmp(english.keys[i], "denied.", 7) == 0 && strcmp(ent->d_name, "en.txt") != 0) {
-				continue;
-			}
-
-			// The email keys are English first (themespec question 41): other languages fall back to English
-			if (strcmp(ent->d_name, "en.txt") != 0
-					&& (strncmp(english.keys[i], "mail.", 5) == 0
-						|| strcmp(english.keys[i], "login.email_blocked") == 0
-						|| strcmp(english.keys[i], "login.blacklisted") == 0
-						|| strcmp(english.keys[i], "login.attempts_left") == 0)) {
-				continue;
-			}
-
 			value = pages_dict_get(&found, english.keys[i]);
 			snprintf(what, sizeof(what), "%s has %s", ent->d_name, english.keys[i]);
 			if (strcmp(english.keys[i], "login.terms_prefix") == 0
@@ -1470,13 +1456,21 @@ static void test_terms_page(void)
 	pages_dict_free(&page.values);
 }
 
-/* The access denied page (login_option_enabled 4): English words in every language, no way to log in */
+/* The access denied page template (login_option_enabled 4): words in the language asked for, no way to log in */
+/* portal_denied_page() always asks for English, so the page itself is always in English */
 static void test_denied_page(void)
 {
 	const char *codes[] = {"en", "de", "ar"};
+	const char *titles[] = {"Access Denied", "Zugriff verweigert", "تم رفض الوصول"};
+	const char *ledes[] = {
+		"You are not authorised to access the Internet on this network",
+		"Sie sind nicht berechtigt, in diesem Netz auf das Internet zuzugreifen",
+		"غير مصرّح لك بالوصول إلى الإنترنت على هذه الشبكة"
+	};
 	struct pages_langs langs;
 	struct pages_page page;
 	char what[128];
+	char expect[128];
 	char *html;
 	size_t i;
 
@@ -1493,9 +1487,10 @@ static void test_denied_page(void)
 		html = pages_render_page(&page);
 
 		snprintf(what, sizeof(what), "%s denied page has the title", codes[i]);
-		check(html != NULL && strstr(html, "<h1 class=\"title\">Access Denied</h1>") != NULL, what);
+		snprintf(expect, sizeof(expect), "<h1 class=\"title\">%s</h1>", titles[i]);
+		check(html != NULL && strstr(html, expect) != NULL, what);
 		snprintf(what, sizeof(what), "%s denied page has the body", codes[i]);
-		check(html != NULL && strstr(html, "You are not authorised to access the Internet on this network") != NULL, what);
+		check(html != NULL && strstr(html, ledes[i]) != NULL, what);
 		snprintf(what, sizeof(what), "%s denied page has no language picker", codes[i]);
 		check(html != NULL && strstr(html, "class=\"langform") == NULL && strstr(html, "name=\"lang\"") == NULL, what);
 		if (strcmp(codes[i], "en") == 0) {

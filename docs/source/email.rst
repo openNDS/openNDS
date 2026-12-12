@@ -130,7 +130,7 @@ With ``email_welcome 1``, a visitor who logs in with an address gets a welcome e
 
 The text is in the language files (section :doc:`pages`):
 
-* ``mail.welcome.subject`` and ``mail.welcome.body``, ``mail.welcome_back.subject`` and ``mail.welcome_back.body``. ``%1`` is the gateway name and ``%2`` the visitor's address. These strings are in English only for now; other languages send English until they are translated.
+* ``mail.welcome.subject`` and ``mail.welcome.body``, ``mail.welcome_back.subject`` and ``mail.welcome_back.body``. ``%1`` is the gateway name and ``%2`` the visitor's address. These strings are translated in every shipped language.
 * To use your own text for every language, write it in ``/etc/opennds/email_welcome.txt`` (and ``/etc/opennds/email_welcome_back.txt``), plain text, up to 2 KB, with ``%1`` and ``%2`` if you like. The subjects stay as in the language files. For your own text in one language, put the ``mail.*`` keys in ``/etc/opennds/lang/<code>.txt``.
 
 Welcome emails are plain text, with no links and nothing that tracks the reader. They carry the headers that the original portal sent and that mail providers expect (``From``, ``Date``, ``To``, ``Message-ID``, ``Reply-To``, ``Content-Type: text/plain; charset=utf-8``, and ``Comments: UserDeclaredAddress``), and also ``MIME-Version``, ``Content-Transfer-Encoding``, ``Auto-Submitted: auto-generated`` and ``Precedence: bulk``, so automatic replies are not sent back.

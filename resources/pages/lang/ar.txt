@@ -72,7 +72,9 @@ login.lede=أدخل بياناتك للوصول إلى الإنترنت عبر �
 login.username=اسم المستخدم
 login.email=البريد الإلكتروني
 login.invalid=بعض التفاصيل ناقصة أو غير صالحة. يرجى التحقق منها والمحاولة مرة أخرى.
+login.email_blocked=لا يمكن استخدام عنوان البريد الإلكتروني هذا. يرجى إدخال عنوان بريد إلكتروني آخر.
 login.blacklisted=تم حظر هذا الجهاز بعد محاولات تسجيل دخول غير صالحة متكررة. إذا كنت تعتقد أن هذا خطأ، يرجى التواصل مع مشغّل الشبكة.
+login.attempts_left=عدد المحاولات المتبقية قبل حظر هذا الجهاز: %1
 login.password=كلمة المرور
 # Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
 # on the prefix so the link does not run into the previous word.
@@ -116,6 +118,10 @@ error.title=حدث خطأ ما
 error.lede=تعذر على شبكة %1 التصريح لهذا الجهاز. يمكنك المحاولة مرة أخرى، أو طلب المساعدة من مشغّل الشبكة إذا استمر ذلك.
 error.retry=حاول مرة أخرى
 
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=تم رفض الوصول
+denied.lede=غير مصرّح لك بالوصول إلى الإنترنت على هذه الشبكة
+
 # --- Language selector ---
 ui.language=اللغة
 ui.language_go=موافق
@@ -153,3 +159,23 @@ unit.kbps=كيلوبت/ث
 pending.title=إعداد البوابة قيد الانتظار.
 pending.lede=إذا استمر ذلك، يرجى إبلاغ شخص مسؤول.
 pending.code=رمز الاقتران: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=مرحبًا بك في %1
+mail.welcome.body=مرحبًا،\n\nمرحبًا بك في خدمة الإنترنت لدى %1. أنت الآن متصل بالإنترنت.\n\nأُرسلت هذه الرسالة لأن هذا العنوان أُدخل في صفحة تسجيل الدخول.\nإذا لم تكن أنت من أدخلها، يمكنك تجاهل هذه الرسالة.\n\nالبريد الإلكتروني: %2\n
+mail.welcome_back.subject=مرحبًا بعودتك إلى %1
+mail.welcome_back.body=مرحبًا،\n\nمرحبًا بعودتك إلى خدمة الإنترنت لدى %1. أنت الآن متصل بالإنترنت.\n\nأُرسلت هذه الرسالة لأن هذا العنوان أُدخل في صفحة تسجيل الدخول.\nإذا لم تكن أنت من أدخلها، يمكنك تجاهل هذه الرسالة.\n\nالبريد الإلكتروني: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=تسجيل دخول جديد إلى نقطة الاتصال في %1
+mail.admin.login.body=سجّل أحد العملاء الدخول إلى نقطة اتصال WiFi.
+mail.admin.blocked.subject=تسجيل دخول محظور جديد في %1
+mail.admin.blocked.body=رُفضت محاولة تسجيل دخول.
+mail.admin.blacklisted.subject=تسجيل دخول جديد من جهاز محظور في %1
+mail.admin.blacklisted.body=بلغ أحد الأجهزة الحد الأقصى للمحاولات المحظورة ولم يعد بإمكانه تسجيل الدخول.
+mail.admin.bounce.subject=ارتدّ عنوان بريد في %1
+mail.admin.bounce.body=ارتدّت رسالة ترحيب، لذلك لم يعد من الممكن استخدام هذا العنوان لتسجيل الدخول.
+mail.admin.start.subject=بدأ openNDS في %1
+mail.admin.start.body=بدأ openNDS أو أُعيد تشغيله.

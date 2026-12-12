@@ -48,7 +48,9 @@ login.lede=Masukkan data Anda untuk mengakses Internet di %1.
 login.username=Nama pengguna
 login.email=Email
 login.invalid=Beberapa data tidak lengkap atau tidak valid. Periksa kembali lalu coba lagi.
+login.email_blocked=Alamat email ini tidak dapat digunakan. Silakan masukkan alamat email yang lain.
 login.blacklisted=Perangkat ini telah diblokir setelah percobaan masuk yang tidak valid berulang kali. Jika Anda merasa ini adalah kesalahan, silakan hubungi operator jaringan.
+login.attempts_left=Sisa percobaan sebelum perangkat ini diblokir: %1
 login.password=Kata sandi
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Saya menyetujui 
@@ -92,6 +94,11 @@ error.title=Terjadi masalah
 # %1 = gateway name
 error.lede=%1 tidak dapat mengotorisasi perangkat ini. Anda dapat mencoba lagi, atau minta bantuan operator jaringan jika ini terus terjadi.
 error.retry=Coba lagi
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Akses Ditolak
+denied.lede=Anda tidak diizinkan mengakses Internet di jaringan ini
+
 # --- Language selector ---
 ui.language=Bahasa
 ui.language_go=OK
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Konfigurasi portal belum selesai.
 pending.lede=Jika ini berlanjut, harap beri tahu orang yang bertanggung jawab.
 pending.code=Kode pemasangan: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Selamat datang di %1
+mail.welcome.body=Halo,\n\nselamat datang di layanan Internet %1. Anda sekarang sedang daring.\n\nEmail ini dikirim karena alamat ini dimasukkan di halaman masuk.\nJika itu bukan Anda, Anda dapat mengabaikan email ini.\n\nEmail: %2\n
+mail.welcome_back.subject=Selamat datang kembali di %1
+mail.welcome_back.body=Halo,\n\nselamat datang kembali di layanan Internet %1. Anda sekarang sedang daring.\n\nEmail ini dikirim karena alamat ini dimasukkan di halaman masuk.\nJika itu bukan Anda, Anda dapat mengabaikan email ini.\n\nEmail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Login Hotspot Baru di %1
+mail.admin.login.body=Sebuah klien masuk ke hotspot WiFi.
+mail.admin.blocked.subject=Login Diblokir Baru di %1
+mail.admin.blocked.body=Sebuah percobaan masuk ditolak.
+mail.admin.blacklisted.subject=Login Baru dari Perangkat yang Diblokir di %1
+mail.admin.blacklisted.body=Sebuah perangkat mencapai batas percobaan yang diblokir dan tidak dapat masuk lagi.
+mail.admin.bounce.subject=Alamat Terpental di %1
+mail.admin.bounce.body=Sebuah email selamat datang terpental, sehingga alamat ini tidak dapat lagi digunakan untuk masuk.
+mail.admin.start.subject=openNDS Dimulai di %1
+mail.admin.start.body=openNDS dimulai atau dimulai ulang.

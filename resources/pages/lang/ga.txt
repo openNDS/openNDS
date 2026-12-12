@@ -63,7 +63,9 @@ login.lede=Cuir d’eolas isteach chun an t-idirlíon a úsáid ar %1.
 login.username=Ainm úsáideora
 login.email=Ríomhphost
 login.invalid=Tá roinnt sonraí ar iarraidh nó neamhbhailí. Seiceáil iad agus bain triail eile as.
+login.email_blocked=Ní féidir an seoladh ríomhphoist seo a úsáid. Cuir seoladh ríomhphoist eile isteach.
 login.blacklisted=Cuireadh bac ar an ngléas seo tar éis iarrachtaí logála isteach neamhbhailí arís agus arís eile. Má cheapann tú gur botún é seo, déan teagmháil le hoibreoir an líonra.
+login.attempts_left=Líon na n-iarrachtaí atá fágtha sula gcuirtear bac ar an ngléas seo: %1
 login.password=Focal faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Aontaím leis na 
@@ -107,6 +109,11 @@ error.title=Chuaigh rud éigin amú
 # %1 = gateway name
 error.lede=Níorbh fhéidir le %1 an gléas seo a údarú. Is féidir leat triail eile a bhaint as, nó cabhair a iarraidh ar oibreoir an líonra má leanann sé seo.
 error.retry=Bain triail eile as
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Diúltaíodh Rochtain
+denied.lede=Níl cead agat rochtain a fháil ar an Idirlíon ar an líonra seo
+
 # --- Language selector ---
 ui.language=Teanga
 ui.language_go=OK
@@ -136,3 +143,23 @@ unit.kbps=kbit/s
 pending.title=Níl cumraíocht an tairseach críochnaithe fós.
 pending.lede=Má leanann sé seo, cuir in iúl do dhuine freagrach é.
 pending.code=Cód péireála: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Fáilte go dtí %1
+mail.welcome.body=Dia duit,\n\nfáilte go dtí an tseirbhís Idirlín ag %1. Tá tú ar líne anois.\n\nSeoladh an ríomhphost seo toisc gur cuireadh an seoladh seo isteach ar an leathanach logála isteach.\nMura tú a rinne é sin, is féidir leat neamhaird a dhéanamh den ríomhphost seo.\n\nRíomhphost: %2\n
+mail.welcome_back.subject=Fáilte ar ais go dtí %1
+mail.welcome_back.body=Dia duit,\n\nfáilte ar ais go dtí an tseirbhís Idirlín ag %1. Tá tú ar líne anois.\n\nSeoladh an ríomhphost seo toisc gur cuireadh an seoladh seo isteach ar an leathanach logála isteach.\nMura tú a rinne é sin, is féidir leat neamhaird a dhéanamh den ríomhphost seo.\n\nRíomhphost: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Logáil Isteach Nua ar an Hotspot ag %1
+mail.admin.login.body=Logáil cliant isteach ar an hotspot WiFi.
+mail.admin.blocked.subject=Logáil Isteach Bhloctha Nua ag %1
+mail.admin.blocked.body=Diúltaíodh d’iarracht logála isteach.
+mail.admin.blacklisted.subject=Logáil Isteach Nua ó Ghléas ar an Liosta Dubh ag %1
+mail.admin.blacklisted.body=Shroich gléas an teorainn iarrachtaí bloctha agus ní féidir leis logáil isteach a thuilleadh.
+mail.admin.bounce.subject=Seoladh Preabtha ar Ais ag %1
+mail.admin.bounce.body=Preabadh ríomhphost fáilte ar ais, mar sin ní féidir an seoladh seo a úsáid chun logáil isteach a thuilleadh.
+mail.admin.start.subject=Tosaíodh openNDS ag %1
+mail.admin.start.body=Tosaíodh nó atosaíodh openNDS.

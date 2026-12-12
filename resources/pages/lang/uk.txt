@@ -53,7 +53,9 @@ login.lede=Введіть свої дані, щоб отримати досту�
 login.username=Ім’я користувача
 login.email=Ел. пошта
 login.invalid=Деякі дані відсутні або недійсні. Перевірте їх і спробуйте ще раз.
+login.email_blocked=Цю адресу ел. пошти не можна використовувати. Введіть іншу адресу ел. пошти.
 login.blacklisted=Цей пристрій було заблоковано після повторних недійсних спроб входу. Якщо ви вважаєте, що це помилка, зверніться до оператора мережі.
+login.attempts_left=Залишилося спроб до блокування цього пристрою: %1
 login.password=Пароль
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Я погоджуюся з 
@@ -97,6 +99,11 @@ error.title=Щось пішло не так
 # %1 = gateway name
 error.lede=Мережа %1 не змогла надати доступ цьому пристрою. Спробуйте ще раз або зверніться до оператора мережі, якщо це повторюється.
 error.retry=Спробувати знову
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Доступ заборонено
+denied.lede=Ви не маєте дозволу на доступ до інтернету в цій мережі
+
 # --- Language selector ---
 ui.language=Мова
 ui.language_go=OK
@@ -126,3 +133,23 @@ unit.kbps=кбіт/с
 pending.title=Налаштування порталу ще не завершено.
 pending.lede=Якщо це триває, повідомте відповідальну особу.
 pending.code=Код сполучення: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Ласкаво просимо до %1
+mail.welcome.body=Вітаємо!\n\nласкаво просимо до інтернет-сервісу %1. Тепер ви в мережі.\n\nЦей лист надіслано, тому що цю адресу було введено на сторінці входу.\nЯкщо це були не ви, просто проігноруйте цей лист.\n\nЕл. пошта: %2\n
+mail.welcome_back.subject=З поверненням до %1
+mail.welcome_back.body=Вітаємо!\n\nраді знову вітати вас в інтернет-сервісі %1. Тепер ви в мережі.\n\nЦей лист надіслано, тому що цю адресу було введено на сторінці входу.\nЯкщо це були не ви, просто проігноруйте цей лист.\n\nЕл. пошта: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Новий вхід до хотспоту в %1
+mail.admin.login.body=Клієнт увійшов до хотспоту WiFi.
+mail.admin.blocked.subject=Новий заблокований вхід у %1
+mail.admin.blocked.body=Спробу входу було відхилено.
+mail.admin.blacklisted.subject=Новий вхід із заблокованого пристрою в %1
+mail.admin.blacklisted.body=Пристрій досяг межі заблокованих спроб і більше не може увійти.
+mail.admin.bounce.subject=Адресу не доставлено в %1
+mail.admin.bounce.body=Вітальний лист не було доставлено, тому цю адресу більше не можна використовувати для входу.
+mail.admin.start.subject=openNDS запущено в %1
+mail.admin.start.body=openNDS було запущено або перезапущено.

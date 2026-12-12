@@ -48,7 +48,9 @@ login.lede=Adja meg az adatait, hogy internetezhessen a(z) %1 hálózaton.
 login.username=Felhasználónév
 login.email=E-mail
 login.invalid=Néhány adat hiányzik vagy érvénytelen. Ellenőrizze őket, és próbálja újra.
+login.email_blocked=Ez az e-mail-cím nem használható. Kérjük, adjon meg egy másik e-mail-címet.
 login.blacklisted=Ez az eszköz ismételt érvénytelen bejelentkezési kísérletek után le lett tiltva. Ha úgy gondolja, hogy ez tévedés, kérjük, lépjen kapcsolatba a hálózat üzemeltetőjével.
+login.attempts_left=Hátralévő próbálkozások az eszköz letiltása előtt: %1
 login.password=Jelszó
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Elfogadom a 
@@ -92,6 +94,11 @@ error.title=Valami hiba történt
 # %1 = gateway name
 error.lede=A(z) %1 nem tudta engedélyezni ezt az eszközt. Próbálja meg újra, vagy kérjen segítséget a hálózat üzemeltetőjétől, ha ez ismétlődik.
 error.retry=Újra
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Hozzáférés megtagadva
+denied.lede=Ön nem jogosult az internet elérésére ezen a hálózaton
+
 # --- Language selector ---
 ui.language=Nyelv
 ui.language_go=OK
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=A portál beállítása még nem fejeződött be.
 pending.lede=Ha ez továbbra is fennáll, értesítsen egy felelős személyt.
 pending.code=Párosítási kód: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Üdvözöljük itt: %1
+mail.welcome.body=Üdvözöljük!\n\nüdvözöljük a(z) %1 internetszolgáltatásában. Mostantól online van.\n\nEzt az e-mailt azért küldtük, mert ezt a címet adták meg a bejelentkezési oldalon.\nHa ezt nem Ön tette, figyelmen kívül hagyhatja ezt az e-mailt.\n\nE-mail: %2\n
+mail.welcome_back.subject=Üdvözöljük újra itt: %1
+mail.welcome_back.body=Üdvözöljük!\n\nüdvözöljük újra a(z) %1 internetszolgáltatásában. Mostantól online van.\n\nEzt az e-mailt azért küldtük, mert ezt a címet adták meg a bejelentkezési oldalon.\nHa ezt nem Ön tette, figyelmen kívül hagyhatja ezt az e-mailt.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Új hotspot-bejelentkezés itt: %1
+mail.admin.login.body=Egy kliens bejelentkezett a WiFi hotspotra.
+mail.admin.blocked.subject=Új letiltott bejelentkezés itt: %1
+mail.admin.blocked.body=Egy bejelentkezési kísérletet elutasítottunk.
+mail.admin.blacklisted.subject=Új bejelentkezés letiltott eszközről itt: %1
+mail.admin.blacklisted.body=Egy eszköz elérte a letiltott kísérletek korlátját, és már nem tud bejelentkezni.
+mail.admin.bounce.subject=Visszapattant cím itt: %1
+mail.admin.bounce.body=Egy üdvözlő e-mail visszapattant, ezért ez a cím már nem használható bejelentkezésre.
+mail.admin.start.subject=Az openNDS elindult itt: %1
+mail.admin.start.body=Az openNDS elindult vagy újraindult.

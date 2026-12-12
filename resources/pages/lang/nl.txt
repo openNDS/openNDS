@@ -44,7 +44,9 @@ login.lede=Voer uw gegevens in om internet te gebruiken via %1.
 login.username=Gebruikersnaam
 login.email=E-mail
 login.invalid=Sommige gegevens ontbreken of zijn ongeldig. Controleer ze en probeer het opnieuw.
+login.email_blocked=Dit e-mailadres kan niet worden gebruikt. Voer een ander e-mailadres in.
 login.blacklisted=Dit apparaat is geblokkeerd na herhaalde ongeldige aanmeldpogingen. Als u denkt dat dit een vergissing is, neem dan contact op met de netwerkbeheerder.
+login.attempts_left=Nog %1 poging(en) voordat dit apparaat wordt geblokkeerd
 login.password=Wachtwoord
 login.terms_prefix=Ik ga akkoord met de 
 login.terms_link=gebruiksvoorwaarden
@@ -81,6 +83,10 @@ error.kicker=Fout
 error.title=Er is iets misgegaan
 error.lede=%1 kon dit apparaat niet machtigen. U kunt het opnieuw proberen, of de netwerkbeheerder om hulp vragen als dit blijft gebeuren.
 error.retry=Opnieuw proberen
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Toegang geweigerd
+denied.lede=U hebt geen toestemming om op dit netwerk toegang te krijgen tot internet
 
 # --- Language selector ---
 ui.language=Taal
@@ -119,3 +125,23 @@ unit.kbps=kbit/s
 pending.title=Portaalconfiguratie in behandeling.
 pending.lede=Als dit zo blijft, informeer dan een verantwoordelijke persoon.
 pending.code=Koppelcode: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Welkom bij %1
+mail.welcome.body=Hallo,\n\nwelkom bij de internetdienst van %1. U bent nu online.\n\nDeze e-mail is verzonden omdat dit adres is ingevoerd op de aanmeldpagina.\nAls u dat niet was, kunt u deze e-mail negeren.\n\nE-mail: %2\n
+mail.welcome_back.subject=Welkom terug bij %1
+mail.welcome_back.body=Hallo,\n\nwelkom terug bij de internetdienst van %1. U bent nu online.\n\nDeze e-mail is verzonden omdat dit adres is ingevoerd op de aanmeldpagina.\nAls u dat niet was, kunt u deze e-mail negeren.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nieuwe hotspotlinlog bij %1
+mail.admin.login.body=Een client heeft ingelogd op de WiFi-hotspot.
+mail.admin.blocked.subject=Nieuwe geblokkeerde inlog bij %1
+mail.admin.blocked.body=Een inlogpoging is geweigerd.
+mail.admin.blacklisted.subject=Nieuwe inlog van een geblokkeerd apparaat bij %1
+mail.admin.blacklisted.body=Een apparaat heeft de limiet voor geblokkeerde pogingen bereikt en kan niet meer inloggen.
+mail.admin.bounce.subject=Adres onbestelbaar bij %1
+mail.admin.bounce.body=Een welkomstmail was onbestelbaar, dus dit adres kan niet meer worden gebruikt om in te loggen.
+mail.admin.start.subject=openNDS gestart bij %1
+mail.admin.start.body=openNDS is gestart of opnieuw gestart.

@@ -48,7 +48,9 @@ login.lede=請輸入資料，以便在 %1 使用網際網路。
 login.username=使用者名稱
 login.email=電子郵件
 login.invalid=部分資料缺漏或無效。請檢查後再試一次。
+login.email_blocked=無法使用此電子郵件地址。請輸入其他電子郵件地址。
 login.blacklisted=此裝置因多次無效的登入嘗試已被封鎖。如果您認為這是誤判，請聯絡網路營運者。
+login.attempts_left=此裝置被封鎖前剩餘的嘗試次數：%1
 login.password=密碼
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=我同意
@@ -92,6 +94,11 @@ error.title=發生問題
 # %1 = gateway name
 error.lede=%1 無法授權此裝置。請再試一次；若持續發生，請向網路營運者尋求協助。
 error.retry=再試一次
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=存取遭拒
+denied.lede=您無權在此網路上存取網際網路
+
 # --- Language selector ---
 ui.language=語言
 ui.language_go=套用
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=入口網站設定尚未完成。
 pending.lede=若情況持續，請告知負責人員。
 pending.code=配對碼：%1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=歡迎來到 %1
+mail.welcome.body=您好，\n\n歡迎使用 %1 的網際網路服務。您現在已上網。\n\n寄送此郵件是因為此地址在登入頁面上被輸入。\n如果這不是您本人操作，可以忽略此郵件。\n\n電子郵件: %2\n
+mail.welcome_back.subject=歡迎回到 %1
+mail.welcome_back.body=您好，\n\n歡迎再次使用 %1 的網際網路服務。您現在已上網。\n\n寄送此郵件是因為此地址在登入頁面上被輸入。\n如果這不是您本人操作，可以忽略此郵件。\n\n電子郵件: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1 有新的熱點登入
+mail.admin.login.body=一個用戶端登入了 WiFi 熱點。
+mail.admin.blocked.subject=%1 有新的遭封鎖的登入
+mail.admin.blocked.body=一次登入嘗試遭拒。
+mail.admin.blacklisted.subject=%1 有來自遭封鎖裝置的新登入
+mail.admin.blacklisted.body=一個裝置已達到遭封鎖嘗試次數的上限，無法再登入。
+mail.admin.bounce.subject=%1 有地址退信
+mail.admin.bounce.body=一封歡迎郵件遭退回，因此此地址無法再用於登入。
+mail.admin.start.subject=%1 的 openNDS 已啟動
+mail.admin.start.body=openNDS 已啟動或重新啟動。

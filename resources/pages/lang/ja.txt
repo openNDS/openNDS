@@ -48,7 +48,9 @@ login.lede=%1 でインターネットを使うための情報を入力してく
 login.username=ユーザー名
 login.email=メールアドレス
 login.invalid=入力内容に不足または無効なものがあります。内容を確認して、もう一度お試しください。
+login.email_blocked=このメールアドレスは使用できません。別のメールアドレスを入力してください。
 login.blacklisted=無効なログインが繰り返されたため、この端末はブロックされました。誤りだと思われる場合は、ネットワークの運営者にお問い合わせください。
+login.attempts_left=この端末がブロックされるまでの残りの試行回数: %1
 login.password=パスワード
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=
@@ -92,6 +94,11 @@ error.title=問題が発生しました
 # %1 = gateway name
 error.lede=%1 はこの端末を承認できませんでした。もう一度試すか、繰り返す場合はネットワークの運営者に問い合わせてください。
 error.retry=再試行
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=アクセスが拒否されました
+denied.lede=このネットワークでインターネットを利用する権限がありません
+
 # --- Language selector ---
 ui.language=言語
 ui.language_go=変更
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=ポータルの設定はまだ完了していません。
 pending.lede=この状態が続く場合は、担当者にお知らせください。
 pending.code=ペアリングコード: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=%1 へようこそ
+mail.welcome.body=こんにちは。\n\n%1 のインターネットサービスへようこそ。現在オンラインです。\n\nこのメールアドレスがログインページで入力されたため、このメールが送信されました。\n心当たりがない場合は、このメールを無視してください。\n\nメールアドレス: %2\n
+mail.welcome_back.subject=%1 へおかえりなさい
+mail.welcome_back.body=こんにちは。\n\n%1 のインターネットサービスへおかえりなさい。現在オンラインです。\n\nこのメールアドレスがログインページで入力されたため、このメールが送信されました。\n心当たりがない場合は、このメールを無視してください。\n\nメールアドレス: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1 での新しいホットスポットログイン
+mail.admin.login.body=クライアントが WiFi ホットスポットにログインしました。
+mail.admin.blocked.subject=%1 での新しいブロックされたログイン
+mail.admin.blocked.body=ログインの試行が拒否されました。
+mail.admin.blacklisted.subject=%1 でのブロックされた端末による新しいログイン
+mail.admin.blacklisted.body=端末がブロックされた試行回数の上限に達したため、ログインできなくなりました。
+mail.admin.bounce.subject=%1 でのアドレスの不達
+mail.admin.bounce.body=ウェルカムメールが届かなかったため、このアドレスはログインに使用できなくなりました。
+mail.admin.start.subject=%1 で openNDS が起動しました
+mail.admin.start.body=openNDS が起動または再起動しました。

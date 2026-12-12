@@ -56,7 +56,9 @@ login.lede=Wprowadź swoje dane, aby uzyskać dostęp do Internetu w sieci %1.
 login.username=Nazwa użytkownika
 login.email=E-mail
 login.invalid=Niektóre dane są brakujące lub nieprawidłowe. Sprawdź je i spróbuj ponownie.
+login.email_blocked=Nie można użyć tego adresu e-mail. Wpisz inny adres e-mail.
 login.blacklisted=To urządzenie zostało zablokowane po wielokrotnych nieprawidłowych próbach logowania. Jeśli uważasz, że to pomyłka, skontaktuj się z operatorem sieci.
+login.attempts_left=Liczba pozostałych prób przed zablokowaniem tego urządzenia: %1
 login.password=Hasło
 login.terms_prefix=Akceptuję 
 login.terms_link=regulamin
@@ -93,6 +95,10 @@ error.kicker=Błąd
 error.title=Coś poszło nie tak
 error.lede=%1 nie mogło autoryzować tego urządzenia. Możesz spróbować ponownie lub poprosić operatora sieci o pomoc, jeśli problem się powtarza.
 error.retry=Spróbuj ponownie
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Odmowa dostępu
+denied.lede=Nie masz uprawnień do korzystania z Internetu w tej sieci
 
 # --- Language selector ---
 ui.language=Język
@@ -131,3 +137,23 @@ unit.kbps=kbit/s
 pending.title=Konfiguracja portalu oczekuje.
 pending.lede=Jeśli to się utrzymuje, poinformuj osobę odpowiedzialną.
 pending.code=Kod parowania: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Witamy w %1
+mail.welcome.body=Dzień dobry,\n\nwitamy w usłudze internetowej %1. Jesteś teraz online.\n\nTa wiadomość została wysłana, ponieważ ten adres wpisano na stronie logowania.\nJeśli to nie Ty, możesz zignorować tę wiadomość.\n\nE-mail: %2\n
+mail.welcome_back.subject=Witamy ponownie w %1
+mail.welcome_back.body=Dzień dobry,\n\nwitamy ponownie w usłudze internetowej %1. Jesteś teraz online.\n\nTa wiadomość została wysłana, ponieważ ten adres wpisano na stronie logowania.\nJeśli to nie Ty, możesz zignorować tę wiadomość.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nowe logowanie do hotspota w %1
+mail.admin.login.body=Klient zalogował się do hotspota WiFi.
+mail.admin.blocked.subject=Nowe zablokowane logowanie w %1
+mail.admin.blocked.body=Próba logowania została odrzucona.
+mail.admin.blacklisted.subject=Nowe logowanie z zablokowanego urządzenia w %1
+mail.admin.blacklisted.body=Urządzenie osiągnęło limit zablokowanych prób i nie może już się zalogować.
+mail.admin.bounce.subject=Odrzucony adres w %1
+mail.admin.bounce.body=Wiadomość powitalna została odrzucona, więc tego adresu nie można już użyć do logowania.
+mail.admin.start.subject=Uruchomiono openNDS w %1
+mail.admin.start.body=openNDS został uruchomiony lub ponownie uruchomiony.

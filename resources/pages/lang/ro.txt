@@ -53,7 +53,9 @@ login.lede=Introduceți datele pentru a accesa internetul pe %1.
 login.username=Nume de utilizator
 login.email=E-mail
 login.invalid=Unele date lipsesc sau nu sunt valide. Verificați-le și încercați din nou.
+login.email_blocked=Această adresă de e-mail nu poate fi folosită. Introduceți o altă adresă de e-mail.
 login.blacklisted=Acest dispozitiv a fost blocat după încercări repetate de autentificare nevalide. Dacă considerați că este o greșeală, vă rugăm să contactați operatorul rețelei.
+login.attempts_left=Numărul de încercări rămase înainte ca acest dispozitiv să fie blocat: %1
 login.password=Parolă
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Sunt de acord cu 
@@ -97,6 +99,11 @@ error.title=A apărut o problemă
 # %1 = gateway name
 error.lede=%1 nu a putut autoriza acest dispozitiv. Puteți încerca din nou sau cereți ajutor operatorului rețelei dacă situația persistă.
 error.retry=Încercați din nou
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Acces refuzat
+denied.lede=Nu sunteți autorizat să accesați internetul în această rețea
+
 # --- Language selector ---
 ui.language=Limbă
 ui.language_go=OK
@@ -126,3 +133,23 @@ unit.kbps=kbit/s
 pending.title=Configurarea portalului nu este încă finalizată.
 pending.lede=Dacă această situație persistă, anunțați o persoană responsabilă.
 pending.code=Cod de asociere: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Bun venit la %1
+mail.welcome.body=Bună ziua,\n\nbun venit la serviciul de internet %1. Acum sunteți online.\n\nAcest e-mail a fost trimis deoarece această adresă a fost introdusă pe pagina de autentificare.\nDacă nu ați fost dumneavoastră, puteți ignora acest e-mail.\n\nE-mail: %2\n
+mail.welcome_back.subject=Bine ați revenit la %1
+mail.welcome_back.body=Bună ziua,\n\nbine ați revenit la serviciul de internet %1. Acum sunteți online.\n\nAcest e-mail a fost trimis deoarece această adresă a fost introdusă pe pagina de autentificare.\nDacă nu ați fost dumneavoastră, puteți ignora acest e-mail.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Autentificare nouă la hotspot la %1
+mail.admin.login.body=Un client s-a autentificat la hotspotul WiFi.
+mail.admin.blocked.subject=Autentificare blocată nouă la %1
+mail.admin.blocked.body=O încercare de autentificare a fost refuzată.
+mail.admin.blacklisted.subject=Autentificare nouă de la un dispozitiv blocat la %1
+mail.admin.blacklisted.body=Un dispozitiv a atins limita de încercări blocate și nu se mai poate autentifica.
+mail.admin.bounce.subject=Adresă returnată la %1
+mail.admin.bounce.body=Un e-mail de bun venit a fost returnat, așa că această adresă nu mai poate fi folosită pentru autentificare.
+mail.admin.start.subject=openNDS pornit la %1
+mail.admin.start.body=openNDS a pornit sau a repornit.

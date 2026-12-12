@@ -53,7 +53,9 @@ login.lede=Введите свои данные, чтобы получить д�
 login.username=Имя пользователя
 login.email=Эл. почта
 login.invalid=Некоторые данные отсутствуют или недействительны. Проверьте их и повторите попытку.
+login.email_blocked=Этот адрес эл. почты нельзя использовать. Введите другой адрес эл. почты.
 login.blacklisted=Это устройство было заблокировано после повторных недействительных попыток входа. Если вы считаете, что это ошибка, обратитесь к оператору сети.
+login.attempts_left=Осталось попыток до блокировки этого устройства: %1
 login.password=Пароль
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Я соглашаюсь с 
@@ -97,6 +99,11 @@ error.title=Что-то пошло не так
 # %1 = gateway name
 error.lede=Сеть %1 не смогла разрешить доступ этому устройству. Попробуйте ещё раз или обратитесь к оператору сети, если это повторяется.
 error.retry=Попробовать снова
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Доступ запрещён
+denied.lede=У вас нет прав на доступ к интернету в этой сети
+
 # --- Language selector ---
 ui.language=Язык
 ui.language_go=ОК
@@ -126,3 +133,23 @@ unit.kbps=кбит/с
 pending.title=Настройка портала ещё не завершена.
 pending.lede=Если это продолжается, сообщите ответственному лицу.
 pending.code=Код сопряжения: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Добро пожаловать в %1
+mail.welcome.body=Здравствуйте!\n\nдобро пожаловать в интернет-сервис %1. Теперь вы в сети.\n\nЭто письмо отправлено, потому что этот адрес был введён на странице входа.\nЕсли это были не вы, просто проигнорируйте это письмо.\n\nЭл. почта: %2\n
+mail.welcome_back.subject=С возвращением в %1
+mail.welcome_back.body=Здравствуйте!\n\nрады снова видеть вас в интернет-сервисе %1. Теперь вы в сети.\n\nЭто письмо отправлено, потому что этот адрес был введён на странице входа.\nЕсли это были не вы, просто проигнорируйте это письмо.\n\nЭл. почта: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Новый вход в хотспот в %1
+mail.admin.login.body=Клиент вошёл в хотспот WiFi.
+mail.admin.blocked.subject=Новый заблокированный вход в %1
+mail.admin.blocked.body=Попытка входа была отклонена.
+mail.admin.blacklisted.subject=Новый вход с заблокированного устройства в %1
+mail.admin.blacklisted.body=Устройство достигло предела заблокированных попыток и больше не может войти.
+mail.admin.bounce.subject=Адрес недоступен в %1
+mail.admin.bounce.body=Приветственное письмо не было доставлено, поэтому этот адрес больше нельзя использовать для входа.
+mail.admin.start.subject=openNDS запущен в %1
+mail.admin.start.body=openNDS был запущен или перезапущен.

@@ -48,7 +48,9 @@ login.lede=Geben Sie Ihre Daten ein, um über %1 das Internet zu nutzen.
 login.username=Benutzername
 login.email=E-Mail-Adresse
 login.invalid=Einige Angaben fehlen oder sind ungültig. Bitte prüfen Sie sie und versuchen Sie es erneut.
+login.email_blocked=Diese E-Mail-Adresse kann nicht verwendet werden. Bitte geben Sie eine andere E-Mail-Adresse ein.
 login.blacklisted=Dieses Gerät wurde nach wiederholten ungültigen Anmeldeversuchen gesperrt. Wenn Sie der Meinung sind, dass dies ein Fehler ist, wenden Sie sich bitte an den Betreiber dieses Netzes.
+login.attempts_left=Noch %1 Versuch(e), bevor dieses Gerät gesperrt wird
 login.password=Passwort
 # Linked sentence: prefix + <a>link</a> + suffix. German needs “zu” after the link.
 # Keep the trailing space on the prefix.
@@ -92,6 +94,10 @@ error.title=Etwas ist schiefgegangen
 error.lede=%1 konnte dieses Gerät nicht freigeben. Bitte versuchen Sie es erneut. Wenn das Problem weiterhin besteht, wenden Sie sich an den Betreiber dieses Netzes.
 error.retry=Erneut versuchen
 
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Zugriff verweigert
+denied.lede=Sie sind nicht berechtigt, in diesem Netz auf das Internet zuzugreifen
+
 # --- Language selector ---
 ui.language=Sprache
 ui.language_go=OK
@@ -129,3 +135,23 @@ unit.kbps=kbit/s
 pending.title=Die Portalkonfiguration steht noch aus
 pending.lede=Sollte das länger dauern, wenden Sie sich bitte an eine zuständige Person.
 pending.code=Pairing-Code: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Willkommen bei %1
+mail.welcome.body=Hallo,\n\nwillkommen beim Internetdienst von %1. Sie sind jetzt online.\n\nDiese E-Mail wurde gesendet, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nWenn Sie das nicht waren, können Sie diese E-Mail ignorieren.\n\nE-Mail: %2\n
+mail.welcome_back.subject=Willkommen zurück bei %1
+mail.welcome_back.body=Hallo,\n\nwillkommen zurück beim Internetdienst von %1. Sie sind jetzt online.\n\nDiese E-Mail wurde gesendet, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nWenn Sie das nicht waren, können Sie diese E-Mail ignorieren.\n\nE-Mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Neue Hotspot-Anmeldung bei %1
+mail.admin.login.body=Ein Client hat sich am WLAN-Hotspot angemeldet.
+mail.admin.blocked.subject=Neue blockierte Anmeldung bei %1
+mail.admin.blocked.body=Ein Anmeldeversuch wurde abgelehnt.
+mail.admin.blacklisted.subject=Neue Anmeldung von einem gesperrten Gerät bei %1
+mail.admin.blacklisted.body=Ein Gerät hat die Grenze für blockierte Versuche erreicht und kann sich nicht mehr anmelden.
+mail.admin.bounce.subject=Adresse unzustellbar bei %1
+mail.admin.bounce.body=Eine Willkommens-E-Mail war unzustellbar, daher kann diese Adresse nicht mehr zur Anmeldung verwendet werden.
+mail.admin.start.subject=openNDS gestartet bei %1
+mail.admin.start.body=openNDS wurde gestartet oder neu gestartet.

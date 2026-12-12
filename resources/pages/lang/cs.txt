@@ -53,7 +53,9 @@ login.lede=Zadejte své údaje pro přístup k internetu v síti %1.
 login.username=Uživatelské jméno
 login.email=E-mail
 login.invalid=Některé údaje chybí nebo nejsou platné. Zkontrolujte je a zkuste to znovu.
+login.email_blocked=Tuto e-mailovou adresu nelze použít. Zadejte prosím jinou e-mailovou adresu.
 login.blacklisted=Toto zařízení bylo zablokováno po opakovaných neplatných pokusech o přihlášení. Pokud se domníváte, že jde o omyl, obraťte se prosím na provozovatele sítě.
+login.attempts_left=Počet zbývajících pokusů před zablokováním tohoto zařízení: %1
 login.password=Heslo
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Souhlasím s 
@@ -97,6 +99,11 @@ error.title=Něco se pokazilo
 # %1 = gateway name
 error.lede=%1 nemohl toto zařízení autorizovat. Můžete to zkusit znovu, nebo požádat o pomoc provozovatele sítě, pokud se to opakuje.
 error.retry=Zkusit znovu
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Přístup odepřen
+denied.lede=Nemáte oprávnění k přístupu na internet v této síti
+
 # --- Language selector ---
 ui.language=Jazyk
 ui.language_go=OK
@@ -126,3 +133,23 @@ unit.kbps=kbit/s
 pending.title=Konfigurace portálu ještě není dokončena.
 pending.lede=Pokud to trvá, informujte odpovědnou osobu.
 pending.code=Párovací kód: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Vítejte v %1
+mail.welcome.body=Dobrý den,\n\nvítejte v internetové službě %1. Nyní jste online.\n\nTento e-mail byl odeslán, protože tato adresa byla zadána na přihlašovací stránce.\nPokud jste to nebyli vy, můžete tento e-mail ignorovat.\n\nE-mail: %2\n
+mail.welcome_back.subject=Vítejte zpět v %1
+mail.welcome_back.body=Dobrý den,\n\nvítejte zpět v internetové službě %1. Nyní jste online.\n\nTento e-mail byl odeslán, protože tato adresa byla zadána na přihlašovací stránce.\nPokud jste to nebyli vy, můžete tento e-mail ignorovat.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nové přihlášení k hotspotu v %1
+mail.admin.login.body=Klient se přihlásil k WiFi hotspotu.
+mail.admin.blocked.subject=Nové zablokované přihlášení v %1
+mail.admin.blocked.body=Pokus o přihlášení byl odmítnut.
+mail.admin.blacklisted.subject=Nové přihlášení ze zablokovaného zařízení v %1
+mail.admin.blacklisted.body=Zařízení dosáhlo limitu zablokovaných pokusů a již se nemůže přihlásit.
+mail.admin.bounce.subject=Nedoručená adresa v %1
+mail.admin.bounce.body=Uvítací e-mail se vrátil jako nedoručený, takže tuto adresu již nelze použít k přihlášení.
+mail.admin.start.subject=openNDS spuštěn v %1
+mail.admin.start.body=openNDS byl spuštěn nebo restartován.

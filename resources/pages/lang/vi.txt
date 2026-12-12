@@ -48,7 +48,9 @@ login.lede=Nhập thông tin của bạn để truy cập Internet trên %1.
 login.username=Tên người dùng
 login.email=Email
 login.invalid=Một số thông tin bị thiếu hoặc không hợp lệ. Vui lòng kiểm tra và thử lại.
+login.email_blocked=Không thể sử dụng địa chỉ email này. Vui lòng nhập một địa chỉ email khác.
 login.blacklisted=Thiết bị này đã bị chặn sau nhiều lần đăng nhập không hợp lệ. Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ với nhà khai thác mạng.
+login.attempts_left=Số lần thử còn lại trước khi thiết bị này bị chặn: %1
 login.password=Mật khẩu
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tôi đồng ý với 
@@ -92,6 +94,11 @@ error.title=Đã xảy ra sự cố
 # %1 = gateway name
 error.lede=%1 không thể cấp quyền cho thiết bị này. Bạn có thể thử lại, hoặc nhờ nhà khai thác mạng hỗ trợ nếu tình trạng này tiếp diễn.
 error.retry=Thử lại
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Truy cập bị từ chối
+denied.lede=Bạn không được phép truy cập Internet trên mạng này
+
 # --- Language selector ---
 ui.language=Ngôn ngữ
 ui.language_go=OK
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Cấu hình cổng thông tin chưa hoàn tất.
 pending.lede=Nếu tình trạng này kéo dài, hãy thông báo cho người phụ trách.
 pending.code=Mã ghép nối: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Chào mừng bạn đến với %1
+mail.welcome.body=Xin chào,\n\nchào mừng bạn đến với dịch vụ Internet của %1. Bạn hiện đã trực tuyến.\n\nEmail này được gửi vì địa chỉ này đã được nhập trên trang đăng nhập.\nNếu không phải bạn, bạn có thể bỏ qua email này.\n\nEmail: %2\n
+mail.welcome_back.subject=Chào mừng bạn quay lại %1
+mail.welcome_back.body=Xin chào,\n\nchào mừng bạn quay lại dịch vụ Internet của %1. Bạn hiện đã trực tuyến.\n\nEmail này được gửi vì địa chỉ này đã được nhập trên trang đăng nhập.\nNếu không phải bạn, bạn có thể bỏ qua email này.\n\nEmail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Lượt đăng nhập điểm truy cập mới tại %1
+mail.admin.login.body=Một máy khách đã đăng nhập vào điểm truy cập WiFi.
+mail.admin.blocked.subject=Lượt đăng nhập bị chặn mới tại %1
+mail.admin.blocked.body=Một lần đăng nhập đã bị từ chối.
+mail.admin.blacklisted.subject=Lượt đăng nhập mới từ thiết bị bị chặn tại %1
+mail.admin.blacklisted.body=Một thiết bị đã đạt giới hạn số lần thử bị chặn và không thể đăng nhập nữa.
+mail.admin.bounce.subject=Địa chỉ bị trả lại tại %1
+mail.admin.bounce.body=Một email chào mừng đã bị trả lại, vì vậy địa chỉ này không thể dùng để đăng nhập nữa.
+mail.admin.start.subject=openNDS đã khởi động tại %1
+mail.admin.start.body=openNDS đã khởi động hoặc khởi động lại.

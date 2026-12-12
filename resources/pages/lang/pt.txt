@@ -46,7 +46,9 @@ login.lede=Digite seus dados para acessar a Internet em %1.
 login.username=Nome de usuário
 login.email=E-mail
 login.invalid=Alguns dados estão em falta ou não são válidos. Verifique-os e tente novamente.
+login.email_blocked=Este endereço de e-mail não pode ser usado. Digite um endereço de e-mail diferente.
 login.blacklisted=Este dispositivo foi bloqueado após repetidas tentativas de login inválidas. Se você acha que isso é um engano, entre em contato com o operador da rede.
+login.attempts_left=Tentativa(s) restante(s) antes que este dispositivo seja bloqueado: %1
 login.password=Senha
 login.terms_prefix=Concordo com os 
 login.terms_link=termos de uso
@@ -83,6 +85,10 @@ error.kicker=Erro
 error.title=Algo deu errado
 error.lede=%1 não pôde autorizar este dispositivo. Você pode tentar novamente ou pedir ajuda ao operador da rede se o problema continuar.
 error.retry=Tentar novamente
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Acesso negado
+denied.lede=Você não está autorizado a acessar a Internet nesta rede
 
 # --- Language selector ---
 ui.language=Idioma
@@ -121,3 +127,23 @@ unit.kbps=kbit/s
 pending.title=Configuração do portal pendente.
 pending.lede=Se isto persistir, informe uma pessoa responsável.
 pending.code=Código de emparelhamento: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Bem-vindo a %1
+mail.welcome.body=Olá,\n\nbem-vindo ao serviço de Internet de %1. Você está online agora.\n\nEste e-mail foi enviado porque este endereço foi digitado na página de login.\nSe não foi você, pode ignorar este e-mail.\n\nE-mail: %2\n
+mail.welcome_back.subject=Bem-vindo de volta a %1
+mail.welcome_back.body=Olá,\n\nbem-vindo de volta ao serviço de Internet de %1. Você está online agora.\n\nEste e-mail foi enviado porque este endereço foi digitado na página de login.\nSe não foi você, pode ignorar este e-mail.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Novo login no hotspot em %1
+mail.admin.login.body=Um cliente fez login no hotspot WiFi.
+mail.admin.blocked.subject=Novo login bloqueado em %1
+mail.admin.blocked.body=Uma tentativa de login foi recusada.
+mail.admin.blacklisted.subject=Novo login de um dispositivo bloqueado em %1
+mail.admin.blacklisted.body=Um dispositivo atingiu o limite de tentativas bloqueadas e não pode mais fazer login.
+mail.admin.bounce.subject=Endereço devolvido em %1
+mail.admin.bounce.body=Um e-mail de boas-vindas foi devolvido, então este endereço não pode mais ser usado para fazer login.
+mail.admin.start.subject=openNDS iniciado em %1
+mail.admin.start.body=O openNDS foi iniciado ou reiniciado.

@@ -48,7 +48,9 @@ login.lede=Rhowch eich manylion i gael mynediad i’r rhyngrwyd ar %1.
 login.username=Enw defnyddiwr
 login.email=E-bost
 login.invalid=Mae rhai manylion ar goll neu’n annilys. Gwiriwch nhw a rhowch gynnig arall arni.
+login.email_blocked=Ni ellir defnyddio’r cyfeiriad e-bost hwn. Rhowch gyfeiriad e-bost gwahanol.
 login.blacklisted=Mae’r ddyfais hon wedi’i rhwystro ar ôl ymdrechion mewngofnodi annilys dro ar ôl tro. Os ydych yn meddwl bod hyn yn gamgymeriad, cysylltwch â gweithredwr y rhwydwaith.
+login.attempts_left=Nifer yr ymgeisiau sydd ar ôl cyn i’r ddyfais hon gael ei rhwystro: %1
 login.password=Cyfrinair
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Rwy’n cytuno â’r 
@@ -92,6 +94,11 @@ error.title=Aeth rhywbeth o’i le
 # %1 = gateway name
 error.lede=Ni allai %1 awdurdodi’r ddyfais hon. Gallwch geisio eto, neu ofyn i weithredwr y rhwydwaith am help os yw hyn yn parhau.
 error.retry=Ceisio eto
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Gwrthodwyd Mynediad
+denied.lede=Nid oes gennych hawl i gael mynediad i’r Rhyngrwyd ar y rhwydwaith hwn
+
 # --- Language selector ---
 ui.language=Iaith
 ui.language_go=Iawn
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Nid yw ffurfweddiad y porth wedi’i gwblhau eto.
 pending.lede=Os yw hyn yn parhau, rhowch wybod i berson cyfrifol.
 pending.code=Cod paru: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Croeso i %1
+mail.welcome.body=Helo,\n\ncroeso i’r gwasanaeth Rhyngrwyd yn %1. Rydych ar-lein nawr.\n\nAnfonwyd yr e-bost hwn am fod y cyfeiriad hwn wedi’i roi ar y dudalen mewngofnodi.\nOs nad chi oedd hynny, gallwch anwybyddu’r e-bost hwn.\n\nE-bost: %2\n
+mail.welcome_back.subject=Croeso’n ôl i %1
+mail.welcome_back.body=Helo,\n\ncroeso’n ôl i’r gwasanaeth Rhyngrwyd yn %1. Rydych ar-lein nawr.\n\nAnfonwyd yr e-bost hwn am fod y cyfeiriad hwn wedi’i roi ar y dudalen mewngofnodi.\nOs nad chi oedd hynny, gallwch anwybyddu’r e-bost hwn.\n\nE-bost: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Mewngofnodiad Newydd i’r Hotspot yn %1
+mail.admin.login.body=Mewngofnododd cleient i’r hotspot WiFi.
+mail.admin.blocked.subject=Mewngofnodiad wedi’i Rwystro Newydd yn %1
+mail.admin.blocked.body=Gwrthodwyd ymgais i fewngofnodi.
+mail.admin.blacklisted.subject=Mewngofnodiad Newydd gan Ddyfais wedi’i Rhwystro yn %1
+mail.admin.blacklisted.body=Cyrhaeddodd dyfais y terfyn o ymgeisiau wedi’u rhwystro ac ni all fewngofnodi mwyach.
+mail.admin.bounce.subject=Cyfeiriad wedi’i Ddychwelyd yn %1
+mail.admin.bounce.body=Dychwelwyd e-bost croeso, felly ni ellir defnyddio’r cyfeiriad hwn i fewngofnodi mwyach.
+mail.admin.start.subject=Cychwynnwyd openNDS yn %1
+mail.admin.start.body=Cychwynnwyd neu ailgychwynnwyd openNDS.

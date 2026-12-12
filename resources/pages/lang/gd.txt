@@ -58,7 +58,9 @@ login.lede=Cuir a-steach do dh’fhiosrachadh gus an eadar-lìon a chleachdadh a
 login.username=Ainm-cleachdaiche
 login.email=Post-d
 login.invalid=Tha cuid de na mion-fhiosrachaidhean a dhìth no mì-dhligheach. Thoir sùil orra agus feuch a-rithist.
+login.email_blocked=Chan urrainnear an seòladh puist-d seo a chleachdadh. Cuir a-steach seòladh puist-d eile.
 login.blacklisted=Chaidh casg a chur air an uidheam seo an dèidh oidhirpean logadh a-steach mì-dhligheach a-rithist ’s a-rithist. Ma tha thu den bheachd gur e mearachd a tha seo, cuir fios gu gnìomhaiche an lìonraidh.
+login.attempts_left=An àireamh de dh’oidhirpean air fhàgail mus tèid casg a chur air an uidheam seo: %1
 login.password=Facal-faire
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Tha mi ag aontachadh ris na 
@@ -102,6 +104,11 @@ error.title=Chaidh rudeigin ceàrr
 # %1 = gateway name
 error.lede=Cha b’ urrainn do %1 an t-uidheam seo a cheadachadh. Faodaidh tu feuchainn a-rithist, no iarraidh air gnìomhaiche an lìonraidh airson cuideachadh ma tha seo a’ tachairt a-rithist.
 error.retry=Feuch a-rithist
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Chaidh Inntrigeadh a Dhiùltadh
+denied.lede=Chan eil cead agad an t-eadar-lìon a chleachdadh air an lìonra seo
+
 # --- Language selector ---
 ui.language=Cànan
 ui.language_go=Ceart
@@ -131,3 +138,23 @@ unit.kbps=kbit/s
 pending.title=Chan eil rèiteachadh a’ gheata deiseil fhathast.
 pending.lede=Ma mhaireas seo, innis do dhuine cunntachail e.
 pending.code=Còd paidhiridh: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Fàilte gu %1
+mail.welcome.body=Halò,\n\nfàilte gu seirbheis an eadar-lìn aig %1. Tha thu air loidhne a-nis.\n\nChaidh am post-d seo a chur oir chaidh an seòladh seo a chur a-steach air an duilleag logaidh a-steach.\nMura tusa a rinn sin, ’s urrainn dhut leigeil seachad am post-d seo.\n\nPost-d: %2\n
+mail.welcome_back.subject=Fàilte air ais gu %1
+mail.welcome_back.body=Halò,\n\nfàilte air ais gu seirbheis an eadar-lìn aig %1. Tha thu air loidhne a-nis.\n\nChaidh am post-d seo a chur oir chaidh an seòladh seo a chur a-steach air an duilleag logaidh a-steach.\nMura tusa a rinn sin, ’s urrainn dhut leigeil seachad am post-d seo.\n\nPost-d: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Logadh a-steach Ùr dhan Hotspot aig %1
+mail.admin.login.body=Log a-steach cliaint dhan hotspot WiFi.
+mail.admin.blocked.subject=Logadh a-steach Ùr air a Chasg aig %1
+mail.admin.blocked.body=Chaidh oidhirp logaidh a-steach a dhiùltadh.
+mail.admin.blacklisted.subject=Logadh a-steach Ùr bho Uidheam air a Bhacadh aig %1
+mail.admin.blacklisted.body=Ràinig uidheam a’ chrìoch de dh’oidhirpean air an casg agus chan urrainn dha logadh a-steach tuilleadh.
+mail.admin.bounce.subject=Seòladh air a Thilleadh aig %1
+mail.admin.bounce.body=Thill post-d fàilte, agus mar sin chan urrainnear an seòladh seo a chleachdadh airson logadh a-steach tuilleadh.
+mail.admin.start.subject=Chaidh openNDS a thòiseachadh aig %1
+mail.admin.start.body=Chaidh openNDS a thòiseachadh no ath-thòiseachadh.

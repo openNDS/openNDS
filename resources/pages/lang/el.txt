@@ -48,7 +48,9 @@ login.lede=Εισαγάγετε τα στοιχεία σας για πρόσβα
 login.username=Όνομα χρήστη
 login.email=Email
 login.invalid=Ορισμένα στοιχεία λείπουν ή δεν είναι έγκυρα. Ελέγξτε τα και δοκιμάστε ξανά.
+login.email_blocked=Αυτή η διεύθυνση email δεν μπορεί να χρησιμοποιηθεί. Εισαγάγετε μια διαφορετική διεύθυνση email.
 login.blacklisted=Αυτή η συσκευή αποκλείστηκε μετά από επανειλημμένες μη έγκυρες προσπάθειες σύνδεσης. Αν πιστεύετε ότι πρόκειται για λάθος, επικοινωνήστε με τον διαχειριστή του δικτύου.
+login.attempts_left=Προσπάθειες που απομένουν πριν αποκλειστεί αυτή η συσκευή: %1
 login.password=Κωδικός
 # Linked sentence: prefix + <a>link</a> + suffix.
 login.terms_prefix=Συμφωνώ με τους 
@@ -92,6 +94,11 @@ error.title=Κάτι πήγε στραβά
 # %1 = gateway name
 error.lede=Το %1 δεν μπόρεσε να εξουσιοδοτήσει αυτήν τη συσκευή. Μπορείτε να δοκιμάσετε ξανά ή να ζητήσετε βοήθεια από τον διαχειριστή του δικτύου αν αυτό συνεχίζεται.
 error.retry=Δοκιμάστε ξανά
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Δεν επιτρέπεται η πρόσβαση
+denied.lede=Δεν έχετε εξουσιοδότηση για πρόσβαση στο Διαδίκτυο σε αυτό το δίκτυο
+
 # --- Language selector ---
 ui.language=Γλώσσα
 ui.language_go=OK
@@ -121,3 +128,23 @@ unit.kbps=kbit/s
 pending.title=Η ρύθμιση της πύλης εκκρεμεί.
 pending.lede=Αν αυτό συνεχίζεται, ενημερώστε ένα υπεύθυνο άτομο.
 pending.code=Κωδικός αντιστοίχισης: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Καλώς ήρθατε στο %1
+mail.welcome.body=Γεια σας,\n\nκαλώς ήρθατε στην υπηρεσία Διαδικτύου του %1. Είστε πλέον συνδεδεμένοι.\n\nΑυτό το email στάλθηκε επειδή αυτή η διεύθυνση καταχωρίστηκε στη σελίδα σύνδεσης.\nΑν δεν ήσασταν εσείς, μπορείτε να αγνοήσετε αυτό το email.\n\nEmail: %2\n
+mail.welcome_back.subject=Καλώς ήρθατε ξανά στο %1
+mail.welcome_back.body=Γεια σας,\n\nκαλώς ήρθατε ξανά στην υπηρεσία Διαδικτύου του %1. Είστε πλέον συνδεδεμένοι.\n\nΑυτό το email στάλθηκε επειδή αυτή η διεύθυνση καταχωρίστηκε στη σελίδα σύνδεσης.\nΑν δεν ήσασταν εσείς, μπορείτε να αγνοήσετε αυτό το email.\n\nEmail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Νέα σύνδεση στο hotspot στο %1
+mail.admin.login.body=Ένας πελάτης συνδέθηκε στο hotspot WiFi.
+mail.admin.blocked.subject=Νέα αποκλεισμένη σύνδεση στο %1
+mail.admin.blocked.body=Μια προσπάθεια σύνδεσης απορρίφθηκε.
+mail.admin.blacklisted.subject=Νέα σύνδεση από αποκλεισμένη συσκευή στο %1
+mail.admin.blacklisted.body=Μια συσκευή έφτασε το όριο αποκλεισμένων προσπαθειών και δεν μπορεί πλέον να συνδεθεί.
+mail.admin.bounce.subject=Διεύθυνση που επιστράφηκε στο %1
+mail.admin.bounce.body=Ένα email καλωσορίσματος επιστράφηκε, οπότε αυτή η διεύθυνση δεν μπορεί πλέον να χρησιμοποιηθεί για σύνδεση.
+mail.admin.start.subject=Το openNDS ξεκίνησε στο %1
+mail.admin.start.body=Το openNDS ξεκίνησε ή επανεκκινήθηκε.

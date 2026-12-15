@@ -1,9 +1,16 @@
 Pre-v12 FAS example scripts
 
-fas-hid.php (fas_secure_enabled 1) and fas-aes.php (fas_secure_enabled 2)
-are still installed in /etc/opennds for a FAS on the router, over HTTP.
+These are the openNDS 11 FAS examples, kept here for reference. From
+openNDS v12 the package no longer installs any of them.
 
-fas-aes-https.php and fas-hid-https.php are the old remote HTTPS examples
-(levels 3 and 4). They are kept here for reference and are no longer
-installed. For a remote FAS, see
-forward_authentication_service/fas-name-email.
+fas-hid.php        fas_secure_enabled 1, HTTP
+fas-aes.php        fas_secure_enabled 2, HTTP
+fas-aes-https.php  fas_secure_enabled 3, HTTPS (old remote example)
+fas-hid-https.php  fas_secure_enabled 4, HTTPS (old remote example)
+
+To use one, copy it from here to your web server, eg /www/fas/ for a FAS
+on the router. community/local_fas/fas-uhttpd-config.sh does this for
+fas-aes.php with uhttpd on the router.
+
+For a remote FAS, use forward_authentication_service/fas-name-email.
+New-style versions of the local FAS scripts are planned.

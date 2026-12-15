@@ -7,7 +7,7 @@
  * wait, welcome and error pages, so this FAS shows the same pages, in the
  * same languages, as the built-in login. The templates, language files and
  * terms files are the openNDS ones (resources/pages), copied next to this
- * FAS by make-bundle.sh.
+ * FAS by make-installer.php or make-bundle.sh.
  *
  * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
  */

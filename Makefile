@@ -254,7 +254,5 @@ install:
 	sed -i '0,/#!\/bin\/sh/{s/#!\/bin\/sh/#!\/bin\/bash/}' $(DESTDIR)/usr/lib/opennds/libopennds.sh
 	cp forward_authentication_service/libs/ndscfg $(DESTDIR)/usr/lib/opennds/
 	sed -i 's/#!\/bin\/sh/#!\/bin\/bash/' $(DESTDIR)/usr/lib/opennds/ndscfg
-	cp community/legacy/fas/fas-aes.php $(DESTDIR)/etc/opennds/
-	cp community/legacy/fas/fas-hid.php $(DESTDIR)/etc/opennds/
 
 

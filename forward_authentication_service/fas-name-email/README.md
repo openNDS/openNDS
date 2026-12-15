@@ -41,37 +41,82 @@ The language is chosen as the built-in pages choose it:
 $languages in config.php limits the languages offered, as the openNDS
 option languages does.
 
+## Installing on the FAS server
+
+The FAS needs a web server with PHP 7.0 or newer and the PHP openssl and
+zlib modules, over HTTPS. Shared hosting with a file manager is enough: no
+shell, database or extra PHP modules are needed.
+
+The FAS is installed with one file, opennds-fas-install.php. It holds the
+FAS and every file it uses (the page templates, all the language files, all
+the terms of service files, splash.css and the images), compressed inside
+it.
+
+1. Upload opennds-fas-install.php, with the file manager of your hosting
+   (or FTP in binary mode), to the folder for the FAS, eg public_html/fas/.
+2. Open it in a browser straight away, eg
+   https://fas.example.com/fas/opennds-fas-install.php
+3. Fill in the form:
+   - FAS key: faskey of the routers (see faskey in /etc/config/opennds).
+     Or, with enrolment, the private folder of the FAS admin pages
+     (see Enrolment below).
+   - FAS server name: as fasremotefqdn on the routers. Plain HTTP
+     requests are sent to HTTPS at this name.
+   - Data folder: where the FAS keeps the logins waiting for the routers
+     and its logs. It must be writable by the web server and should be
+     outside the web root. The installer suggests a folder next to the
+     web root and makes it.
+   - Default language and languages offered (as the openNDS options
+     language and languages).
+   - Terms of service: operator name, contact email and data retention
+     (as the openNDS options terms_operator, terms_email and
+     terms_retention).
+4. Press Install. The installer writes the files and config.php, then
+   deletes itself and shows the settings for the routers.
+
+The installer writes only inside its own folder, and only the files packed
+in it. It does not show, store or log the key anywhere but config.php
+(mode 600). If it cannot delete itself it writes opennds-fas-install.lock
+and will not run while that file is there; delete the installer with the
+file manager.
+
+To update, eg for new or changed translations after an openNDS update,
+upload the new opennds-fas-install.php to the same folder and open it.
+It replaces the FAS, page and language files and keeps config.php as it
+is. Changes made to splash.css or the images are replaced too, so keep a
+copy of them. If an older install left opennds-fas-install.lock, delete it
+first.
+
+Settings can be changed later by editing config.php on the server.
+
+### Making the installer
+
+From the openNDS source, with PHP and its zlib module:
+
+    php forward_authentication_service/fas-name-email/make-installer.php /tmp/opennds-fas-install.php
+
+For a server with a shell, make-bundle.sh copies the same files into a
+folder instead (an existing config.php there is kept):
+
+    forward_authentication_service/fas-name-email/make-bundle.sh /tmp/fas
+
 ## Files
 
     fas-name-email.php   the FAS page (faspath points to it)
     config.php           settings: the key or enrolment, languages, terms, limits
     lib/pages.php        builds the pages as openNDS does (src/lib/pages.c)
     lib/fas.php          the FAS protocol: decryption, auth list, polls
-    make-bundle.sh       makes the folder to copy to the FAS server
+    installer.php.in     the installer, without its packed files
+    make-installer.php   makes opennds-fas-install.php (for developers)
+    make-bundle.sh       copies the FAS into a folder (for developers)
 
 The templates, language files, terms, splash.css and images are not kept
-twice in the source. make-bundle.sh copies them from resources/ in the
-openNDS source:
+twice in the source. make-installer.php and make-bundle.sh take them from
+resources/ in the openNDS source.
 
-    forward_authentication_service/fas-name-email/make-bundle.sh /tmp/fas
+## Setting up the routers
 
-then copy /tmp/fas to the web server, eg as https://fas.example.com/fas/.
-Run it again after an openNDS update to get new or changed translations;
-an existing config.php in the output folder is kept.
-
-## Setting up
-
-On the FAS server, edit config.php:
-
-- $key: the faskey of the router (see faskey in /etc/config/opennds), or
-  leave it empty and set $enrol_private to use enrolment (below).
-- $fasremotefqdn: the FAS server name, so plain HTTP requests are sent to
-  HTTPS.
-- $data_dir: a folder the web server can write to, outside the web root.
-  The auth list and the logs are kept there. The default is a folder in
-  the system temporary folder.
-
-On the router:
+The installer shows these settings with the right faspath:
 
     uci set opennds.@opennds[0].login_option_enabled='0'
     uci set opennds.@opennds[0].fas_secure_enabled='3'
@@ -79,6 +124,7 @@ On the router:
     uci set opennds.@opennds[0].fasremotefqdn='fas.example.com'
     uci set opennds.@opennds[0].fasremoteip='<address of fas.example.com>'
     uci set opennds.@opennds[0].faspath='/fas/fas-name-email.php'
+    uci set opennds.@opennds[0].faskey='<the FAS key>'
     uci commit opennds
     service opennds restart
 
@@ -86,9 +132,10 @@ On the router:
 
 With fas_enrol 1 on the routers, each router has its own key. Install the
 FAS admin pages (fas/admin in the openNDS source) on the same server, and
-set $enrol_private in config.php to their private folder. This FAS then
-uses fas/admin/private/lib/fas_bridge.php to find each router's key, and
-answers enrolment requests sent to the FAS url. $key is not used.
+give their private folder to the installer (or set $enrol_private in
+config.php). This FAS then uses fas/admin/private/lib/fas_bridge.php to
+find each router's key, and answers enrolment requests sent to the FAS
+url. $key is not used.
 
 ## Not done yet
 

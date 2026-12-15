@@ -132,8 +132,6 @@ define Package/opennds/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/linux_openwrt/opennds/files/etc/init.d/opennds $(1)/etc/init.d/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/binauth/custombinauth.sh $(1)/usr/lib/opennds/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/forward_authentication_service/libs/libopennds.sh $(1)/usr/lib/opennds/
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/community/legacy/fas/fas-aes.php $(1)/etc/opennds/
-	$(INSTALL_BIN) $(PKG_BUILD_DIR)/community/legacy/fas/fas-hid.php $(1)/etc/opennds/
 	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/templates
 	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/lang
 	$(INSTALL_DIR) $(1)/usr/lib/opennds/pages/terms

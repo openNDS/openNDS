@@ -1,0 +1,708 @@
+<?php
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * openNDS v12 remote name/email FAS: installer.
+ *
+ * Upload this one file, with the file manager of your hosting, to the
+ * folder where the FAS is to be (eg public_html/fas/), then open it in a
+ * browser (eg https://fas.example.com/fas/opennds-fas-install.php).
+ *
+ * It unpacks the FAS, the page templates, every language file, every
+ * terms of service file, splash.css and the images into that folder,
+ * asks for the settings and saves them in config.php. An existing
+ * config.php is never changed, so the same installer also updates a FAS.
+ * When it has finished it deletes itself. If it cannot, it leaves a lock
+ * file and will not run again while that file is there.
+ *
+ * Made by make-installer.php from the openNDS source. Do not edit: the
+ * files are packed, compressed, after __halt_compiler() at the end.
+ *
+ * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+ */
+
+const NDS_INSTALL_VERSION = "@VERSION@";
+const NDS_INSTALL_SHA256 = "@PAYLOAD_SHA256@";
+const NDS_INSTALL_LOCK = "opennds-fas-install.lock";
+const NDS_INSTALL_FAS = "fas-name-email.php";
+
+/* The only paths a packed file may have, relative to this folder */
+const NDS_INSTALL_PATH_RE = '/\A(?:[a-z][a-z0-9-]*\.(?:php|css)|lib\/[a-z][a-z0-9_-]*\.php|pages\/templates\/[a-z][a-z0-9_-]*\.html|pages\/(?:lang|terms)\/[A-Za-z][A-Za-z0-9_-]*\.txt|images\/[a-z][a-z0-9_-]*\.(?:png|jpg))\z/';
+
+/* The settings the form asks for, as named in config.php */
+const NDS_INSTALL_SETTINGS = [
+	"key",
+	"enrol_private",
+	"fasremotefqdn",
+	"data_dir",
+	"language",
+	"languages",
+	"terms_operator",
+	"terms_email",
+	"terms_retention",
+];
+
+if (PHP_SAPI === "cli") {
+	fwrite(STDERR, "Upload this file to your web server and open it in a web browser.\n");
+	exit(1);
+}
+
+header("Content-Type: text/html; charset=utf-8");
+header("Cache-Control: no-store");
+header("X-Frame-Options: DENY");
+header("Referrer-Policy: no-referrer");
+
+function nds_i_h($text)
+{
+	return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+}
+
+/* Send a whole page and stop */
+function nds_i_page($title, $body, $status = 200)
+{
+	http_response_code($status);
+	echo "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+		. "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+		. "<meta name=\"robots\" content=\"noindex\">"
+		. "<title>" . nds_i_h($title) . "</title><style>"
+		. "body{font-family:sans-serif;max-width:46em;margin:1em auto;padding:0 1em;line-height:1.4;color:#222}"
+		. "label{display:block;margin-top:1em;font-weight:bold}"
+		. "input[type=text],input[type=password],select{width:100%;box-sizing:border-box;padding:.4em;font-size:1em}"
+		. ".hint{font-size:.9em;color:#555;margin:.2em 0 0}"
+		. ".err{color:#b00020;font-weight:bold}.warn{color:#8a5a00}"
+		. "pre{background:#f3f3f3;padding:.6em;overflow-x:auto}"
+		. "button{margin-top:1.5em;padding:.6em 1.4em;font-size:1em}"
+		. "fieldset{margin-top:1.2em;border:1px solid #ccc}"
+		. "</style></head><body><h1>" . nds_i_h($title) . "</h1>\n"
+		. $body
+		. "\n<p class=\"hint\">openNDS name/email FAS installer " . nds_i_h(NDS_INSTALL_VERSION) . "</p></body></html>\n";
+	exit(0);
+}
+
+function nds_i_list($items, $class = "")
+{
+	$out = "<ul" . ($class !== "" ? " class=\"$class\"" : "") . ">";
+
+	foreach ($items as $item) {
+		$out .= "<li>" . nds_i_h($item) . "</li>";
+	}
+
+	return $out . "</ul>";
+}
+
+/* What this server lacks to install and run the FAS */
+function nds_i_requirements($dir)
+{
+	$problems = [];
+
+	if (version_compare(PHP_VERSION, "7.0.0", "<")) {
+		$problems[] = "PHP 7.0 or newer is needed (this server has " . PHP_VERSION . ").";
+	}
+
+	if (!function_exists("gzinflate")) {
+		$problems[] = "The PHP zlib module is needed to unpack the files.";
+	}
+
+	if (!function_exists("openssl_decrypt")) {
+		$problems[] = "The PHP openssl module is needed by the FAS.";
+	}
+
+	if (!is_writable($dir)) {
+		$problems[] = "The web server cannot write to the folder of this installer.";
+	}
+
+	return $problems;
+}
+
+/*
+ * The packed files, as [path => bytes], or null if the installer file is
+ * damaged (eg uploaded in text mode). They are after __halt_compiler():
+ * base64 of gzdeflate of "NDSFAS1\n" then, for each file,
+ * "<path>\n<size>\n<bytes>".
+ */
+function nds_i_payload()
+{
+	$text = file_get_contents(__FILE__, false, null, __COMPILER_HALT_OFFSET__);
+
+	if ($text === false) {
+		return null;
+	}
+
+	$packed = base64_decode($text);
+
+	if ($packed === false || !hash_equals(NDS_INSTALL_SHA256, hash("sha256", $packed))) {
+		return null;
+	}
+
+	$data = gzinflate($packed);
+
+	if ($data === false || strncmp($data, "NDSFAS1\n", 8) !== 0) {
+		return null;
+	}
+
+	$files = [];
+	$pos = 8;
+	$end = strlen($data);
+
+	while ($pos < $end) {
+		$nl = strpos($data, "\n", $pos);
+
+		if ($nl === false) {
+			return null;
+		}
+
+		$path = substr($data, $pos, $nl - $pos);
+		$pos = $nl + 1;
+		$nl = strpos($data, "\n", $pos);
+
+		if ($nl === false) {
+			return null;
+		}
+
+		$size = substr($data, $pos, $nl - $pos);
+		$pos = $nl + 1;
+
+		if (!preg_match(NDS_INSTALL_PATH_RE, $path) || !ctype_digit($size) || isset($files[$path])) {
+			return null;
+		}
+
+		if ($pos + (int)$size > $end) {
+			return null;
+		}
+
+		$files[$path] = substr($data, $pos, (int)$size);
+		$pos += (int)$size;
+	}
+
+	if (!isset($files[NDS_INSTALL_FAS], $files["config.php"])) {
+		return null;
+	}
+
+	return $files;
+}
+
+/* The language codes and names in the packed language files */
+function nds_i_languages($files)
+{
+	$langs = [];
+
+	foreach ($files as $path => $bytes) {
+		if (!preg_match('/\Apages\/lang\/([A-Za-z0-9_-]+)\.txt\z/', $path, $m)) {
+			continue;
+		}
+
+		$name = $m[1];
+
+		if (preg_match('/^name=(.+)$/m', $bytes, $n)) {
+			$name = trim($n[1]);
+		}
+
+		$langs[$m[1]] = $name;
+	}
+
+	ksort($langs);
+
+	return $langs;
+}
+
+function nds_i_count($files, $folder)
+{
+	$count = 0;
+
+	foreach (array_keys($files) as $path) {
+		if (strpos($path, $folder) === 0) {
+			$count++;
+		}
+	}
+
+	return $count;
+}
+
+/* A form post must come from a page of this site, when the browser says where it came from */
+function nds_i_same_origin()
+{
+	$host = isset($_SERVER["HTTP_HOST"]) ? strtolower((string)$_SERVER["HTTP_HOST"]) : "";
+
+	foreach (["HTTP_ORIGIN", "HTTP_REFERER"] as $header) {
+		if (!isset($_SERVER[$header]) || $_SERVER[$header] === "") {
+			continue;
+		}
+
+		$from = parse_url((string)$_SERVER[$header]);
+
+		if (!is_array($from) || !isset($from["host"])) {
+			return false;
+		}
+
+		$from_host = strtolower($from["host"]) . (isset($from["port"]) ? ":" . $from["port"] : "");
+
+		return $host !== "" && hash_equals($host, $from_host);
+	}
+
+	return true;
+}
+
+/* Is path inside dir (both existing)? */
+function nds_i_inside($path, $dir)
+{
+	$real_path = realpath($path);
+	$real_dir = realpath($dir);
+
+	if ($real_path === false || $real_dir === false) {
+		return false;
+	}
+
+	return $real_path === $real_dir || strpos($real_path . "/", rtrim($real_dir, "/") . "/") === 0;
+}
+
+/*
+ * Write one file below dir, through a temporary file, so a reader never
+ * sees half a file. The path must be one of the packed paths and the
+ * folder it ends up in must really be inside dir (no symlinks out).
+ */
+function nds_i_write($dir, $path, $bytes, $mode)
+{
+	if (!preg_match(NDS_INSTALL_PATH_RE, $path)) {
+		return false;
+	}
+
+	$target = $dir . "/" . $path;
+	$parent = dirname($target);
+
+	if (!is_dir($parent) && !@mkdir($parent, 0755, true)) {
+		return false;
+	}
+
+	if (!nds_i_inside($parent, $dir) || is_link($target) || is_dir($target)) {
+		return false;
+	}
+
+	$tmp = realpath($parent) . "/." . basename($target) . "." . bin2hex(random_bytes(6)) . ".tmp";
+	$fh = @fopen($tmp, "xb");
+
+	if ($fh === false) {
+		return false;
+	}
+
+	@chmod($tmp, $mode);
+	$ok = (fwrite($fh, $bytes) === strlen($bytes));
+	$ok = fclose($fh) && $ok;
+
+	if ($ok) {
+		$ok = @rename($tmp, $target);
+	}
+
+	if (!$ok) {
+		@unlink($tmp);
+	}
+
+	return $ok;
+}
+
+/* A setting from the form, trimmed, as a string */
+function nds_i_post($name)
+{
+	if (isset($_POST[$name]) && is_string($_POST[$name])) {
+		return trim($_POST[$name]);
+	}
+
+	return "";
+}
+
+function nds_i_plain($text, $max)
+{
+	return strlen($text) <= $max && !preg_match('/[\x00-\x1f\x7f]/', $text) && preg_match('//u', $text) === 1;
+}
+
+/* A folder path: absolute, with no .. part and no control characters */
+function nds_i_folder_ok($path)
+{
+	if (!nds_i_plain($path, 1024) || !preg_match('/\A(?:\/|[A-Za-z]:[\/\\\\])/', $path)) {
+		return false;
+	}
+
+	return !preg_match('/(?:\A|[\/\\\\])\.\.(?:[\/\\\\]|\z)/', $path);
+}
+
+/* The document root of the site, or "" */
+function nds_i_docroot()
+{
+	$root = isset($_SERVER["DOCUMENT_ROOT"]) ? realpath((string)$_SERVER["DOCUMENT_ROOT"]) : false;
+
+	return ($root === false) ? "" : $root;
+}
+
+/* Default form values */
+function nds_i_defaults($dir)
+{
+	$host = isset($_SERVER["HTTP_HOST"]) ? (string)$_SERVER["HTTP_HOST"] : "";
+	$host = preg_replace('/:[0-9]+\z/', "", $host);
+
+	if (!preg_match('/\A[A-Za-z0-9.-]+\z/', $host)) {
+		$host = "";
+	}
+
+	$root = nds_i_docroot();
+	$data_dir = ($root !== "") ? dirname($root) . "/opennds-fas-data" : "";
+
+	return [
+		"key" => "",
+		"enrol_private" => "",
+		"fasremotefqdn" => $host,
+		"data_dir" => $data_dir,
+		"language" => "en",
+		"languages" => "",
+		"terms_operator" => "",
+		"terms_email" => "",
+		"terms_retention" => "",
+	];
+}
+
+/* Read and check the form. Returns [settings, errors]. */
+function nds_i_settings($langs)
+{
+	$s = [];
+	$errors = [];
+
+	foreach (NDS_INSTALL_SETTINGS as $name) {
+		$s[$name] = nds_i_post($name);
+	}
+
+	if ($s["enrol_private"] !== "") {
+		if (!nds_i_folder_ok($s["enrol_private"])) {
+			$errors[] = "The enrolment private folder must be a full path, eg /home/you/opennds-fas-private.";
+		} elseif (!is_file(rtrim($s["enrol_private"], "/") . "/lib/fas_bridge.php")) {
+			$errors[] = "There is no lib/fas_bridge.php in the enrolment private folder. Install the FAS admin pages first, or leave it empty and use a key.";
+		}
+
+		// With enrolment each router has its own key
+		$s["key"] = "";
+	} elseif ($s["key"] === "") {
+		$errors[] = "Enter the FAS key (faskey on the routers), or the enrolment private folder.";
+	} elseif (!preg_match('/\A[A-Za-z0-9]{1,128}\z/', $s["key"])) {
+		$errors[] = "The FAS key must be 1 to 128 letters and digits, as faskey on the routers.";
+	}
+
+	if ($s["fasremotefqdn"] !== "" && !preg_match('/\A[A-Za-z0-9.-]+(?::[0-9]{1,5})?\z/', $s["fasremotefqdn"])) {
+		$errors[] = "The FAS server name must be a host name such as fas.example.com.";
+	}
+
+	if ($s["data_dir"] !== "" && !nds_i_folder_ok($s["data_dir"])) {
+		$errors[] = "The data folder must be a full path, eg /home/you/opennds-fas-data.";
+	}
+
+	if (!isset($langs[$s["language"]])) {
+		$errors[] = "Choose the default language from the list.";
+	}
+
+	if ($s["languages"] !== "") {
+		$offered = preg_split('/[\s,]+/', $s["languages"], -1, PREG_SPLIT_NO_EMPTY);
+
+		foreach ($offered as $code) {
+			if (!isset($langs[$code])) {
+				$errors[] = "Unknown language code in the languages offered: " . $code;
+			}
+		}
+
+		$s["languages"] = implode(" ", $offered);
+	}
+
+	if (!nds_i_plain($s["terms_operator"], 200)) {
+		$errors[] = "The operator name must be one line of up to 200 characters.";
+	}
+
+	if ($s["terms_email"] !== "" && filter_var($s["terms_email"], FILTER_VALIDATE_EMAIL) === false) {
+		$errors[] = "The contact email address is not valid.";
+	}
+
+	if (!nds_i_plain($s["terms_retention"], 64)) {
+		$errors[] = "The data retention must be one line of up to 64 characters, eg 90 days.";
+	}
+
+	return [$s, $errors];
+}
+
+/* config.php from the packed one, with the settings filled in. null if it does not match. */
+function nds_i_config($template, $s)
+{
+	$text = $template;
+
+	foreach (NDS_INSTALL_SETTINGS as $name) {
+		$re = '/^\$' . $name . ' = "[^"\n]*";$/m';
+
+		if (preg_match_all($re, $text) !== 1) {
+			return null;
+		}
+
+		$value = var_export((string)$s[$name], true);
+		$text = preg_replace_callback($re, function ($m) use ($name, $value) {
+			return '$' . $name . ' = ' . $value . ';';
+		}, $text);
+	}
+
+	return $text;
+}
+
+/* Make the data folder and check the web server can write in it. Returns an error or "". */
+function nds_i_data_dir($path, &$warnings)
+{
+	if ($path === "") {
+		$warnings[] = "No data folder was set, so the FAS keeps its data in the system temporary folder ("
+			. sys_get_temp_dir() . "). That may be cleared, or shared with other sites. Set \$data_dir in config.php to a folder outside the web root.";
+		return "";
+	}
+
+	if (!is_dir($path) && !@mkdir($path, 0700, true)) {
+		return "The data folder " . $path . " cannot be made. Make it with the file manager, or choose a folder the web server may write to.";
+	}
+
+	$probe = rtrim($path, "/") . "/.probe-" . bin2hex(random_bytes(6));
+
+	if (@file_put_contents($probe, "") === false) {
+		return "The web server cannot write to the data folder " . $path . ".";
+	}
+
+	@unlink($probe);
+	$root = nds_i_docroot();
+
+	if ($root !== "" && nds_i_inside($path, $root)) {
+		$deny = "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n";
+
+		if (!is_file(rtrim($path, "/") . "/.htaccess")) {
+			@file_put_contents(rtrim($path, "/") . "/.htaccess", $deny);
+		}
+
+		$warnings[] = "The data folder is inside the web root. A .htaccess file there asks Apache to refuse requests for it, but a folder outside the web root is safer.";
+	}
+
+	return "";
+}
+
+/* The settings form */
+function nds_i_form($values, $langs, $errors)
+{
+	$body = "";
+
+	if ($errors) {
+		$body .= "<p class=\"err\">Please check:</p>" . nds_i_list($errors, "err");
+
+		if (nds_i_post("key") !== "") {
+			$body .= "<p class=\"err\">For safety the FAS key is not shown again. Please enter it again.</p>";
+		}
+	}
+
+	$https = !empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off";
+
+	if (!$https) {
+		$body .= "<p class=\"warn\">This page was not opened over HTTPS, so the key would be sent unencrypted. Open it with https:// if you can.</p>";
+	}
+
+	$options = "";
+
+	foreach ($langs as $code => $name) {
+		$options .= "<option value=\"" . nds_i_h($code) . "\"" . ($code === $values["language"] ? " selected" : "") . ">"
+			. nds_i_h($code . " - " . $name) . "</option>";
+	}
+
+	$field = function ($name, $label, $hint, $type = "text") use ($values) {
+		$value = ($type === "password") ? "" : $values[$name];
+
+		return "<label for=\"$name\">" . nds_i_h($label) . "</label>"
+			. "<input type=\"$type\" id=\"$name\" name=\"$name\" value=\"" . nds_i_h($value) . "\" autocomplete=\"off\">"
+			. "<p class=\"hint\">" . $hint . "</p>";
+	};
+
+	$body .= "<p>This installs the openNDS name/email FAS in this folder. It writes the FAS, its pages, "
+		. count($langs) . " languages with their terms of service, splash.css and the images, then saves your settings in config.php.</p>"
+		. "<form method=\"post\" autocomplete=\"off\">"
+		. "<fieldset><legend>Router key</legend>"
+		. $field("key", "FAS key", "The same as faskey in /etc/config/opennds on every router that uses this FAS.", "password")
+		. $field("enrol_private", "Or: enrolment private folder", "Only with FAS enrolment (fas_enrol 1 on the routers): the private folder of the FAS admin pages, outside the web root. Each router then has its own key and the FAS key above is not used.")
+		. "</fieldset><fieldset><legend>Server</legend>"
+		. $field("fasremotefqdn", "FAS server name", "As fasremotefqdn on the routers. Plain HTTP requests are sent to HTTPS at this name. Empty: no redirect.")
+		. $field("data_dir", "Data folder", "Where the FAS keeps the logins waiting for the routers and its logs. The web server must be able to write to it, and it should be outside the web root. It is made if it does not exist.")
+		. "</fieldset><fieldset><legend>Languages</legend>"
+		. "<label for=\"language\">Default language</label><select id=\"language\" name=\"language\">" . $options . "</select>"
+		. "<p class=\"hint\">Used when the visitor has not chosen a language and the browser asks for none that is offered (as the openNDS option language).</p>"
+		. $field("languages", "Languages offered", "Codes separated by spaces, eg <code>en de fr</code> (as the openNDS option languages). Empty offers all of them.")
+		. "</fieldset><fieldset><legend>Terms of service</legend>"
+		. $field("terms_operator", "Operator name", "Shown in the terms as the network operator. Empty shows the gateway name.")
+		. $field("terms_email", "Contact email", "Shown in the terms. Empty shows none.")
+		. $field("terms_retention", "Data retention", "How long login details are kept, eg <code>90 days</code>. Empty shows 90 days.")
+		. "</fieldset><button type=\"submit\">Install</button></form>";
+
+	nds_i_page("Install the openNDS name/email FAS", $body);
+}
+
+/* Write the packed files, except config.php. Returns the paths that failed. */
+function nds_i_unpack($dir, $files)
+{
+	$failed = [];
+
+	foreach ($files as $path => $bytes) {
+		if ($path === "config.php") {
+			continue;
+		}
+
+		if (!nds_i_write($dir, $path, $bytes, 0644)) {
+			$failed[] = $path;
+		}
+	}
+
+	return $failed;
+}
+
+/* Remove this installer, or lock it if it cannot be removed. Returns true if removed. */
+function nds_i_finish($dir)
+{
+	if (@unlink(__FILE__)) {
+		return true;
+	}
+
+	@file_put_contents($dir . "/" . NDS_INSTALL_LOCK, "Installed " . gmdate("Y-m-d H:i:s") . " UTC. Delete this file only to run a new installer.\n");
+
+	return false;
+}
+
+/* The router settings for this FAS */
+function nds_i_router_commands($fqdn)
+{
+	$me = isset($_SERVER["SCRIPT_NAME"]) ? (string)$_SERVER["SCRIPT_NAME"] : "/";
+	$faspath = rtrim(dirname($me), "/") . "/" . NDS_INSTALL_FAS;
+
+	if ($fqdn === "") {
+		$fqdn = "fas.example.com";
+	}
+
+	$fqdn = preg_replace('/:[0-9]+\z/', "", $fqdn);
+
+	return "uci set opennds.@opennds[0].login_option_enabled='0'\n"
+		. "uci set opennds.@opennds[0].fas_secure_enabled='3'\n"
+		. "uci set opennds.@opennds[0].fasport='443'\n"
+		. "uci set opennds.@opennds[0].fasremotefqdn='" . $fqdn . "'\n"
+		. "uci set opennds.@opennds[0].fasremoteip='<address of " . $fqdn . ">'\n"
+		. "uci set opennds.@opennds[0].faspath='" . $faspath . "'\n"
+		. "uci set opennds.@opennds[0].faskey='<the FAS key>'\n"
+		. "uci commit opennds\n"
+		. "service opennds restart\n";
+}
+
+$dir = __DIR__;
+
+if (file_exists($dir . "/" . NDS_INSTALL_LOCK)) {
+	nds_i_page("Installer locked",
+		"<p>This installer has already been used here. It will not run again while "
+		. nds_i_h(NDS_INSTALL_LOCK) . " is in this folder.</p>"
+		. "<p>Delete " . nds_i_h(basename(__FILE__)) . " with your file manager. To update the FAS later, delete "
+		. nds_i_h(NDS_INSTALL_LOCK) . " too, then upload the new installer.</p>", 403);
+}
+
+$problems = nds_i_requirements($dir);
+
+if ($problems) {
+	nds_i_page("Cannot install here", "<p>This server cannot run the installer:</p>" . nds_i_list($problems, "err"), 500);
+}
+
+$files = nds_i_payload();
+
+if ($files === null) {
+	nds_i_page("Installer damaged",
+		"<p class=\"err\">The packed files in this installer are damaged or incomplete.</p>"
+		. "<p>Upload it again. With FTP, use binary mode.</p>", 500);
+}
+
+$langs = nds_i_languages($files);
+$update = file_exists($dir . "/config.php");
+$post = (($_SERVER["REQUEST_METHOD"] ?? "") === "POST");
+
+if ($post && !nds_i_same_origin()) {
+	nds_i_page("Refused", "<p class=\"err\">The form was not sent from this site.</p>", 403);
+}
+
+if ($update && !$post) {
+	nds_i_page("Update the openNDS name/email FAS",
+		"<p>A FAS is already installed in this folder. This updates its "
+		. (count($files) - 1) . " files: the FAS, the pages, " . nds_i_count($files, "pages/lang/") . " language files, "
+		. nds_i_count($files, "pages/terms/") . " terms files, splash.css and the images.</p>"
+		. "<p><strong>config.php is kept as it is.</strong> Changes you made to splash.css or the images are replaced.</p>"
+		. "<form method=\"post\"><input type=\"hidden\" name=\"update\" value=\"yes\"><button type=\"submit\">Update</button></form>");
+}
+
+if (!$update && !$post) {
+	nds_i_form(nds_i_defaults($dir), $langs, []);
+}
+
+$warnings = [];
+$config = null;
+$settings = null;
+
+if (!$update) {
+	list($settings, $errors) = nds_i_settings($langs);
+
+	if (!$errors) {
+		$config = nds_i_config($files["config.php"], $settings);
+
+		if ($config === null) {
+			$errors[] = "The packed config.php is not as expected. Please report this to the openNDS project.";
+		}
+	}
+
+	if (!$errors) {
+		$error = nds_i_data_dir($settings["data_dir"], $warnings);
+
+		if ($error !== "") {
+			$errors[] = $error;
+		}
+	}
+
+	if ($errors) {
+		$values = $settings;
+		$values["key"] = "";
+		nds_i_form($values, $langs, $errors);
+	}
+}
+
+$failed = nds_i_unpack($dir, $files);
+
+if (!$failed && !$update) {
+	// Written last, and never over an existing config.php (another request may have made one)
+	if (file_exists($dir . "/config.php") || !nds_i_write($dir, "config.php", $config, 0600)) {
+		$failed[] = "config.php";
+	}
+}
+
+if ($failed) {
+	nds_i_page("Install not finished",
+		"<p class=\"err\">These files could not be written:</p>" . nds_i_list($failed, "err")
+		. "<p>Check that the web server may write to this folder and its lib, pages and images folders, then open this page again."
+		. " The installer has not deleted itself, so delete it if you stop here.</p>", 500);
+}
+
+$removed = nds_i_finish($dir);
+$body = "<p>" . ($update ? "Updated" : "Installed") . " " . (count($files) - 1) . " files: the FAS, "
+	. nds_i_count($files, "pages/lang/") . " language files, " . nds_i_count($files, "pages/terms/") . " terms files, "
+	. nds_i_count($files, "pages/templates/") . " page templates, splash.css and " . nds_i_count($files, "images/") . " images.</p>";
+
+if ($update) {
+	$body .= "<p>config.php was kept as it was.</p>";
+} else {
+	$body .= "<p>Your settings are saved in config.php" . ($settings["enrol_private"] !== "" ? ", using enrolment" : "") . ".</p>";
+}
+
+if ($warnings) {
+	$body .= nds_i_list($warnings, "warn");
+}
+
+if ($removed) {
+	$body .= "<p>The installer has deleted itself.</p>";
+} else {
+	$body .= "<p class=\"err\">The installer could not delete itself. Delete " . nds_i_h(basename(__FILE__))
+		. " with your file manager now. Until then it is locked by " . nds_i_h(NDS_INSTALL_LOCK) . " and will not run again.</p>";
+}
+
+if (!$update) {
+	$body .= "<h2>Router settings</h2><p>On each router that uses this FAS:</p><pre>"
+		. nds_i_h(nds_i_router_commands($settings["fasremotefqdn"])) . "</pre>";
+}
+
+nds_i_page($update ? "FAS updated" : "FAS installed", $body);
+__halt_compiler();

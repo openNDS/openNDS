@@ -106,7 +106,7 @@ $values = [
 ];
 
 /* Send one page */
-function nds_show($name, $values, $hidden_main, $hidden_lang, $login_error = "")
+function nds_show($name, $values, $hidden_main, $hidden_lang, $login_error = "", $attempts_left = 0)
 {
 	$html = nds_build_page($GLOBALS["pages_dir"], [
 		"name" => $name,
@@ -116,6 +116,7 @@ function nds_show($name, $values, $hidden_main, $hidden_lang, $login_error = "")
 		"hidden_main" => $hidden_main,
 		"hidden_lang" => $hidden_lang,
 		"login_error" => $login_error,
+		"attempts_left" => $attempts_left,
 	]);
 
 	if ($html === null) {
@@ -201,6 +202,25 @@ $agreed = (nds_get("terms") === "yes" || nds_get("agreed") === "yes");
 
 // The wait page: openNDS removes the entry from the auth list when it lets the client in
 if (nds_get("wait") !== "") {
+	// openNDS refused the login (its email checks) and said why before it removed the entry
+	$refusal = nds_fas_refusal($gwhash, $rhid);
+
+	if ($refusal !== null) {
+		nds_fas_unqueue($gwhash, $rhid);
+		nds_fas_log("ndslog.log", "refused, reason=" . $refusal["reason"] . ", mac=" . $client["clientmac"] . ", ip=" . $client["clientip"] . ", gatewayname=" . $values["gateway_name"]);
+
+		// A blacklisted device gets the blocked page, with no login form, as with the built-in login
+		if ($refusal["reason"] === "blacklisted") {
+			nds_show("blacklisted", $values, "", nds_hidden($redirect));
+		}
+
+		$key = ($refusal["reason"] === "email_blocked") ? "login.email_blocked" : "login.invalid";
+		$values["username"] = "";
+		$values["email"] = "";
+		$values["terms_checked"] = "";
+		nds_show("login", $values, nds_hidden($redirect + ["lang" => $lang, "login" => "yes"]), nds_hidden($redirect), $key, $refusal["attempts_left"]);
+	}
+
 	if (nds_fas_queued($gwhash, $rhid)) {
 		$started = (int)nds_get("wait");
 

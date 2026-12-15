@@ -821,14 +821,20 @@ function nds_login_fields_html($strings, $values)
 	return implode("\n        ", $html);
 }
 
-/* The message shown above the form after a refused login, or "" */
-function nds_login_error_html($strings, $key)
+/* The message shown above the form after a refused login, or "", with the attempts left if above 0 (as the built-in login) */
+function nds_login_error_html($strings, $key, $attempts_left = 0)
 {
 	if ($key === null || $key === "") {
 		return "";
 	}
 
-	return "\n      <div class=\"msg msg--error\">\n        <p class=\"lede\" role=\"alert\">" . nds_escape(nds_lookup($strings, $key)) . "</p>\n      </div>";
+	$html = "\n      <div class=\"msg msg--error\">\n        <p class=\"lede\" role=\"alert\">" . nds_escape(nds_lookup($strings, $key)) . "</p>";
+
+	if ($attempts_left > 0) {
+		$html .= "\n        <p class=\"lede\">" . nds_escape(nds_format(nds_lookup($strings, "login.attempts_left"), [(string)$attempts_left])) . "</p>";
+	}
+
+	return $html . "\n      </div>";
 }
 
 /* The terms values: the terms body in the page language (or English), its notices, and the fill-ins */
@@ -894,9 +900,9 @@ function nds_terms_values($pages_dir, $code, $strings, &$values)
 
 /*
  * Build one page.
- * $page: name (login, terms, wait, welcome, error), code (the language),
- * langs (offered languages), values, hidden_main and hidden_lang, and for
- * the login page login_error (a string key or "").
+ * $page: name (login, terms, wait, welcome, error, blacklisted), code (the
+ * language), langs (offered languages), values, hidden_main and hidden_lang,
+ * and for the login page login_error (a string key or "") and attempts_left.
  */
 function nds_build_page($pages_dir, $page)
 {
@@ -931,7 +937,9 @@ function nds_build_page($pages_dir, $page)
 
 	if ($page["name"] === "login") {
 		$values["login_fields_html"] = nds_login_fields_html($strings, $values);
-		$values["login_error_html"] = nds_login_error_html($strings, isset($page["login_error"]) ? $page["login_error"] : "");
+		$values["login_error_html"] = nds_login_error_html($strings,
+			isset($page["login_error"]) ? $page["login_error"] : "",
+			isset($page["attempts_left"]) ? (int)$page["attempts_left"] : 0);
 	}
 
 	$html = nds_render($source, $strings, $values);

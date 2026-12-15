@@ -115,4 +115,24 @@ int loginfields_custom(const struct loginfields *fields, const char *const *valu
  */
 int loginfields_log(const struct loginfields *fields, const char *const *values, char *out, size_t out_size);
 
+/**
+ * @brief One value of a custom string written as loginfields_custom() does with legacy 0
+ *
+ * custom is name=value pairs separated by spaces, eg the string a remote FAS sends:
+ * "username=Rob%20White emailaddress=rob@example.com lang=en". The value of the pair called name is
+ * copied to out, with each %XX written back as the byte it stands for (so %20, %3D, %26 and %25
+ * become a space, =, & and %). Returns 0, or -1 if the name is not there, the value has a % that is
+ * not followed by two hex digits or decodes to a control character, or it does not fit in out.
+ */
+int loginfields_custom_value(const char *custom, const char *name, char *out, size_t out_size);
+
+/**
+ * @brief The log text of a custom string written as loginfields_custom() does with legacy 0
+ *
+ * name=value pairs separated by ", ", as loginfields_log() writes them: username is written as
+ * user=, emailaddress as email=, and lang= is left out. A part without = is left out. Returns 0,
+ * or -1 if a value cannot be decoded (as loginfields_custom_value()) or it does not fit in out.
+ */
+int loginfields_custom_log(const char *custom, char *out, size_t out_size);
+
 #endif /* _NDS_LOGINFIELDS_H_ */

@@ -214,6 +214,43 @@ static void test_log(void)
 	check(loginfields_log(&f, values, small, sizeof(small)) == -1, "log: too long for the buffer");
 }
 
+static void test_custom_value(void)
+{
+	char out[256];
+	char small[4];
+	const char *custom = "username=Rob%20White emailaddress=rob@example.com lang=pt-BR";
+
+	check(loginfields_custom_value(custom, "username", out, sizeof(out)) == 0 && strcmp(out, "Rob White") == 0, "custom value: %20 is a space");
+	check(loginfields_custom_value(custom, "emailaddress", out, sizeof(out)) == 0 && strcmp(out, "rob@example.com") == 0, "custom value: email address");
+	check(loginfields_custom_value(custom, "lang", out, sizeof(out)) == 0 && strcmp(out, "pt-BR") == 0, "custom value: lang at the end");
+	check(loginfields_custom_value(custom, "email", out, sizeof(out)) != 0 && out[0] == '\0', "custom value: a name must match in full");
+	check(loginfields_custom_value(custom, "room", out, sizeof(out)) != 0, "custom value: missing name");
+	check(loginfields_custom_value("username=a%3Db%26c%25d", "username", out, sizeof(out)) == 0 && strcmp(out, "a=b&c%d") == 0, "custom value: %3D %26 %25");
+	check(loginfields_custom_value("username=%e6%97%a5", "username", out, sizeof(out)) == 0 && strcmp(out, "\xe6\x97\xa5") == 0, "custom value: other escapes, either case");
+	check(loginfields_custom_value("username=a%2", "username", out, sizeof(out)) != 0, "custom value: short escape refused");
+	check(loginfields_custom_value("username=a%zz", "username", out, sizeof(out)) != 0, "custom value: bad escape refused");
+	check(loginfields_custom_value("username=a%0Ab", "username", out, sizeof(out)) != 0, "custom value: control character refused");
+	check(loginfields_custom_value("username=abcd", "username", small, sizeof(small)) != 0, "custom value: too long for out");
+	check(loginfields_custom_value("username=abc", "username", small, sizeof(small)) == 0 && strcmp(small, "abc") == 0, "custom value: just fits");
+	check(loginfields_custom_value("  junk emailaddress= lang=en", "emailaddress", out, sizeof(out)) == 0 && out[0] == '\0', "custom value: empty value, part without = skipped");
+	check(loginfields_custom_value("=x emailaddress=a@b.c", "emailaddress", out, sizeof(out)) == 0 && strcmp(out, "a@b.c") == 0, "custom value: part with no name skipped");
+	check(loginfields_custom_value(NULL, "emailaddress", out, sizeof(out)) != 0, "custom value: NULL custom");
+}
+
+static void test_custom_log(void)
+{
+	char out[256];
+	char small[16];
+
+	check(loginfields_custom_log("username=Rob%20White emailaddress=rob@example.com lang=en", out, sizeof(out)) == 0
+		&& strcmp(out, "user=Rob White, email=rob@example.com") == 0, "custom log: as loginfields_log, lang left out");
+	check(loginfields_custom_log("room=12 emailaddress=a@b.c", out, sizeof(out)) == 0
+		&& strcmp(out, "room=12, email=a@b.c") == 0, "custom log: other names as they are");
+	check(loginfields_custom_log("", out, sizeof(out)) == 0 && out[0] == '\0', "custom log: empty");
+	check(loginfields_custom_log("username=a%zz", out, sizeof(out)) != 0, "custom log: bad escape refused");
+	check(loginfields_custom_log("username=Rob%20White emailaddress=rob@example.com", small, sizeof(small)) != 0, "custom log: too long for out");
+}
+
 int main(void)
 {
 	test_default();
@@ -223,5 +260,7 @@ int main(void)
 	test_total();
 	test_custom();
 	test_log();
+	test_custom_value();
+	test_custom_log();
 	return finish("loginfields");
 }

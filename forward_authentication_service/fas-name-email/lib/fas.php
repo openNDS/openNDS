@@ -222,6 +222,11 @@ function nds_fas_queue($gatewayhash, $rhid, $custom)
 		return false;
 	}
 
+	// A new login: a refusal of an earlier one is out of date
+	if (is_file("$dir/$rhid.refused")) {
+		@unlink("$dir/$rhid.refused");
+	}
+
 	$entry = $rhid
 		. " " . (int)$GLOBALS["sessionlength"]
 		. " " . (int)$GLOBALS["uploadrate"]
@@ -236,6 +241,47 @@ function nds_fas_queue($gatewayhash, $rhid, $custom)
 	}
 
 	return @file_put_contents("$dir/$rhid", $entry . " \n", LOCK_EX) !== false;
+}
+
+/*
+ * openNDS refused a login (custom notice "refused rhid=<rhid> reason=<reason> attempts_left=<n>").
+ * The reason is kept for the wait page; openNDS then acknowledges the entry, which removes it.
+ */
+function nds_fas_refused_notice($gatewayhash, $notice)
+{
+	if (preg_match('/\Arefused rhid=([0-9a-f]{64}) reason=(invalid|email_blocked|blacklisted) attempts_left=([0-9]{1,4})\z/', trim($notice), $m) !== 1) {
+		return;
+	}
+
+	$dir = nds_fas_queue_dir($gatewayhash);
+
+	if (!is_dir($dir) && !@mkdir($dir, 0700)) {
+		return;
+	}
+
+	@file_put_contents("$dir/" . $m[1] . ".refused", $m[2] . " " . $m[3] . "\n", LOCK_EX);
+}
+
+/*
+ * Why openNDS refused the client's login, as ["reason" => ..., "attempts_left" => ...], or null.
+ * The reason is read once: it is removed here.
+ */
+function nds_fas_refusal($gatewayhash, $rhid)
+{
+	$file = nds_fas_queue_dir($gatewayhash) . "/" . $rhid . ".refused";
+
+	if (!is_file($file)) {
+		return null;
+	}
+
+	$text = trim((string)@file_get_contents($file));
+	@unlink($file);
+
+	if (preg_match('/\A(invalid|email_blocked|blacklisted) ([0-9]{1,4})\z/', $text, $m) !== 1) {
+		return null;
+	}
+
+	return ["reason" => $m[1], "attempts_left" => (int)$m[2]];
 }
 
 /* Is the client's entry still waiting in the auth list? */
@@ -285,7 +331,8 @@ function nds_fas_auth_list($dir, $remove)
  *            with "none", send the auth list
  *  clear:    remove every entry (openNDS has just started)
  *  deauthed: a client was logged out (logged), reply ack
- *  custom:   a custom notice (logged), reply ack
+ *  custom:   a custom notice (logged), reply ack. "refused rhid=... reason=... attempts_left=..."
+ *            says openNDS refused a login (its email checks): the wait page shows why
  */
 function nds_fas_poll($key)
 {
@@ -321,7 +368,9 @@ function nds_fas_poll($key)
 	}
 
 	if ($action === "custom") {
-		nds_fas_log("customlog.log", base64_decode($payload));
+		$notice = (string)base64_decode($payload);
+		nds_fas_log("customlog.log", $notice);
+		nds_fas_refused_notice($gatewayhash, $notice);
 		echo "ack";
 		exit(0);
 	}
@@ -335,6 +384,11 @@ function nds_fas_poll($key)
 
 	if ($action === "clear") {
 		nds_fas_auth_list($dir, true);
+
+		foreach (glob("$dir/*.refused") ?: [] as $file) {
+			@unlink($file);
+		}
+
 		exit(0);
 	}
 

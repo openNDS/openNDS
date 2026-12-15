@@ -527,3 +527,201 @@ int loginfields_log(const struct loginfields *fields, const char *const *values,
 
 	return 0;
 }
+
+static int hex_digit(char c)
+{
+	if (c >= '0' && c <= '9') {
+		return c - '0';
+	}
+
+	if (c >= 'a' && c <= 'f') {
+		return c - 'a' + 10;
+	}
+
+	if (c >= 'A' && c <= 'F') {
+		return c - 'A' + 10;
+	}
+
+	return -1;
+}
+
+/* Decode len bytes of a custom string value (%XX escapes) into out. Returns 0 or -1. */
+static int custom_decode(const char *value, size_t len, char *out, size_t out_size)
+{
+	size_t used = 0;
+	size_t i = 0;
+	int high;
+	int low;
+	unsigned char c;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	while (i < len) {
+		c = (unsigned char)value[i];
+
+		if (c == '%') {
+			if (i + 2 >= len) {
+				return -1;
+			}
+
+			high = hex_digit(value[i + 1]);
+			low = hex_digit(value[i + 2]);
+
+			if (high < 0 || low < 0) {
+				return -1;
+			}
+
+			c = (unsigned char)((high << 4) | low);
+			i += 3;
+		} else {
+			i++;
+		}
+
+		if (c < 0x20 || c == 0x7f) {
+			return -1;
+		}
+
+		if (used + 2 > out_size) {
+			return -1;
+		}
+
+		out[used] = (char)c;
+		used++;
+	}
+
+	out[used] = '\0';
+	return 0;
+}
+
+/* The next name=value pair of a custom string. *cursor is moved on. Returns 1, or 0 at the end. */
+static int custom_next_pair(const char **cursor, const char **name, size_t *name_len, const char **value, size_t *value_len)
+{
+	const char *start = *cursor;
+	const char *end;
+	const char *equals;
+
+	while (1) {
+		while (*start == ' ') {
+			start++;
+		}
+
+		if (*start == '\0') {
+			*cursor = start;
+			return 0;
+		}
+
+		end = strchr(start, ' ');
+
+		if (end == NULL) {
+			end = start + strlen(start);
+		}
+
+		equals = memchr(start, '=', (size_t)(end - start));
+
+		if (equals != NULL && equals > start) {
+			*name = start;
+			*name_len = (size_t)(equals - start);
+			*value = equals + 1;
+			*value_len = (size_t)(end - equals - 1);
+			*cursor = end;
+			return 1;
+		}
+
+		start = end;
+	}
+}
+
+int loginfields_custom_value(const char *custom, const char *name, char *out, size_t out_size)
+{
+	const char *cursor = custom;
+	const char *key;
+	const char *value;
+	size_t key_len;
+	size_t value_len;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+
+	if (custom == NULL || name == NULL) {
+		return -1;
+	}
+
+	while (custom_next_pair(&cursor, &key, &key_len, &value, &value_len)) {
+		if (key_len == strlen(name) && strncmp(key, name, key_len) == 0) {
+			if (custom_decode(value, value_len, out, out_size) != 0) {
+				out[0] = '\0';
+				return -1;
+			}
+
+			return 0;
+		}
+	}
+
+	return -1;
+}
+
+int loginfields_custom_log(const char *custom, char *out, size_t out_size)
+{
+	const char *cursor = custom;
+	const char *key;
+	const char *value;
+	char name[LOGINFIELDS_NAME_MAX + 16];
+	char decoded[LOGINFIELDS_CUSTOM_MAX + 1];
+	size_t key_len;
+	size_t value_len;
+	size_t used = 0;
+	int count = 0;
+
+	if (out_size == 0) {
+		return -1;
+	}
+
+	out[0] = '\0';
+
+	if (custom == NULL) {
+		return 0;
+	}
+
+	while (custom_next_pair(&cursor, &key, &key_len, &value, &value_len)) {
+		if (key_len >= sizeof(name)) {
+			return -1;
+		}
+
+		memcpy(name, key, key_len);
+		name[key_len] = '\0';
+
+		if (strcmp(name, "lang") == 0) {
+			continue;
+		}
+
+		if (strcmp(name, "username") == 0) {
+			snprintf(name, sizeof(name), "user");
+		} else if (strcmp(name, "emailaddress") == 0) {
+			snprintf(name, sizeof(name), "email");
+		}
+
+		if (custom_decode(value, value_len, decoded, sizeof(decoded)) != 0) {
+			out[0] = '\0';
+			return -1;
+		}
+
+		if (count > 0 && add_text(out, out_size, &used, ", ") != 0) {
+			return -1;
+		}
+
+		if (add_text(out, out_size, &used, name) != 0
+				|| add_text(out, out_size, &used, "=") != 0
+				|| add_text(out, out_size, &used, decoded) != 0) {
+			return -1;
+		}
+
+		count++;
+	}
+
+	return 0;
+}

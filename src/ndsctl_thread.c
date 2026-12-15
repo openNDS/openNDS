@@ -60,6 +60,7 @@
 
 #include "ndsctl_thread.h"
 #include "email.h"
+#include "portal.h"
 #include "http_microhttpd_utils.h"
 
 #define MAX_EVENT_SIZE 30
@@ -76,6 +77,7 @@ static void ndsctl_deauth(FILE *fp, char *arg);
 static void ndsctl_debuglevel(FILE *fp, char *arg);
 static void ndsctl_fas(FILE *fp, const char *action, const char *arg);
 static void ndsctl_enrol_status(FILE *fp);
+static int auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left);
 
 static int socket_set_non_blocking(int sockfd);
 static int ndsctl_resume_accept(int epoll_fd, int sock);
@@ -537,6 +539,26 @@ ndsctl_auth(FILE *fp, char *arg)
 int
 ndsctl_auth_request(const char *arg)
 {
+	return auth_request(arg, 0, NULL, NULL);
+}
+
+int
+ndsctl_fas_auth_request(const char *arg, int *refused, int *attempts_left)
+{
+	*refused = 0;
+	*attempts_left = 0;
+	return auth_request(arg, 1, refused, attempts_left);
+}
+
+/*
+ * Authenticate a client, as "ndsctl auth" does. remote_fas is 1 for a login read from the
+ * auth list of a FAS (level 3 and 4 polls): a login with an email address then gets the email
+ * checks of the built-in login, once, before BinAuth, and with email_enable 1 the welcome email.
+ * refused gets the PAGES_LOGIN_ reason when the email checks refuse the login.
+ */
+static int
+auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left)
+{
 	s_config *config = config_get_config();
 	t_client *client;
 	unsigned id;
@@ -566,6 +588,14 @@ ndsctl_auth_request(const char *arg)
 	const char *ipclient;
 	const char *macclient;
 	time_t now = time(NULL);
+	struct email_fas_login login;
+	char fas_mac[32];
+	char fas_ip[64];
+	char fas_lang[32];
+	char fas_type[32];
+	char fas_origin[512];
+	int found;
+	int refusal;
 
 	debug(LOG_DEBUG, "Entering ndsctl_auth [%s]", arg);
 
@@ -643,6 +673,39 @@ ndsctl_auth_request(const char *arg)
 
 	if (arg9 != NULL) {
 		idle_timeout = session_idle_clamp(strtoll(arg9, &ptr, 10));
+	}
+
+	login.address[0] = '\0';
+	fas_mac[0] = '\0';
+
+	// A remote FAS login: the email checks come first, while the client is still preauthenticated
+	if (remote_fas) {
+		found = 0;
+		LOCK_CLIENT_LIST();
+		client = client_list_find_by_any(arg2, arg2, arg2);
+
+		if (client != NULL && client->fw_connection_state == FW_MARK_PREAUTHENTICATED) {
+			snprintf(fas_mac, sizeof(fas_mac), "%s", client->mac);
+			snprintf(fas_ip, sizeof(fas_ip), "%s", client->ip);
+			snprintf(fas_lang, sizeof(fas_lang), "%s", client->lang);
+			snprintf(fas_type, sizeof(fas_type), "%s", client->client_type ? client->client_type : "");
+			snprintf(fas_origin, sizeof(fas_origin), "%s", client->origin_url);
+			found = 1;
+		}
+
+		UNLOCK_CLIENT_LIST();
+
+		if (found) {
+			refusal = email_fas_check(fas_mac, customdata, &login, attempts_left);
+
+			if (refusal != 0) {
+				debug(LOG_INFO, "FAS: login from [%s] refused: the email address cannot be used", fas_mac);
+				*refused = refusal;
+				free(argbase);
+				free(customdata);
+				return -1;
+			}
+		}
 	}
 
 	LOCK_CLIENT_LIST();
@@ -750,6 +813,14 @@ ndsctl_auth_request(const char *arg)
 	}
 
 	UNLOCK_CLIENT_LIST();
+
+	// With email_enable 1, the welcome email in the visitor's language
+	if (rc == 0 && login.address[0] != '\0') {
+		char lang[32];
+
+		portal_fas_language(fas_mac, login.lang, fas_lang, lang, sizeof(lang));
+		email_login_done(fas_mac, fas_ip, login.address, lang, login.details, fas_type, NULL, fas_origin);
+	}
 
 	free(argbase);
 	free(customdata);

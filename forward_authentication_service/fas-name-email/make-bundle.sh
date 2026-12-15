@@ -41,7 +41,7 @@ else
 	echo "Kept the existing $out/config.php"
 fi
 
-for page in login terms wait welcome error; do
+for page in login terms wait welcome error blacklisted; do
 	cp "$pages/templates/$page.html" "$out/pages/templates/"
 done
 

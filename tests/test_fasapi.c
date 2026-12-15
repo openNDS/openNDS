@@ -154,6 +154,68 @@ static void test_authlist(void)
 	check(strcmp(arg, rhid1) == 0, "an rhid alone gives just the rhid");
 }
 
+static void test_refusals(void)
+{
+	struct fasapi_refusals r;
+	const struct fasapi_refusal *found;
+	char rhid[65];
+	char rhid2[65];
+	char arg[FASAPI_AUTH_ARG_SIZE];
+	char arg2[FASAPI_AUTH_ARG_SIZE];
+	char notice[FASAPI_REFUSAL_NOTICE_SIZE];
+	char small[40];
+	int i;
+
+	memset(rhid, 'a', 64);
+	rhid[64] = '\0';
+	memset(rhid2, 'b', 64);
+	rhid2[64] = '\0';
+
+	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_EMAIL_BLOCKED, 2, notice, sizeof(notice)) == 0, "refusal notice: built");
+	check(strncmp(notice, "refused rhid=aaaa", 17) == 0 && strstr(notice, " reason=email_blocked attempts_left=2") != NULL, "refusal notice: format");
+	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_BLACKLISTED, -1, notice, sizeof(notice)) == 0 && strstr(notice, "reason=blacklisted attempts_left=0") != NULL, "refusal notice: blacklisted, no negative count");
+	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_INVALID, 0, notice, sizeof(notice)) == 0 && strstr(notice, "reason=invalid") != NULL, "refusal notice: invalid");
+	check(fasapi_refusal_notice(rhid, 9, 0, notice, sizeof(notice)) != 0, "refusal notice: unknown reason refused");
+	check(fasapi_refusal_notice("abc", FASAPI_REFUSED_INVALID, 0, notice, sizeof(notice)) != 0, "refusal notice: bad rhid refused");
+	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_INVALID, 0, small, sizeof(small)) != 0 && small[0] == '\0', "refusal notice: too small");
+
+	memset(&r, 0, sizeof(r));
+	snprintf(arg, sizeof(arg), "%s,0,0,0,0,0,dXNlcm5hbWU9YQ==", rhid);
+	snprintf(arg2, sizeof(arg2), "%s,0,0,0,0,0,dXNlcm5hbWU9Yg==", rhid);
+
+	check(fasapi_refusal_find(&r, arg, 1000) == NULL, "refusals: empty");
+	fasapi_refusal_add(&r, arg, rhid, FASAPI_REFUSED_EMAIL_BLOCKED, 2, 1000);
+	found = fasapi_refusal_find(&r, arg, 1100);
+	check(found != NULL && found->reason == FASAPI_REFUSED_EMAIL_BLOCKED && found->attempts_left == 2, "refusals: the same entry is found");
+	check(fasapi_refusal_find(&r, arg2, 1100) == NULL, "refusals: a changed entry (new address) is a new login");
+	check(fasapi_refusal_find(&r, arg, 1000 + FASAPI_REFUSAL_KEEP_SECONDS + 1) == NULL, "refusals: too old");
+
+	fasapi_refusal_add(&r, arg2, rhid, FASAPI_REFUSED_BLACKLISTED, 0, 1200);
+	check(fasapi_refusal_find(&r, arg, 1200) == NULL, "refusals: the new entry of a client replaces the old one");
+	found = fasapi_refusal_find(&r, arg2, 1200);
+	check(found != NULL && found->reason == FASAPI_REFUSED_BLACKLISTED, "refusals: the new entry is found");
+
+	fasapi_refusal_forget(&r, rhid2);
+	check(fasapi_refusal_find(&r, arg2, 1200) != NULL, "refusals: forgetting another rhid keeps it");
+	fasapi_refusal_forget(&r, rhid);
+	check(fasapi_refusal_find(&r, arg2, 1200) == NULL, "refusals: forgotten once acknowledged");
+
+	// Full: the oldest goes
+	for (i = 0; i < FASAPI_REFUSALS_MAX + 1; i++) {
+		char h[65];
+		char a[FASAPI_AUTH_ARG_SIZE];
+
+		snprintf(h, sizeof(h), "%064d", i);
+		snprintf(a, sizeof(a), "%s,0", h);
+		fasapi_refusal_add(&r, a, h, FASAPI_REFUSED_INVALID, 0, 2000 + i);
+	}
+
+	snprintf(arg, sizeof(arg), "%064d,0", 0);
+	check(fasapi_refusal_find(&r, arg, 2100) == NULL, "refusals: when full, the oldest is dropped");
+	snprintf(arg, sizeof(arg), "%064d,0", FASAPI_REFUSALS_MAX);
+	check(fasapi_refusal_find(&r, arg, 2100) != NULL, "refusals: when full, the newest is kept");
+}
+
 int main(void)
 {
 	check(crypto_init() == 0, "crypto initialises");
@@ -161,6 +223,7 @@ int main(void)
 	test_encrypt_query();
 	test_request_body();
 	test_authlist();
+	test_refusals();
 
 	return finish("fasapi");
 }

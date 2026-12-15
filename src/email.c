@@ -30,8 +30,10 @@
 #include "json_fmt.h"
 #include "util.h"
 #include "lib/cfg.h"
+#include "lib/codec.h"
 #include "lib/emailcheck.h"
 #include "lib/log.h"
+#include "lib/loginfields.h"
 #include "lib/mailcfg.h"
 #include "lib/mailjob.h"
 #include "lib/mailnet.h"
@@ -684,6 +686,77 @@ void email_login_done(const char *mac, const char *ip, const char *address, cons
 
 	wake();
 	pthread_mutex_unlock(&email_mutex);
+}
+
+/* Is there a pair called name in a custom string (name= at the start or after a space)? */
+static int custom_has(const char *custom, const char *name)
+{
+	const char *p = custom;
+	size_t len = strlen(name);
+
+	while ((p = strstr(p, name)) != NULL) {
+		if ((p == custom || p[-1] == ' ') && p[len] == '=') {
+			return 1;
+		}
+
+		p += len;
+	}
+
+	return 0;
+}
+
+int email_fas_check(const char *mac, const char *custom, struct email_fas_login *login, int *attempts_left)
+{
+	unsigned char decoded[LOGINFIELDS_CUSTOM_MAX + 64];
+	size_t len = 0;
+	char *text;
+	int rc;
+
+	memset(login, 0, sizeof(*login));
+	*attempts_left = 0;
+
+	if (mac == NULL || custom == NULL || custom[0] == '\0') {
+		return 0;
+	}
+
+	if (codec_b64decode(custom, decoded, sizeof(decoded) - 1, &len) != 0) {
+		return 0;
+	}
+
+	decoded[len] = '\0';
+	text = (char *)decoded;
+
+	// A custom string with a NUL in it is not one that a login wrote
+	if (strlen(text) != len || !custom_has(text, "emailaddress")) {
+		return 0;
+	}
+
+	if (loginfields_custom_value(text, "emailaddress", login->address, sizeof(login->address)) != 0) {
+		char lower[MAILSTATE_MAC_MAX + 1];
+		char line[256];
+
+		mac_lower(mac, lower, sizeof(lower));
+		snprintf(line, sizeof(line), "email-blocked, reason=syntax, mac=%s", lower);
+		write_ndslog(NULL, line, 0);
+		debug(LOG_INFO, "FAS login from [%s]: the emailaddress value cannot be read", lower);
+		login->address[0] = '\0';
+		return PAGES_LOGIN_INVALID;
+	}
+
+	if (login->address[0] == '\0') {
+		return 0;
+	}
+
+	if (loginfields_custom_value(text, "lang", login->lang, sizeof(login->lang)) != 0) {
+		login->lang[0] = '\0';
+	}
+
+	if (loginfields_custom_log(text, login->details, sizeof(login->details)) != 0) {
+		snprintf(login->details, sizeof(login->details), "email=%s", login->address);
+	}
+
+	rc = email_login_check(mac, login->address, attempts_left);
+	return rc;
 }
 
 /* Write the job file for j and start the helper. Called with email_mutex held. */

@@ -53,7 +53,7 @@ $files = [
 	"images/splash.jpg" => "$htdocs/images/splash.jpg",
 ];
 
-foreach (["login", "terms", "wait", "welcome", "error"] as $page) {
+foreach (["login", "terms", "wait", "welcome", "error", "blacklisted"] as $page) {
 	$files["pages/templates/$page.html"] = "$pages/templates/$page.html";
 }
 

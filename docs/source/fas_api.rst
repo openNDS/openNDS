@@ -102,6 +102,12 @@ The actions:
 ``custom``
     A string sent with ``opennds send_to_fas_custom "text"``. Its meaning is up to you. The FAS replies ``ack``.
 
+    openNDS also sends one when its email checks refuse a login from the list (see :doc:`email`, Logins from a FAS)::
+
+        refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>
+
+    ``invalid``: the address is not a valid address. ``email_blocked``: the address is on a block list, too short or known to bounce. ``blacklisted``: the device is blacklisted. attempts_left is the number of blocked attempts the device has left before it is blacklisted, or 0. This notice is sent at once, not queued, and then the rhid is in the next acknowledgement (``view`` with ``* rhid ...``), so the FAS removes the entry. A FAS that shows a wait page should check for a refusal before it treats a removed entry as a login that was let in.
+
 Any reply with an HTTP status other than 2xx counts as a failure. openNDS logs the first failure as an error and then stays quiet until the FAS answers again.
 
 Deauthed and custom notices are queued and sent by the same background job as the polls, so they never hold up the gateway. When openNDS stops, it tries for up to about 5 seconds to send what is still queued.

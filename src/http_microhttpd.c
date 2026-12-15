@@ -683,6 +683,9 @@ static int authenticate_client(struct MHD_Connection *connection,
 	char *redirect_url_enc;
 	char *querystr;
 	const char *custom;
+	struct email_fas_login login;
+	int attempts_left = 0;
+	int refused;
 
 	// Trusted only: the portal never authenticates a client
 	if (config->builtin_login == LOGIN_OPTION_TRUSTED_ONLY) {
@@ -722,17 +725,26 @@ static int authenticate_client(struct MHD_Connection *connection,
 		custom="bmE=";
 	}
 
-	rc = do_binauth(
-		connection,
-		client,
-		&seconds,
-		&uploadrate,
-		&downloadrate,
-		&uploadquota,
-		&downloadquota,
-		&idletimeout,
-		redirect_url
-	);
+	/* A FAS login with an email address gets the email checks of the built-in login. They run
+		once, here, before BinAuth, which runs twice on this path (auth_client, then client_auth). */
+	refused = email_fas_check(client->mac, custom, &login, &attempts_left);
+
+	if (refused != 0) {
+		debug(LOG_INFO, "FAS login from [%s] refused: the email address cannot be used", client->mac);
+		rc = 1;
+	} else {
+		rc = do_binauth(
+			connection,
+			client,
+			&seconds,
+			&uploadrate,
+			&downloadrate,
+			&uploadquota,
+			&downloadquota,
+			&idletimeout,
+			redirect_url
+		);
+	}
 
 	if (rc != 0) {
 		/*BinAuth denies access so redirect client back to login/splash page where they can try again.
@@ -789,6 +801,24 @@ static int authenticate_client(struct MHD_Connection *connection,
 	// error checking
 	if (rc != 0) {
 		return send_error(connection, 503);
+	}
+
+	// With email_enable 1, the welcome email in the visitor's language
+	if (login.address[0] != '\0') {
+		const char *user_agent = NULL;
+		char client_lang[32];
+		char lang[32];
+		char origin[512];
+
+		LOCK_CLIENT_LIST();
+		snprintf(client_lang, sizeof(client_lang), "%s", client->lang);
+		snprintf(origin, sizeof(origin), "%s", client->origin_url);
+		UNLOCK_CLIENT_LIST();
+
+		MHD_get_connection_values(connection, MHD_HEADER_KIND, get_user_agent_callback, &user_agent);
+		portal_fas_language(client->mac, login.lang, client_lang, lang, sizeof(lang));
+		email_login_done(client->mac, client->ip, login.address, lang, login.details,
+			client->client_type ? client->client_type : "cpd_can", user_agent, origin);
 	}
 
 	if (redirect_url) {

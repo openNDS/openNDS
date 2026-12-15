@@ -29,6 +29,24 @@ The field names are those of the built-in login. In a value, a space, =, &
 and % are written as %20, %3D, %26 and %25. lang is the language the
 visitor saw the pages in.
 
+## Email checks on the router
+
+openNDS reads the email address from the custom string and checks it as it
+checks an address typed on its own login page: its form and the email block
+lists always, and with email_enable 1 also known bounces and the blacklist
+of devices with too many blocked attempts. With email_enable 1 it also sends
+the welcome email, in the lang language if the router offers it. See the
+Email page of the openNDS documentation.
+
+When openNDS refuses a login, it tells this FAS why with a custom notice
+
+    refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>
+
+and then removes the entry from the auth list. The wait page shows the login
+page again with the reason (and the attempts left, as the built-in login
+does), or for a blacklisted device the blocked page. A refused entry is not
+offered again, so one sign-in counts as one blocked attempt.
+
 ## Languages
 
 The language is chosen as the built-in pages choose it:
@@ -139,11 +157,9 @@ url. $key is not used.
 
 ## Not done yet
 
-- openNDS does not yet run its email checks (block list, blacklist,
-  welcome email) for a login from a remote FAS, and does not yet read
-  lang from the custom string.
-- A login refused by openNDS (eg by BinAuth) is not reported to the FAS:
-  the wait page shows the error page when it times out ($wait_seconds).
+- A login refused by BinAuth (not by the email checks) is not reported to
+  the FAS: the wait page shows the error page when it times out
+  ($wait_seconds).
 - The login fields are the standard name and email; the openNDS option
   login_fields is not used.
 - The branding options of the router (logo, colours, text) are not

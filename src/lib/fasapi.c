@@ -5,6 +5,7 @@
     @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -392,4 +393,115 @@ int fasapi_auth_arg(const char *entry, char *arg, size_t arg_size, char rhid[65]
 	rhid[64] = '\0';
 
 	return 0;
+}
+
+int fasapi_refusal_notice(const char *rhid, int reason, int attempts_left, char *out, size_t out_size)
+{
+	const char *hex = "0123456789abcdefABCDEF";
+	const char *word;
+	int len;
+
+	if (out_size > 0) {
+		out[0] = '\0';
+	}
+
+	if (rhid == NULL || strlen(rhid) != 64 || !all_chars_in(rhid, hex)) {
+		return -1;
+	}
+
+	if (reason == FASAPI_REFUSED_INVALID) {
+		word = "invalid";
+	} else if (reason == FASAPI_REFUSED_EMAIL_BLOCKED) {
+		word = "email_blocked";
+	} else if (reason == FASAPI_REFUSED_BLACKLISTED) {
+		word = "blacklisted";
+	} else {
+		return -1;
+	}
+
+	if (attempts_left < 0) {
+		attempts_left = 0;
+	}
+
+	len = snprintf(out, out_size, "refused rhid=%s reason=%s attempts_left=%d", rhid, word, attempts_left);
+
+	if (len < 0 || (size_t)len >= out_size) {
+		if (out_size > 0) {
+			out[0] = '\0';
+		}
+
+		return -1;
+	}
+
+	return 0;
+}
+
+const struct fasapi_refusal *fasapi_refusal_find(const struct fasapi_refusals *refusals, const char *arg, time_t now)
+{
+	int i;
+
+	for (i = 0; i < FASAPI_REFUSALS_MAX; i++) {
+		const struct fasapi_refusal *r = &refusals->entry[i];
+
+		if (r->arg[0] == '\0' || strcmp(r->arg, arg) != 0) {
+			continue;
+		}
+
+		if (now - r->when > FASAPI_REFUSAL_KEEP_SECONDS || now < r->when) {
+			return NULL;
+		}
+
+		return r;
+	}
+
+	return NULL;
+}
+
+void fasapi_refusal_add(struct fasapi_refusals *refusals, const char *arg, const char *rhid, int reason, int attempts_left, time_t now)
+{
+	struct fasapi_refusal *slot = NULL;
+	int i;
+
+	// The same client: its new entry takes the place of the old one
+	for (i = 0; i < FASAPI_REFUSALS_MAX && slot == NULL; i++) {
+		if (refusals->entry[i].arg[0] != '\0' && strcmp(refusals->entry[i].rhid, rhid) == 0) {
+			slot = &refusals->entry[i];
+		}
+	}
+
+	// A free slot, or one that is too old to be used
+	for (i = 0; i < FASAPI_REFUSALS_MAX && slot == NULL; i++) {
+		if (refusals->entry[i].arg[0] == '\0' || now - refusals->entry[i].when > FASAPI_REFUSAL_KEEP_SECONDS) {
+			slot = &refusals->entry[i];
+		}
+	}
+
+	// Else the oldest
+	if (slot == NULL) {
+		slot = &refusals->entry[0];
+
+		for (i = 1; i < FASAPI_REFUSALS_MAX; i++) {
+			if (refusals->entry[i].when < slot->when) {
+				slot = &refusals->entry[i];
+			}
+		}
+	}
+
+	memset(slot, 0, sizeof(*slot));
+	snprintf(slot->arg, sizeof(slot->arg), "%s", arg);
+	snprintf(slot->rhid, sizeof(slot->rhid), "%s", rhid);
+	slot->reason = reason;
+	slot->attempts_left = attempts_left;
+	slot->when = now;
+}
+
+void fasapi_refusal_forget(struct fasapi_refusals *refusals, const char *rhid)
+{
+	int i;
+
+	for (i = 0; i < FASAPI_REFUSALS_MAX; i++) {
+		if (refusals->entry[i].arg[0] != '\0' && strcmp(refusals->entry[i].rhid, rhid) == 0) {
+			memset(&refusals->entry[i], 0, sizeof(refusals->entry[i]));
+		}
+	}
 }

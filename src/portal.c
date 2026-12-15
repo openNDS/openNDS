@@ -264,6 +264,46 @@ void portal_remembered_language(const char *mac, char *out, size_t out_size)
 	pthread_mutex_unlock(&lang_memory_mutex);
 }
 
+void portal_fas_language(const char *mac, const char *requested, const char *client_lang, char *out, size_t out_size)
+{
+	s_config *config = config_get_config();
+	struct pages_langs *langs;
+	int i;
+
+	if (out_size == 0) {
+		return;
+	}
+
+	out[0] = '\0';
+
+	if (requested != NULL && requested[0] != '\0' && pages_code_valid(requested)) {
+		langs = safe_calloc(sizeof(*langs));
+		pages_languages_from(config->pages_dir, PAGES_OPERATOR_LANG_DIR, config->languages, langs);
+
+		for (i = 0; i < langs->count; i++) {
+			if (strcmp(langs->lang[i].code, requested) == 0) {
+				snprintf(out, out_size, "%s", requested);
+				break;
+			}
+		}
+
+		free(langs);
+
+		if (out[0] != '\0') {
+			return;
+		}
+
+		debug(LOG_DEBUG, "FAS login from [%s]: language [%s] is not offered", mac, requested);
+	}
+
+	if (client_lang != NULL && client_lang[0] != '\0') {
+		snprintf(out, out_size, "%s", client_lang);
+		return;
+	}
+
+	portal_remembered_language(mac, out, out_size);
+}
+
 void portal_remember_language(t_client *client, const char *requested)
 {
 	s_config *config = config_get_config();

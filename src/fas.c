@@ -11,6 +11,9 @@
        "ndsctl auth" would.
     3. "view" with the payload "* <rhid> <rhid> ...": the clients that
        were authenticated, so the FAS removes them from its list.
+       A login that the email checks refused is acknowledged too, after a
+       custom notice "refused rhid=<rhid> reason=<reason> attempts_left=<n>"
+       that tells the FAS why (see docs/source/fas_api.rst).
     At start, "clear" removes old entries from the FAS list.
 
     Level 3 sends each request as a POST form, as v11 did with php-cli
@@ -82,6 +85,7 @@ static int wake = 0;
 
 /* Only the FAS thread uses these */
 static int last_failed = 0;
+static struct fasapi_refusals refusals;
 
 /* Send one request. reply may be NULL. Returns 0 or -1. */
 static int fas_request(const char *action, const char *payload, char *reply, size_t reply_size, int timeout_ms)
@@ -212,14 +216,52 @@ static void send_queued(int timeout_ms, time_t give_up)
 	}
 }
 
-/* Authenticate the clients in an auth list. ack gets "*" and their rhids. */
-static void auth_from_list(const char *reply, char *ack, size_t ack_size)
+/* Add an rhid to an acknowledgement list ("*" or "* rhid ...") */
+static void ack_add(char *ack, size_t ack_size, const char *rhid)
 {
+	if (strlen(ack) + 1 + strlen(rhid) + 1 <= ack_size) {
+		strcat(ack, " ");
+		strcat(ack, rhid);
+	}
+}
+
+/*
+ * Tell the FAS why a login was refused (a custom notice, sent now so it arrives before the
+ * acknowledgement), then acknowledge the entry so the FAS removes it and does not offer it again.
+ * If the notice cannot be sent, the entry is not acknowledged: it stays in the FAS list, and when
+ * it is offered again the remembered refusal is used, so the attempt is not counted twice.
+ */
+static void refuse_entry(const char *rhid, int reason, int attempts_left, char *ack, size_t ack_size, char *refused_ack, size_t refused_ack_size)
+{
+	char notice[FASAPI_REFUSAL_NOTICE_SIZE];
+
+	if (fasapi_refusal_notice(rhid, reason, attempts_left, notice, sizeof(notice)) != 0) {
+		return;
+	}
+
+	if (fas_request("custom", notice, NULL, 0, REQUEST_TIMEOUT_MS) != 0) {
+		return;
+	}
+
+	debug(LOG_INFO, "FAS: sent custom [%s]", notice);
+	ack_add(ack, ack_size, rhid);
+	ack_add(refused_ack, refused_ack_size, rhid);
+}
+
+/*
+ * Authenticate the clients in an auth list. ack gets "*" and the rhids of the clients that were
+ * let in or refused. refused_ack gets the rhids of the refused ones.
+ */
+static void auth_from_list(const char *reply, char *ack, size_t ack_size, char *refused_ack, size_t refused_ack_size)
+{
+	const struct fasapi_refusal *known;
 	const char *cursor = reply;
 	char entry[FASAPI_AUTH_ARG_SIZE];
 	char arg[FASAPI_AUTH_ARG_SIZE];
 	char rhid[65];
 	int tried = 0;
+	int refused;
+	int attempts_left;
 
 	while (tried < FASAPI_AUTH_PER_POLL && fasapi_next_entry(&cursor, entry, sizeof(entry))) {
 		tried++;
@@ -235,13 +277,36 @@ static void auth_from_list(const char *reply, char *ack, size_t ack_size)
 
 		debug(LOG_INFO, "FAS: authentication parameters [%s]", arg);
 
-		if (ndsctl_auth_request(arg) == 0) {
-			if (strlen(ack) + 1 + strlen(rhid) + 1 <= ack_size) {
-				strcat(ack, " ");
-				strcat(ack, rhid);
-			}
+		// Refused before and offered again unchanged: the same answer, not checked or counted again
+		known = fasapi_refusal_find(&refusals, arg, time(NULL));
+
+		if (known != NULL) {
+			debug(LOG_INFO, "FAS: client with rhid [%s] was refused before", rhid);
+			refuse_entry(rhid, known->reason, known->attempts_left, ack, ack_size, refused_ack, refused_ack_size);
+			continue;
+		}
+
+		if (ndsctl_fas_auth_request(arg, &refused, &attempts_left) == 0) {
+			ack_add(ack, ack_size, rhid);
+		} else if (refused != 0) {
+			debug(LOG_INFO, "FAS: client with rhid [%s] was refused by the email checks", rhid);
+			fasapi_refusal_add(&refusals, arg, rhid, refused, attempts_left, time(NULL));
+			refuse_entry(rhid, refused, attempts_left, ack, ack_size, refused_ack, refused_ack_size);
 		} else {
 			debug(LOG_INFO, "FAS: client with rhid [%s] was not authenticated", rhid);
+		}
+	}
+}
+
+/* The FAS has the acknowledgement: forget the refusals in it, so a new entry is a new login */
+static void forget_refused(char *refused_ack)
+{
+	char *cursor = refused_ack;
+	char *rhid;
+
+	while ((rhid = strsep(&cursor, " ")) != NULL) {
+		if (rhid[0] != '\0') {
+			fasapi_refusal_forget(&refusals, rhid);
 		}
 	}
 }
@@ -250,18 +315,22 @@ static void poll_once(void)
 {
 	char *reply;
 	char ack[FASAPI_AUTH_PER_POLL * 66 + 2];
+	char refused_ack[FASAPI_AUTH_PER_POLL * 66 + 2];
 
 	reply = safe_calloc(REPLY_SIZE);
 	strcpy(ack, "*");
+	refused_ack[0] = '\0';
 
 	if (fas_request("view", "none", reply, REPLY_SIZE, REQUEST_TIMEOUT_MS) == 0 && fasapi_is_authlist(reply)) {
-		auth_from_list(reply, ack, sizeof(ack));
+		auth_from_list(reply, ack, sizeof(ack), refused_ack, sizeof(refused_ack));
 	}
 
 	free(reply);
 
 	/* authmon.sh always sent the acknowledgement, "*" alone if nobody was let in */
-	fas_request("view", ack, NULL, 0, REQUEST_TIMEOUT_MS);
+	if (fas_request("view", ack, NULL, 0, REQUEST_TIMEOUT_MS) == 0) {
+		forget_refused(refused_ack);
+	}
 }
 
 /* Drop the notices waiting, while there is no key to sign them with */

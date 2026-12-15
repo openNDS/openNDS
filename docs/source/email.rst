@@ -34,6 +34,26 @@ An address that fails the form check gets the usual "Some details are missing or
 
 To check what the lists hold: ``opennds email_status``.
 
+Logins from a FAS
+*****************
+
+A FAS, local or remote, can ask for an email address on its own pages. When the custom string it sends with a login holds the address as the built-in login writes it, openNDS checks the address on the router too, exactly as one typed on its own login page: the form and the block lists always, and with ``email_enable 1`` also known bounces, blocked attempt counting and the device blacklist. With ``email_enable 1`` a login that is let in also gets the welcome email and the login event for the digest.
+
+The custom string (before base64) is name=value pairs separated by spaces, with a space, =, & and % in a value written as %20, %3D, %26 and %25::
+
+   username=Rob%20White emailaddress=rob@example.com lang=en
+
+Only ``emailaddress`` is needed for the checks. A login whose custom string has no ``emailaddress`` is not checked, so a FAS that does not ask for an email address works as before. The name/email FAS in forward_authentication_service/fas-name-email sends this string.
+
+The welcome email is in the ``lang`` language when the router offers it (option ``languages``). A missing or unknown ``lang`` uses the language the device chose on the router's pages, if any, then the ``language`` option.
+
+The address is checked once for each login, before BinAuth, so a refused address is one blocked attempt:
+
+* **fas_secure_enabled 3 and 4**: openNDS reads the login from the FAS list at its poll. A refused login is not let in, and BinAuth is not run. openNDS tells the FAS why with a custom notice (``refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>``, see :doc:`fas_api`) and then acknowledges the entry, so the FAS removes it from its list. The name/email FAS then shows its login page again with the reason and the attempts left, or the blocked page for a blacklisted device. If the FAS offers the same entry again, for example because the notice could not be sent, openNDS refuses it again without counting it again.
+* **fas_secure_enabled 0, 1 and 2**: the client comes back to the router with the custom string in its query. A refused login is sent back to the FAS, as when BinAuth refuses it, and BinAuth is not run. The reason is not passed to the FAS at these levels.
+
+The refusals are in the log and the email log as for the built-in login.
+
 Turning email on
 ****************
 

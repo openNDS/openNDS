@@ -113,6 +113,13 @@ char *portal_status_page(t_client *client);
 /** @brief The language a MAC address chose before, copied to out, or "" */
 void portal_remembered_language(const char *mac, char *out, size_t out_size);
 
+/**
+ * @brief The language for the email of a FAS login: requested (the lang= of the custom string) if
+ * it is offered, else client_lang (the client's choice on the pages), else the language this MAC
+ * chose before, else "" (the language option). Do not hold the client list lock.
+ */
+void portal_fas_language(const char *mac, const char *requested, const char *client_lang, char *out, size_t out_size);
+
 /** @brief The welcome page, shown once after a built-in login */
 char *portal_welcome_page(t_client *client);
 

@@ -21,6 +21,7 @@
 #define _NDS_FASAPI_H_
 
 #include <stddef.h>
+#include <time.h>
 
 /** @brief Length of the initialisation vector in the redirect: 16 hex characters */
 #define FASAPI_IV_LEN 16
@@ -86,5 +87,51 @@ int fasapi_next_entry(const char **cursor, char *entry, size_t entry_size);
  * valid.
  */
 int fasapi_auth_arg(const char *entry, char *arg, size_t arg_size, char rhid[65]);
+
+/** @brief Why openNDS refused a remote FAS login (the same numbers as the PAGES_LOGIN_ values) */
+#define FASAPI_REFUSED_INVALID 1
+#define FASAPI_REFUSED_EMAIL_BLOCKED 2
+#define FASAPI_REFUSED_BLACKLISTED 3
+
+/** @brief How many refused auth list entries are remembered, and for how long */
+#define FASAPI_REFUSALS_MAX 8
+#define FASAPI_REFUSAL_KEEP_SECONDS 600
+
+/** @brief Room for a refusal notice */
+#define FASAPI_REFUSAL_NOTICE_SIZE 160
+
+/** @brief An auth list entry that was refused, kept until the FAS has removed it */
+struct fasapi_refusal {
+	char arg[FASAPI_AUTH_ARG_SIZE];	/**< the entry as fasapi_auth_arg() wrote it, "" for a free slot */
+	char rhid[65];
+	int reason;			/**< FASAPI_REFUSED_ */
+	int attempts_left;
+	time_t when;
+};
+
+struct fasapi_refusals {
+	struct fasapi_refusal entry[FASAPI_REFUSALS_MAX];
+};
+
+/** @brief The custom notice that tells the FAS a login was refused
+ *
+ * "refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>". openNDS sends
+ * it (action custom) before the acknowledgement that removes the entry from the FAS list, so the
+ * FAS can say why on its wait page. Returns 0, or -1 if the reason or rhid is not valid or out is
+ * too small.
+ */
+int fasapi_refusal_notice(const char *rhid, int reason, int attempts_left, char *out, size_t out_size);
+
+/** @brief The remembered refusal of exactly this entry, or NULL (one older than
+ * FASAPI_REFUSAL_KEEP_SECONDS is not used). An entry that is offered again is refused again
+ * without a new check, so one login is counted once.
+ */
+const struct fasapi_refusal *fasapi_refusal_find(const struct fasapi_refusals *refusals, const char *arg, time_t now);
+
+/** @brief Remember a refused entry, in place of one with the same rhid, a free or old slot, or the oldest */
+void fasapi_refusal_add(struct fasapi_refusals *refusals, const char *arg, const char *rhid, int reason, int attempts_left, time_t now);
+
+/** @brief Forget the refusal of an rhid: the FAS has acknowledged it, so a new entry is a new login */
+void fasapi_refusal_forget(struct fasapi_refusals *refusals, const char *rhid);
 
 #endif /* _NDS_FASAPI_H_ */

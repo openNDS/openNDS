@@ -38,6 +38,26 @@ int email_mac_blacklisted(const char *mac);
  */
 void email_login_done(const char *mac, const char *ip, const char *address, const char *lang, const char *details, const char *client_type, const char *user_agent, const char *url);
 
+/** @brief The email address, language and log text of a FAS login (email_fas_check()) */
+struct email_fas_login {
+	char address[256];	/**< the emailaddress= value, or "" if there is none */
+	char lang[32];		/**< the lang= value as the FAS sent it (not checked), or "" */
+	char details[1024];	/**< the log text of the custom string (user=..., email=...) */
+};
+
+/**
+ * @brief Check a login from a FAS, local or remote, at any fas_secure_enabled level
+ *
+ * custom is the custom string as the FAS sent it (base64). When it holds an email address
+ * (emailaddress=, as the built-in login and the name/email FAS write it), the address gets the
+ * same checks as one typed on the built-in login page (email_login_check()), including the MAC
+ * blacklist. A login without an email address is not checked. login gets the address, the lang=
+ * value and the log text (an empty address if there is none). Returns 0 if the login may go on,
+ * else PAGES_LOGIN_INVALID, PAGES_LOGIN_EMAIL_BLOCKED or PAGES_LOGIN_BLACKLISTED. Call it once for
+ * each login, before BinAuth: each blocked attempt is counted.
+ */
+int email_fas_check(const char *mac, const char *custom, struct email_fas_login *login, int *attempts_left);
+
 /** @brief "opennds email_status": the state of email, as text */
 void email_status(FILE *fp);
 

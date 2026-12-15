@@ -5,7 +5,8 @@ asks the visitor for a name and an email address and asks them to accept
 the terms of service. The pages, languages and terms are the same as the
 openNDS built-in login (login_option_enabled 2).
 
-It uses fas_secure_enabled 3:
+It uses fas_secure_enabled 3, the one level for a remote FAS from openNDS v12
+(a remote FAS set to another level is run at level 3):
 
 - the router redirects the visitor to this FAS with the client details
   encrypted (AES-256-CBC with the FAS key),
@@ -40,12 +41,17 @@ Email page of the openNDS documentation.
 
 When openNDS refuses a login, it tells this FAS why with a custom notice
 
-    refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>
+    refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted|binauth> attempts_left=<n>
 
 and then removes the entry from the auth list. The wait page shows the login
 page again with the reason (and the attempts left, as the built-in login
 does), or for a blacklisted device the blocked page. A refused entry is not
 offered again, so one sign-in counts as one blocked attempt.
+
+reason=binauth means the address passed the email checks but BinAuth (a
+custom BinAuth script on the router) refused the login. The wait page then
+shows the error page at once ("could not authorise this device", with Try
+again), as the built-in login does, instead of waiting for $wait_seconds.
 
 ## Languages
 
@@ -157,9 +163,6 @@ url. $key is not used.
 
 ## Not done yet
 
-- A login refused by BinAuth (not by the email checks) is not reported to
-  the FAS: the wait page shows the error page when it times out
-  ($wait_seconds).
 - The login fields are the standard name and email; the openNDS option
   login_fields is not used.
 - The branding options of the router (logo, colours, text) are not

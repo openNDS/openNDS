@@ -33,7 +33,7 @@ Example:
 
 ``option authidletimeout '60'``
 
-A single client can have its own idle timeout instead, set to a number of minutes when the client is authenticated: by BinAuth (the ``idletimeout`` variable), by a FAS (the idletimeout field of a level 3 or 4 auth list entry, or BinAuth for levels 0 to 2), by the optional last argument of ``ndsctl auth`` (see :doc:`ndsctl`), by a ThemeSpec (the ``idletimeout`` variable), or by ``idletimeout`` in a ``preemptivemac`` entry. A client idle timeout of 0, or none, means this global authidletimeout value applies. The idle timeout of each client is shown by ``opennds status`` and ``opennds clients``. When the client's idle timeout is reached the client is deauthenticated with the same ``idle_deauth`` reason and BinAuth event as for authidletimeout.
+A single client can have its own idle timeout instead, set to a number of minutes when the client is authenticated: by BinAuth (the ``idletimeout`` variable), by a FAS (the idletimeout field of a level 3 auth list entry, or BinAuth for levels 0 to 2), by the optional last argument of ``ndsctl auth`` (see :doc:`ndsctl`), by a ThemeSpec (the ``idletimeout`` variable), or by ``idletimeout`` in a ``preemptivemac`` entry. A client idle timeout of 0, or none, means this global authidletimeout value applies. The idle timeout of each client is shown by ``opennds status`` and ``opennds clients``. When the client's idle timeout is reached the client is deauthenticated with the same ``idle_deauth`` reason and BinAuth event as for authidletimeout.
 
 If BinAuth gives a non-zero idle timeout, it replaces the one given by the other routes, as it does for rates and quotas.
 

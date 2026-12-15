@@ -26,7 +26,7 @@ void enrol_code(char *out, size_t out_size);
 long enrol_step(void);
 
 /**
- * @brief FAS thread: what a level 3 or 4 poll got
+ * @brief FAS thread: what a level 3 poll got
  *
  * rc and http_status as fetch gives them. A signed "disabled" makes the
  * next step a status check; refusals count towards the hour after which

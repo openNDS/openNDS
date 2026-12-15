@@ -32,7 +32,7 @@ Integer values only.
 
 Note: upload means to the Internet, download means from the Internet
 
-**Quotas for individual clients** will override configured global values and are set either by BinAuth or by a FAS at levels 3 and 4 - see example BinAuth script (binauth_log.sh) and example FAS script (fas-aes-https.php).
+**Quotas for individual clients** will override configured global values and are set either by BinAuth or by a FAS at level 3 (every remote FAS) - see :doc:`binauth` and :doc:`fas_api`.
 
 Fair Usage Policy Throttle Rate
 -------------------------------
@@ -109,15 +109,15 @@ Note: upload means to the Internet, download means from the Internet
 
 Data Rate Quotas for Individual Clients
 =======================================
-**Data Rate Quotas for individual clients** will override configured global values and are set by ThemeSpec, BinAuth or a FAS at levels 3 and 4.
+**Data Rate Quotas for individual clients** will override configured global values and are set by ThemeSpec, BinAuth or a FAS at level 3.
 
-FAS Levels 3 and 4
+FAS Level 3
+-----------
+At FAS level 3 (every remote FAS) the FAS can set quota values for each client in its list of clients to let in (see :doc:`fas_api`).
+
+FAS levels 1 and 2
 ------------------
-At FAS levels 3 and 4 the FAS can set quota values for each client in its list of clients to let in. The example scripts fas-hid-https.php and fas-aes-https.php show how to implement this.
-
-FAS level 0, 1 and 2
---------------------
-These levels can either use BinAuth to set quota values determined by the FAS, or if local to the router can use ndsctl authentication with quota values passed as arguments.
+These levels, for a FAS on the router, can either use BinAuth to set quota values determined by the FAS, or if local to the router can use ndsctl authentication with quota values passed as arguments.
 
 If using BinAuth, the FAS would utilise the BinAuth custom variable to send quota values to a BinAuth script configured to interpret the data passed to it in the variable. There is no set method for doing this, it is left to individual installers to develop their own method.
 
@@ -197,7 +197,7 @@ Values are in kb/s.
 
 If set to 0, there is no limit.
 
-Quotas and rates can also be set by a FAS at levels 3 and 4, ThemeSpec scripts, BinAuth, and ndsctl auth. Values set by these methods, will override values set in the config file.
+Quotas and rates can also be set by a FAS at level 3, ThemeSpec scripts, BinAuth, and ndsctl auth. Values set by these methods, will override values set in the config file.
 
 Rates:
 
@@ -251,7 +251,7 @@ Disable Rate Quotas
 
 All rate limits can be globally disabled by setting this option to 0 (zero).
 
-Example: Disable all rate quotas for all clients, overriding settings made by a FAS at levels 3 and 4, ThemeSpec scripts, BinAuth, and ndsctl auth:
+Example: Disable all rate quotas for all clients, overriding settings made by a FAS at level 3, ThemeSpec scripts, BinAuth, and ndsctl auth:
 
 ``option ratecheckwindow '0'``
 

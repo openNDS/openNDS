@@ -13,8 +13,9 @@
        unwrapped and saved as option faskey.
     3. confirm, signed with the new key, until "ack" (up to a day).
     4. status, signed, once at each start, then every
-       fas_enrol_check_interval at levels 1 and 2, or when a level 3/4
-       poll gets a signed "disabled". A signed "disabled" or "unknown"
+       fas_enrol_check_interval at levels 1 and 2 (no longer used: a
+       remote FAS is always level 3), or when a level 3 poll gets a
+       signed "disabled". A signed "disabled" or "unknown"
        drops the key and starts a new request.
 
     The steps run in the FAS thread (src/fas.c), the only thread that may
@@ -735,10 +736,6 @@ static const char *not_applicable(s_config *config)
 
 	if (config->fas_remoteip != NULL && config->gw_ip != NULL && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
 		return "the FAS is on the router itself";
-	}
-
-	if (config->fas_secure_enabled < 1) {
-		return "fas_secure_enabled 0 uses no key";
 	}
 
 	if (config->enable_serial_number_suffix != 1) {

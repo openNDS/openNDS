@@ -3,10 +3,15 @@ Pre-v12 FAS example scripts
 These are the openNDS 11 FAS examples, kept here for reference. From
 openNDS v12 the package no longer installs any of them.
 
-fas-hid.php        fas_secure_enabled 1, HTTP
-fas-aes.php        fas_secure_enabled 2, HTTP
+fas-hid.php        fas_secure_enabled 1, HTTP, for a FAS on the router
+fas-aes.php        fas_secure_enabled 2, HTTP, for a FAS on the router
 fas-aes-https.php  fas_secure_enabled 3, HTTPS (old remote example)
-fas-hid-https.php  fas_secure_enabled 4, HTTPS (old remote example)
+fas-hid-https.php  fas_secure_enabled 4, HTTPS (old remote example; level 4
+                   has been removed in v12, so it no longer works)
+
+From v12 a remote FAS always uses level 3: a remote FAS set to 1, 2 or 4 is
+run at level 3. Levels 1 and 2 stay HTTP for a FAS on the router. Level 0
+has been removed.
 
 To use one, copy it from here to your web server, eg /www/fas/ for a FAS
 on the router. community/local_fas/fas-uhttpd-config.sh does this for

@@ -57,6 +57,7 @@
 #include "fas.h"
 #include "lib/codec.h"
 #include "lib/session.h"
+#include "lib/fasapi.h"
 
 #include "ndsctl_thread.h"
 #include "email.h"
@@ -552,9 +553,10 @@ ndsctl_fas_auth_request(const char *arg, int *refused, int *attempts_left)
 
 /*
  * Authenticate a client, as "ndsctl auth" does. remote_fas is 1 for a login read from the
- * auth list of a FAS (level 3 and 4 polls): a login with an email address then gets the email
+ * auth list of a FAS (level 3 polls): a login with an email address then gets the email
  * checks of the built-in login, once, before BinAuth, and with email_enable 1 the welcome email.
- * refused gets the PAGES_LOGIN_ reason when the email checks refuse the login.
+ * refused gets the PAGES_LOGIN_ reason when the email checks refuse the login, or
+ * FASAPI_REFUSED_BINAUTH when BinAuth refuses it (auth_client_auth_nolock() returns 1).
  */
 static int
 auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left)
@@ -813,6 +815,14 @@ auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left)
 	}
 
 	UNLOCK_CLIENT_LIST();
+
+	// A remote FAS login that BinAuth refused: the FAS is told, so the visitor is not left waiting
+	if (remote_fas && rc == 1) {
+		debug(LOG_INFO, "FAS: login from [%s] refused by BinAuth", arg2);
+		*refused = FASAPI_REFUSED_BINAUTH;
+		*attempts_left = 0;
+		rc = -1;
+	}
 
 	// With email_enable 1, the welcome email in the visitor's language
 	if (rc == 0 && login.address[0] != '\0') {

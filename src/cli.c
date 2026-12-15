@@ -72,8 +72,8 @@ static const struct argument arguments[] = {
 	{"auth", "Client %s authenticated.\n", "Failed to authenticate client %s.\n"},
 	{"trust", "MAC %s trusted.\n", "Failed to trust MAC %s.\n"},
 	{"untrust", "MAC %s untrusted.\n", "Failed to untrust MAC %s.\n"},
-	{"fas_custom", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
-	{"fas_deauthed", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3 or 4).\n"},
+	{"fas_custom", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3).\n"},
+	{"fas_deauthed", "Queued for the FAS.\n", "Not sent: the FAS is not in use (fas_secure_enabled 3).\n"},
 	{"enrol_status", NULL, NULL},
 	{"enrol_request", "A new join request is being sent to the FAS. See: opennds enrol status\n", "Not done: FAS enrolment is not in use (fas_enrol).\n"},
 	{"email_status", NULL, NULL},
@@ -224,9 +224,9 @@ void cli_usage(const char *progname)
 		"  debuglevel [n]\n"
 		"	Show the current debug level, or set it to n (0=silent, 1=Normal, 2=Info, 3=debug)\n\n"
 		"  send_to_fas_custom \"string\"\n"
-		"	Send a string to the FAS (action custom). Needs fas_secure_enabled 3 or 4\n\n"
+		"	Send a string to the FAS (action custom). Needs fas_secure_enabled 3\n\n"
 		"  send_to_fas_deauthed \"string\"\n"
-		"	Send a deauthentication notice to the FAS (action deauthed). Needs fas_secure_enabled 3 or 4\n\n"
+		"	Send a deauthentication notice to the FAS (action deauthed). Needs fas_secure_enabled 3\n\n"
 		"  email_status\n"
 		"	Show the state of email: block list, options, queue, cache and the last error\n\n"
 		"  blacklist [mac [remove]]\n"

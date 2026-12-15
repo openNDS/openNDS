@@ -40,13 +40,14 @@ void *thread_ndsctl(void *arg);
  */
 int ndsctl_auth_request(const char *arg);
 
-/** @brief ndsctl_auth_request() for a client in a FAS auth list (level 3 and 4 polls)
+/** @brief ndsctl_auth_request() for a client in a FAS auth list (level 3 polls)
  *
  * When the custom string holds an email address (emailaddress=), the login first gets the email
  * checks of the built-in login (email_fas_check()), and with email_enable 1 a successful login
- * queues the welcome email in the lang= language. refused gets 0, or the PAGES_LOGIN_ reason when
- * the email checks refused the login, and attempts_left the blocked attempts left before the
- * device is blacklisted. Returns 0 if the client was authenticated, -1 if not.
+ * queues the welcome email in the lang= language. refused gets 0, the PAGES_LOGIN_ reason when
+ * the email checks refused the login, or FASAPI_REFUSED_BINAUTH when BinAuth refused it, and
+ * attempts_left the blocked attempts left before the device is blacklisted (0 for a BinAuth
+ * refusal, which is not counted). Returns 0 if the client was authenticated, -1 if not.
  */
 int ndsctl_fas_auth_request(const char *arg, int *refused, int *attempts_left);
 

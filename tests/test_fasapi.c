@@ -175,6 +175,7 @@ static void test_refusals(void)
 	check(strncmp(notice, "refused rhid=aaaa", 17) == 0 && strstr(notice, " reason=email_blocked attempts_left=2") != NULL, "refusal notice: format");
 	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_BLACKLISTED, -1, notice, sizeof(notice)) == 0 && strstr(notice, "reason=blacklisted attempts_left=0") != NULL, "refusal notice: blacklisted, no negative count");
 	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_INVALID, 0, notice, sizeof(notice)) == 0 && strstr(notice, "reason=invalid") != NULL, "refusal notice: invalid");
+	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_BINAUTH, 0, notice, sizeof(notice)) == 0 && strstr(notice, "reason=binauth attempts_left=0") != NULL, "refusal notice: binauth");
 	check(fasapi_refusal_notice(rhid, 9, 0, notice, sizeof(notice)) != 0, "refusal notice: unknown reason refused");
 	check(fasapi_refusal_notice("abc", FASAPI_REFUSED_INVALID, 0, notice, sizeof(notice)) != 0, "refusal notice: bad rhid refused");
 	check(fasapi_refusal_notice(rhid, FASAPI_REFUSED_INVALID, 0, small, sizeof(small)) != 0 && small[0] == '\0', "refusal notice: too small");

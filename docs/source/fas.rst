@@ -10,8 +10,8 @@ These options are:
  2. **fasremoteip**. If set, this is the remote ip address of the FAS, if not set it will take the value of the NDS gateway address if the fasremotefqdn is NOT set.
  3. **fasremotefqdn** If set, this is the remote fully qualified domain name (FQDN) of the FAS
  4. **faspath**. This is the path from the FAS Web Root (not the file system root) to the FAS login page.
- 5. **fas_secure_enabled**. This can have four values, "0", "1", "2", "3" or "4" providing different levels of security.
- 6. **faskey** Used in combination with fas_secure_enable level 1, 2, 3 and 4, this is a key phrase for NDS to encrypt data sent to FAS.
+ 5. **fas_secure_enabled**. The security level. A remote FAS always uses level 3 (https). A FAS on the openNDS router can use level 1 or 2 (http), or level 3. See `Security Levels`_ below.
+ 6. **faskey** The key shared with the FAS, used at every level to make the hashed id and, at levels 2 and 3, to encrypt the data sent to the FAS.
 
 .. note::
  FAS (and ThemeSpec/FAS) enables **pre-authentication processing to validate client credentials**.
@@ -28,7 +28,7 @@ All addresses (with the exception of fasremoteip) are relative to the *client* d
 
 When FAS is enabled, openNDS automatically configures firewall access to the FAS service.
 
-The FAS service must serve a splash page of its own to replace the openNDS served output of the default ThemeSpec script. For fas_secure_enable "0", "1", and "2" this is enforced as http. For fas_secure_enable level "3" and "4", it is enforced as https.
+The FAS service must serve a splash page of its own to replace the openNDS served output of the default ThemeSpec script. A remote FAS always uses https (level 3). A FAS on the openNDS router uses http at levels 1 and 2, and https at level 3.
 
 Typically, the FAS service will be written in PHP or any other language that can provide dynamic web content.
 
@@ -36,36 +36,34 @@ FAS can then generate an html "action form" for the client, typically requesting
 
 The FAS can be on the same device as openNDS, on the same local area network as NDS, or on an Internet hosted web server.
 
-Security
-********
+Security Levels
+***************
 
-**If FAS Secure is enabled** (Levels 1 (default), 2, 3 and 4), the client authentication token is kept secret at all times. The faskey is used to generate a hashed id value (hid) and this is sent by openNDS to the FAS. The FAS must then in turn generate a new return hash id (rhid) to return to openNDS in its authentication request.
+The client authentication token is kept secret at every level. The faskey is used to generate a hashed id value (hid) and this is sent by openNDS to the FAS. The FAS must then in turn generate a new return hash id (rhid) to return to openNDS in its authentication request.
 
-   **If set to "0"** The FAS is enforced by NDS to use **http** protocol.
-   The client token is sent to the FAS in clear text in the query string of the redirect along with authaction and redir. This method is easy to bypass and useful only for the simplest systems where security does not matter. Generally, it should not be used.
+From openNDS v12 there is **one level for a remote FAS, level 3**. Levels 1 and 2 are for a FAS on the openNDS router itself. A FAS is on the router when fasremoteip is the gateway address (or neither fasremoteip nor fasremotefqdn is set), or fasremotefqdn is the gateway FQDN. Any other FAS is a remote FAS.
 
-   **If set to "1"** The FAS is enforced by NDS to use **http** protocol.
-   A base64 encoded query string containing the hid is sent to the FAS, along with the clientip, clientmac, gatewayname, client_hid, gatewayaddress, authdir, originurl, clientif and custom parameters and variables.
+   **Level 3** (fas_secure_enabled 3, for a remote FAS) The FAS is enforced by openNDS to use **https** protocol.
 
-   Should the sha256sum utility not be available, openNDS will terminate with an error message on startup.
+   clientip, clientmac, gatewayname, client_hid, gatewayaddress, authdir, originurl, clientif and any custom parameters are encrypted using faskey and passed to the FAS in the query string, with a randomly generated initialisation vector for the FAS to decrypt them. The cipher used is "AES-256-CBC". openNDS does the encryption itself. No other package is needed on the router.
 
-   **If set to "2"** The FAS is enforced by NDS to use **http** protocol.
+   In addition, openNDS asks the FAS every few seconds for clients to let in. This lets an Internet FAS log clients in even when it cannot reach the router, for example behind a firewall or address translation, and without browser security warnings.
 
-   clientip, clientmac, gatewayname, client_hid, gatewayaddress, authdir, originurl and clientif are encrypted using faskey and passed to FAS in the query string.
+   A remote FAS set to level 1, 2 or 4 is run at level 3, and openNDS logs a notice saying so. Level 3 can also be used for a FAS on the router, if the router serves the FAS by https on fasport.
 
-   The query string will also contain a randomly generated initialization vector to be used by the FAS for decryption.
+   **Level 1** (fas_secure_enabled 1, a FAS on the router) The FAS is enforced by openNDS to use **http** protocol.
 
-   The cipher used is "AES-256-CBC".
+   A base64 encoded query string containing the hid is sent to the FAS, along with the clientip, clientmac, gatewayname, client_hid, gatewayaddress, authdir, originurl, clientif and custom parameters and variables. This is also what the built-in login pages use internally.
 
-   openNDS does the encryption itself. No other package is needed on the router.
+   **Level 2** (fas_secure_enabled 2, a FAS on the router) The FAS is enforced by openNDS to use **http** protocol.
 
-   The FAS must use the query string passed initialisation vector and the pre shared fas_key to decrypt the query string. An example FAS level 2 php script (fas-aes.php) is stored in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
+   The same values as level 3 are encrypted with faskey (AES-256-CBC) and passed to the FAS in the query string, with the initialisation vector.
 
-   **If set to "3"** The FAS is enforced by openNDS to use **https** protocol.
-   Level 3 is the same as level 2 except the use of https protocol is enforced for FAS. In addition, openNDS asks the FAS every few seconds for clients to let in. This lets an Internet FAS log clients in even when it cannot reach the router, for example behind a firewall or address translation, and without browser security warnings. An example FAS level 3 php script (fas-aes-https.php) is pre-installed in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
+   **Removed in openNDS v12**
 
-   **If set to "4"** The FAS is enforced by openNDS to use **https** protocol.
-   Level 4 is the same as level 1 except the use of https protocol is enforced for FAS. In addition, openNDS asks the FAS for clients to let in, as for level 3. An example FAS level 4 php script (fas-hid-https.php) is pre-installed in the /etc/opennds directory and also supplied in the source code. This should be copied the the web root of a suitable web server for use.
+   * **Level 0** (the client token sent in clear) has been removed. A configuration that still says 0 is run at level 3 for a remote FAS and at level 1 for a FAS on the router. Level 0 does not mean "no FAS": the built-in login is chosen with login_option_enabled.
+   * **Level 4** (the level 1 query by https, with polls) has been removed as a mode of its own. A configuration that still says 4 is run at level 3, so the FAS must decrypt the level 3 query. The name/email FAS in forward_authentication_service/fas-name-email works at level 3.
+   * http levels for a remote FAS: a remote FAS set to level 1 or 2 is run at level 3, so it must be served by https.
 
    **Option faskey has a default value.** It is recommended that this is set to some secret value in the config file and the FAS script set to use a matching value, ie faskey must be pre-shared with FAS.
 
@@ -73,26 +71,13 @@ Security
 Example FAS Query strings
 *************************
 
-  **Level 0** (fas_secure_enabled = 0)
-
-   NDS sends the token and other information to FAS as clear text.
-
-   `http://fasremoteip:fasport/faspath?authaction=http://gatewayaddress:gatewayport/opennds_auth/?clientip=[clientip]&gatewayname=[gatewayname]&tok=[token]&redir=[requested_url]`
-
-   **Note: a knowledgeable user could bypass FAS, so running fas_secure_enabled at level 1, 2 or 3 is recommended.**
-
-
-  **Levels 1 and 4** (fas_secure_enabled = 1 and 4)
+  **Level 1** (fas_secure_enabled = 1, a FAS on the router)
 
    NDS sends a query string containing a base64 encoded string containing required parameters and variables, plus any FAS variables generated in the client dialogue, such as username and email address. The client token is never exposed.
 
    Example Level 1 query string:
 
-    `http://fasremotefqdn:fasport/faspath?fas=[b64encodedstring]&username=[client_username]&emailaddr=[client_email]`
-
-   Example Level 4 query string:
-
-    `https://fasremotefqdn:fasport/faspath?fas=[b64encodedstring]&username=[client_username]&emailaddr=[client_email]`
+    `http://gatewayaddress:fasport/faspath?fas=[b64encodedstring]&username=[client_username]&emailaddr=[client_email]`
 
 
    The b64encoded string will contain a comma space separated list of parameters.
@@ -107,9 +92,9 @@ Example FAS Query strings
 
   The FAS must return the hash of the concatenated hid value and the value of faskey identified in the query string as "tok". NDS will automatically detect this.
 
-  **Levels 2 and 3** (fas_secure_enabled = 2 and fas_secure_enabled = 3), openNDS sends encrypted information to FAS.
+  **Levels 2 and 3** (fas_secure_enabled = 2 for a FAS on the router, fas_secure_enabled = 3 for a remote FAS), openNDS sends encrypted information to FAS.
 
-  `http://fasremotefqdn:fasport/faspath?fas=[aes-256-cbc data]&iv=[random initialisation vector]` (level 2)
+  `http://gatewayaddress:fasport/faspath?fas=[aes-256-cbc data]&iv=[random initialisation vector]` (level 2)
 
   `https://fasremotefqdn:fasport/faspath?fas=[aes-256-cbc data]&iv=[random initialisation vector]` (level 3)
 
@@ -127,7 +112,7 @@ Example FAS Query strings
 Example scripts
 ---------------
 
-Full details of how to use FAS query strings can be seen in the example scripts, fas-hid.php, fas-aes.php and fas-aes-https.php
+Full details of how to use FAS query strings can be seen in :doc:`fas_api`, in the name/email FAS (forward_authentication_service/fas-name-email, level 3) and in the pre-v12 scripts for a FAS on the router (community/legacy/fas/fas-hid.php, level 1, and fas-aes.php, level 2).
 
 Custom Parameters
 *****************
@@ -139,9 +124,9 @@ Once a custom parameter is defined in the configuration, its value will be fixed
 
 Parameters must be of the form param_name=param_value and may not contain white space or single quote characters.
 
-Custom parameters are added to the base64 encoded query string when FAS level 1 is set or the basic login option is used. Note the basic login option is a special case of FAS level 1 running a ThemeSpec script.
+Custom parameters are added to the base64 encoded query string at FAS level 1 (and with the built-in login, which uses level 1 internally).
 
-Custom parameters are added to the encrypted query string when FAS levels 1, 2 and 3 are set.
+Custom parameters are added to the encrypted query string at FAS levels 2 and 3.
 
 The fas_custom_parameters_list option in the configuration file is used to set custom parameters. This is detailed in the default configuration file.
 
@@ -165,7 +150,7 @@ NDS is aware of the interface or mesh node a client is using.
 
 Working examples can be found in the included scripts:
 
- * fas-aes.php
+ * community/legacy/fas/fas-aes.php
  * ThemeSpec
  * and others
 
@@ -181,8 +166,8 @@ Once the client has been authenticated by the FAS, NDS must then be informed to 
 
 The method of achieving this depends upon the fas_secure_enabled level.
 
-Authentication Method for fas_secure_enabled levels 0,1 and 2
--------------------------------------------------------------
+Authentication Method for fas_secure_enabled levels 1 and 2 (a FAS on the router)
+---------------------------------------------------------------------------------
 
  Once FAS has verified the client credentials, authentication is achieved by accessing NDS at a special virtual URL.
 
@@ -198,12 +183,12 @@ The "login_option/Themespec" special case
 
 A ThemeSpec (login_option 3), run by the legacy helper libopennds.sh, is a local script so has access to the ndsctl auth method of authentication without needing the FAS polling so uses this rather than the authdir GET method detailed above. This means Themespec can directly set client quotas without requiring BinAuth. It can also set the client's idle timeout, in minutes, with the ``idletimeout`` variable (0 or not set is the global authidletimeout).
 
-At levels 0, 1 and 2 the FAS returns the client with only a token, so session length, rates, quotas and idle timeout are set by BinAuth (see :doc:`binauth`).
+At levels 1 and 2 the FAS returns the client with only a token, so session length, rates, quotas and idle timeout are set by BinAuth (see :doc:`binauth`).
 
-Authentication Method for fas_secure_enabled levels 3 and 4
------------------------------------------------------------
+Authentication Method for fas_secure_enabled level 3
+----------------------------------------------------
 
- When fas_secure_enabled level 3 or 4 is used (https protocol), openNDS asks the FAS every nat_traversal_poll_interval seconds for clients to let in. (In openNDS 11 a separate script, authmon, did this. It is now part of openNDS.)
+ At level 3 (https protocol), openNDS asks the FAS every nat_traversal_poll_interval seconds for clients to let in. (In openNDS 11 a separate script, authmon, did this. It is now part of openNDS.)
 
  This lets a remote https FAS log clients in even when it cannot reach the router.
 
@@ -218,7 +203,9 @@ Authentication Method for fas_secure_enabled levels 3 and 4
  * custom: A custom data string that will be sent to BinAuth
  * idletimeout: optional, the last field: how long this client may be idle - minutes. 0 or left off is the global authidletimeout. If an entry has no custom string but has an idletimeout, write ``-`` for custom
 
- Details can be found in the example script fas-aes-https.php and in :doc:`fas_api`, which describes every request and reply.
+ If openNDS refuses a client from the list, because its email checks or BinAuth refused the login, it tells the FAS why with a custom notice and then removes the entry from the list, so the FAS can tell the visitor at once (see :doc:`fas_api`).
+
+ Details can be found in the name/email FAS (forward_authentication_service/fas-name-email) and in :doc:`fas_api`, which describes every request and reply.
 
 Be aware that many client CPD processes will **automatically close** the landing page as soon as Internet access is detected.
 
@@ -281,6 +268,8 @@ A device with 16MB flash or greater and 128MB ram or greater is recommended as a
  2. faspath. Set to, for example, /myfas/fas.php,
     your FAS files being placed in /www/myfas/
 
+ A FAS on the router uses http at fas_secure_enabled 1 or 2. The package does not install a FAS script; see `Example FAS Scripts`_.
+
 Using a Shared Hosting Server for a Remote FAS
 **********************************************
 
@@ -302,139 +291,53 @@ Using a CDN (Content Delivery Network) Hosted Server for a Remote FAS
  The setting for fasremoteip should be one of the valid IPv4 addresses of your CDN service.
 
 
-Using the FAS Example Scripts (fas-hid, fas-aes.php, fas-hid-https.php and fas-aes-https.php)
-*********************************************************************************************
+Example FAS Scripts
+*******************
 
-These four, fully functional, example FAS scripts are included in the package install and can be found in the /etc/opennds folder. To function, they need to be copied to the web root or a folder in the web root of your FAS http/php server.
+From openNDS v12 the package installs no FAS scripts. The scripts are in the openNDS source code.
 
-fas-hid.php
------------
-**You can run the FAS example script, fas-hid.php**, locally on the same device that is running NDS, or remotely on an Internet based FAS server.
+The name/email FAS (remote, level 3)
+------------------------------------
+**forward_authentication_service/fas-name-email** is a remote FAS for an https web server with PHP. It asks for a name and an email address with the same pages, languages and terms as the built-in login, and works at fas_secure_enabled 3. It has an installer; see its README.md.
 
-The use of http protocol is enforced. fas-hid is specifically targeted at local systems with insufficient resources to run PHP services, yet facilitate remote FAS support without exposing the client token or requiring the remote FAS to somehow access the local ndsctl.
-
-**If run locally on the NDS device**, a minimum of 64MB of ram may be sufficient, but 128MB or more is recommended.
-
-**If run on a remote FAS server**, a minimum of 32MB of ram on the local device may be sufficient, but 64MB or more is recommended.
-
-fas-aes.php
------------
-**You can run the FAS example script, fas-aes.php**, locally on the same device that is running NDS (A minimum of 64MB of ram may be sufficient, but 128MB is recommended), or remotely on an Internet based FAS server. The use of http protocol is enforced.
-
-fas-hid-https.php
------------------
-**You can run the FAS example script, fas-hid-https.php**, remotely on an Internet based https FAS server. The use of https protocol is enforced. It cannot be hosted on a private network or on the router.
-
-Library calls can be made on the openNDS router to send deauthentication information and custom strings to an https FAS, and this example script will write received data to a log file on the FAS server. The example binauth_log.sh script makes use of this functionality to inform the remote FAS of the deauthentication of a client.
-
-A minimum of 32MB of ram on the openNDS device may be sufficient, but 64MB or more is recommended.
-
-fas-aes-https.php
------------------
-**You can run the FAS example script, fas-aes-https.php**, remotely on an Internet based https FAS server. The use of https protocol is enforced.  It cannot be hosted on a private network or on the router.
-
-Library calls can be made on the openNDS router to send deauthentication information and custom strings to an https FAS, and this example script will write received data to a log file on the FAS server. The example binauth_log.sh script makes use of this functionality to inform the remote FAS of the deauthentication of a client.
-
-On the openNDS device, a minimum of 64MB of ram may be sufficient, but 128MB is recommended.
-
-Example Script File fas-aes.php
--------------------------------
-Http protocol is enforced.
-
-Assuming you have installed your web server of choice, configured it for port 2080 and added PHP support (version 8 or higher) using the package php8-cgi, you can do the following.
-
- * Install the packages php8-cgi and php8-mod-openssl on the FAS server (the router needs no php)
-
- * Create a folder for the FAS script eg: /[server-web-root]/nds/ on the Internet FAS server
-
- * Place the file fas-aes.php in /[server-web-root]/nds/
-
-   (You can find it in the /etc/opennds directory.)
-
- * Edit the file /etc/config/opennds
-
-  adding the lines:
-
-    ``option fasport '2080'`` 
-
-    ``option faspath '/nds/fas-aes.php'``
-
-    ``option fas_secure_enabled '2'``
-
-    ``option faskey 'your_secret_hashed_key_string'``
-
- * Restart NDS using the command ``service opennds restart``
-
-Example Script File fas-aes-https.php
--------------------------------------
-Https protocol is enforced.
-
-Assuming you have access to an Internet based https web server you can do the following.
-
- * Nothing extra needs to be installed on your NDS router
-
- * Create a folder for the FAS script eg: /[server-web-root]/nds/ on the Internet FAS server
-
- * Place the file fas-aes.php in /[server-web-root]/nds/
-
-   (You can find it in the /etc/opennds directory.)
-
- * Edit the file /etc/config/opennds
-
-  adding the lines:
+On the openNDS router, for example:
 
     ``option fasport '443'`` (or the actual port in use if different)
 
-    ``option faspath '/nds/fas-aes-https.php'``
+    ``option faspath '/fas/fas-name-email.php'``
 
     ``option fas_secure_enabled '3'``
 
-    ``option faskey 'your_secret_hashed_key_string'``
-
     ``option fasremoteip '46.32.240.41'`` (change this to the actual ip address of the remote server)
 
     ``option fasremotefqdn 'blue-wave.net'`` (change this to the actual FQDN of the remote server)
 
- * Restart NDS using the command ``service opennds restart``
+and the faskey shared with the FAS (or FAS enrolment, see :doc:`enrol`). Then restart openNDS using the command ``service opennds restart``.
 
+Scripts for a FAS on the router (levels 1 and 2)
+------------------------------------------------
+The pre-v12 example scripts are kept in **community/legacy/fas**:
 
-Example Script File fas-hid.php
--------------------------------
-Http protocol is enforced.
+ * fas-hid.php: fas_secure_enabled 1, http. It needs no encryption on either side, so it suits a router with few resources.
+ * fas-aes.php: fas_secure_enabled 2, http. It needs php8-cgi and php8-mod-openssl on the router.
 
-fas-hid.php can be configured to be run locally or remotely in the same basic way as fas-aes.
+Copy one to the web server on the router (see `Running FAS on your openNDS router`_), for example /www/fas/. community/local_fas/fas-uhttpd-config.sh does this for fas-aes.php with uhttpd. A minimum of 64MB of ram may be sufficient, but 128MB or more is recommended.
 
-It needs no encryption on either side, so it suits FAS servers with few resources.
+For example, for fas-aes.php served by uhttpd on port 2080:
 
-It uses fas_secure_enabled level 1, but sends a digest of the client token to the remote FAS. The digest is created using faskey, so the client token is not exposed.
+    ``option fasport '2080'``
 
-The fas-hid.php script then uses this digest along with the pre shared faskey to request authentication by openNDS, thus mitigating any requirement for remotely accessing ndsctl that otherwise would be required.
+    ``option faspath '/fas/fas-aes.php'``
 
-Assuming you have access to an Internet based http web server you can do the following.
+    ``option fas_secure_enabled '2'``
 
- * Create a folder for the FAS script eg: /[server-web-root]/nds/ on the Internet FAS server
+Then restart openNDS using the command ``service opennds restart``.
 
- * Place the file fas-hid.php in /[server-web-root]/nds/
+New-style versions of the scripts for a FAS on the router are planned.
 
-   (You can find it in the /etc/opennds directory.)
-
- * Edit the file /etc/config/opennds
-
-  adding the lines:
-
-    ``option fasport '80'`` (or the actual port in use if different)
-
-    ``option faspath '/nds/fas-hid.php'``
-
-    ``option fas_secure_enabled '1'``
-
-    ``option faskey 'your_secret_hashed_key_string'``
-
-    ``option fasremoteip '46.32.240.41'`` (change this to the actual ip address of the remote server)
-
-    ``option fasremotefqdn 'blue-wave.net'`` (change this to the actual FQDN of the remote server)
-
- * Restart NDS using the command ``service opennds restart``
+The old remote examples
+-----------------------
+community/legacy/fas also keeps the old remote examples, for reference: fas-aes-https.php (level 3) and fas-hid-https.php (level 4). Level 4 has been removed, so fas-hid-https.php no longer works. Use the name/email FAS for a remote FAS.
 
 
 Changing faskey

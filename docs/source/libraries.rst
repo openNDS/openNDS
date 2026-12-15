@@ -252,7 +252,7 @@ urldecode:
 send_to_fas_deauthed:
 ---------------------
 
-**Note:** openNDS sends this notice itself when a client is deauthenticated and fas_secure_enabled is 3 or 4. The library function hands the string to openNDS (``opennds send_to_fas_deauthed``), which sends it in the background. The default remote FAS script fas-aes-https.php writes the received deauthentication data to a deauth log.
+**Note:** openNDS sends this notice itself when a client is deauthenticated and fas_secure_enabled is 3. The library function hands the string to openNDS (``opennds send_to_fas_deauthed``), which sends it in the background. The default remote FAS script fas-aes-https.php writes the received deauthentication data to a deauth log.
 
     arg1: send_to_fas_deauthed, Sends deauthed notification to an https fas
         arg2: contains the deauthentication log.

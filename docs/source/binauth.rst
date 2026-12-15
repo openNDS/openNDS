@@ -40,6 +40,8 @@ Custom Binauth Script
 
   Anything the script prints is ignored. It may run for up to 60 seconds. If it has not finished by then, it is stopped and the client is refused (an error goes to the log).
 
+  When the script refuses a client let in by a remote FAS (level 3), openNDS tells the FAS with the custom notice ``refused rhid=<rhid> reason=binauth attempts_left=0`` and removes the entry from the FAS list, so the FAS can tell the visitor at once (see :doc:`fas_api`). With a FAS on the router (levels 1 and 2) the client is sent back to the FAS login page, as before.
+
   The functions write_to_syslog and write_log can be used in the script.
 
 The Custom Binauth Variable
@@ -85,7 +87,7 @@ The method will be set to one of the following values:
  * "**timeout_deauth**" - NDS has deauthenticated the client because the session length duration has been exceeded.
  * "**downquota_deauth**" - NDS has deauthenticated the client because the client's download quota has been exceeded
  * "**upquota_deauth**" - NDS has deauthenticated the client because the client's upload quota has been exceeded
- * "**ndsctl_auth**" - NDS has authorised the client because of an ndsctl command (for example, a client let in by a FAS at level 3 or 4).
+ * "**ndsctl_auth**" - NDS has authorised the client because of an ndsctl command (for example, a client let in by a FAS at level 3).
  * "**ndsctl_deauth**" - NDS has deauthenticated the client because of an ndsctl command.
  * "**shutdown_deauth**" - NDS has deauthenticated the client because it received a shutdown command.
  * "**fas_disabled_deauth**" - NDS has deauthenticated the client because the FAS disabled this router (FAS enrolment, see :doc:`enrol`).
@@ -132,4 +134,4 @@ Using the Custom Variable string
 Method auth_client - arg[7] and the other methods - arg[8], contain the url-escaped custom variable string. openNDS extracts this variable from the query string of the http auth_client call from a FAS or ThemeSpec page.
 
 It is provided for general unspecified use and is url-escaped.
-A typical example of its use is for a level 0, 1, or 2 FAS to communicate special values for individual clients, or groups of clients.
+A typical example of its use is for a FAS to communicate special values for individual clients, or groups of clients.

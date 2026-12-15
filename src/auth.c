@@ -468,7 +468,7 @@ client_auth(const struct session_auth *entry)
 	debug(LOG_DEBUG, "Exiting client_auth...");
 }
 
-/* A level 3 or 4 FAS is told about each deauth. The FAS thread sends it. */
+/* A level 3 FAS is told about each deauth. The FAS thread sends it. */
 static void send_deauth_to_fas(const char *deauth_info)
 {
 	if (fas_send_deauthed(deauth_info) != 0) {

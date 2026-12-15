@@ -1,9 +1,11 @@
 The FAS API: What openNDS Sends and Expects
 ###########################################
 
-This page describes, in plain terms, everything that passes between openNDS and a Forward Authentication Service (FAS). It does not depend on any programming language. The PHP example scripts (fas-hid.php, fas-aes.php, fas-hid-https.php and fas-aes-https.php) follow it, and a FAS written in any other language can follow it too.
+This page describes, in plain terms, everything that passes between openNDS and a Forward Authentication Service (FAS). It does not depend on any programming language. The name/email FAS (forward_authentication_service/fas-name-email) and the pre-v12 PHP scripts for a FAS on the router (community/legacy/fas) follow it, and a FAS written in any other language can follow it too.
 
 openNDS needs no extra packages on the router for any FAS level. It does the encryption itself. For https it uses the libustream-mbedtls (or libustream-openssl) and ca-bundle packages, which are part of standard OpenWrt images.
+
+From openNDS v12 a remote FAS always uses level 3 (https, the encrypted query and polls). Levels 1 and 2 (http) are for a FAS on the router itself. Level 0 has been removed (a configuration that says 0 runs at level 3 for a remote FAS, level 1 for a FAS on the router), and level 4 has been removed (a configuration that says 4 runs at level 3).
 
 The shared key
 **************
@@ -22,15 +24,10 @@ Step 1: the client is sent to the FAS
 
 When a client that is not logged in opens a web page, openNDS redirects it to the FAS url (``fasremotefqdn`` or ``fasremoteip``, ``fasport`` and ``faspath``). The FAS level, ``option fas_secure_enabled``, decides what the url carries.
 
-Level 0
-=======
+Level 1 (a FAS on the router)
+=============================
 
-http. The plain query: ``?authaction=http://<gateway>/opennds_auth/?clientip=...&gatewayname=...&tok=...&redir=...``. The token is readable by anyone, so this level is not recommended.
-
-Levels 1 and 4
-==============
-
-Level 1 uses http and level 4 uses https. The url ends in ``?fas=<value>``. The value is base64 of a list of ``name=value`` pairs, each followed by a comma and a space, for example::
+http. The url ends in ``?fas=<value>``. The value is base64 of a list of ``name=value`` pairs, each followed by a comma and a space, for example::
 
     hid=4c33...0f4b, clientip=192.168.50.20, clientmac=02:00:00:00:00:20, client_type=cpd_can, cpi_query=, gatewayname=Cafe%20Test, gatewayurl=http%3a%2f%2f192.168.50.1, version=12.0.0, gatewayaddress=192.168.50.1:2050, gatewaymac=020000005001, originurl=http%3a%2f%2fexample.com%2f, clientif=br-test, themespec=, 
 
@@ -38,12 +35,12 @@ Level 1 uses http and level 4 uses https. The url ends in ``?fas=<value>``. The 
 
 ``gatewayaddress`` is the router address for the client's address family, even when the client came by the gatewayfqdn name: ``192.168.50.1:2050`` for a client that came over IPv4, or ``[2001:db8:50::1]:2050`` for one that came over IPv6. ``gatewayurl`` is ``http://<gatewayfqdn>`` (``http://status.client`` by default) for a client that came by the name, or the address without the port for a client that used an address of the gateway or when gatewayfqdn is disabled. A FAS that serves both families can therefore see two addresses for one router. ``gatewayhash`` and ``gatewaymac`` are the same for both, so use one of them to identify the router. ``clientip`` is the address the client used, IPv4 or IPv6.
 
-At levels 1 to 4 the url also ends in ``&gatewayhash=<gateway hash>``, in clear, so a FAS that serves several routers, each with its own key, can find the right key before it reads or decrypts anything. A FAS with one key for every router can ignore it.
+At every level the url also ends in ``&gatewayhash=<gateway hash>``, in clear, so a FAS that serves several routers, each with its own key, can find the right key before it reads or decrypts anything. A FAS with one key for every router can ignore it.
 
 Levels 2 and 3
 ==============
 
-Level 2 uses http and level 3 uses https. The same list of pairs is encrypted, and the url ends in ``?fas=<value>&iv=<iv>&gatewayhash=<gateway hash>``:
+Level 2 (a FAS on the router) uses http and level 3 (a remote FAS) uses https. The same list of pairs is encrypted, and the url ends in ``?fas=<value>&iv=<iv>&gatewayhash=<gateway hash>``:
 
 * iv is 16 random characters, 0-9 and a-f. The FAS uses these 16 characters, as they are, as the AES initialisation vector.
 * The cipher is AES-256-CBC with PKCS#7 padding. The AES key is the first 32 characters of the shared key (padded with zero bytes if it is shorter).
@@ -54,19 +51,19 @@ In PHP this is ``openssl_decrypt(base64_decode($_GET['fas']), "aes-256-cbc", $ke
 Step 2: the client is let in
 ****************************
 
-Levels 0, 1 and 2: through the gateway
-======================================
+Levels 1 and 2: through the gateway
+===================================
 
 The FAS sends the client back to the gateway's authdir, usually ``http://<gatewayaddress>/opennds_auth/``, with:
 
-* ``tok``: at level 0 the token from the query. At levels 1 and 2 it is the SHA-256, in lowercase hex, of hid followed by the shared key (``rhid``).
+* ``tok``: the SHA-256, in lowercase hex, of hid followed by the shared key (``rhid``).
 * ``redir`` (optional): where the client goes next.
 * ``custom`` (optional): a base64 string passed on to BinAuth.
 
-Levels 3 and 4: openNDS asks the FAS
-====================================
+Level 3: openNDS asks the FAS
+=============================
 
-At levels 3 and 4 the FAS often cannot reach the router, for example behind address translation. So openNDS asks the FAS, every ``nat_traversal_poll_interval`` seconds (default 5, allowed 1 to 59), for clients it should let in.
+At level 3 the FAS often cannot reach the router, for example behind address translation. So openNDS asks the FAS, every ``nat_traversal_poll_interval`` seconds (default 5, allowed 1 to 59), for clients it should let in.
 
 Each request has four fields:
 
@@ -75,7 +72,7 @@ Each request has four fields:
 * ``payload``: base64 of the action's text.
 * ``authmac``: HMAC-SHA256, in lowercase hex, with the shared key, of the action, a newline, the gateway hash, a newline and the base64 payload. The FAS must check it and ignore a request where it does not match.
 
-At level 3 they are sent as an HTTP POST form (``application/x-www-form-urlencoded``). At level 4 they are sent in the query string of an HTTP GET to the same url. This is what openNDS 11 did, so the examples read them that way: fas-aes-https.php reads ``$_POST`` and fas-hid-https.php reads ``$_GET``. A new FAS can accept both. The user agent is ``openNDS(authmon;NDS:<version>;)``.
+They are sent as an HTTP POST form (``application/x-www-form-urlencoded``), as openNDS 11 did at level 3. (openNDS 11 level 4 sent them in the query string of an HTTP GET; level 4 has been removed.) The user agent is ``openNDS(authmon;NDS:<version>;)``.
 
 The actions:
 
@@ -102,11 +99,11 @@ The actions:
 ``custom``
     A string sent with ``opennds send_to_fas_custom "text"``. Its meaning is up to you. The FAS replies ``ack``.
 
-    openNDS also sends one when its email checks refuse a login from the list (see :doc:`email`, Logins from a FAS)::
+    openNDS also sends one when it refuses a login from the list, because its email checks (see :doc:`email`, Logins from a FAS) or BinAuth (see :doc:`binauth`) refused it::
 
-        refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>
+        refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted|binauth> attempts_left=<n>
 
-    ``invalid``: the address is not a valid address. ``email_blocked``: the address is on a block list, too short or known to bounce. ``blacklisted``: the device is blacklisted. attempts_left is the number of blocked attempts the device has left before it is blacklisted, or 0. This notice is sent at once, not queued, and then the rhid is in the next acknowledgement (``view`` with ``* rhid ...``), so the FAS removes the entry. A FAS that shows a wait page should check for a refusal before it treats a removed entry as a login that was let in.
+    ``invalid``: the address is not a valid address. ``email_blocked``: the address is on a block list, too short or known to bounce. ``blacklisted``: the device is blacklisted. ``binauth``: BinAuth (a custom BinAuth script) refused the login; the name/email FAS then shows its error page ("could not authorise this device"), as the built-in login does. attempts_left is the number of blocked attempts the device has left before it is blacklisted, or 0 (always 0 for ``binauth``, which is not a blocked attempt). This notice is sent at once, not queued, and then the rhid is in the next acknowledgement (``view`` with ``* rhid ...``), so the FAS removes the entry. A FAS that shows a wait page should check for a refusal before it treats a removed entry as a login that was let in. If the notice cannot be sent, the entry is not acknowledged; when the FAS offers it again, openNDS sends the same refusal again without checking it again, so a login is counted once and BinAuth is run once.
 
 Any reply with an HTTP status other than 2xx counts as a failure. openNDS logs the first failure as an error and then stays quiet until the FAS answers again.
 
@@ -142,7 +139,7 @@ Replies are one line of text with HTTP 200. Any action may get ``busy <seconds>`
 ``status``
 	Signed. Payload: ``nonce`` (32 hex, new each time), ``time``, ``version``. Reply: ``<word> <sig>``, word ``ok``, ``disabled`` or ``unknown``, sig = HMAC-SHA256(router key, word "\n" gatewayhash "\n" nonce). A signed ``disabled`` or ``unknown`` makes the router drop its key and ask to join again. A request whose authmac is wrong gets ``invalid``, unsigned.
 
-At levels 3 and 4 the FAS answers every poll from a disabled router with ``disabled <sig>``, sig = HMAC-SHA256(router key, "disabled\n" gatewayhash), with HTTP 200. The router then checks with ``status`` before it acts. A poll for an unknown gateway hash or with a wrong authmac gets HTTP 403 and ``invalid``.
+At level 3 the FAS answers every poll from a disabled router with ``disabled <sig>``, sig = HMAC-SHA256(router key, "disabled\n" gatewayhash), with HTTP 200. The router then checks with ``status`` before it acts. A poll for an unknown gateway hash or with a wrong authmac gets HTTP 403 and ``invalid``.
 
 The router never drops its key because of an unsigned reply or an HTTP status other than 2xx. Failed requests are retried after 10 s, doubling up to 10 minutes, plus up to 20 % at random. If its signed requests are refused (HTTP 400 or 403, or ``invalid``) for an hour with no good answer, it asks to join again (E7 in the design note).
 

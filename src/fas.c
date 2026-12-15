@@ -11,16 +11,15 @@
        "ndsctl auth" would.
     3. "view" with the payload "* <rhid> <rhid> ...": the clients that
        were authenticated, so the FAS removes them from its list.
-       A login that the email checks refused is acknowledged too, after a
-       custom notice "refused rhid=<rhid> reason=<reason> attempts_left=<n>"
+       A login that the email checks or BinAuth refused is acknowledged too,
+       after a custom notice "refused rhid=<rhid> reason=<reason> attempts_left=<n>"
        that tells the FAS why (see docs/source/fas_api.rst).
     At start, "clear" removes old entries from the FAS list.
 
-    Level 3 sends each request as a POST form, as v11 did with php-cli
-    (post-request.php). Level 4 sends the same fields in the query string
-    of a GET, as v11 did with wget (libopennds.sh wget_request). The PHP
-    examples read them that way: fas-aes-https.php $_POST and
-    fas-hid-https.php $_GET.
+    Each request is a POST form, as v11 level 3 sent it with php-cli
+    (post-request.php). v11 level 4 (the same fields in the query string of
+    a GET) has been removed: a configuration that still says 4 is run as
+    level 3 (see main.c).
 */
 
 #include <errno.h>
@@ -79,7 +78,6 @@ static char fas_url[1024];
 static char gatewayhash[65];
 static char user_agent[64];
 static int poll_seconds = POLL_DEFAULT_SECONDS;
-static int use_get = 0;
 static int use_polls = 0;
 static int wake = 0;
 
@@ -91,12 +89,10 @@ static struct fasapi_refusals refusals;
 static int fas_request(const char *action, const char *payload, char *reply, size_t reply_size, int timeout_ms)
 {
 	char *body;
-	char *url;
 	char *scratch = NULL;
 	char err[128];
 	char fas_key[FASKEY_MAX_LEN + 1];
 	size_t body_size;
-	size_t url_size;
 	int status = 0;
 	int rc;
 
@@ -124,16 +120,8 @@ static int fas_request(const char *action, const char *payload, char *reply, siz
 		reply_size = REPLY_SIZE;
 	}
 
-	if (use_get) {
-		url_size = strlen(fas_url) + strlen(body) + 2;
-		url = safe_calloc(url_size);
-		snprintf(url, url_size, "%s?%s", fas_url, body);
-		rc = fetch_get_status(url, user_agent, reply, reply_size, timeout_ms, err, sizeof(err), &status);
-		free(url);
-	} else {
-		rc = fetch_post_status(fas_url, user_agent, "application/x-www-form-urlencoded", body,
-			reply, reply_size, timeout_ms, err, sizeof(err), &status);
-	}
+	rc = fetch_post_status(fas_url, user_agent, "application/x-www-form-urlencoded", body,
+		reply, reply_size, timeout_ms, err, sizeof(err), &status);
 
 	free(body);
 
@@ -289,7 +277,12 @@ static void auth_from_list(const char *reply, char *ack, size_t ack_size, char *
 		if (ndsctl_fas_auth_request(arg, &refused, &attempts_left) == 0) {
 			ack_add(ack, ack_size, rhid);
 		} else if (refused != 0) {
-			debug(LOG_INFO, "FAS: client with rhid [%s] was refused by the email checks", rhid);
+			if (refused == FASAPI_REFUSED_BINAUTH) {
+				debug(LOG_INFO, "FAS: client with rhid [%s] was refused by BinAuth", rhid);
+			} else {
+				debug(LOG_INFO, "FAS: client with rhid [%s] was refused by the email checks", rhid);
+			}
+
 			fasapi_refusal_add(&refusals, arg, rhid, refused, attempts_left, time(NULL));
 			refuse_entry(rhid, refused, attempts_left, ack, ack_size, refused_ack, refused_ack_size);
 		} else {
@@ -352,7 +345,7 @@ static void drop_queued(void)
 	}
 }
 
-/* Level 3 and 4 polls run only while there is a key (with FAS enrolment, once it has arrived) */
+/* Level 3 polls run only while there is a key (with FAS enrolment, once it has arrived) */
 static int polling_now(void)
 {
 	char key[FASKEY_MAX_LEN + 1];
@@ -500,12 +493,6 @@ int fas_start(void)
 	snprintf(user_agent, sizeof(user_agent), "openNDS(authmon;NDS:%s;)", VERSION);
 	read_poll_interval();
 
-	if (config->fas_secure_enabled == 4) {
-		use_get = 1;
-	} else {
-		use_get = 0;
-	}
-
 	if (pthread_create(&fas_tid, NULL, fas_thread, NULL) != 0) {
 		debug(LOG_ERR, "FAS: unable to start the FAS thread");
 		return -1;
@@ -516,8 +503,6 @@ int fas_start(void)
 	pthread_mutex_unlock(&queue_mutex);
 	if (!use_polls) {
 		debug(LOG_INFO, "FAS: thread started for FAS enrolment");
-	} else if (use_get) {
-		debug(LOG_INFO, "FAS: thread started for %s (GET requests, level 4)", fas_url);
 	} else {
 		debug(LOG_INFO, "FAS: thread started for %s (POST requests, level 3)", fas_url);
 	}

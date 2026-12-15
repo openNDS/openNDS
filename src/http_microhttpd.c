@@ -2021,16 +2021,9 @@ static int encode_and_redirect_to_splashpage(struct MHD_Connection *connection, 
 	if (config->fas_port) {
 		// Generate secure query string or authaction url
 		// Note: config->fas_path contains a leading / as it is the path from the FAS web root.
-		if (config->fas_secure_enabled == 0) {
-			safe_snprintf(splashpageurl, QUERYMAXLEN, "%s?authaction=http://%s/%s/%s",
-				portal_fas_url(), portal_gw_address(), config->authdir, querystr);
-		} else if (config->fas_secure_enabled >= 1) {
-				safe_snprintf(splashpageurl, QUERYMAXLEN, "%s%s",
-					portal_fas_url(), querystr);
-		} else {
-			safe_snprintf(splashpageurl, QUERYMAXLEN, "%s?%s",
-				portal_fas_url(), querystr);
-		}
+		// Levels 1 to 3 (level 0 has been removed)
+		safe_snprintf(splashpageurl, QUERYMAXLEN, "%s%s",
+			portal_fas_url(), querystr);
 	}
 
 	debug(LOG_DEBUG, "splashpageurl: %s", splashpageurl);
@@ -2185,15 +2178,9 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 		clienttype = safe_strdup(client->client_type);
 	}
 
-	if (config->fas_secure_enabled == 0) {
-		snprintf(querystr, QUERYMAXLEN, "?clientip=%s&gatewayname=%s&tok=%s&redir=%s",
-			client->ip,
-			config->url_encoded_gw_name,
-			client->token,
-			originurl
-		);
-
-	} else if (config->fas_secure_enabled == 1 || config->fas_secure_enabled == 4) {
+	// Level 1: hid (the built-in login and a FAS on this router). Levels 2 and 3: the encrypted query.
+	// Levels 0 and 4 have been removed (main.c fas_level_set()).
+	if (config->fas_secure_enabled == 1) {
 
 			if (config->fas_hid) {
 				debug(LOG_DEBUG, "hid=%s", client->hid);
@@ -2360,7 +2347,7 @@ static char *construct_querystring(struct MHD_Connection *connection, t_client *
 		snprintf(querystr, QUERYMAXLEN, "?clientip=%s&gatewayname=%s", client->ip, config->url_encoded_gw_name);
 	}
 
-	// The gateway hash in clear at levels 1 to 4, so a FAS can find the router's key before it decrypts anything
+	// The gateway hash in clear at levels 1 to 3, so a FAS can find the router's key before it decrypts anything
 	if (config->fas_secure_enabled >= 1 && config->fas_gatewayhash != NULL && querystr[0] == '?') {
 		size_t used = strlen(querystr);
 

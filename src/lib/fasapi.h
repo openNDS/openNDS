@@ -10,9 +10,10 @@
     - fas_secure_enabled 2 and 3: the client's details are encrypted with
       AES-256-CBC, as the v11 php-cli call did, and sent in the redirect as
       fas=<base64 of the base64 cipher text>&iv=<16 hex characters>.
-    - fas_secure_enabled 3 and 4: openNDS asks the FAS for its list of
+    - fas_secure_enabled 3: openNDS asks the FAS for its list of
       clients to let in, and tells it about deauthentications, with POST
       requests signed with HMAC-SHA256, as post-request.php did.
+      (v11 level 4, the same requests as GET, has been removed.)
 
     The protocol is described for FAS writers in docs/source/fas_api.rst.
 */
@@ -88,10 +89,12 @@ int fasapi_next_entry(const char **cursor, char *entry, size_t entry_size);
  */
 int fasapi_auth_arg(const char *entry, char *arg, size_t arg_size, char rhid[65]);
 
-/** @brief Why openNDS refused a remote FAS login (the same numbers as the PAGES_LOGIN_ values) */
+/** @brief Why openNDS refused a remote FAS login (1 to 3 are the same numbers as the PAGES_LOGIN_ values) */
 #define FASAPI_REFUSED_INVALID 1
 #define FASAPI_REFUSED_EMAIL_BLOCKED 2
 #define FASAPI_REFUSED_BLACKLISTED 3
+/** @brief BinAuth refused the login (the email checks, if any, let it through) */
+#define FASAPI_REFUSED_BINAUTH 4
 
 /** @brief How many refused auth list entries are remembered, and for how long */
 #define FASAPI_REFUSALS_MAX 8
@@ -115,7 +118,7 @@ struct fasapi_refusals {
 
 /** @brief The custom notice that tells the FAS a login was refused
  *
- * "refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted> attempts_left=<n>". openNDS sends
+ * "refused rhid=<rhid> reason=<invalid|email_blocked|blacklisted|binauth> attempts_left=<n>". openNDS sends
  * it (action custom) before the acknowledgement that removes the entry from the FAS list, so the
  * FAS can say why on its wait page. Returns 0, or -1 if the reason or rhid is not valid or out is
  * too small.

@@ -35,14 +35,13 @@ What the router does while it waits
 When it applies
 ***************
 
-Enrolment only applies with a remote FAS: ``fas_secure_enabled`` 1 to 4, and a FAS that is not on the router. With the built-in pages, a themespec, a FAS on the router itself, or level 0, ``fas_enrol`` is ignored with a log line, and the router keeps its own random ``faskey`` as before.
+Enrolment only applies with a remote FAS, which from openNDS v12 always uses ``fas_secure_enabled`` 3. With the built-in pages, a themespec or a FAS on the router itself, ``fas_enrol`` is ignored with a log line, and the router keeps its own random ``faskey`` as before.
 
 It also needs ``enable_serial_number_suffix`` (on by default), so that routers with the same gatewayname still have different gateway hashes and get different keys.
 
-The router always talks to the FAS over HTTPS with the certificate checked, whatever the FAS level:
+The router always talks to the FAS over HTTPS with the certificate checked:
 
-* Levels 3 and 4: the enrolment url is the FAS url, unless ``fas_enrol_url`` is set.
-* Levels 1 and 2: the FAS url is http, so ``fas_enrol_url`` must be set to an https url.
+* The enrolment url is the FAS url, unless ``fas_enrol_url`` is set.
 * A FAS with a certificate from its own (private) certificate authority: set ``fas_enrol_ca`` to that CA's certificate file on the router.
 
 While enrolment is on, a ``faskey`` typed in by hand is not used: only a key that came from the FAS for this router's current gateway hash. To use a key of your own, turn enrolment off.
@@ -55,7 +54,7 @@ Options
 See :ref:`fas_enrol <set-fas-enrol>`. In short::
 
 	option fas_enrol '1'
-	# Only needed at levels 1 and 2, or for an enrolment script at another url
+	# Only needed for an enrolment script at another url
 	#option fas_enrol_url 'https://fas.example.com/enrol.php'
 	# Only needed for a FAS with its own certificate authority
 	#option fas_enrol_ca '/etc/opennds/fas-ca.crt'
@@ -77,8 +76,7 @@ Checks while working
 ********************
 
 * At each start the router asks the FAS, with a signed request, whether it is still approved.
-* At levels 1 and 2 it asks again every ``fas_enrol_check_interval`` seconds (default 900).
-* At levels 3 and 4 the FAS tells it on the normal polls. A "disabled" reply on a poll is checked with the FAS before the router acts on it.
+* After that the FAS tells it on the normal level 3 polls. (``fas_enrol_check_interval`` was for the http levels of a remote FAS, which have been removed, and is kept only for compatibility.) A "disabled" reply on a poll is checked with the FAS before the router acts on it.
 * Only a reply signed with the router's key can make it drop the key. Connection failures and server errors are retried, starting after 10 seconds and doubling up to 10 minutes.
 * If the FAS refuses the router's signed requests for an hour (for example because its master key was changed), the router asks to join again by itself.
 

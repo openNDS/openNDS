@@ -249,7 +249,7 @@ function nds_fas_queue($gatewayhash, $rhid, $custom)
  */
 function nds_fas_refused_notice($gatewayhash, $notice)
 {
-	if (preg_match('/\Arefused rhid=([0-9a-f]{64}) reason=(invalid|email_blocked|blacklisted) attempts_left=([0-9]{1,4})\z/', trim($notice), $m) !== 1) {
+	if (preg_match('/\Arefused rhid=([0-9a-f]{64}) reason=(invalid|email_blocked|blacklisted|binauth) attempts_left=([0-9]{1,4})\z/', trim($notice), $m) !== 1) {
 		return;
 	}
 
@@ -277,7 +277,7 @@ function nds_fas_refusal($gatewayhash, $rhid)
 	$text = trim((string)@file_get_contents($file));
 	@unlink($file);
 
-	if (preg_match('/\A(invalid|email_blocked|blacklisted) ([0-9]{1,4})\z/', $text, $m) !== 1) {
+	if (preg_match('/\A(invalid|email_blocked|blacklisted|binauth) ([0-9]{1,4})\z/', $text, $m) !== 1) {
 		return null;
 	}
 
@@ -332,7 +332,7 @@ function nds_fas_auth_list($dir, $remove)
  *  clear:    remove every entry (openNDS has just started)
  *  deauthed: a client was logged out (logged), reply ack
  *  custom:   a custom notice (logged), reply ack. "refused rhid=... reason=... attempts_left=..."
- *            says openNDS refused a login (its email checks): the wait page shows why
+ *            says openNDS refused a login (its email checks or BinAuth): the wait page shows why
  */
 function nds_fas_poll($key)
 {

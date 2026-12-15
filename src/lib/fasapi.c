@@ -415,6 +415,8 @@ int fasapi_refusal_notice(const char *rhid, int reason, int attempts_left, char 
 		word = "email_blocked";
 	} else if (reason == FASAPI_REFUSED_BLACKLISTED) {
 		word = "blacklisted";
+	} else if (reason == FASAPI_REFUSED_BINAUTH) {
+		word = "binauth";
 	} else {
 		return -1;
 	}

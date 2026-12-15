@@ -386,6 +386,55 @@ init_signals(void)
 /**@internal
  * Setup from Configuration values
  */
+/*
+ * The FAS levels of v12 (fas_secure_enabled).
+ * A remote FAS always uses level 3: https, the AES encrypted query and polls. A remote FAS set
+ * to level 1, 2 or 4 runs as level 3.
+ * A FAS on this router (fasremoteip or fasremotefqdn is the gateway) keeps level 1 (hid, http),
+ * level 2 (AES encrypted query, http) and level 3.
+ * Level 0 (no security) has been removed: it runs as level 3 for a remote FAS and as level 1 for
+ * a FAS on this router. Level 4 has been removed as a mode of its own: it runs as level 3.
+ */
+static void
+fas_level_set(s_config *config)
+{
+	int asked = config->fas_secure_enabled;
+	int local = 0;
+	int level;
+
+	if (strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+		local = 1;
+	}
+
+	if (config->gw_fqdn != NULL && strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0) {
+		local = 1;
+	}
+
+	if (local == 1 && asked >= 1 && asked <= 3) {
+		level = asked;
+	} else if (local == 1 && asked <= 0) {
+		level = 1;
+	} else {
+		level = 3;
+	}
+
+	if (level == asked) {
+		return;
+	}
+
+	if (asked == 0) {
+		debug(LOG_WARNING, "fas_secure_enabled 0 has been removed, so level %d is used", level);
+	} else if (asked == 4) {
+		debug(LOG_NOTICE, "fas_secure_enabled 4 has been removed, so level 3 is used");
+	} else if (local == 0 && (asked == 1 || asked == 2)) {
+		debug(LOG_NOTICE, "fas_secure_enabled %d is for a FAS on this router; a remote FAS uses level 3", asked);
+	} else {
+		debug(LOG_WARNING, "fas_secure_enabled %d is not a level, so level %d is used", asked, level);
+	}
+
+	config->fas_secure_enabled = level;
+}
+
 static void
 setup_from_config(void)
 {
@@ -709,7 +758,10 @@ setup_from_config(void)
 			exit(1);
 		}
 
-		// set the protocol used, enforcing https for Level >= 3
+		// The v12 FAS levels: 3 for a remote FAS, 1, 2 or 3 for a FAS on this router
+		fas_level_set(config);
+
+		// set the protocol used, https at level 3
 		if (config->fas_secure_enabled >= 3) {
 			snprintf(protocol, sizeof(protocol), "https");
 		} else {
@@ -773,13 +825,8 @@ setup_from_config(void)
 			debug(LOG_INFO, "FAS FQDN is: %s\n", config->fas_remotefqdn);
 		}
 
-		// Report security warning
-		if (config->fas_secure_enabled == 0) {
-			debug(LOG_WARNING, "Warning - Forwarding Authentication - Security is DISABLED.\n");
-		}
-
 		// Report the Pre-Shared key is not available
-		if (config->fas_secure_enabled >= 1 && config->fas_key == NULL) {
+		if (config->fas_key == NULL) {
 			debug(LOG_ERR, "Error - faskey is not set - exiting...\n");
 			exit(1);
 		}
@@ -894,7 +941,7 @@ main_loop(int argc, char **argv)
 	}
 	pthread_detach(tid_client_check);
 
-	// Start the FAS thread (fas_secure_enabled 3 and 4, and FAS enrolment)
+	// Start the FAS thread (fas_secure_enabled 3, and FAS enrolment)
 	if (fas_start() != 0) {
 		debug(LOG_ERR, "FATAL: Failed to start the FAS thread - exiting");
 		termination_handler(1);

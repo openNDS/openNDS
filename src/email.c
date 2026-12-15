@@ -788,14 +788,27 @@ static int job_start(const struct mailstate_job *j, time_t now)
 		snprintf(f->to[0], sizeof(f->to[0]), "%s", j->address);
 		f->to_count = 1;
 	} else if (j->type == MAILJOB_DIGEST) {
-		int n = mailstate_digest_take(state, f->body, sizeof(f->body));
+		/* Room at the start for "Event count since last digest <n>" and a blank line */
+		size_t reserved = 64;
+		size_t events_len;
+		int prefix_len;
+		int n = mailstate_digest_take(state, f->body + reserved, sizeof(f->body) - reserved);
 
 		if (n <= 0) {
 			free(f);
 			return -1;
 		}
 
-		snprintf(f->subject, sizeof(f->subject), "openNDS: %d event%s at %s", n, n == 1 ? "" : "s", f->venue);
+		prefix_len = snprintf(f->body, reserved, "Event count since last digest %d\n\n", n);
+
+		if (prefix_len < 0 || (size_t)prefix_len >= reserved) {
+			free(f);
+			return -1;
+		}
+
+		events_len = strlen(f->body + reserved);
+		memmove(f->body + prefix_len, f->body + reserved, events_len + 1);
+		snprintf(f->subject, sizeof(f->subject), "openNDS: Event Digest for %s", f->venue);
 
 		for (i = 0; i < settings.notify_count && i < MAILJOB_TO_MAX; i++) {
 			snprintf(f->to[i], sizeof(f->to[0]), "%s", settings.notify_to[i]);

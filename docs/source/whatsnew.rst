@@ -4,6 +4,7 @@ What's New - openNDS 12
 Changes in the current major version, 12.0.0, and in openNDS 11. For earlier versions see :doc:`changelog`.
 
 opennds (12.0.0)
+  * Change - BinAuth custom script (breaking): it is run only when the new option custombinauth_enable is 1 (default 0), so by default the shell is never started on any BinAuth action; built-in BinAuth still writes binauthlog and authlog and checks reauth_interval; if you use your own custombinauth script, set custombinauth_enable 1 or it will no longer be run [bluewavenet]
   * Change - FAS levels (breaking): a remote FAS always uses fas_secure_enabled 3 (https, the AES encrypted query and polls), and a remote FAS set to 1, 2 or 4 is run at level 3; levels 1 and 2 stay http for a FAS on the router; level 0 is removed (run at level 3 for a remote FAS, level 1 for a FAS on the router); level 4 is removed as a mode of its own (run at level 3) [bluewavenet]
   * Add - FAS: a level 3 login that BinAuth refuses is reported to the FAS at once (custom notice "refused rhid=<rhid> reason=binauth attempts_left=0"), and the name/email FAS shows its error page at once [bluewavenet]
   * Add - opennds blacklist [<mac> [remove]] and opennds blocklist [<address> [remove]]: list the blacklisted MAC addresses (learned, and from /etc/opennds/mac_blacklist) and the learned blocked (bounced) email addresses, check one (an address is also checked against the block lists), or remove a learned one and its records in the mailbox [bluewavenet]

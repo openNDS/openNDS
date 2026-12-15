@@ -507,7 +507,13 @@ int auth_binauth_builtin(int argc, char *argv[], struct binauth_result *result)
 	ctx.place = &place;
 	ctx.clientif = clientif;
 	ctx.reauth_interval = reauth_interval;
-	ctx.hook = config->custombinauth;
+	// The custom script is never started unless custombinauth_enable is 1
+	if (config->custombinauth_enable == 1) {
+		ctx.hook = config->custombinauth;
+	} else {
+		ctx.hook = NULL;
+	}
+
 	ctx.hook_shell = "/bin/sh";
 	ctx.hook_timeout_ms = BINAUTH_HOOK_TIMEOUT_MS;
 	ctx.ndspid = (int)getpid();

@@ -838,7 +838,11 @@ setup_from_config(void)
 	enrol_setup();
 
 	// BinAuth is built in and always on
-	debug(LOG_INFO, "The custom binauth script is %s\n", config->custombinauth);
+	if (config->custombinauth_enable == 1) {
+		debug(LOG_INFO, "The custom binauth script is %s\n", config->custombinauth);
+	} else {
+		debug(LOG_INFO, "The custom binauth script is disabled (custombinauth_enable is not 1)\n");
+	}
 
 	// Preload remote files defined in themespec
 	if (routercheck > 0) {

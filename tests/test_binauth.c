@@ -372,6 +372,15 @@ static void test_hook(void)
 	}
 
 	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.exitlevel == 1 && result.hook == BINAUTH_HOOK_NOT_RUN, "the hook is not run once reauth_interval refuses");
+
+	// With custombinauth_enable 0 the daemon gives BinAuth no hook, so the shell is never started
+	ctx.reauth_interval = 0;
+	ctx.hook = NULL;
+	snprintf(script, sizeof(script), "touch %s\n", marker);
+	write_text(hook, script);
+	check(binauth_run(&ctx, 8, argv, &result) == 0 && result.exitlevel == 0 && result.hook == BINAUTH_HOOK_NOT_RUN, "with no hook (custombinauth_enable 0) the script is not run");
+	check(!exists(marker), "the disabled script left no trace");
+	check(strstr(result.loginfo, "sessiontimeout=") != NULL, "BinAuth still writes its log line with no hook");
 }
 
 static void test_bad_arguments(void)

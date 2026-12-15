@@ -23,7 +23,9 @@ Overview
 Custom Binauth Script
 *********************
 
-  The custom binauth script set by ``option custombinauth`` (default **/usr/lib/opennds/custombinauth.sh**) is run by BinAuth each time it is called, unless the client has already been refused (for example by reauth_interval).
+  The custom binauth script is disabled by default and is never run unless ``option custombinauth_enable '1'`` is set. If you already use your own script, set it, or that script will no longer be run (v12 breaking change). See :doc:`config_fas`.
+
+  When it is enabled, the script set by ``option custombinauth`` (default **/usr/lib/opennds/custombinauth.sh**) is run by BinAuth each time it is called, unless the client has already been refused (for example by reauth_interval).
 
   A package upgrade replaces files under /usr/lib/opennds, so copy the script to a path outside /usr/lib/opennds, edit the copy and set ``option custombinauth`` to that copy. See :doc:`config_fas`.
 

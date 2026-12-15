@@ -89,6 +89,7 @@
 #define DEFAULT_FASPATH "/"
 #define DEFAULT_FASKEY ""
 #define DEFAULT_CUSTOMBINAUTH "/usr/lib/opennds/custombinauth.sh"
+#define DEFAULT_CUSTOMBINAUTH_ENABLE "0"
 #define DEFAULT_CHECKINTERVAL "15"
 #define DEFAULT_SESSIONTIMEOUT "1440"
 #define DEFAULT_PREAUTH_IDLE_TIMEOUT "30"
@@ -322,6 +323,7 @@ typedef struct {
 	char *authentication_mark;				//@brief Padded authentication mark
 	unsigned int fw_mark_trusted;				//@brief nftables mark for trusted packets
 	int ip6;						//@brief enable IPv6
+	int custombinauth_enable;				//@brief 1 to run the custom binauth script, 0 (default) never to run it
 	char *custombinauth;					//@brief external custom postauthentication program
 	char *preauth;						//@brief external preauthentication program
 	int lockfd;						//@brief ndsctl lockfile file descriptor

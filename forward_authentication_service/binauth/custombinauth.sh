@@ -4,8 +4,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 # This is a stub for a custom binauth script.
-# openNDS runs it each time BinAuth is called, unless the client has already been refused
-# (for example by reauth_interval). By default it does nothing as it is a template.
+# openNDS only runs a custom binauth script when option custombinauth_enable is 1 (the default is 0,
+# so it is never run). Once enabled, openNDS runs it each time BinAuth is called, unless the client
+# has already been refused (for example by reauth_interval).
+# As installed it does nothing, as it is a template.
 #
 # It is run with /bin/sh, in a shell of its own. Anything it prints is ignored.
 #

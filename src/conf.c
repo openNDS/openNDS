@@ -692,6 +692,7 @@ config_init(int argc, char **argv)
 	config.ndsctl_sock = set_option_str("ndsctlsocket", DEFAULT_NDSCTL_SOCK, debug_level);
 	config.authentication_mark = set_option_str("authentication_mark", DEFAULT_AUTHENTICATION_MARK, debug_level);
 	config.custombinauth = set_option_str("custombinauth", DEFAULT_CUSTOMBINAUTH, debug_level);
+	sscanf(set_option_str("custombinauth_enable", DEFAULT_CUSTOMBINAUTH_ENABLE, debug_level), "%u", &config.custombinauth_enable);
 	config.fas_path = set_option_str("faspath", DEFAULT_FASPATH, debug_level);
 	config.themespec_path = set_option_str("themespec_path", DEFAULT_THEMESPEC_PATH, debug_level);
 	config.theme_path = set_option_str("theme_path", DEFAULT_THEME_PATH, debug_level);

@@ -1868,7 +1868,7 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 	json_prop_string(fp, "    ", "preemptive_authentication",
 		config->allow_preemptive_authentication > 0 ? "Enabled" : "Disabled", 1);
 
-	if (config->custombinauth) {
+	if (config->custombinauth_enable == 1 && config->custombinauth) {
 		json_prop_string(fp, "    ", "custombinauth", config->custombinauth, 1);
 	} else {
 		json_prop_string(fp, "    ", "custombinauth", "Disabled", 1);
@@ -2106,7 +2106,7 @@ ndsctl_status_table(FILE *fp)
 	status_line(fp, "Preemptive Authentication:",
 		config->allow_preemptive_authentication > 0 ? "Enabled" : "Disabled");
 
-	if (config->custombinauth) {
+	if (config->custombinauth_enable == 1 && config->custombinauth) {
 		status_line(fp, "Custom Binauth Script:", config->custombinauth);
 	} else {
 		status_line(fp, "Custom Binauth:", "Disabled");

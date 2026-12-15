@@ -10,7 +10,8 @@
     length, upload and download rate, upload and download quota).
 
     The custom hook (option custombinauth) is still a shell script. It is
-    run in its own shell with the same variables binauth_log.sh gave it.
+    only given to BinAuth when option custombinauth_enable is 1 (default 0),
+    so with it off the shell is never started. It is run in its own shell with the same variables binauth_log.sh gave it.
 */
 
 #ifndef _NDS_BINAUTH_H_

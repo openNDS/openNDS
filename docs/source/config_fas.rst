@@ -47,7 +47,23 @@ Deauthentication:
 
 	"fas_disabled_deauth": Client was deauthenticated because the FAS disabled this router (FAS enrolment).
 
-BinAuth is built into openNDS and is always on. It writes the binauthlog and authlog logs, checks reauth_interval and runs the custom binauth script.
+BinAuth is built into openNDS and is always on. It writes the binauthlog and authlog logs and checks reauth_interval. It runs the custom binauth script only if custombinauth_enable is 1.
+
+.. _set-custombinauth-enable:
+
+custombinauth_enable - Enable the Custom BinAuth Script
+*******************************************************
+
+Default: 0 (disabled)
+
+The custom binauth script is never run unless this is set to 1. With 0, the shell is not started at all, on any BinAuth action. BinAuth itself is not affected: it still writes the binauthlog and authlog logs and checks reauth_interval.
+
+.. warning::
+ From v12 the custom script is disabled by default. If you already set ``option custombinauth`` to your own script, also set ``option custombinauth_enable '1'``, or that script will no longer be run.
+
+Example:
+
+``option custombinauth_enable '1'``
 
 .. _set-custombinauth:
 
@@ -56,7 +72,7 @@ custombinauth - Custom BinAuth
 
 Default: /usr/lib/opennds/custombinauth.sh
 
-BinAuth runs this custom script so that you can add your own local policy. It can refuse a client or set its session length, rates and quotas. See :doc:`binauth`.
+When custombinauth_enable is 1, BinAuth runs this custom script so that you can add your own local policy. It can refuse a client or set its session length, rates and quotas. See :doc:`binauth`.
 
 .. warning::
  A package upgrade replaces files under /usr/lib/opennds. Do not edit /usr/lib/opennds/custombinauth.sh in place. Copy it to a path outside /usr/lib/opennds, edit the copy and set custombinauth to that copy.

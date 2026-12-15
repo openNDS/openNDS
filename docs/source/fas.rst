@@ -212,7 +212,7 @@ Be aware that many client CPD processes will **automatically close** the landing
 BinAuth Post FAS Processing
 ***************************
 
-From v10.1.0 onwards, BinAuth is enabled at all times. Additional BinAuth functionality can be added with a custom script set by ``option custombinauth`` (default /usr/lib/opennds/custombinauth.sh). A package upgrade replaces files under /usr/lib/opennds, so edit a copy kept outside /usr/lib/opennds and point ``option custombinauth`` at it. See :doc:`config_fas`.
+From v10.1.0 onwards, BinAuth is enabled at all times. Additional BinAuth functionality can be added with a custom script, run only if ``option custombinauth_enable '1'`` is set (default 0), set by ``option custombinauth`` (default /usr/lib/opennds/custombinauth.sh). A package upgrade replaces files under /usr/lib/opennds, so edit a copy kept outside /usr/lib/opennds and point ``option custombinauth`` at it. See :doc:`config_fas`.
 
 BinAuth is built into openNDS. It logs details of each client authentication locally, including the token, ip address and mac address, and the custom data string sent from the FAS.
 

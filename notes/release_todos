@@ -20,3 +20,12 @@ When ready to do a release, do the following:
 17. Push branch "stable" to origin, overwriting the existing "stable".
 	Note:Branch stable is the source for the readthedocs stable documentation at https://openndsdocs.readthedocs.io/en/stable/
 18. In Master, set version to eg -beta eg 9.7.1-beta in conf.h, conf.py, openwrt/Makefile
+
+Remote name/email FAS installer:
+- When anything packed into opennds-fas-install.php changes (the FAS in
+  forward_authentication_service/fas-name-email, the page templates, the
+  language files, the terms files, splash.css or the images), regenerate it
+  and commit it:
+  php forward_authentication_service/fas-name-email/make-installer.php forward_authentication_service/fas-name-email/opennds-fas-install.php
+- On a release, add forward_authentication_service/fas-name-email/opennds-fas-install.php
+  to the GitHub release assets. Do not install it in the package.

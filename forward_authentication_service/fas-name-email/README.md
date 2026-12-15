@@ -20,19 +20,19 @@ Nothing else is needed: no database and no extra PHP modules.
 
 ## What goes back to openNDS
 
-When the visitor signs in, the FAS puts the client in its auth list with
-this custom string, which BinAuth receives (base64 encoded) as with the
-built-in login:
+When the visitor signs in, the FAS puts the client in its auth list.
+The details are the custom field of that auth list entry, base64 encoded.
+openNDS reads the entry when it polls, and BinAuth receives that field.
+The field names are those of the built-in login:
 
     username=<name> emailaddress=<email> lang=<language code>
 
-The field names are those of the built-in login. In a value, a space, =, &
-and % are written as %20, %3D, %26 and %25. lang is the language the
-visitor saw the pages in.
+In a value, a space, =, & and % are written as %20, %3D, %26 and %25.
+lang is the language the visitor saw the pages in.
 
 ## Email checks on the router
 
-openNDS reads the email address from the custom string and checks it as it
+openNDS reads the email address from that custom field and checks it as it
 checks an address typed on its own login page: its form and the email block
 lists always, and with email_enable 1 also known bounces and the blacklist
 of devices with too many blocked attempts. With email_enable 1 it also sends
@@ -76,6 +76,11 @@ FAS and every file it uses (the page templates, all the language files, all
 the terms of service files, splash.css and the images), compressed inside
 it.
 
+The pre-made installer is in the openNDS source, at
+forward_authentication_service/fas-name-email/opennds-fas-install.php, and
+is added to the GitHub release assets. An operator who uses the default FAS
+does not need to generate it, and does not need PHP on a command line.
+
 1. Upload opennds-fas-install.php, with the file manager of your hosting
    (or FTP in binary mode), to the folder for the FAS, eg public_html/fas/.
 2. Open it in a browser straight away, eg
@@ -115,9 +120,14 @@ Settings can be changed later by editing config.php on the server.
 
 ### Making the installer
 
+The pre-made opennds-fas-install.php is kept in this folder. Generate it
+again only if the default FAS has been customised, or when anything packed
+into it changes (the FAS, the page templates, the language files, the terms
+files, splash.css or the images). See notes/release_todos.
+
 From the openNDS source, with PHP and its zlib module:
 
-    php forward_authentication_service/fas-name-email/make-installer.php /tmp/opennds-fas-install.php
+    php forward_authentication_service/fas-name-email/make-installer.php forward_authentication_service/fas-name-email/opennds-fas-install.php
 
 For a server with a shell, make-bundle.sh copies the same files into a
 folder instead (an existing config.php there is kept):

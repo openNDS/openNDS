@@ -27,7 +27,7 @@
  * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
  */
 
-const NDS_INSTALL_VERSION = "12.0.0beta 5ea6919666df";
+const NDS_INSTALL_VERSION = "12.0.0beta 6c339ebd572f";
 const NDS_INSTALL_SHA256 = "085b390d86546c39ec9c2c192ab9d6687f0c806f5b578c8d299d3ecfaec61b7e";
 const NDS_INSTALL_LOCK = "opennds-fas-install.lock";
 const NDS_INSTALL_FAS = "fas-name-email.php";
@@ -76,7 +76,7 @@ if (PHP_SAPI === "cli") {
 header("Content-Type: text/html; charset=utf-8");
 header("Cache-Control: no-store");
 header("X-Frame-Options: DENY");
-header("Referrer-Policy: no-referrer");
+header("Referrer-Policy: same-origin");
 
 function nds_i_h($text)
 {
@@ -306,6 +306,11 @@ function nds_i_count($files, $folder)
 function nds_i_same_origin()
 {
 	$host = isset($_SERVER["HTTP_HOST"]) ? strtolower((string)$_SERVER["HTTP_HOST"]) : "";
+	$site = isset($_SERVER["HTTP_SEC_FETCH_SITE"]) ? (string)$_SERVER["HTTP_SEC_FETCH_SITE"] : "";
+
+	if ($site !== "" && $site !== "same-origin") {
+		return false;
+	}
 
 	foreach (["HTTP_ORIGIN", "HTTP_REFERER"] as $header) {
 		if (!isset($_SERVER[$header]) || $_SERVER[$header] === "") {

@@ -76,7 +76,7 @@ if (PHP_SAPI === "cli") {
 header("Content-Type: text/html; charset=utf-8");
 header("Cache-Control: no-store");
 header("X-Frame-Options: DENY");
-header("Referrer-Policy: no-referrer");
+header("Referrer-Policy: same-origin");
 
 function nds_i_h($text)
 {
@@ -306,6 +306,11 @@ function nds_i_count($files, $folder)
 function nds_i_same_origin()
 {
 	$host = isset($_SERVER["HTTP_HOST"]) ? strtolower((string)$_SERVER["HTTP_HOST"]) : "";
+	$site = isset($_SERVER["HTTP_SEC_FETCH_SITE"]) ? (string)$_SERVER["HTTP_SEC_FETCH_SITE"] : "";
+
+	if ($site !== "" && $site !== "same-origin") {
+		return false;
+	}
 
 	foreach (["HTTP_ORIGIN", "HTTP_REFERER"] as $header) {
 		if (!isset($_SERVER[$header]) || $_SERVER[$header] === "") {

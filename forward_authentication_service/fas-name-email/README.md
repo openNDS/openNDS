@@ -87,14 +87,28 @@ does not need to generate it, and does not need PHP on a command line.
    https://fas.example.com/fas/opennds-fas-install.php
 3. Fill in the form:
    - FAS key: faskey of the routers (see faskey in /etc/config/opennds).
-     Or, with enrolment, the private folder of the FAS admin pages
-     (see Enrolment below).
+     Not used with enrolment (see Enrolment below).
    - FAS server name: as fasremotefqdn on the routers. Plain HTTP
      requests are sent to HTTPS at this name.
    - Data folder: where the FAS keeps the logins waiting for the routers
      and its logs. It must be writable by the web server and should be
      outside the web root. The installer suggests a folder next to the
-     web root and makes it.
+     outermost web root it finds. This is the document root of this
+     site, or a folder above it with a usual web root name
+     (public_html, www, wwwroot, htdocs, httpdocs, httpsdocs, html,
+     public or web), so that an addon domain whose folder is inside the
+     main site's public_html does not get a suggestion inside
+     public_html. It makes the folder.
+   - Enable Enrolment: a checkbox, not ticked at first. Enrolment is
+     used only when it is ticked; otherwise the enrolment private
+     folder is ignored and the FAS key is used.
+   - Enrolment private folder: left empty at first. The suggested path,
+     opennds-fas-private next to that outermost web root, is shown
+     under the field. When Enable Enrolment is ticked, the field is
+     filled with that path if it is empty: by the page when the box is
+     ticked, or by the installer when the form is sent, so it also
+     works without JavaScript. The folder must hold lib/fas_bridge.php
+     of the FAS admin pages.
    - Default language and languages offered (as the openNDS options
      language and languages).
    - Terms of service: operator name, contact email and data retention

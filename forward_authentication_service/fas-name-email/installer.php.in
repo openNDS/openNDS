@@ -323,12 +323,259 @@ function nds_i_folder_ok($path)
 	return !preg_match('/(?:\A|[\/\\\\])\.\.(?:[\/\\\\]|\z)/', $path);
 }
 
-/* The document root of the site, or "" */
+/* The document root of the site, with symlinks resolved, or "" */
 function nds_i_docroot()
 {
-	$root = isset($_SERVER["DOCUMENT_ROOT"]) ? realpath((string)$_SERVER["DOCUMENT_ROOT"]) : false;
+	if (!isset($_SERVER["DOCUMENT_ROOT"]) || !is_string($_SERVER["DOCUMENT_ROOT"])) {
+		return "";
+	}
 
-	return ($root === false) ? "" : $root;
+	$root = realpath($_SERVER["DOCUMENT_ROOT"]);
+
+	if ($root === false) {
+		return nds_i_norm_path($_SERVER["DOCUMENT_ROOT"]);
+	}
+
+	return nds_i_norm_path($root);
+}
+
+/*
+ * Common names of a web root folder, matched without regard to case.
+ * html, public and web are included because they are usual web root
+ * names too (eg /var/www/html, the public folder of a framework, and
+ * web on some hosting panels). The more generic http is not included.
+ */
+const NDS_INSTALL_WEBROOT_NAMES = [
+	"public_html",
+	"www",
+	"wwwroot",
+	"htdocs",
+	"httpdocs",
+	"httpsdocs",
+	"html",
+	"public",
+	"web",
+];
+
+/*
+ * Folders that hold web sites or accounts instead of being one site's
+ * web root, although their name is a web root name (eg /var/www holds
+ * /var/www/vhosts/<domain>/httpdocs on Plesk). A path that ends with
+ * one of these is treated the same.
+ */
+const NDS_INSTALL_WEBROOT_CONTAINERS = [
+	"/var/www",
+	"/srv/www",
+	"/usr/www",
+	"/usr/local/www",
+];
+
+/*
+ * A folder path with / separators and no trailing slash.
+ * "/" stays "/", and a Windows drive root keeps its slash ("C:/").
+ */
+function nds_i_norm_path($path)
+{
+	$path = str_replace("\\", "/", trim((string)$path));
+
+	if ($path === "") {
+		return "";
+	}
+
+	$path = rtrim($path, "/");
+
+	if ($path === "" || preg_match('/\A[A-Za-z]:\z/', $path)) {
+		return $path . "/";
+	}
+
+	return $path;
+}
+
+/*
+ * The real path, with symlinks resolved, when the path exists. Otherwise
+ * the real path of its nearest existing parent folder, with the rest
+ * added again. "" for an empty path.
+ */
+function nds_i_resolve($path)
+{
+	$path = nds_i_norm_path($path);
+
+	if ($path === "") {
+		return "";
+	}
+
+	$real = @realpath($path);
+
+	if ($real !== false) {
+		return nds_i_norm_path($real);
+	}
+
+	$rest = [];
+	$cur = $path;
+
+	while ($cur !== "/" && substr($cur, -1) !== ":/" && !file_exists($cur)) {
+		$rest[] = basename($cur);
+		$parent = nds_i_norm_path(dirname($cur));
+
+		if ($parent === $cur) {
+			break;
+		}
+
+		$cur = $parent;
+	}
+
+	$real = @realpath($cur);
+
+	if ($real !== false) {
+		$cur = nds_i_norm_path($real);
+	}
+
+	while ($rest) {
+		$part = array_pop($rest);
+
+		if ($part === "" || $part === ".") {
+			continue;
+		}
+
+		$cur = (substr($cur, -1) === "/") ? $cur . $part : $cur . "/" . $part;
+	}
+
+	return $cur;
+}
+
+/* path itself, or path/name */
+function nds_i_join($path, $name)
+{
+	return (substr($path, -1) === "/") ? $path . $name : $path . "/" . $name;
+}
+
+/* Is path the folder dir, or inside it? Both are resolved first. */
+function nds_i_path_inside($path, $dir)
+{
+	$path = nds_i_resolve($path);
+	$dir = nds_i_resolve($dir);
+
+	if ($path === "" || $dir === "") {
+		return false;
+	}
+
+	if ($path === $dir) {
+		return true;
+	}
+
+	$prefix = (substr($dir, -1) === "/") ? $dir : $dir . "/";
+
+	return strpos($path, $prefix) === 0;
+}
+
+/* The folder above path, or "" if path is a filesystem root or empty */
+function nds_i_parent($path)
+{
+	$path = nds_i_norm_path($path);
+
+	if ($path === "" || $path === "/" || substr($path, -1) === ":/") {
+		return "";
+	}
+
+	return nds_i_norm_path(dirname($path));
+}
+
+/* Is this folder named like a web root? */
+function nds_i_webroot_name($path)
+{
+	$path = nds_i_norm_path($path);
+
+	foreach (NDS_INSTALL_WEBROOT_CONTAINERS as $container) {
+		if ($path === $container || substr($path, -strlen($container)) === $container) {
+			return false;
+		}
+	}
+
+	return in_array(strtolower(basename($path)), NDS_INSTALL_WEBROOT_NAMES, true);
+}
+
+/* The folder, and each folder above it, up to the filesystem root */
+function nds_i_ancestors($path, &$list)
+{
+	$path = nds_i_norm_path($path);
+
+	while ($path !== "") {
+		if (!in_array($path, $list, true)) {
+			$list[] = $path;
+		}
+
+		$path = nds_i_parent($path);
+	}
+}
+
+/*
+ * The web roots that contain this site: the document root of this site,
+ * and every folder at or above the document root or the installer folder
+ * whose name is a usual web root name. Both the given paths and their
+ * real paths (symlinks resolved) are looked at.
+ * Returns [list of web roots, the folder above the outermost web root].
+ * The second is "" if no web root is known, or if it is a filesystem root.
+ */
+function nds_i_web_roots($dir)
+{
+	$roots = [];
+	$chain = [];
+	$docroot = isset($_SERVER["DOCUMENT_ROOT"]) ? nds_i_norm_path($_SERVER["DOCUMENT_ROOT"]) : "";
+
+	if ($docroot !== "") {
+		$real = nds_i_resolve($docroot);
+
+		$roots[] = $docroot;
+
+		if ($real !== $docroot) {
+			$roots[] = $real;
+		}
+
+		nds_i_ancestors($docroot, $chain);
+		nds_i_ancestors($real, $chain);
+	}
+
+	$here = nds_i_norm_path($dir);
+
+	if (isset($_SERVER["SCRIPT_FILENAME"]) && is_string($_SERVER["SCRIPT_FILENAME"])) {
+		nds_i_ancestors(dirname($_SERVER["SCRIPT_FILENAME"]), $chain);
+	}
+
+	nds_i_ancestors($here, $chain);
+	nds_i_ancestors(nds_i_resolve($here), $chain);
+
+	foreach ($chain as $folder) {
+		if (nds_i_webroot_name($folder)) {
+			$roots[] = $folder;
+			$roots[] = nds_i_resolve($folder);
+		}
+	}
+
+	$roots = array_values(array_unique($roots));
+	$outer = "";
+
+	foreach ($roots as $root) {
+		if ($outer === "" || substr_count($root, "/") < substr_count($outer, "/")) {
+			$outer = $root;
+		}
+	}
+
+	return [$roots, nds_i_parent($outer)];
+}
+
+/*
+ * The first web root that contains path, or that path is in (both
+ * resolved), or "".
+ */
+function nds_i_in_web_roots($path, $roots)
+{
+	foreach ($roots as $root) {
+		if (nds_i_path_inside($path, $root)) {
+			return $root;
+		}
+	}
+
+	return "";
 }
 
 /* Default form values */
@@ -341,12 +588,20 @@ function nds_i_defaults($dir)
 		$host = "";
 	}
 
-	$root = nds_i_docroot();
-	$data_dir = ($root !== "") ? dirname($root) . "/opennds-fas-data" : "";
+	list($roots, $safe) = nds_i_web_roots($dir);
+	$data_dir = ($safe !== "") ? nds_i_join($safe, "opennds-fas-data") : "";
+	$enrol_suggest = ($safe !== "") ? nds_i_join($safe, "opennds-fas-private") : "";
+
+	// A suggestion inside a web root (eg through a symlink) is not valid
+	if ($enrol_suggest !== "" && nds_i_in_web_roots($enrol_suggest, $roots) !== "") {
+		$enrol_suggest = "";
+	}
 
 	return [
 		"key" => "",
+		"enrol_enable" => "",
 		"enrol_private" => "",
+		"enrol_suggest" => $enrol_suggest,
 		"fasremotefqdn" => $host,
 		"data_dir" => $data_dir,
 		"language" => "en",
@@ -367,17 +622,30 @@ function nds_i_settings($langs)
 		$s[$name] = nds_i_post($name);
 	}
 
-	if ($s["enrol_private"] !== "") {
-		if (!nds_i_folder_ok($s["enrol_private"])) {
+	// Enrolment is used only when "Enable Enrolment" is ticked
+	$s["enrol_enable"] = (nds_i_post("enrol_enable") === "1") ? "1" : "";
+
+	if ($s["enrol_enable"] === "") {
+		$s["enrol_private"] = "";
+	} elseif ($s["enrol_private"] === "") {
+		// No JavaScript: an empty field gets the valid suggestion
+		$suggest = nds_i_defaults(__DIR__);
+		$s["enrol_private"] = $suggest["enrol_suggest"];
+	}
+
+	if ($s["enrol_enable"] !== "") {
+		if ($s["enrol_private"] === "") {
+			$errors[] = "Enter the enrolment private folder, eg /home/you/opennds-fas-private, or untick Enable Enrolment and use a FAS key.";
+		} elseif (!nds_i_folder_ok($s["enrol_private"])) {
 			$errors[] = "The enrolment private folder must be a full path, eg /home/you/opennds-fas-private.";
 		} elseif (!is_file(rtrim($s["enrol_private"], "/") . "/lib/fas_bridge.php")) {
-			$errors[] = "There is no lib/fas_bridge.php in the enrolment private folder. Install the FAS admin pages first, or leave it empty and use a key.";
+			$errors[] = "There is no lib/fas_bridge.php in the enrolment private folder " . $s["enrol_private"] . ". Install the FAS admin pages first, or untick Enable Enrolment and use a FAS key.";
 		}
 
 		// With enrolment each router has its own key
 		$s["key"] = "";
 	} elseif ($s["key"] === "") {
-		$errors[] = "Enter the FAS key (faskey on the routers), or the enrolment private folder.";
+		$errors[] = "Enter the FAS key (faskey on the routers), or tick Enable Enrolment.";
 	} elseif (!preg_match('/\A[A-Za-z0-9]{1,128}\z/', $s["key"])) {
 		$errors[] = "The FAS key must be 1 to 128 letters and digits, as faskey on the routers.";
 	}
@@ -463,8 +731,10 @@ function nds_i_data_dir($path, &$warnings)
 
 	@unlink($probe);
 	$root = nds_i_docroot();
+	list($roots, $safe) = nds_i_web_roots(__DIR__);
+	$above = "";
 
-	if ($root !== "" && nds_i_inside($path, $root)) {
+	if ($root !== "" && (nds_i_inside($path, $root) || nds_i_path_inside($path, $root))) {
 		$deny = "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n";
 
 		if (!is_file(rtrim($path, "/") . "/.htaccess")) {
@@ -472,6 +742,13 @@ function nds_i_data_dir($path, &$warnings)
 		}
 
 		$warnings[] = "The data folder is inside the web root. A .htaccess file there asks Apache to refuse requests for it, but a folder outside the web root is safer.";
+	} else {
+		$above = nds_i_in_web_roots($path, $roots);
+	}
+
+	if ($above !== "") {
+		$warnings[] = "The data folder is inside " . $above . ", which looks like a web root, so another site on this server may be able to show it. A folder outside every web root is safer"
+			. (($safe !== "") ? ", eg " . nds_i_join($safe, "opennds-fas-data") : "") . ".";
 	}
 
 	return "";
@@ -503,6 +780,25 @@ function nds_i_form($values, $langs, $errors)
 			. nds_i_h($code . " - " . $name) . "</option>";
 	}
 
+	$suggest = nds_i_defaults(__DIR__);
+	$enrol_hint = "Only with FAS enrolment (fas_enrol 1 on the routers): the private folder of the FAS admin pages, outside the web root. Each router then has its own key and the FAS key above is not used.";
+
+	if ($suggest["enrol_suggest"] !== "") {
+		$enrol_hint .= " Tick Enable Enrolment to use it. If the field is empty then, it is filled with <code>"
+			. nds_i_h($suggest["enrol_suggest"]) . "</code>, outside the web root.";
+
+		if (is_file(nds_i_join($suggest["enrol_suggest"], "lib/fas_bridge.php"))) {
+			$enrol_hint .= " That folder exists.";
+		}
+	}
+
+	$enrol_enable = (isset($values["enrol_enable"]) && $values["enrol_enable"] === "1");
+
+	// Shown again after an error: a ticked box with an empty field shows the suggestion
+	if ($enrol_enable && $values["enrol_private"] === "") {
+		$values["enrol_private"] = $suggest["enrol_suggest"];
+	}
+
 	$field = function ($name, $label, $hint, $type = "text") use ($values) {
 		$value = ($type === "password") ? "" : $values[$name];
 
@@ -515,8 +811,11 @@ function nds_i_form($values, $langs, $errors)
 		. count($langs) . " languages with their terms of service, splash.css and the images, then saves your settings in config.php.</p>"
 		. "<form method=\"post\" autocomplete=\"off\">"
 		. "<fieldset><legend>Router key</legend>"
-		. $field("key", "FAS key", "The same as faskey in /etc/config/opennds on every router that uses this FAS.", "password")
-		. $field("enrol_private", "Or: enrolment private folder", "Only with FAS enrolment (fas_enrol 1 on the routers): the private folder of the FAS admin pages, outside the web root. Each router then has its own key and the FAS key above is not used.")
+		. $field("key", "FAS key", "The same as faskey in /etc/config/opennds on every router that uses this FAS. Not used with enrolment.", "password")
+		. "<label for=\"enrol_enable\"><input type=\"checkbox\" id=\"enrol_enable\" name=\"enrol_enable\" value=\"1\""
+		. ($enrol_enable ? " checked" : "") . "> Enable Enrolment</label>"
+		. "<p class=\"hint\">Tick this only with FAS enrolment (fas_enrol 1 on the routers). If it is not ticked, the enrolment private folder is ignored and the FAS key is used.</p>"
+		. $field("enrol_private", "Enrolment private folder", $enrol_hint)
 		. "</fieldset><fieldset><legend>Server</legend>"
 		. $field("fasremotefqdn", "FAS server name", "As fasremotefqdn on the routers. Plain HTTP requests are sent to HTTPS at this name. Empty: no redirect.")
 		. $field("data_dir", "Data folder", "Where the FAS keeps the logins waiting for the routers and its logs. The web server must be able to write to it, and it should be outside the web root. It is made if it does not exist.")
@@ -529,6 +828,14 @@ function nds_i_form($values, $langs, $errors)
 		. $field("terms_email", "Contact email", "Shown in the terms. Empty shows none.")
 		. $field("terms_retention", "Data retention", "How long login details are kept, eg <code>90 days</code>. Empty shows 90 days.")
 		. "</fieldset><button type=\"submit\">Install</button></form>";
+
+	if ($suggest["enrol_suggest"] !== "") {
+		// Optional: fill the empty field as soon as the box is ticked. Without JavaScript the server does the same on submit.
+		$body .= "<script>(function(){var c=document.getElementById(\"enrol_enable\"),f=document.getElementById(\"enrol_private\");"
+			. "if(c&&f){c.addEventListener(\"change\",function(){if(c.checked&&f.value===\"\"){f.value="
+			. json_encode($suggest["enrol_suggest"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES)
+			. ";}});}})();<\/script>";
+	}
 
 	nds_i_page("Install the openNDS name/email FAS", $body);
 }
@@ -654,9 +961,20 @@ if (!$update) {
 		}
 	}
 
+	if (!$errors && $settings["enrol_private"] !== "") {
+		list($roots, $safe) = nds_i_web_roots($dir);
+		$in = nds_i_in_web_roots($settings["enrol_private"], $roots);
+
+		if ($in !== "") {
+			$warnings[] = "The enrolment private folder is inside " . $in . ", which is or looks like a web root. The FAS admin pages can protect a private folder inside the web root with deny rules, but a folder outside every web root is safer"
+				. (($safe !== "") ? ", eg " . nds_i_join($safe, "opennds-fas-private") : "") . ".";
+		}
+	}
+
 	if ($errors) {
 		$values = $settings;
 		$values["key"] = "";
+		$values["enrol_enable"] = (nds_i_post("enrol_enable") === "1") ? "1" : "";
 		nds_i_form($values, $langs, $errors);
 	}
 }

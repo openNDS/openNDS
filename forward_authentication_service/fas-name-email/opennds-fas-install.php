@@ -20,7 +20,7 @@
  * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
  */
 
-const NDS_INSTALL_VERSION = "12.0.0beta 9fc6dd60190d";
+const NDS_INSTALL_VERSION = "12.0.0beta 33d0ce3fd3b9";
 const NDS_INSTALL_SHA256 = "3cda3977a241e00699d92c773c65a1dc02717c9915a265303a615c7fc37686fc";
 const NDS_INSTALL_LOCK = "opennds-fas-install.lock";
 const NDS_INSTALL_FAS = "fas-name-email.php";
@@ -834,7 +834,7 @@ function nds_i_form($values, $langs, $errors)
 		$body .= "<script>(function(){var c=document.getElementById(\"enrol_enable\"),f=document.getElementById(\"enrol_private\");"
 			. "if(c&&f){c.addEventListener(\"change\",function(){if(c.checked&&f.value===\"\"){f.value="
 			. json_encode($suggest["enrol_suggest"], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES)
-			. ";}});}})();<\/script>";
+			. ";}});}})();</script>";
 	}
 
 	nds_i_page("Install the openNDS name/email FAS", $body);

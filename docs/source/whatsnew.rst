@@ -4,6 +4,7 @@ What's New - openNDS 12
 Changes in the current major version, 12.0.0, and in openNDS 11. For earlier versions see :doc:`changelog`.
 
 opennds (12.0.0)
+  * Fix - FAS installer: close the enrolment script tag, so the version and commit at the bottom of the page are shown again, and ticking Enable Enrolment fills the empty enrolment folder [bluewavenet]
   * Change - FAS installer: the suggested data folder is next to the outermost web root, found by the usual web root names such as public_html, so it is not inside the main site's public_html when this site is an addon domain; a new Enable Enrolment checkbox, not ticked at first, turns enrolment on, and only then is the enrolment private folder used, filled with the suggested path there when it is left empty (with or without JavaScript); a data or enrolment folder inside such a web root gives a warning [bluewavenet]
   * Add - FAS: keep the pre-made remote name/email FAS installer opennds-fas-install.php in the source, and add it to the GitHub release assets; regenerate it when anything packed into it changes [bluewavenet]
   * Change - BinAuth custom script (breaking): it is run only when the new option custombinauth_enable is 1 (default 0), so by default the shell is never started on any BinAuth action; built-in BinAuth still writes binauthlog and authlog and checks reauth_interval; if you use your own custombinauth script, set custombinauth_enable 1 or it will no longer be run [bluewavenet]

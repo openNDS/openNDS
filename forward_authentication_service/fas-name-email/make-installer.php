@@ -8,8 +8,9 @@
  *   php forward_authentication_service/fas-name-email/make-installer.php /tmp/opennds-fas-install.php
  *
  * Packs this FAS and the openNDS page files it uses (templates, every
- * language file, every terms file, splash.css and images), compressed,
- * into one PHP file, from installer.php.in. The operator uploads that one
+ * language file, every terms file, splash.css and images), and the FAS
+ * admin pages (fas/admin, for enrolment), compressed, into one PHP file,
+ * from installer.php.in. The operator uploads that one
  * file to the FAS server and opens it in a browser. See README.md.
  *
  * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
@@ -79,6 +80,55 @@ if ($lang_count === 0 || $lang_count !== $terms_count) {
 	fail("expected one terms file for each language file in $pages (found $lang_count and $terms_count)");
 }
 
+/*
+ * The FAS admin pages, installed by the installer with enrolment.
+ * Not packed: private config.php and credentials.php (the installer writes
+ * them), public config.php (written to name the private folder), data,
+ * keys, tests and docs.
+ */
+$admin = "$top/fas/admin";
+$admin_sources = [
+	"private" => [".htaccess", "index.php", "config.sample.php", "credentials.sample.php"],
+	"public" => [".htaccess", "index.php", "admin.php", "enrol.php"],
+];
+
+foreach (["private/lib", "private/bin"] as $folder) {
+	$admin_sources["private"][] = substr($folder, strlen("private/")) . "/.htaccess";
+	$found = glob("$admin/$folder/*.php");
+	sort($found);
+
+	foreach ($found as $path) {
+		$admin_sources["private"][] = substr($folder, strlen("private/")) . "/" . basename($path);
+	}
+}
+
+// No GLOB_BRACE: it is not there on every system
+$found = array_merge(glob("$admin/public/assets/*.png"), glob("$admin/public/assets/*.css"));
+sort($found);
+
+foreach ($found as $path) {
+	$admin_sources["public"][] = "assets/" . basename($path);
+}
+
+foreach ($admin_sources as $side => $paths) {
+	foreach ($paths as $path) {
+		$files["admin/$side/$path"] = "$admin/$side/$path";
+	}
+}
+
+if (!isset($files["admin/private/lib/fas_bridge.php"], $files["admin/private/lib/bootstrap.php"])) {
+	fail("cannot find the FAS admin pages in $admin");
+}
+
+// The installer fills these in config.sample.php; each must be there once
+$admin_config = (string)@file_get_contents("$admin/private/config.sample.php");
+
+foreach (["mail_from", "mail_from_name", "mail_envelope_from"] as $name) {
+	if (preg_match_all("/^\\t'" . $name . "' => '[^'\\n]*',\$/m", $admin_config) !== 1) {
+		fail("fas/admin/private/config.sample.php has no single line '$name' => '...',");
+	}
+}
+
 $template = file_get_contents("$here/installer.php.in");
 
 if ($template === false || !preg_match("/const NDS_INSTALL_PATH_RE = '([^']+)';/", $template, $m)) {
@@ -86,10 +136,22 @@ if ($template === false || !preg_match("/const NDS_INSTALL_PATH_RE = '([^']+)';/
 }
 
 $path_re = $m[1];
+
+if (!preg_match("/const NDS_INSTALL_ADMIN_RE = '([^']+)';/", $template, $m)) {
+	fail("installer.php.in has no NDS_INSTALL_ADMIN_RE");
+}
+
+$admin_re = $m[1];
 $data = "NDSFAS1\n";
 
 foreach ($files as $path => $source) {
-	if (!preg_match($path_re, $path)) {
+	if (preg_match('/\Aadmin\/(?:private|public)\/(.+)\z/s', $path, $m)) {
+		$path_ok = preg_match($admin_re, $m[1]) === 1;
+	} else {
+		$path_ok = preg_match($path_re, $path) === 1;
+	}
+
+	if (!$path_ok) {
 		fail("$path is not a path the installer accepts");
 	}
 

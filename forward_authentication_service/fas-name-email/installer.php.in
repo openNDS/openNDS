@@ -11,6 +11,13 @@
  * terms of service file, splash.css and the images into that folder,
  * asks for the settings and saves them in config.php. An existing
  * config.php is never changed, so the same installer also updates a FAS.
+ *
+ * With Enable Enrolment, when the FAS admin pages are not yet in the
+ * enrolment private folder, it installs them too: the private files in
+ * that folder, the admin page in admin/ here, and the first admin in
+ * credentials.php (password hashed). When they are already there, an admin
+ * must log in (password, then the emailed code) before this FAS may use
+ * them.
  * When it has finished it deletes itself. If it cannot, it leaves a lock
  * file and will not run again while that file is there.
  *
@@ -27,6 +34,26 @@ const NDS_INSTALL_FAS = "fas-name-email.php";
 
 /* The only paths a packed file may have, relative to this folder */
 const NDS_INSTALL_PATH_RE = '/\A(?:[a-z][a-z0-9-]*\.(?:php|css)|lib\/[a-z][a-z0-9_-]*\.php|pages\/templates\/[a-z][a-z0-9_-]*\.html|pages\/(?:lang|terms)\/[A-Za-z][A-Za-z0-9_-]*\.txt|images\/[a-z][a-z0-9_-]*\.(?:png|jpg))\z/';
+
+/*
+ * The FAS admin pages are packed as admin/private/<path> and
+ * admin/public/<path>. The only paths they may have, relative to the
+ * private folder or to the admin folder here.
+ */
+const NDS_INSTALL_ADMIN_RE = '/\A(?:\.htaccess|[a-z][a-z0-9_.-]*\.php|(?:bin|lib)\/(?:\.htaccess|[a-z][a-z0-9_-]*\.php)|assets\/[a-z][a-z0-9_-]*\.(?:png|css))\z/';
+
+/* The folder here for the public admin files (the FAS has its own config.php) */
+const NDS_INSTALL_ADMIN_DIR = "admin";
+
+/* The first line of credentials.php, as lib/credentials.php of the admin pages wants it */
+const NDS_INSTALL_CRED_GUARD = "<?php if (!defined('OPENNDS_FAS')) { http_response_code(404); exit; }";
+
+/* Sample values that the admin pages refuse in credentials.php */
+const NDS_INSTALL_SAMPLE_USERS = ["yourname", "admin", "username"];
+const NDS_INSTALL_SAMPLE_DOMAINS = ["example.org", "example.com", "example.net"];
+
+/* Seconds an admin has to log in after sending the settings */
+const NDS_INSTALL_LOGIN_TTL = 1800;
 
 /* The settings the form asks for, as named in config.php */
 const NDS_INSTALL_SETTINGS = [
@@ -113,6 +140,64 @@ function nds_i_requirements($dir)
 	return $problems;
 }
 
+/* For a packed admin file, admin/private/<path> or admin/public/<path>: [side, path]. Otherwise null. */
+function nds_i_admin_path($path)
+{
+	if (!preg_match('/\Aadmin\/(private|public)\/(.+)\z/s', $path, $m)) {
+		return null;
+	}
+
+	if (!preg_match(NDS_INSTALL_ADMIN_RE, $m[2])) {
+		return null;
+	}
+
+	return [$m[1], $m[2]];
+}
+
+/* Is this a path a packed file may have? */
+function nds_i_packed_path_ok($path)
+{
+	if (preg_match(NDS_INSTALL_PATH_RE, $path)) {
+		return true;
+	}
+
+	return nds_i_admin_path($path) !== null;
+}
+
+/*
+ * Take the admin files out of the packed files.
+ * Returns ["private" => [path => bytes], "public" => [path => bytes]].
+ */
+function nds_i_split_admin(&$files)
+{
+	$admin = ["private" => [], "public" => []];
+
+	foreach (array_keys($files) as $path) {
+		$where = nds_i_admin_path($path);
+
+		if ($where === null) {
+			continue;
+		}
+
+		$admin[$where[0]][$where[1]] = $files[$path];
+		unset($files[$path]);
+	}
+
+	return $admin;
+}
+
+/* Are the admin files that the installer needs packed? */
+function nds_i_admin_packed($admin)
+{
+	foreach (["lib/bootstrap.php", "lib/fas_bridge.php", "lib/credentials.php", "config.sample.php"] as $path) {
+		if (!isset($admin["private"][$path])) {
+			return false;
+		}
+	}
+
+	return isset($admin["public"]["admin.php"]);
+}
+
 /*
  * The packed files, as [path => bytes], or null if the installer file is
  * damaged (eg uploaded in text mode). They are after __halt_compiler():
@@ -161,7 +246,7 @@ function nds_i_payload()
 		$size = substr($data, $pos, $nl - $pos);
 		$pos = $nl + 1;
 
-		if (!preg_match(NDS_INSTALL_PATH_RE, $path) || !ctype_digit($size) || isset($files[$path])) {
+		if (!nds_i_packed_path_ok($path) || !ctype_digit($size) || isset($files[$path])) {
 			return null;
 		}
 
@@ -256,12 +341,13 @@ function nds_i_inside($path, $dir)
 
 /*
  * Write one file below dir, through a temporary file, so a reader never
- * sees half a file. The path must be one of the packed paths and the
+ * sees half a file. The path must match re (the packed FAS paths, or
+ * NDS_INSTALL_ADMIN_RE for the admin files) and the
  * folder it ends up in must really be inside dir (no symlinks out).
  */
-function nds_i_write($dir, $path, $bytes, $mode)
+function nds_i_write($dir, $path, $bytes, $mode, $re = NDS_INSTALL_PATH_RE)
 {
-	if (!preg_match(NDS_INSTALL_PATH_RE, $path)) {
+	if (!preg_match($re, $path)) {
 		return false;
 	}
 
@@ -306,6 +392,16 @@ function nds_i_post($name)
 	}
 
 	return "";
+}
+
+/* A field from the form as sent, not trimmed (eg a password), cut to max bytes */
+function nds_i_post_raw($name, $max)
+{
+	if (!isset($_POST[$name]) || !is_string($_POST[$name])) {
+		return "";
+	}
+
+	return substr($_POST[$name], 0, $max);
 }
 
 function nds_i_plain($text, $max)
@@ -597,9 +693,24 @@ function nds_i_defaults($dir)
 		$enrol_suggest = "";
 	}
 
+	// The sender of the admin sign-in codes: an address at this site, when it has a real name
+	$mail_from = "";
+	$mail_host = preg_replace('/\Awww\./i', "", $host);
+
+	if (strpos($mail_host, ".") !== false && filter_var($mail_host, FILTER_VALIDATE_IP) === false) {
+		$mail_from = "fas@" . strtolower($mail_host);
+
+		if (filter_var($mail_from, FILTER_VALIDATE_EMAIL) === false) {
+			$mail_from = "";
+		}
+	}
+
 	return [
 		"key" => "",
 		"enrol_enable" => "",
+		"admin_user" => "",
+		"admin_email" => "",
+		"mail_from" => $mail_from,
 		"enrol_private" => "",
 		"enrol_suggest" => $enrol_suggest,
 		"fasremotefqdn" => $host,
@@ -612,8 +723,51 @@ function nds_i_defaults($dir)
 	];
 }
 
+/* Check the first admin and the mail sender, for installing the admin pages. Returns the errors. */
+function nds_i_admin_fields_check($s, $password, $password2)
+{
+	$errors = [];
+
+	if (!preg_match('/\A[a-z0-9][a-z0-9._-]{1,31}\z/', $s["admin_user"])) {
+		$errors[] = "The admin user name must be 2 to 32 characters: a-z, 0-9, dot, dash and underscore, starting with a letter or digit.";
+	} elseif (in_array($s["admin_user"], NDS_INSTALL_SAMPLE_USERS, true)) {
+		$errors[] = "Choose an admin user name of your own, not " . $s["admin_user"] . ".";
+	}
+
+	if (filter_var($s["admin_email"], FILTER_VALIDATE_EMAIL) === false) {
+		$errors[] = "Enter the admin email address. Every admin login needs a code that is emailed to it.";
+	} elseif (nds_i_sample_domain($s["admin_email"])) {
+		$errors[] = "The admin email address must be a real address, not one at example.org, example.com or example.net.";
+	}
+
+	if (strlen($password) < 12) {
+		$errors[] = "The admin password must be at least 12 characters.";
+	} elseif (strlen($password) > 1024) {
+		$errors[] = "The admin password is too long.";
+	} elseif (!hash_equals($password, $password2)) {
+		$errors[] = "The two admin passwords are not the same.";
+	}
+
+	if (filter_var($s["mail_from"], FILTER_VALIDATE_EMAIL) === false) {
+		$errors[] = "Enter the sender address for the admin sign-in codes, eg fas@your-domain.";
+	} elseif (nds_i_sample_domain($s["mail_from"])) {
+		$errors[] = "The sender address for the sign-in codes must be a real address, not one at example.org, example.com or example.net.";
+	}
+
+	return $errors;
+}
+
+/* Is this email address at a sample domain? */
+function nds_i_sample_domain($email)
+{
+	$at = strrpos($email, "@");
+	$domain = ($at === false) ? "" : strtolower(substr($email, $at + 1));
+
+	return in_array($domain, NDS_INSTALL_SAMPLE_DOMAINS, true);
+}
+
 /* Read and check the form. Returns [settings, errors]. */
-function nds_i_settings($langs)
+function nds_i_settings($langs, $admin)
 {
 	$s = [];
 	$errors = [];
@@ -624,6 +778,13 @@ function nds_i_settings($langs)
 
 	// Enrolment is used only when "Enable Enrolment" is ticked
 	$s["enrol_enable"] = (nds_i_post("enrol_enable") === "1") ? "1" : "";
+
+	// The first admin, only used when the admin pages are installed now
+	$s["admin_install"] = "";
+	$s["admin_user"] = strtolower(nds_i_post("admin_user"));
+	$s["admin_email"] = nds_i_post("admin_email");
+	$s["admin_password"] = "";
+	$s["mail_from"] = nds_i_post("mail_from");
 
 	if ($s["enrol_enable"] === "") {
 		$s["enrol_private"] = "";
@@ -638,8 +799,30 @@ function nds_i_settings($langs)
 			$errors[] = "Enter the enrolment private folder, eg /home/you/opennds-fas-private, or untick Enable Enrolment and use a FAS key.";
 		} elseif (!nds_i_folder_ok($s["enrol_private"])) {
 			$errors[] = "The enrolment private folder must be a full path, eg /home/you/opennds-fas-private.";
-		} elseif (!is_file(rtrim($s["enrol_private"], "/") . "/lib/fas_bridge.php")) {
-			$errors[] = "There is no lib/fas_bridge.php in the enrolment private folder " . $s["enrol_private"] . ". Install the FAS admin pages first, or untick Enable Enrolment and use a FAS key.";
+		} elseif (PHP_VERSION_ID < 70400) {
+			$errors[] = "The FAS admin pages, used for enrolment, need PHP 7.4 or newer (this server has " . PHP_VERSION . "). Untick Enable Enrolment and use a FAS key, or ask your hosting for a newer PHP.";
+		} elseif (is_file(rtrim($s["enrol_private"], "/") . "/lib/fas_bridge.php")) {
+			// The admin pages are there: an admin logs in next, before they are used
+			$s["admin_install"] = "";
+		} else {
+			// No admin pages there yet: install them, with the first admin
+			$s["admin_install"] = "1";
+			$private = rtrim($s["enrol_private"], "/");
+
+			if (!nds_i_admin_packed($admin)) {
+				$errors[] = "This installer has no FAS admin pages packed in it, so it cannot install them. Please report this to the openNDS project.";
+			}
+
+			foreach (["credentials.php", "config.php"] as $name) {
+				if (file_exists($private . "/" . $name)) {
+					$errors[] = "The enrolment private folder already has " . $name . " but no lib/fas_bridge.php, so it looks like an unfinished install of the FAS admin pages. The installer does not write over it: finish that install by hand, or choose another folder.";
+				}
+			}
+
+			$password = nds_i_post_raw("admin_password", 1025);
+			$password2 = nds_i_post_raw("admin_password2", 1025);
+			$errors = array_merge($errors, nds_i_admin_fields_check($s, $password, $password2));
+			$s["admin_password"] = $password;
 		}
 
 		// With enrolment each router has its own key
@@ -765,6 +948,10 @@ function nds_i_form($values, $langs, $errors)
 		if (nds_i_post("key") !== "") {
 			$body .= "<p class=\"err\">For safety the FAS key is not shown again. Please enter it again.</p>";
 		}
+
+		if (nds_i_post_raw("admin_password", 1025) !== "") {
+			$body .= "<p class=\"err\">For safety the admin password is not shown again. Please enter it again, twice.</p>";
+		}
 	}
 
 	$https = !empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off";
@@ -808,7 +995,8 @@ function nds_i_form($values, $langs, $errors)
 	};
 
 	$body .= "<p>This installs the openNDS name/email FAS in this folder. It writes the FAS, its pages, "
-		. count($langs) . " languages with their terms of service, splash.css and the images, then saves your settings in config.php.</p>"
+		. count($langs) . " languages with their terms of service, splash.css and the images, then saves your settings in config.php."
+		. " Outside this folder it writes only in the data folder and, with Enable Enrolment, in the enrolment private folder.</p>"
 		. "<form method=\"post\" autocomplete=\"off\">"
 		. "<fieldset><legend>Router key</legend>"
 		. $field("key", "FAS key", "The same as faskey in /etc/config/opennds on every router that uses this FAS. Not used with enrolment.", "password")
@@ -816,6 +1004,14 @@ function nds_i_form($values, $langs, $errors)
 		. ($enrol_enable ? " checked" : "") . "> Enable Enrolment</label>"
 		. "<p class=\"hint\">Tick this only with FAS enrolment (fas_enrol 1 on the routers). If it is not ticked, the enrolment private folder is ignored and the FAS key is used.</p>"
 		. $field("enrol_private", "Enrolment private folder", $enrol_hint)
+		. "</fieldset><fieldset><legend>FAS admin pages (only with Enable Enrolment)</legend>"
+		. "<p class=\"hint\">Enrolment needs the FAS admin pages, where routers are approved. If they are not yet in the enrolment private folder, the installer installs them: the private files in that folder, and the admin page in "
+		. nds_i_h(NDS_INSTALL_ADMIN_DIR) . "/ here. These fields then make the first admin. If the admin pages are already there, these fields are not used: you log in as one of their admins instead, with the password and the code emailed to you.</p>"
+		. $field("admin_user", "Admin user name", "2 to 32 characters: a-z, 0-9, dot, dash and underscore.")
+		. $field("admin_email", "Admin email address", "Every admin login needs a code that is emailed to this address.")
+		. $field("admin_password", "Admin password", "At least 12 characters. It is saved only as its hash, in credentials.php in the private folder.", "password")
+		. $field("admin_password2", "Admin password again", "The same password, to check it.", "password")
+		. $field("mail_from", "Sender of the sign-in codes", "The From address of the sign-in code emails. Use an address at a domain of this server, so that the mail is delivered.")
 		. "</fieldset><fieldset><legend>Server</legend>"
 		. $field("fasremotefqdn", "FAS server name", "As fasremotefqdn on the routers. Plain HTTP requests are sent to HTTPS at this name. Empty: no redirect.")
 		. $field("data_dir", "Data folder", "Where the FAS keeps the logins waiting for the routers and its logs. The web server must be able to write to it, and it should be outside the web root. It is made if it does not exist.")
@@ -870,8 +1066,408 @@ function nds_i_finish($dir)
 	return false;
 }
 
+/*
+ * Make the enrolment private folder if it is not there, and check the web
+ * server can write in it (the admin pages keep their data, locks and keys
+ * there). Returns an error or "".
+ */
+function nds_i_private_dir($path)
+{
+	$path = rtrim($path, "/");
+
+	if (file_exists($path) && !is_dir($path)) {
+		return "The enrolment private folder " . $path . " is a file, not a folder.";
+	}
+
+	if (!is_dir($path)) {
+		$old = umask(0077);
+		$ok = @mkdir($path, 0700, true);
+		umask($old);
+
+		if (!$ok && !is_dir($path)) {
+			return "The enrolment private folder " . $path . " cannot be made. Make it with the file manager, or choose a folder the web server may write to.";
+		}
+	}
+
+	$probe = $path . "/.probe-" . bin2hex(random_bytes(6));
+
+	if (@file_put_contents($probe, "") === false) {
+		return "The web server cannot write to the enrolment private folder " . $path . ". The FAS admin pages keep their data and keys there, so it must be writable by PHP.";
+	}
+
+	@unlink($probe);
+
+	return "";
+}
+
+/* config.php of the admin pages, from the packed config.sample.php, with the mail settings. null if it does not match. */
+function nds_i_admin_config($template, $s)
+{
+	$name = ($s["terms_operator"] !== "") ? $s["terms_operator"] : "openNDS FAS";
+	$set = [
+		"mail_from" => $s["mail_from"],
+		"mail_from_name" => $name,
+		"mail_envelope_from" => $s["mail_from"],
+	];
+	$text = $template;
+
+	foreach ($set as $key => $value) {
+		$re = '/^(\t\'' . $key . '\' => )\'[^\'\n]*\',$/m';
+
+		if (preg_match_all($re, $text) !== 1) {
+			return null;
+		}
+
+		$text = preg_replace_callback($re, function ($m) use ($value) {
+			return $m[1] . var_export((string)$value, true) . ",";
+		}, $text);
+	}
+
+	return str_replace(" * Copy this file to config.php in the same (private) folder and edit it.\n",
+		" * Written by the openNDS FAS installer from config.sample.php. Edit it as needed.\n", $text);
+}
+
+/* credentials.php with the first admin. The password is only there as its hash. */
+function nds_i_admin_credentials($user, $email, $hash)
+{
+	return NDS_INSTALL_CRED_GUARD . "\n"
+		. "/* openNDS FAS admins. Written by the openNDS FAS installer on " . gmdate("Y-m-d H:i") . " UTC.\n"
+		. " * The password is kept only as its hash. To add an admin, copy the entry\n"
+		. " * and give it a 'password' (12 characters or more; hashed at the next\n"
+		. " * page load) or a 'password_hash'. See credentials.sample.php.\n"
+		. " * Keep the first line: it stops the file being read over the web. */\n"
+		. "return [\n"
+		. "\t[\n"
+		. "\t\t'username' => " . var_export((string)$user, true) . ",\n"
+		. "\t\t'email' => " . var_export((string)$email, true) . ",\n"
+		. "\t\t'password_hash' => " . var_export((string)$hash, true) . ",\n"
+		. "\t],\n"
+		. "];\n";
+}
+
+/* config.php of the admin page: where the private folder is */
+function nds_i_admin_public_config($private)
+{
+	return "<?php\n"
+		. "/* SPDX-License-Identifier: GPL-2.0-or-later\n"
+		. " * Where the private folder of the FAS admin pages is (code, settings,\n"
+		. " * data and master key). Written by the openNDS FAS installer.\n"
+		. " * This file holds no secrets.\n"
+		. " */\n"
+		. "return " . var_export((string)$private, true) . ";\n";
+}
+
+/*
+ * Install the FAS admin pages: the private files in the enrolment private
+ * folder, with config.php and credentials.php for the first admin, and the
+ * public files in admin/ here. An existing file is never replaced.
+ * lib/fas_bridge.php is written last, as it marks the admin pages as there.
+ * Returns ["error" => text or "", "failed" => [paths], "kept" => [paths]].
+ */
+function nds_i_admin_install($dir, $s, $admin)
+{
+	$out = ["error" => "", "failed" => [], "kept" => []];
+	$private = rtrim($s["enrol_private"], "/");
+
+	if (!nds_i_admin_packed($admin)) {
+		$out["error"] = "This installer has no FAS admin pages packed in it. Please report this to the openNDS project.";
+		return $out;
+	}
+
+	if (is_file($private . "/lib/fas_bridge.php") || file_exists($private . "/credentials.php") || file_exists($private . "/config.php")) {
+		$out["error"] = "FAS admin files appeared in " . $private . " while the installer was running. Nothing was written there. Open the installer again.";
+		return $out;
+	}
+
+	$config = nds_i_admin_config($admin["private"]["config.sample.php"], $s);
+
+	if ($config === null) {
+		$out["error"] = "The packed config.sample.php of the FAS admin pages is not as expected. Please report this to the openNDS project.";
+		return $out;
+	}
+
+	$hash = password_hash($s["admin_password"], defined("PASSWORD_ARGON2ID") ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT);
+
+	if (!is_string($hash) || $hash === "") {
+		$out["error"] = "The admin password could not be hashed.";
+		return $out;
+	}
+
+	$first = [
+		"config.php" => $config,
+		"credentials.php" => nds_i_admin_credentials($s["admin_user"], $s["admin_email"], $hash),
+	];
+
+	foreach ($first as $path => $bytes) {
+		if (!nds_i_write($private, $path, $bytes, 0600, NDS_INSTALL_ADMIN_RE)) {
+			$out["failed"][] = $private . "/" . $path;
+		}
+	}
+
+	if ($out["failed"]) {
+		return $out;
+	}
+
+	$last = "lib/fas_bridge.php";
+
+	foreach ($admin["private"] as $path => $bytes) {
+		if ($path === $last) {
+			continue;
+		}
+
+		if (file_exists($private . "/" . $path)) {
+			$out["kept"][] = $private . "/" . $path;
+			continue;
+		}
+
+		if (!nds_i_write($private, $path, $bytes, 0644, NDS_INSTALL_ADMIN_RE)) {
+			$out["failed"][] = $private . "/" . $path;
+		}
+	}
+
+	if ($out["failed"]) {
+		return $out;
+	}
+
+	if (!nds_i_write($private, $last, $admin["private"][$last], 0644, NDS_INSTALL_ADMIN_RE)) {
+		$out["failed"][] = $private . "/" . $last;
+		return $out;
+	}
+
+	$public = $dir . "/" . NDS_INSTALL_ADMIN_DIR;
+
+	if (!is_dir($public) && !@mkdir($public, 0755)) {
+		$out["failed"][] = NDS_INSTALL_ADMIN_DIR . "/";
+		return $out;
+	}
+
+	$files = $admin["public"];
+	$files["config.php"] = nds_i_admin_public_config($private);
+
+	foreach ($files as $path => $bytes) {
+		if (file_exists($public . "/" . $path)) {
+			$out["kept"][] = NDS_INSTALL_ADMIN_DIR . "/" . $path;
+			continue;
+		}
+
+		if (!nds_i_write($public, $path, $bytes, 0644, NDS_INSTALL_ADMIN_RE)) {
+			$out["failed"][] = NDS_INSTALL_ADMIN_DIR . "/" . $path;
+		}
+	}
+
+	return $out;
+}
+
+/*
+ * Load the existing admin pages in the private folder, to use their login.
+ * Returns an error or "".
+ */
+function nds_i_admin_load($private)
+{
+	$private = rtrim($private, "/");
+
+	if (!is_file($private . "/lib/bootstrap.php") || !is_file($private . "/lib/fas_bridge.php")) {
+		return "The FAS admin pages in " . $private . " are not complete: lib/bootstrap.php or lib/fas_bridge.php is missing.";
+	}
+
+	if (PHP_VERSION_ID < 70400) {
+		return "The FAS admin pages need PHP 7.4 or newer (this server has " . PHP_VERSION . ").";
+	}
+
+	if (defined("OPENNDS_FAS_PRIVATE") && OPENNDS_FAS_PRIVATE !== $private) {
+		return "Another private folder is already loaded.";
+	}
+
+	if (!defined("OPENNDS_FAS_PRIVATE")) {
+		define("OPENNDS_FAS_PRIVATE", $private);
+	}
+
+	require_once $private . "/lib/bootstrap.php";
+
+	if (!fas_is_https() && !fas_cfg("dev_allow_http")) {
+		return "The admin login works only over HTTPS, as on the admin page. Open this installer with https:// and try again.";
+	}
+
+	try {
+		fas_store();
+	} catch (Throwable $e) {
+		error_log("openNDS FAS installer: " . $e->getMessage());
+		return "The data folder of the FAS admin pages cannot be used. Check that PHP may write to it, or run php bin/selfcheck.php in " . $private . " on the server.";
+	}
+
+	return "";
+}
+
+/* The hidden fields of the admin login forms */
+function nds_i_admin_hidden($private, $step)
+{
+	return "<input type=\"hidden\" name=\"nds_step\" value=\"" . nds_i_h($step) . "\">"
+		. "<input type=\"hidden\" name=\"csrf\" value=\"" . nds_i_h(fas_csrf_token()) . "\">"
+		. "<input type=\"hidden\" name=\"enrol_private\" value=\"" . nds_i_h($private) . "\">";
+}
+
+function nds_i_admin_back()
+{
+	return "<p class=\"hint\"><a href=\"" . nds_i_h(basename(__FILE__)) . "\">Back to the settings</a> (the login starts again).</p>";
+}
+
+/* Step 1 of the admin login: user name and password */
+function nds_i_admin_login_page($private, $error)
+{
+	$body = "";
+
+	if ($error !== "") {
+		$body .= "<p class=\"err\">" . nds_i_h($error) . "</p>";
+	}
+
+	$body .= "<p>The FAS admin pages are already installed in <code>" . nds_i_h($private) . "</code>."
+		. " Before this FAS uses them for enrolment, log in as one of their admins, as on the admin page:"
+		. " your user name and password, then the 8-digit code that is emailed to you.</p>"
+		. "<form method=\"post\" autocomplete=\"off\">" . nds_i_admin_hidden($private, "admin_login")
+		. "<label for=\"username\">Admin user name</label>"
+		. "<input type=\"text\" id=\"username\" name=\"username\" autocomplete=\"username\" autocapitalize=\"none\" spellcheck=\"false\">"
+		. "<label for=\"password\">Password</label>"
+		. "<input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"current-password\">"
+		. "<button type=\"submit\">Log in</button></form>"
+		. nds_i_admin_back();
+
+	nds_i_page("Log in to the FAS admin pages", $body);
+}
+
+/* Step 2 of the admin login: the emailed code */
+function nds_i_admin_code_page($private, $error, $info)
+{
+	$body = "";
+
+	if ($error !== "") {
+		$body .= "<p class=\"err\">" . nds_i_h($error) . "</p>";
+	}
+
+	if ($info !== "") {
+		$body .= "<p>" . nds_i_h($info) . "</p>";
+	}
+
+	$body .= "<form method=\"post\" autocomplete=\"off\">" . nds_i_admin_hidden($private, "admin_code")
+		. "<label for=\"code\">Sign-in code</label>"
+		. "<input type=\"text\" id=\"code\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"16\">"
+		. "<p class=\"hint\">The 8 digits from the email, with or without the space.</p>"
+		. "<button type=\"submit\">Log in and install</button></form>"
+		. "<form method=\"post\">" . nds_i_admin_hidden($private, "admin_restart")
+		. "<button type=\"submit\">Log in again</button></form>"
+		. nds_i_admin_back();
+
+	nds_i_page("Sign-in code for the FAS admin pages", $body);
+}
+
+/*
+ * The admin pages are already in the private folder: check that an admin
+ * can log in, keep the settings in the admin session and ask for the login.
+ * Does not return.
+ */
+function nds_i_admin_begin($settings)
+{
+	$private = rtrim($settings["enrol_private"], "/");
+	$error = nds_i_admin_load($private);
+
+	if ($error !== "") {
+		nds_i_page("Admin login not possible", "<p class=\"err\">" . nds_i_h($error) . "</p>" . nds_i_admin_back(), 500);
+	}
+
+	$c = fas_credentials();
+
+	if ($c["admins"] === [] || $c["blocked"] !== null) {
+		$problems = $c["problems"];
+
+		if ($c["blocked"] !== null) {
+			$problems[] = $c["blocked"];
+		}
+
+		nds_i_page("FAS admin setup incomplete",
+			"<p class=\"err\">The FAS admin pages in <code>" . nds_i_h($private) . "</code> have no admin who can log in yet:</p>"
+			. nds_i_list(array_values(array_unique($problems)), "err")
+			. "<p>An admin must log in before this FAS may use them, and the installer does not make admins for admin pages that are already installed."
+			. " Finish their setup first (fas/admin/README.md, \"First admin\"), then open this installer again."
+			. " Or untick Enable Enrolment and use a FAS key.</p>" . nds_i_admin_back(), 409);
+	}
+
+	fas_session_start();
+	unset($_SESSION["fas_pending"]);
+	$settings["enrol_private"] = $private;
+	$settings["admin_password"] = "";
+	$_SESSION["nds_install"] = ["settings" => $settings, "dir" => __DIR__, "at" => time()];
+	nds_i_admin_login_page($private, "");
+}
+
+/*
+ * A step of the admin login, with the login code of the admin pages
+ * (throttling, password hash, emailed code). Shows the next login page and
+ * stops, until the code is right. Then returns [settings, admin user name].
+ */
+function nds_i_admin_step($step)
+{
+	$private = rtrim(nds_i_post("enrol_private"), "/");
+
+	if (!in_array($step, ["admin_login", "admin_code", "admin_restart"], true) || !nds_i_folder_ok($private)) {
+		nds_i_page("Refused", "<p class=\"err\">That form is not one of this installer.</p>" . nds_i_admin_back(), 400);
+	}
+
+	$error = nds_i_admin_load($private);
+
+	if ($error !== "") {
+		nds_i_page("Admin login not possible", "<p class=\"err\">" . nds_i_h($error) . "</p>" . nds_i_admin_back(), 500);
+	}
+
+	fas_session_start();
+	$pending = (isset($_SESSION["nds_install"]) && is_array($_SESSION["nds_install"])) ? $_SESSION["nds_install"] : null;
+	$fresh = is_array($pending)
+		&& isset($pending["settings"]["enrol_private"], $pending["dir"], $pending["at"])
+		&& $pending["settings"]["enrol_private"] === $private
+		&& $pending["dir"] === __DIR__
+		&& time() - (int)$pending["at"] <= NDS_INSTALL_LOGIN_TTL;
+
+	if (!$fresh) {
+		unset($_SESSION["nds_install"], $_SESSION["fas_pending"]);
+		nds_i_page("Please start again", "<p class=\"err\">The admin login for this install has expired, or was not started here.</p>" . nds_i_admin_back(), 400);
+	}
+
+	if (!fas_csrf_ok()) {
+		nds_i_page("Form expired", "<p class=\"err\">The form was too old or did not come from this page.</p>" . nds_i_admin_back(), 400);
+	}
+
+	if ($step === "admin_restart") {
+		unset($_SESSION["fas_pending"]);
+		nds_i_admin_login_page($private, "");
+	}
+
+	if ($step === "admin_login") {
+		list($ok, $msg) = fas_login_password(nds_i_post_raw("username", 64), nds_i_post_raw("password", 1024));
+
+		if (!$ok) {
+			nds_i_admin_login_page($private, $msg);
+		}
+
+		nds_i_admin_code_page($private, "", $msg);
+	}
+
+	list($ok, $msg) = fas_login_second(nds_i_post_raw("code", 32));
+
+	if (!$ok) {
+		if (isset($_SESSION["fas_pending"]["otp"])) {
+			nds_i_admin_code_page($private, $msg, "");
+		}
+
+		nds_i_admin_login_page($private, $msg);
+	}
+
+	$user = (string)fas_user();
+	$settings = $pending["settings"];
+	unset($_SESSION["nds_install"]);
+
+	return [$settings, $user];
+}
+
 /* The router settings for this FAS */
-function nds_i_router_commands($fqdn)
+function nds_i_router_commands($fqdn, $enrol)
 {
 	$me = isset($_SERVER["SCRIPT_NAME"]) ? (string)$_SERVER["SCRIPT_NAME"] : "/";
 	$faspath = rtrim(dirname($me), "/") . "/" . NDS_INSTALL_FAS;
@@ -888,7 +1484,7 @@ function nds_i_router_commands($fqdn)
 		. "uci set opennds.@opennds[0].fasremotefqdn='" . $fqdn . "'\n"
 		. "uci set opennds.@opennds[0].fasremoteip='<address of " . $fqdn . ">'\n"
 		. "uci set opennds.@opennds[0].faspath='" . $faspath . "'\n"
-		. "uci set opennds.@opennds[0].faskey='<the FAS key>'\n"
+		. ($enrol ? "uci set opennds.@opennds[0].fas_enrol='1'\n" : "uci set opennds.@opennds[0].faskey='<the FAS key>'\n")
 		. "uci commit opennds\n"
 		. "service opennds restart\n";
 }
@@ -917,6 +1513,7 @@ if ($files === null) {
 		. "<p>Upload it again. With FTP, use binary mode.</p>", 500);
 }
 
+$admin_files = nds_i_split_admin($files);
 $langs = nds_i_languages($files);
 $update = file_exists($dir . "/config.php");
 $post = (($_SERVER["REQUEST_METHOD"] ?? "") === "POST");
@@ -941,9 +1538,18 @@ if (!$update && !$post) {
 $warnings = [];
 $config = null;
 $settings = null;
+$admin_user = "";
 
 if (!$update) {
-	list($settings, $errors) = nds_i_settings($langs);
+	$step = nds_i_post("nds_step");
+
+	if ($step !== "") {
+		// The admin login for admin pages that are already there; returns once the admin has logged in
+		list($settings, $admin_user) = nds_i_admin_step($step);
+		$errors = [];
+	} else {
+		list($settings, $errors) = nds_i_settings($langs, $admin_files);
+	}
 
 	if (!$errors) {
 		$config = nds_i_config($files["config.php"], $settings);
@@ -971,11 +1577,42 @@ if (!$update) {
 		}
 	}
 
+	if (!$errors && $settings["enrol_private"] !== "") {
+		$error = nds_i_private_dir($settings["enrol_private"]);
+
+		if ($error !== "") {
+			$errors[] = $error;
+		}
+	}
+
 	if ($errors) {
 		$values = $settings;
 		$values["key"] = "";
-		$values["enrol_enable"] = (nds_i_post("enrol_enable") === "1") ? "1" : "";
+		$values["admin_password"] = "";
 		nds_i_form($values, $langs, $errors);
+	}
+
+	if ($settings["enrol_private"] !== "" && $settings["admin_install"] === "" && $admin_user === "") {
+		// The admin pages are already there: an admin logs in first (does not return)
+		nds_i_admin_begin($settings);
+	}
+}
+
+$admin_done = null;
+
+if (!$update && $settings["enrol_private"] !== "" && $settings["admin_install"] === "1") {
+	$admin_done = nds_i_admin_install($dir, $settings, $admin_files);
+	$settings["admin_password"] = "";
+
+	if ($admin_done["error"] !== "") {
+		nds_i_page("Install not finished", "<p class=\"err\">" . nds_i_h($admin_done["error"]) . "</p>", 500);
+	}
+
+	if ($admin_done["failed"]) {
+		nds_i_page("Install not finished",
+			"<p class=\"err\">These files of the FAS admin pages could not be written:</p>" . nds_i_list($admin_done["failed"], "err")
+			. "<p>Check that the web server may write to the enrolment private folder and to this folder. Nothing of the FAS itself has been written yet."
+			. " The installer has not deleted itself, so delete it if you stop here.</p>", 500);
 	}
 }
 
@@ -1006,6 +1643,34 @@ if ($update) {
 	$body .= "<p>Your settings are saved in config.php" . ($settings["enrol_private"] !== "" ? ", using enrolment" : "") . ".</p>";
 }
 
+if ($admin_done !== null) {
+	$me = isset($_SERVER["SCRIPT_NAME"]) ? (string)$_SERVER["SCRIPT_NAME"] : "/";
+	$admin_host = ($settings["fasremotefqdn"] !== "") ? $settings["fasremotefqdn"] : (isset($_SERVER["HTTP_HOST"]) ? (string)$_SERVER["HTTP_HOST"] : "fas.example.com");
+	$admin_url = "https://" . $admin_host . rtrim(dirname($me), "/") . "/" . NDS_INSTALL_ADMIN_DIR . "/admin.php";
+	$body .= "<h2>FAS admin pages</h2><p>The FAS admin pages are installed: the private files in <code>"
+		. nds_i_h(rtrim($settings["enrol_private"], "/")) . "</code>, and the admin page in " . nds_i_h(NDS_INSTALL_ADMIN_DIR) . "/ here.</p>"
+		. "<p>Admin page: <code>" . nds_i_h($admin_url) . "</code></p>"
+		. "<p>Log in as <strong>" . nds_i_h($settings["admin_user"]) . "</strong> with your password. Every login also needs a code that is emailed to "
+		. nds_i_h($settings["admin_email"]) . ", from " . nds_i_h($settings["mail_from"]) . ", so mail from this server must reach you."
+		. " The master key is made at the first login: download its backup then, from the Master key page.</p>";
+
+	if ($admin_done["kept"]) {
+		$body .= "<p class=\"warn\">These files were already there and were kept as they were:</p>" . nds_i_list($admin_done["kept"], "warn");
+
+		if (in_array(NDS_INSTALL_ADMIN_DIR . "/config.php", $admin_done["kept"], true)) {
+			$body .= "<p class=\"warn\">Check that " . nds_i_h(NDS_INSTALL_ADMIN_DIR) . "/config.php names the private folder "
+				. nds_i_h(rtrim($settings["enrol_private"], "/")) . ".</p>";
+		}
+	}
+} elseif (!$update && $admin_user !== "") {
+	$body .= "<p>Enrolment uses the FAS admin pages that were already in <code>" . nds_i_h(rtrim($settings["enrol_private"], "/"))
+		. "</code>, after a login by the admin " . nds_i_h($admin_user) . ". Their files were not changed.</p>";
+	fas_audit("fas_installer_enrol", ["user" => $admin_user, "ip" => fas_client_ip(),
+		"detail" => "name/email FAS installed in " . $dir . " using this private folder"]);
+	// The login was for this install only
+	fas_session_end();
+}
+
 if ($warnings) {
 	$body .= nds_i_list($warnings, "warn");
 }
@@ -1019,7 +1684,7 @@ if ($removed) {
 
 if (!$update) {
 	$body .= "<h2>Router settings</h2><p>On each router that uses this FAS:</p><pre>"
-		. nds_i_h(nds_i_router_commands($settings["fasremotefqdn"])) . "</pre>";
+		. nds_i_h(nds_i_router_commands($settings["fasremotefqdn"], $settings["enrol_private"] !== "")) . "</pre>";
 }
 
 nds_i_page($update ? "FAS updated" : "FAS installed", $body);

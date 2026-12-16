@@ -73,6 +73,17 @@ Typical cheap shared PHP hosting is enough:
 
 ## Install (cPanel or similar)
 
+With the openNDS name/email FAS, its installer
+(forward_authentication_service/fas-name-email/opennds-fas-install.php)
+can do steps 1 to 5 for you: tick Enable Enrolment, and if this folder
+has no admin pages yet it installs them, the private files in the
+enrolment private folder and the public files in `admin/` in the FAS
+folder, and writes `config.php` and `credentials.php` (password
+hashed) for the first admin. If the admin pages are already installed,
+it asks an admin to log in (password, then the emailed code) before
+that FAS uses them, and changes none of their files. See its README.
+By hand:
+
 1. **Upload.** Put `private/` *above* the web root, eg
    `/home/you/opennds-fas-private/`, and `public/` inside it, eg
    `/home/you/public_html/fas/`. (Only `public/` may be reachable by URL.)

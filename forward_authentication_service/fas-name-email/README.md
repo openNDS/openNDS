@@ -107,8 +107,18 @@ does not need to generate it, and does not need PHP on a command line.
      under the field. When Enable Enrolment is ticked, the field is
      filled with that path if it is empty: by the page when the box is
      ticked, or by the installer when the form is sent, so it also
-     works without JavaScript. The folder must hold lib/fas_bridge.php
-     of the FAS admin pages.
+     works without JavaScript. This is the private folder of the FAS
+     admin pages (fas/admin), where routers are approved. If they are
+     not there yet (no lib/fas_bridge.php), the installer installs them;
+     if they are, an admin must log in first (see Enrolment below). The
+     installer makes the folder if needed and checks that the web
+     server can write to it.
+   - FAS admin pages (only with Enable Enrolment, and only used when
+     the installer installs them): the first admin's user name (2 to 32
+     characters: a-z, 0-9, dot, dash and underscore), email address
+     (every admin login needs a code emailed to it), password (at least
+     12 characters, typed twice) and the sender address of the sign-in
+     code emails.
    - Default language and languages offered (as the openNDS options
      language and languages).
    - Terms of service: operator name, contact email and data retention
@@ -117,9 +127,12 @@ does not need to generate it, and does not need PHP on a command line.
 4. Press Install. The installer writes the files and config.php, then
    deletes itself and shows the settings for the routers.
 
-The installer writes only inside its own folder, and only the files packed
-in it. It does not show, store or log the key anywhere but config.php
-(mode 600). If it cannot delete itself it writes opennds-fas-install.lock
+The installer writes only the files packed in it, or made from the form.
+It writes inside its own folder and the data folder and, with Enable
+Enrolment, the enrolment private folder and an admin folder inside its own
+folder. It does not show, store or log the key anywhere but config.php
+(mode 600), and keeps the admin password only as its hash in
+credentials.php (mode 600). If it cannot delete itself it writes opennds-fas-install.lock
 and will not run while that file is there; delete the installer with the
 file manager.
 
@@ -137,7 +150,7 @@ Settings can be changed later by editing config.php on the server.
 The pre-made opennds-fas-install.php is kept in this folder. Generate it
 again only if the default FAS has been customised, or when anything packed
 into it changes (the FAS, the page templates, the language files, the terms
-files, splash.css or the images). See notes/release_todos.
+files, splash.css, the images or the FAS admin pages in fas/admin). See notes/release_todos.
 
 From the openNDS source, with PHP and its zlib module:
 
@@ -155,7 +168,8 @@ folder instead (an existing config.php there is kept):
     lib/pages.php        builds the pages as openNDS does (src/lib/pages.c)
     lib/fas.php          the FAS protocol: decryption, auth list, polls
     installer.php.in     the installer, without its packed files
-    make-installer.php   makes opennds-fas-install.php (for developers)
+    make-installer.php   makes opennds-fas-install.php, with the FAS admin
+                         pages from fas/admin packed in it (for developers)
     make-bundle.sh       copies the FAS into a folder (for developers)
 
 The templates, language files, terms, splash.css and images are not kept
@@ -176,14 +190,39 @@ The installer shows these settings with the right faspath:
     uci commit opennds
     service opennds restart
 
+With enrolment, the installer shows fas_enrol='1' instead of faskey.
+
 ## Enrolment
 
-With fas_enrol 1 on the routers, each router has its own key. Install the
-FAS admin pages (fas/admin in the openNDS source) on the same server, and
-give their private folder to the installer (or set $enrol_private in
-config.php). This FAS then uses fas/admin/private/lib/fas_bridge.php to
-find each router's key, and answers enrolment requests sent to the FAS
-url. $key is not used.
+With fas_enrol 1 on the routers, each router has its own key, which an
+admin approves on the FAS admin pages (fas/admin in the openNDS source).
+Tick Enable Enrolment in the installer and give it the private folder of
+the admin pages (or set $enrol_private in config.php). This FAS then uses
+lib/fas_bridge.php in that folder to find each router's key, and answers
+enrolment requests sent to the FAS url. $key is not used.
+
+The installer also takes care of the admin pages:
+
+- If the private folder has no lib/fas_bridge.php, it installs the admin
+  pages. The private files go in the private folder, with config.php
+  (from config.sample.php, with the sender address for the sign-in codes)
+  and credentials.php for the first admin, with the password already
+  hashed. The public files (admin.php, enrol.php, assets and a
+  config.php that names the private folder) go in admin/ in the FAS
+  folder, eg https://fas.example.com/fas/admin/admin.php. They are in
+  their own folder because the FAS has its own config.php. The master
+  key is made at the first admin login, as usual. An existing file is
+  never replaced, and a private folder that has credentials.php or
+  config.php but no lib/fas_bridge.php (an unfinished install) is
+  refused.
+- If the admin pages are already there, it changes none of their files.
+  Before this FAS may use them, an admin logs in from the installer, as
+  on the admin page: user name and password, then the 8-digit code
+  emailed to that admin, with the same throttling. This works only over
+  HTTPS (or with dev_allow_http in their config.php, for development).
+  If they have no admin who can log in yet (eg no credentials.php), the
+  installer says that setup is incomplete and stops; it does not make
+  admins for admin pages that are already installed.
 
 ## Not done yet
 

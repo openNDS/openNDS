@@ -24,7 +24,8 @@ When ready to do a release, do the following:
 Remote name/email FAS installer:
 - When anything packed into opennds-fas-install.php changes (the FAS in
   forward_authentication_service/fas-name-email, the page templates, the
-  language files, the terms files, splash.css or the images), regenerate it
+  language files, the terms files, splash.css, the images or the FAS admin
+  pages in fas/admin), regenerate it
   and commit it:
   php forward_authentication_service/fas-name-email/make-installer.php forward_authentication_service/fas-name-email/opennds-fas-install.php
 - On a release, add forward_authentication_service/fas-name-email/opennds-fas-install.php

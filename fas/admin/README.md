@@ -36,7 +36,10 @@ public/                  goes in the web root (eg public_html/fas/)
   config.php             one line: where the private folder is
   index.php, .htaccess   redirect to admin.php; HTTPS and deny rules
   assets/                admin.css (the v12 design kit's splash.css + admin rules), logo, favicon
-private/                 goes ABOVE the web root (eg ~/opennds-fas-private/)
+private/                 goes ABOVE the web root (eg ~/opennds-fas-private/,
+                         or ~/onboard-wifi-net/opennds-fas-private/ for one
+                         domain, so that FASes for different domains on one
+                         hosting account do not share it)
   config.sample.php      copy to config.php and edit
   credentials.sample.php copy to credentials.php: the admin users (see "First admin")
   lib/                   the code (fas_bridge.php is for your FAS pages)
@@ -87,6 +90,10 @@ By hand:
 1. **Upload.** Put `private/` *above* the web root, eg
    `/home/you/opennds-fas-private/`, and `public/` inside it, eg
    `/home/you/public_html/fas/`. (Only `public/` may be reachable by URL.)
+   With more than one domain on the hosting account, give each domain
+   its own private folder, eg `/home/you/onboard-wifi-net/opennds-fas-private/`
+   for onboard-wifi.net, as the FAS installer suggests, so that two FASes
+   do not share their enrolled routers and admins.
 2. **Point the public folder at the private one.** Edit
    `public_html/fas/config.php`:
    ```php

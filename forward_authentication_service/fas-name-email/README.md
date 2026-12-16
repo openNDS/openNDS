@@ -98,13 +98,21 @@ does not need to generate it, and does not need PHP on a command line.
      (public_html, www, wwwroot, htdocs, httpdocs, httpsdocs, html,
      public or web), so that an addon domain whose folder is inside the
      main site's public_html does not get a suggestion inside
-     public_html. It makes the folder.
+     public_html. Below that it suggests a folder named after this
+     site's domain, with dashes instead of dots, eg
+     /home/you/onboard-wifi-net/opennds-fas-data for onboard-wifi.net.
+     The folder is per domain, so that two FASes for different domains
+     on one hosting account do not share their logins and logs. It
+     makes the folder, and any missing folders above it.
    - Enable Enrolment: a checkbox, not ticked at first. Enrolment is
      used only when it is ticked; otherwise the enrolment private
      folder is ignored and the FAS key is used.
    - Enrolment private folder: left empty at first. The suggested path,
-     opennds-fas-private next to that outermost web root, is shown
-     under the field. When Enable Enrolment is ticked, the field is
+     opennds-fas-private in that folder for this domain, next to the
+     outermost web root, is shown under the field. This folder is also
+     per domain, so that two FASes for different domains on one
+     hosting account do not share their enrolled routers and admins.
+     When Enable Enrolment is ticked, the field is
      filled with that path if it is empty: by the page when the box is
      ticked, or by the installer when the form is sent, so it also
      works without JavaScript. This is the private folder of the FAS

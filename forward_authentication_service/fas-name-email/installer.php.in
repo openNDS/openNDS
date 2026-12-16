@@ -674,6 +674,69 @@ function nds_i_in_web_roots($path, $roots)
 	return "";
 }
 
+/*
+ * The folder name for this site's domain, so that two FASes for
+ * different domains on one hosting account do not share their data and
+ * enrolment folders. The request host (HTTP_HOST, or SERVER_NAME),
+ * lowercased, without its port or a trailing dot, with dots replaced by
+ * dashes: onboard-wifi.net becomes onboard-wifi-net. Dashes keep it
+ * apart from an addon domain's document root named after the domain.
+ * "" if the host is empty, an IP address, has no dot, or has a
+ * character other than a-z, 0-9, dot and dash.
+ */
+function nds_i_domain_folder()
+{
+	$host = "";
+
+	if (isset($_SERVER["HTTP_HOST"]) && is_string($_SERVER["HTTP_HOST"]) && trim($_SERVER["HTTP_HOST"]) !== "") {
+		$host = $_SERVER["HTTP_HOST"];
+	} elseif (isset($_SERVER["SERVER_NAME"]) && is_string($_SERVER["SERVER_NAME"])) {
+		$host = $_SERVER["SERVER_NAME"];
+	}
+
+	$host = strtolower(trim($host));
+
+	// An IPv6 address is written in brackets, eg [::1]:8080
+	if ($host === "" || $host[0] === "[") {
+		return "";
+	}
+
+	$host = preg_replace('/:[0-9]+\\z/', "", $host);
+	$host = rtrim($host, ".");
+
+	if (!preg_match('/\\A[a-z0-9.-]+\\z/', $host) || strpos($host, ".") === false) {
+		return "";
+	}
+
+	if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+		return "";
+	}
+
+	return trim(str_replace(".", "-", $host), "-");
+}
+
+/*
+ * A suggested folder outside the web roots: <safe>/<domain>/<name> for
+ * this site's domain, or <safe>/<name> when there is no domain folder
+ * or the per-domain path would be in a web root (eg through a symlink).
+ */
+function nds_i_suggest_folder($safe, $roots, $domain, $name)
+{
+	if ($safe === "") {
+		return "";
+	}
+
+	if ($domain !== "") {
+		$path = nds_i_join(nds_i_join($safe, $domain), $name);
+
+		if (nds_i_in_web_roots($path, $roots) === "") {
+			return $path;
+		}
+	}
+
+	return nds_i_join($safe, $name);
+}
+
 /* Default form values */
 function nds_i_defaults($dir)
 {
@@ -685,8 +748,14 @@ function nds_i_defaults($dir)
 	}
 
 	list($roots, $safe) = nds_i_web_roots($dir);
-	$data_dir = ($safe !== "") ? nds_i_join($safe, "opennds-fas-data") : "";
-	$enrol_suggest = ($safe !== "") ? nds_i_join($safe, "opennds-fas-private") : "";
+	$domain = nds_i_domain_folder();
+	$data_dir = nds_i_suggest_folder($safe, $roots, $domain, "opennds-fas-data");
+	$enrol_suggest = nds_i_suggest_folder($safe, $roots, $domain, "opennds-fas-private");
+
+	// A suggestion inside a web root (eg through a symlink) is not valid
+	if ($data_dir !== "" && nds_i_in_web_roots($data_dir, $roots) !== "") {
+		$data_dir = "";
+	}
 
 	// A suggestion inside a web root (eg through a symlink) is not valid
 	if ($enrol_suggest !== "" && nds_i_in_web_roots($enrol_suggest, $roots) !== "") {
@@ -713,6 +782,7 @@ function nds_i_defaults($dir)
 		"mail_from" => $mail_from,
 		"enrol_private" => "",
 		"enrol_suggest" => $enrol_suggest,
+		"domain_folder" => ($domain !== "" && $safe !== "" && strpos($data_dir . "|" . $enrol_suggest, nds_i_join($safe, $domain) . "/") !== false) ? $domain : "",
 		"fasremotefqdn" => $host,
 		"data_dir" => $data_dir,
 		"language" => "en",
@@ -914,6 +984,8 @@ function nds_i_data_dir($path, &$warnings)
 
 	@unlink($probe);
 	$root = nds_i_docroot();
+	$suggest = nds_i_defaults(__DIR__);
+	$data_suggest = $suggest["data_dir"];
 	list($roots, $safe) = nds_i_web_roots(__DIR__);
 	$above = "";
 
@@ -931,7 +1003,7 @@ function nds_i_data_dir($path, &$warnings)
 
 	if ($above !== "") {
 		$warnings[] = "The data folder is inside " . $above . ", which looks like a web root, so another site on this server may be able to show it. A folder outside every web root is safer"
-			. (($safe !== "") ? ", eg " . nds_i_join($safe, "opennds-fas-data") : "") . ".";
+			. (($data_suggest !== "") ? ", eg " . $data_suggest : "") . ".";
 	}
 
 	return "";
@@ -968,11 +1040,13 @@ function nds_i_form($values, $langs, $errors)
 	}
 
 	$suggest = nds_i_defaults(__DIR__);
-	$enrol_hint = "Only with FAS enrolment (fas_enrol 1 on the routers): the private folder of the FAS admin pages, outside the web root. Each router then has its own key and the FAS key above is not used.";
+	$enrol_hint = "Only with FAS enrolment (fas_enrol 1 on the routers): the private folder of the FAS admin pages, outside the web root. Each router then has its own key and the FAS key above is not used."
+		. " Use a folder of its own for each domain: two FASes on one hosting account must not share it, or they would share their enrolled routers and admins.";
 
 	if ($suggest["enrol_suggest"] !== "") {
 		$enrol_hint .= " Tick Enable Enrolment to use it. If the field is empty then, it is filled with <code>"
-			. nds_i_h($suggest["enrol_suggest"]) . "</code>, outside the web root.";
+			. nds_i_h($suggest["enrol_suggest"]) . "</code>, outside the web root"
+				. (($suggest["domain_folder"] !== "") ? ", in a folder for this domain (" . nds_i_h($suggest["domain_folder"]) . ")" : "") . ".";
 
 		if (is_file(nds_i_join($suggest["enrol_suggest"], "lib/fas_bridge.php"))) {
 			$enrol_hint .= " That folder exists.";
@@ -997,6 +1071,7 @@ function nds_i_form($values, $langs, $errors)
 	$body .= "<p>This installs the openNDS name/email FAS in this folder. It writes the FAS, its pages, "
 		. count($langs) . " languages with their terms of service, splash.css and the images, then saves your settings in config.php."
 		. " Outside this folder it writes only in the data folder and, with Enable Enrolment, in the enrolment private folder.</p>"
+		. "<p>The data folder and the enrolment private folder are per domain: two FASes for different domains on one hosting account must not share them.</p>"
 		. "<form method=\"post\" autocomplete=\"off\">"
 		. "<fieldset><legend>Router key</legend>"
 		. $field("key", "FAS key", "The same as faskey in /etc/config/opennds on every router that uses this FAS. Not used with enrolment.", "password")
@@ -1014,7 +1089,9 @@ function nds_i_form($values, $langs, $errors)
 		. $field("mail_from", "Sender of the sign-in codes", "The From address of the sign-in code emails. Use an address at a domain of this server, so that the mail is delivered.")
 		. "</fieldset><fieldset><legend>Server</legend>"
 		. $field("fasremotefqdn", "FAS server name", "As fasremotefqdn on the routers. Plain HTTP requests are sent to HTTPS at this name. Empty: no redirect.")
-		. $field("data_dir", "Data folder", "Where the FAS keeps the logins waiting for the routers and its logs. The web server must be able to write to it, and it should be outside the web root. It is made if it does not exist.")
+		. $field("data_dir", "Data folder", "Where the FAS keeps the logins waiting for the routers and its logs. The web server must be able to write to it, and it should be outside the web root. It is made if it does not exist, with any missing folders above it."
+			. " Use a folder of its own for each domain: two FASes on one hosting account must not share it, or they would share their logins and logs."
+			. (($suggest["data_dir"] !== "" && $suggest["domain_folder"] !== "") ? " The suggested path is in a folder for this domain (" . nds_i_h($suggest["domain_folder"]) . ")." : ""))
 		. "</fieldset><fieldset><legend>Languages</legend>"
 		. "<label for=\"language\">Default language</label><select id=\"language\" name=\"language\">" . $options . "</select>"
 		. "<p class=\"hint\">Used when the visitor has not chosen a language and the browser asks for none that is offered (as the openNDS option language).</p>"
@@ -1569,11 +1646,12 @@ if (!$update) {
 
 	if (!$errors && $settings["enrol_private"] !== "") {
 		list($roots, $safe) = nds_i_web_roots($dir);
+		$suggest = nds_i_defaults($dir);
 		$in = nds_i_in_web_roots($settings["enrol_private"], $roots);
 
 		if ($in !== "") {
 			$warnings[] = "The enrolment private folder is inside " . $in . ", which is or looks like a web root. The FAS admin pages can protect a private folder inside the web root with deny rules, but a folder outside every web root is safer"
-				. (($safe !== "") ? ", eg " . nds_i_join($safe, "opennds-fas-private") : "") . ".";
+				. (($suggest["enrol_suggest"] !== "") ? ", eg " . $suggest["enrol_suggest"] : "") . ".";
 		}
 	}
 

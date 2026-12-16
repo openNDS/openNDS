@@ -1564,7 +1564,7 @@ function nds_i_router_commands($fqdn, $enrol)
 		. "uci set opennds.@opennds[0].fas_secure_enabled='3'\n"
 		. "uci set opennds.@opennds[0].fasport='443'\n"
 		. "uci set opennds.@opennds[0].fasremotefqdn='" . $fqdn . "'\n"
-		. "uci set opennds.@opennds[0].fasremoteip='<address of " . $fqdn . ">'\n"
+		. "uci -q delete opennds.@opennds[0].fasremoteip\n"
 		. "uci set opennds.@opennds[0].faspath='" . $faspath . "'\n"
 		. ($enrol ? "uci set opennds.@opennds[0].fas_enrol='1'\n" : "uci set opennds.@opennds[0].faskey='<the FAS key>'\n")
 		. "uci commit opennds\n"

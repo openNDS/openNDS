@@ -192,13 +192,18 @@ The installer shows these settings with the right faspath:
     uci set opennds.@opennds[0].fas_secure_enabled='3'
     uci set opennds.@opennds[0].fasport='443'
     uci set opennds.@opennds[0].fasremotefqdn='fas.example.com'
-    uci set opennds.@opennds[0].fasremoteip='<address of fas.example.com>'
+    uci -q delete opennds.@opennds[0].fasremoteip
     uci set opennds.@opennds[0].faspath='/fas/fas-name-email.php'
     uci set opennds.@opennds[0].faskey='<the FAS key>'
     uci commit opennds
     service opennds restart
 
 With enrolment, the installer shows fas_enrol='1' instead of faskey.
+
+A remote FAS with a domain name is set with fasremotefqdn only.
+fasremoteip is not set (uci -q delete removes an old setting, and does
+nothing if there is none). Set fasremoteip only for a FAS reached by its
+address, with no domain name. Do not set both.
 
 ## Enrolment
 

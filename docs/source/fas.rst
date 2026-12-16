@@ -7,8 +7,8 @@ openNDS (NDS) has the ability to forward requests to a third party authenticatio
 
 These options are:
  1. **fasport**. This enables Forwarding Authentication Service (FAS). Redirection is changed from the default ThemeSpec to a separate FAS. The value is the IP port number of the FAS.
- 2. **fasremoteip**. If set, this is the remote ip address of the FAS, if not set it will take the value of the NDS gateway address if the fasremotefqdn is NOT set.
- 3. **fasremotefqdn** If set, this is the remote fully qualified domain name (FQDN) of the FAS
+ 2. **fasremoteip**. Set only for a remote FAS that is reached by its ip address and has no domain name. If neither fasremoteip nor fasremotefqdn is set, the FAS is on the NDS gateway.
+ 3. **fasremotefqdn** Set for a remote FAS with a domain name (a fully qualified domain name, FQDN). It is needed for https (level 3), so that the certificate matches the name. Do not set fasremoteip as well.
  4. **faspath**. This is the path from the FAS Web Root (not the file system root) to the FAS login page.
  5. **fas_secure_enabled**. The security level. A remote FAS always uses level 3 (https). A FAS on the openNDS router can use level 1 or 2 (http), or level 3. See `Security Levels`_ below.
  6. **faskey** The key shared with the FAS, used at every level to make the hashed id and, at levels 2 and 3, to encrypt the data sent to the FAS.
@@ -275,20 +275,18 @@ Using a Shared Hosting Server for a Remote FAS
 
  A typical Internet hosted **shared** server will be set up to serve multiple domain names.
 
- To access yours, it is important to configure the two options:
-
-  fasremoteip = the **ip address** of the remote server
-
-  **AND**
+ To access yours, set one option:
 
   fasremotefqdn = the **Fully Qualified Domain name** of the remote server
+
+ Only if the FAS is reached by its ip address and has no domain name, set fasremoteip = the **ip address** of the remote server instead. Do not set both.
 
 Using a CDN (Content Delivery Network) Hosted Server for a Remote FAS
 *********************************************************************
 
  This is essentially the same as using a Shared Hosting Server with the additional requirement of *also* adding fasremotefqdn to the Walled Garden configuration.
 
- The setting for fasremoteip should be one of the valid IPv4 addresses of your CDN service.
+ Set fasremotefqdn to the domain name of your CDN service, and do not set fasremoteip.
 
 
 Example FAS Scripts
@@ -307,8 +305,6 @@ On the openNDS router, for example:
     ``option faspath '/fas/fas-name-email.php'``
 
     ``option fas_secure_enabled '3'``
-
-    ``option fasremoteip '46.32.240.41'`` (change this to the actual ip address of the remote server)
 
     ``option fasremotefqdn 'blue-wave.net'`` (change this to the actual FQDN of the remote server)
 

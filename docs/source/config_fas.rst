@@ -131,7 +131,7 @@ The protocol must NOT be prepended to the FQDN (ie http:// or https://).
 
 To prevent CPD or browser security errors NDS prepends the required http:// or https:// before redirection, depending upon the fas_secure_enabled option. A remote FAS always uses https (level 3).
 
-If set, DNS MUST resolve fasremotefqdn to be the same ip address as fasremoteip.
+Set fasremotefqdn for a remote FAS with a domain name. It is needed for https (level 3), so that the certificate matches the name. openNDS looks up the address itself. Do not set fasremoteip as well.
 
 Remote Shared Hosting
 =====================
@@ -152,9 +152,11 @@ fasremoteip - FAS Remote IP
 
 Default: GatewayAddress (the IP of NDS)
 
-If set, this is the remote ip address of the FAS.
+Set fasremoteip only for a remote FAS that is reached by its ip address and has no domain name.
 
-Typical Remote Shared Hosting Example (replace this with your own remote FAS IP):
+Do not set fasremoteip when fasremotefqdn is set. If fasremotefqdn is set, fasremoteip is not used.
+
+Typical Remote Shared Hosting Example, reached by address only (replace this with your own remote FAS IP):
 
 ``option fasremoteip '46.32.240.41'``
 
@@ -169,11 +171,11 @@ This is the path from the FAS Web Root to the FAS login page (not the file syste
 
 In the following examples, replace with your own values for faspath:
 
-	Typical Remote Shared Hosting Example (if fasremotefqdn is not specified):
+	Typical Remote Shared Hosting Example, reached by address only (fasremoteip set, fasremotefqdn not set):
 
 		``option faspath '/remote_host_fqdn/fas/fas-name-email.php'``
 
-	Typical Remote Shared Hosting Example (ie BOTH fasremoteip AND fasremotefqdn set):
+	Typical Remote Shared Hosting Example, with a domain name (fasremotefqdn set, fasremoteip not set):
 
 		``option faspath '/fas/fas-name-email.php'``
 

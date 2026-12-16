@@ -27,7 +27,7 @@
  * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
  */
 
-const NDS_INSTALL_VERSION = "12.0.0beta 6c339ebd572f";
+const NDS_INSTALL_VERSION = "12.0.0beta 314a6f042a6f";
 const NDS_INSTALL_SHA256 = "085b390d86546c39ec9c2c192ab9d6687f0c806f5b578c8d299d3ecfaec61b7e";
 const NDS_INSTALL_LOCK = "opennds-fas-install.lock";
 const NDS_INSTALL_FAS = "fas-name-email.php";
@@ -1564,7 +1564,7 @@ function nds_i_router_commands($fqdn, $enrol)
 		. "uci set opennds.@opennds[0].fas_secure_enabled='3'\n"
 		. "uci set opennds.@opennds[0].fasport='443'\n"
 		. "uci set opennds.@opennds[0].fasremotefqdn='" . $fqdn . "'\n"
-		. "uci set opennds.@opennds[0].fasremoteip='<address of " . $fqdn . ">'\n"
+		. "uci -q delete opennds.@opennds[0].fasremoteip\n"
 		. "uci set opennds.@opennds[0].faspath='" . $faspath . "'\n"
 		. ($enrol ? "uci set opennds.@opennds[0].fas_enrol='1'\n" : "uci set opennds.@opennds[0].faskey='<the FAS key>'\n")
 		. "uci commit opennds\n"

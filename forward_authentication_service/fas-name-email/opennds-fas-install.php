@@ -27,7 +27,7 @@
  * Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
  */
 
-const NDS_INSTALL_VERSION = "12.0.0beta 314a6f042a6f";
+const NDS_INSTALL_VERSION = "12.0.0beta 27d9bbf7c252";
 const NDS_INSTALL_SHA256 = "085b390d86546c39ec9c2c192ab9d6687f0c806f5b578c8d299d3ecfaec61b7e";
 const NDS_INSTALL_LOCK = "opennds-fas-install.lock";
 const NDS_INSTALL_FAS = "fas-name-email.php";
@@ -287,6 +287,22 @@ function nds_i_languages($files)
 	ksort($langs);
 
 	return $langs;
+}
+
+/* The files an install or update writes (all but config.php), by kind, for the pages */
+function nds_i_file_list($files)
+{
+	$total = count($files);
+
+	if (isset($files["config.php"])) {
+		$total--;
+	}
+
+	return $total . " files: the FAS, " . nds_i_count($files, "lib/") . " library files, "
+		. nds_i_count($files, "pages/templates/") . " page templates, "
+		. nds_i_count($files, "pages/lang/") . " language files, "
+		. nds_i_count($files, "pages/terms/") . " terms files, splash.css and "
+		. nds_i_count($files, "images/") . " images";
 }
 
 function nds_i_count($files, $folder)
@@ -1606,9 +1622,7 @@ if ($post && !nds_i_same_origin()) {
 
 if ($update && !$post) {
 	nds_i_page("Update the openNDS name/email FAS",
-		"<p>A FAS is already installed in this folder. This updates its "
-		. (count($files) - 1) . " files: the FAS, the pages, " . nds_i_count($files, "pages/lang/") . " language files, "
-		. nds_i_count($files, "pages/terms/") . " terms files, splash.css and the images.</p>"
+		"<p>A FAS is already installed in this folder. This updates its " . nds_i_file_list($files) . ".</p>"
 		. "<p><strong>config.php is kept as it is.</strong> Changes you made to splash.css or the images are replaced.</p>"
 		. "<form method=\"post\"><input type=\"hidden\" name=\"update\" value=\"yes\"><button type=\"submit\">Update</button></form>");
 }
@@ -1716,9 +1730,7 @@ if ($failed) {
 }
 
 $removed = nds_i_finish($dir);
-$body = "<p>" . ($update ? "Updated" : "Installed") . " " . (count($files) - 1) . " files: the FAS, "
-	. nds_i_count($files, "pages/lang/") . " language files, " . nds_i_count($files, "pages/terms/") . " terms files, "
-	. nds_i_count($files, "pages/templates/") . " page templates, splash.css and " . nds_i_count($files, "images/") . " images.</p>";
+$body = "<p>" . ($update ? "Updated " : "Installed ") . nds_i_file_list($files) . ".</p>";
 
 if ($update) {
 	$body .= "<p>config.php was kept as it was.</p>";

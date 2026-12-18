@@ -2315,17 +2315,24 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 
 	fprintf(fp, "  %s\"mac\":\"%s\",\n", indent, client->mac);
 	fprintf(fp, "  %s\"ip\":\"%s\",\n", indent, client->ip);
-	fprintf(fp, "  %s\"ip6\":[", indent);
+	// The IPv6 addresses, one per line; an empty list stays on one line
+	if (client->ip6_count < 1) {
+		fprintf(fp, "  %s\"ip6\":[],\n", indent);
+	} else {
+		fprintf(fp, "  %s\"ip6\":[\n", indent);
 
-	for (i6 = 0; i6 < client->ip6_count; i6++) {
-		if (i6 > 0) {
-			fprintf(fp, ",");
+		for (i6 = 0; i6 < client->ip6_count; i6++) {
+			fprintf(fp, "    %s\"%s\"", indent, client->ip6[i6]);
+
+			if (i6 + 1 < client->ip6_count) {
+				fprintf(fp, ",\n");
+			} else {
+				fprintf(fp, "\n");
+			}
 		}
 
-		fprintf(fp, "\"%s\"", client->ip6[i6]);
+		fprintf(fp, "  %s],\n", indent);
 	}
-
-	fprintf(fp, "],\n");
 	fprintf(fp, "  %s\"clientif\":\"%s\",\n", indent, clientif);
 	fprintf(fp, "  %s\"session_start\":\"%lld\",\n", indent, (long long) client->session_start);
 

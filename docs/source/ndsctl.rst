@@ -48,7 +48,7 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``"idle_timeout"`` is the idle timeout of the client in minutes, or ``"null"`` if there is none. For an authenticated client it is the client's own value, or ``authidletimeout``; for a preauthenticated client it is ``preauthidletimeout``. ``"idle_timeout_source"`` is ``"client"`` if the client has its own idle timeout, or ``"global"`` if the option applies. ``opennds status table`` shows the same as ``Idle timeout``.
 
-    A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it.
+    A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it. Its IPv6 addresses are printed one per line, and an empty list is printed as ``[]``.
 
     Each client also has ``"gatewayaddress6"``, the address and port IPv6 clients are sent to (``""`` if none), and ``"gatewayaddress6_kind"``: ``global``, ``router ULA``, ``other ULA`` or ``none``.
 

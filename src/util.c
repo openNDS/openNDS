@@ -1512,13 +1512,14 @@ status_client_table_row(FILE *fp, const t_client *client, time_t now)
 	fprintf(fp, "    Type: %s  Token: %s\n", typ, client->token ? client->token : "none");
 
 	if (client->ip6_count > 0) {
-		fprintf(fp, "    IPv6:");
-
+		// The IPv6 addresses, one per line; later ones lined up under the first
 		for (i6 = 0; i6 < client->ip6_count; i6++) {
-			fprintf(fp, " %s", client->ip6[i6]);
+			if (i6 == 0) {
+				fprintf(fp, "    IPv6: %s\n", client->ip6[i6]);
+			} else {
+				fprintf(fp, "          %s\n", client->ip6[i6]);
+			}
 		}
-
-		fprintf(fp, "\n");
 	}
 
 	if (client->session_start) {

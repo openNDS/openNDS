@@ -4,6 +4,7 @@ What's New - openNDS 12
 Changes in the current major version, 12.0.0, and in openNDS 11. For earlier versions see :doc:`changelog`.
 
 opennds (12.0.0)
+  * Change - status table: the IPv6 addresses of a client in opennds status table are printed one per line, with the later addresses lined up under the first; a client with no IPv6 address still has no IPv6 line [bluewavenet]
   * Change - status: the client "ip6" array in opennds status, opennds clients and the deprecated json output is printed with one IPv6 address per line, indented inside the array; an empty list is still printed as [] [bluewavenet]
   * Add - login_option_enabled 6, DHCP clients only: a client whose MAC address, and for IPv4 its IP address, is in the DHCP leases is logged in on its first request with no page and no input, and is sent back to the page it asked for, or shown the status page if it asked the gateway itself; any other client, such as one with a static IP address, gets the access denied page; session timeout, rates, quotas, BinAuth and reauth_interval apply as for the built-in click to continue; an RFC 8908 request gets captive false once the client is logged in [bluewavenet]
   * Fix - FAS installer: the update and result pages name the 2 library files (lib/pages.php and lib/fas.php), so the file counts they list add up [bluewavenet]

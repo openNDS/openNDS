@@ -36,7 +36,7 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibi
 
     ``/usr/bin/ndsctl status table``
 
-    The table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line. After the client table, ``Trusted MAC addresses`` and ``Preemptive MAC addresses`` each list the configured addresses, or ``none``.
+    The table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line, one address per line, with the later addresses lined up under the first; a client with no IPv6 address has no ``IPv6:`` line. After the client table, ``Trusted MAC addresses`` and ``Preemptive MAC addresses`` each list the configured addresses, or ``none``.
 
 * To print to stdout the list of clients and trusted devices in json format:
 

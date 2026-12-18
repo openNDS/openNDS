@@ -227,6 +227,14 @@ Use a theme folder (option theme_path): your own templates, strings, terms of se
 
 ``option login_option_enabled '5'``
 
+Mode 6
+======
+DHCP clients only (built in)
+
+A client whose MAC address, and for IPv4 its IP address, is in the DHCP leases is logged in on its first request, with no page and no input. It is sent back to the page it asked for, so it sees nothing, or it is shown the status page if it asked the gateway itself (for example http://status.client/). Any other client, such as one with a static IP address, gets the access denied page. Session timeout, rates and quotas apply as for the other built-in logins. The DHCP leases file is set with ``dhcp_leases_file`` if it is not in the usual place. A device that never makes a web request is not logged in this way; use ``preemptivemac`` for it.
+
+``option login_option_enabled '6'``
+
 .. _theme-path:
 
 theme_path - Theme Folder

@@ -188,6 +188,14 @@ int net_default_routes(int family, struct net_route *routes, int max);
  */
 int net_lease_lookup(const char *files, const char *key, char *out, size_t out_size);
 
+/** @brief Is this client in the DHCP lease files (login_option_enabled 6)?
+ * files is as for net_lease_lookup. A lease line matches when its second field
+ * is mac (any case) and, when ip is not NULL, its third field is ip.
+ * Pass ip NULL for an IPv6 address, which has no IPv4 lease.
+ * Returns 0 if a lease matches, 1 if none does, 2 if none of the files exists.
+ */
+int net_lease_client(const char *files, const char *ip, const char *mac);
+
 /** @brief Does an HTTP Host header name this gateway?
  * host matches if it is fqdn (when fqdn is not NULL or ""), ip4, or [ip6],
  * each alone or followed by ":port". ip4 and ip6 may be NULL or "".

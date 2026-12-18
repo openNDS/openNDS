@@ -90,6 +90,8 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 static int show_builtin_status(struct MHD_Connection *connection, t_client *client);
 static int show_pending(struct MHD_Connection *connection, t_client *client);
 static int show_trusted_only(struct MHD_Connection *connection, t_client *client);
+static int show_dhcp_denied(struct MHD_Connection *connection, t_client *client, const char *mac, const char *ip);
+static int dhcp_auto_login(struct MHD_Connection *connection, const char *url, t_client *client);
 
 struct MHD_Daemon * webserver = NULL;
 
@@ -550,7 +552,13 @@ enum MHD_Result libmicrohttpd_cb(
 
 	if (!client) {
 		client = add_client(mac, ip);
+
 		if (!client) {
+			// DHCP clients only: an IPv4 client with no DHCP lease gets the styled access denied page
+			if (config->builtin_login == LOGIN_OPTION_DHCP_AUTO) {
+				return show_dhcp_denied(connection, NULL, mac, ip);
+			}
+
 			return send_error(connection, 403);
 		}
 	}
@@ -1730,6 +1738,133 @@ static int show_builtin_preauth(struct MHD_Connection *connection, t_client *cli
 }
 
 /**
+ * @brief show_dhcp_denied - login_option_enabled 6: the access denied page
+ *
+ * Shown to a client with no DHCP lease, or whose login was refused. client is
+ * NULL when the client could not be added to the client list. The attempt is
+ * logged once per request that has no lang= argument, as in trusted only mode.
+ */
+static int show_dhcp_denied(struct MHD_Connection *connection, t_client *client, const char *mac, const char *ip)
+{
+	const char *lang;
+	const char *user_agent = NULL;
+	const char *client_type = "cpd_can";
+	char loginfo[1024];
+
+	lang = MHD_lookup_connection_value(connection, MHD_GET_ARGUMENT_KIND, "lang");
+
+	if (lang == NULL) {
+		if (client != NULL && client->client_type != NULL) {
+			client_type = client->client_type;
+		}
+
+		MHD_get_connection_values(connection, MHD_HEADER_KIND, get_user_agent_callback, &user_agent);
+		snprintf(loginfo, sizeof(loginfo), "dhcp-auto-login, status=denied, mac=%s, ip=%s, client_type=%s, ua=%s",
+			mac,
+			ip,
+			client_type,
+			user_agent ? user_agent : "");
+		write_ndslog(NULL, loginfo, 0);
+	}
+
+	return send_page(connection, portal_denied_page(client), MHD_HTTP_OK, NULL);
+}
+
+/**
+ * @brief dhcp_auto_login - login_option_enabled 6: log in a DHCP client with no input
+ *
+ * Called for every request of a client that is not logged in. A client whose
+ * MAC, and for IPv4 its IP, is in the DHCP leases is logged in as the built-in
+ * click to continue does, so session timeout, rates, quotas, BinAuth and
+ * reauth_interval apply. It is then sent back to the page it asked for, or to
+ * the status page when it asked the gateway itself. Any other client, and a
+ * client whose login is refused, gets the access denied page.
+ */
+static int dhcp_auto_login(struct MHD_Connection *connection, const char *url, t_client *client)
+{
+	const char *host = NULL;
+	const char *accept = NULL;
+	const char *user_agent = NULL;
+	char mac[18];
+	char ip[INET6_ADDRSTRLEN + 1];
+	char origin[QUERYMAXLEN];
+	char loginfo[1024];
+	char *query = NULL;
+	char *originurl_raw;
+	char *captive_json;
+	int rc;
+
+	LOCK_CLIENT_LIST();
+	snprintf(mac, sizeof(mac), "%s", client->mac);
+	snprintf(ip, sizeof(ip), "%s", client->ip);
+	UNLOCK_CLIENT_LIST();
+
+	// A blacklisted device gets the blocked page
+	if (email_mac_blacklisted(mac)) {
+		debug(LOG_INFO, "DHCP auto login from [%s] refused: the device is blacklisted", mac);
+		return send_page(connection, portal_blacklisted_page(client), MHD_HTTP_OK, NULL);
+	}
+
+	if (!dhcp_lease_client(ip, mac)) {
+		debug(LOG_INFO, "DHCP auto login from [%s] [%s] refused: no DHCP lease for this MAC and IP", mac, ip);
+		return show_dhcp_denied(connection, client, mac, ip);
+	}
+
+	rc = builtin_auth(client, "");
+
+	if (rc != 0) {
+		debug(LOG_NOTICE, "DHCP auto login failed for [%s]", mac);
+		return show_dhcp_denied(connection, client, mac, ip);
+	}
+
+	MHD_get_connection_values(connection, MHD_HEADER_KIND, get_user_agent_callback, &user_agent);
+	snprintf(loginfo, sizeof(loginfo), "dhcp-auto-login, status=authenticated, mac=%s, ip=%s, client_type=%s, ua=%s",
+		mac,
+		ip,
+		client->client_type ? client->client_type : "cpd_can",
+		user_agent ? user_agent : "");
+	write_ndslog(NULL, loginfo, 0);
+
+	// RFC 8908: the client is logged in now, as authenticated() answers
+	MHD_get_connection_values(connection, MHD_HEADER_KIND, get_accept_callback, &accept);
+
+	if (accept != NULL && strcmp(accept, "application/captive+json") == 0) {
+		originurl_raw = safe_calloc(SMALL_BUF);
+		captive_json = safe_calloc(SMALL_BUF);
+		safe_snprintf(originurl_raw, SMALL_BUF, "http://%s", portal_gw_url_host());
+		safe_snprintf(captive_json, SMALL_BUF,
+			"{ \"captive\": false, \"user-portal-url\": \"%s\", \"venue-info-url\": \"%s\", \"can-extend-session\": false }",
+			originurl_raw,
+			originurl_raw);
+		rc = send_json(connection, captive_json);
+		free(originurl_raw);
+		free(captive_json);
+		return rc;
+	}
+
+	MHD_get_connection_values(connection, MHD_HEADER_KIND, get_host_value_callback, &host);
+
+	// A request for another site, such as a captive portal check: send the client back to it
+	if (host != NULL && is_foreign_hosts(connection, host)) {
+		query = safe_calloc(QUERYMAXLEN);
+		get_query(connection, &query, "&");
+
+		if (query != NULL) {
+			if (safe_snprintf(origin, sizeof(origin), "http://%s%s%s", host, url, query) > 0
+					&& pages_link_ok(origin)) {
+				free(query);
+				return send_redirect_temp(connection, client, origin);
+			}
+
+			free(query);
+		}
+	}
+
+	// A request to the gateway itself (/ or /login): the status page
+	return show_builtin_status(connection, client);
+}
+
+/**
  * @brief send_json - send the rfc8908 json response.
  */
 static int send_json(struct MHD_Connection *connection, const char *json)
@@ -1798,6 +1933,15 @@ static int preauthenticated(struct MHD_Connection *connection, const char *url, 
 	if (ret < 1) {
 		debug(LOG_ERR, "preauthenticated: Error getting host");
 		return MHD_NO;
+	}
+
+	// DHCP clients only: log in a client with a DHCP lease, or deny it
+	if (config->builtin_login == LOGIN_OPTION_DHCP_AUTO) {
+		if (enrol_waiting()) {
+			return show_pending(connection, client);
+		}
+
+		return dhcp_auto_login(connection, url, client);
 	}
 
 	debug(LOG_DEBUG, "preauthenticated: host [%s] url [%s]", host, url);

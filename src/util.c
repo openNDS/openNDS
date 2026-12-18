@@ -839,6 +839,41 @@ int dhcp_lease_check(const char *key)
 	return 0;
 }
 
+/* login_option_enabled 6: does this client have a DHCP lease? For an IPv4
+ * address, the lease must have this MAC and this IP on the same line, so a
+ * client that set a static IP is not a DHCP client. An IPv6 address has no
+ * IPv4 lease, so its MAC must be in the leases.
+ * Uses option dhcp_leases_file if set, otherwise the usual dnsmasq lease files.
+ * Returns 1 if it does, 0 if not.
+ */
+int dhcp_lease_client(const char *ip, const char *mac)
+{
+	char files[256];
+	const char *lease_ip = ip;
+	int rc;
+
+	if (cfg_get_option("opennds", "opennds", "dhcp_leases_file", files, sizeof(files)) != 0 || files[0] == '\0') {
+		snprintf(files, sizeof(files), "%s", NET_LEASE_FILES);
+	}
+
+	if (ip != NULL && strchr(ip, ':') != NULL) {
+		lease_ip = NULL;
+	}
+
+	rc = net_lease_client(files, lease_ip, mac);
+
+	if (rc == 2) {
+		debug(LOG_WARNING, "Cannot find dhcp database.");
+		return 0;
+	}
+
+	if (rc != 0) {
+		return 0;
+	}
+
+	return 1;
+}
+
 
 /* SHA-256 of src as lowercase hex, in C (v11 built a shell command line
  * from src, which could be injected). src is not logged: it can hold the faskey.

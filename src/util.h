@@ -139,6 +139,7 @@ int get_interface_by_ip(const char *ip, char *ifname, size_t ifname_size);
 int client_active_on_gateway(const char *mac, char *ip, size_t ip_size, char *found_mac, size_t mac_size);
 
 int dhcp_lease_check(const char *key);
+int dhcp_lease_client(const char *ip, const char *mac);
 void mac_without_colons(const char *mac, char *out, size_t out_size);
 
 /*

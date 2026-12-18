@@ -1605,6 +1605,102 @@ int net_lease_lookup(const char *files, const char *key, char *out, size_t out_s
 	return 1;
 }
 
+/* Read the MAC (second field) and IP (third field) of a dnsmasq lease line:
+ * expiry mac ip hostname client-id. Returns 1 if the line has both.
+ */
+static int lease_line_fields(const char *line, char *mac, size_t mac_size, char *ip, size_t ip_size)
+{
+	char copy[512];
+	char *save = NULL;
+	char *expiry;
+	char *lease_mac;
+	char *lease_ip;
+
+	if (copy_string(line, copy, sizeof(copy)) != 0) {
+		return 0;
+	}
+
+	expiry = strtok_r(copy, " \t\r\n", &save);
+
+	if (expiry == NULL) {
+		return 0;
+	}
+
+	lease_mac = strtok_r(NULL, " \t\r\n", &save);
+	lease_ip = strtok_r(NULL, " \t\r\n", &save);
+
+	if (lease_mac == NULL || lease_ip == NULL) {
+		return 0;
+	}
+
+	if (copy_string(lease_mac, mac, mac_size) != 0 || copy_string(lease_ip, ip, ip_size) != 0) {
+		return 0;
+	}
+
+	return 1;
+}
+
+int net_lease_client(const char *files, const char *ip, const char *mac)
+{
+	char list[512];
+	char line[512];
+	char lease_mac[NET_ADDR_SIZE];
+	char lease_ip[NET_ADDR_SIZE];
+	char last_mac[NET_ADDR_SIZE];
+	char *file;
+	char *save = NULL;
+	FILE *fp = NULL;
+	int found = 0;
+
+	if (mac == NULL || mac[0] == '\0' || copy_string(files, list, sizeof(list)) != 0) {
+		return 1;
+	}
+
+	// The first file that exists is the lease database
+	for (file = strtok_r(list, " ", &save); file != NULL; file = strtok_r(NULL, " ", &save)) {
+		fp = fopen(file, "r");
+
+		if (fp != NULL) {
+			break;
+		}
+	}
+
+	if (fp == NULL) {
+		return 2;
+	}
+
+	last_mac[0] = '\0';
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		if (!lease_line_fields(line, lease_mac, sizeof(lease_mac), lease_ip, sizeof(lease_ip))) {
+			continue;
+		}
+
+		if (ip == NULL) {
+			// IPv6: the MAC is in the leases
+			if (strcasecmp(lease_mac, mac) == 0) {
+				found = 1;
+			}
+		} else if (strcmp(lease_ip, ip) == 0) {
+			// IPv4: the last lease of this IP is the current one
+			copy_string(lease_mac, last_mac, sizeof(last_mac));
+			found = 1;
+		}
+	}
+
+	fclose(fp);
+
+	if (!found) {
+		return 1;
+	}
+
+	if (ip != NULL && strcasecmp(last_mac, mac) != 0) {
+		return 1;
+	}
+
+	return 0;
+}
+
 /* 1 if text is the same address as want (of family), however it is written */
 static int addr_text_same(int family, const char *text, const char *want)
 {

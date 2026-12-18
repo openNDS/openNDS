@@ -643,9 +643,9 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
 
 	// Check if login script or custom preauth script is enabled
-	// Modes 1, 2, 4 and 5 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
+	// Modes 1, 2, 4, 5 and 6 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
 	// 2 name and email, 4 trusted only (an access denied page, nobody is logged in by the portal),
-	// 5 a theme folder (theme_path) whose files win over the built-in ones.
+	// 5 a theme folder (theme_path) whose files win over the built-in ones, 6 DHCP clients only (logged in with no input).
 	// Mode 3 runs a themespec with the legacy helper.
 	if (config->login_option_enabled >= 1) {
 		debug(LOG_NOTICE, "Login option is Enabled using mode %d.\n", config->login_option_enabled);
@@ -659,6 +659,8 @@ setup_from_config(void)
 			config->builtin_login = LOGIN_OPTION_TRUSTED_ONLY;
 		} else if (config->login_option_enabled == LOGIN_OPTION_THEME) {
 			config->builtin_login = LOGIN_OPTION_THEME;
+		} else if (config->login_option_enabled == LOGIN_OPTION_DHCP_AUTO) {
+			config->builtin_login = LOGIN_OPTION_DHCP_AUTO;
 		}
 
 	} else if (config->login_option_enabled == 0 && config->fas_port == 0 && config->preauth == NULL) {
@@ -711,7 +713,8 @@ setup_from_config(void)
 
 	// If fasport not set, override any FAS configuration.
 	// Trusted only (4) never uses a FAS, so it is always served by the router whatever fasport is.
-	if ((config->fas_port == 443 && config->login_option_enabled > 0) || config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+	if ((config->fas_port == 443 && config->login_option_enabled > 0) || config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY
+			|| config->login_option_enabled == LOGIN_OPTION_DHCP_AUTO) {
 		debug(LOG_NOTICE, "Preauth is Enabled - Overriding FAS configuration.\n");
 		debug(LOG_INFO, "Preauth Script is %s\n", config->preauth);
 

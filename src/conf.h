@@ -80,6 +80,10 @@
 
 /* login_option_enabled 5: a theme folder (option theme_path) of the operator's own templates, strings and pictures */
 #define LOGIN_OPTION_THEME 5
+
+/* login_option_enabled 6: DHCP clients only. A client with a DHCP lease is logged in on its first
+ * request, with no page and no input; any other client gets the access denied page. */
+#define LOGIN_OPTION_DHCP_AUTO 6
 #define DEFAULT_MAX_LOG_ENTRIES "500"
 #define DEFAULT_USE_OUTDATED_MHD "0"
 #define DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION "1"

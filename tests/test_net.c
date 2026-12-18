@@ -403,7 +403,8 @@ static void test_leases(void)
 		"1700000000 02:00:00:00:00:10 192.168.50.10 phone 01:02:00:00:00:00:10\n"
 		"1700000100 02:00:00:00:00:11 192.168.50.11 * *\n"
 		"1700000200 02:00:00:00:00:12 192.168.50.10 tablet *\n"
-		"1700000300 02:00:00:00:00:13 192.168.50.100 192.168.50.1 *\n");
+		"1700000300 02:00:00:00:00:13 192.168.50.100 192.168.50.1 *\n"
+		"1700000400 02:00:00:00:AA:BB 192.168.50.30 laptop *\n");
 
 	snprintf(files, sizeof(files), "%s/missing %s", dir, file);
 
@@ -420,6 +421,21 @@ static void test_leases(void)
 
 	snprintf(files, sizeof(files), "%s/missing", dir);
 	check(net_lease_lookup(files, "192.168.50.11", out, sizeof(out)) == 2, "no lease file");
+
+	snprintf(files, sizeof(files), "%s/missing %s", dir, file);
+	check(net_lease_client(files, "192.168.50.11", "02:00:00:00:00:11") == 0, "a lease with this ip and mac");
+	check(net_lease_client(files, "192.168.50.11", "02:00:00:00:00:AB") == 1, "the ip of another mac does not match");
+	check(net_lease_client(files, "192.168.50.12", "02:00:00:00:00:11") == 1, "a static ip does not match the mac's lease");
+	check(net_lease_client(files, "192.168.50.10", "02:00:00:00:00:10") == 1, "an old lease replaced by a later one does not match");
+	check(net_lease_client(files, "192.168.50.10", "02:00:00:00:00:12") == 0, "the later lease of the ip matches");
+	check(net_lease_client(files, "192.168.50.100", "02:00:00:00:00:13") == 0, "another lease by ip and mac");
+	check(net_lease_client(files, "192.168.50.30", "02:00:00:00:aa:bb") == 0, "the mac is compared without regard to case");
+	check(net_lease_client(files, NULL, "02:00:00:00:Aa:Bb") == 0, "a mac alone, for ipv6, without regard to case");
+	check(net_lease_client(files, NULL, "02:00:00:00:00:99") == 1, "a mac with no lease");
+	check(net_lease_client(files, NULL, "") == 1, "an empty mac");
+
+	snprintf(files, sizeof(files), "%s/missing", dir);
+	check(net_lease_client(files, "192.168.50.11", "02:00:00:00:00:11") == 2, "no lease file for a client");
 
 	unlink(file);
 	rmdir(dir);

@@ -542,6 +542,47 @@ In OpenWrt this is normally br-lan.
 
 ``option gatewayinterface 'br-lan'``
 
+If gatewayinterface is set to a VLAN device such as br-lan.11, the dormant log says that it is a VLAN device rather than a bridge, and gives the bridge to create. See :ref:`dsa-vlan-filtering-bridge`.
+
+.. _dsa-vlan-filtering-bridge:
+
+Using openNDS with a DSA VLAN-filtering bridge
+==============================================
+
+openNDS manages a bridge, so gatewayinterface must be a bridge device. A VLAN device such as br-lan.11 is not a bridge, and openNDS stays dormant if gatewayinterface is set to it.
+
+On OpenWrt routers with a DSA switch, LuCI normally puts the LAN ports in one VLAN-filtering bridge, br-lan, and a VLAN is then reached through a VLAN device such as br-lan.11. To the administrator that VLAN device is the guest network, but it is not a bridge. On DSA switches, adding the VLAN devices of the switch ports themselves, such as lan1.11, directly to a second bridge fails in the kernel driver while the port is in the VLAN-filtering br-lan, so wrapping the existing br-lan.11 in a bridge is the clean approach.
+
+Keep the existing bridge-vlan 11 section and the br-lan.11 device, and add a bridge whose only port is br-lan.11. In ``/etc/config/network``:
+
+.. code-block:: text
+
+   config device
+   	option name 'br-guests'
+   	option type 'bridge'
+   	list ports 'br-lan.11'
+
+Then change the guests interface to use the new bridge:
+
+.. code-block:: text
+
+   config interface 'guests'
+   	option device 'br-guests'
+
+In ``/etc/config/opennds`` set gatewayinterface to the new bridge:
+
+.. code-block:: text
+
+   option gatewayinterface 'br-guests'
+
+The firewall zone and DHCP settings of the guests interface stay unchanged, because the interface name, guests, does not change. After the change, ``service network reload`` applies it. When the log lists br-guests as a candidate gateway interface, set ``option auto_run '1'``.
+
+The same change in LuCI:
+
+#. Go to Network, then Interfaces, then the Devices tab, and click Add device configuration. Choose Bridge device, name it br-guests, and add br-lan.11 as a bridge port.
+#. Edit the guests interface and set its Device to br-guests.
+#. Save and apply, then set ``option gatewayinterface 'br-guests'`` in ``/etc/config/opennds``.
+
 .. _set-the-gatewayport:
 
 gatewayport - Gateway Port

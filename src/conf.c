@@ -402,26 +402,40 @@ void config_generate_faskey(void)
 // While dormant, repeat the log message every DORMANT_LOG_INTERVAL seconds, or sooner if it changes
 #define DORMANT_LOG_INTERVAL 300
 
-/* Returns NULL if the gateway interface can be used,
- * otherwise a short reason why it cannot.
+/* Writes a short reason why the gateway interface cannot be used into reason.
+ * Returns 1 if it can be used (reason is then empty), otherwise 0.
  */
-static const char *gateway_not_ready_reason(const char gw_interface[])
+static int gateway_not_ready_reason(const char gw_interface[], char *reason, size_t reason_len)
 {
 	char addr[INET_ADDRSTRLEN];
 
+	reason[0] = '\0';
+
 	if (iface_exists(gw_interface) != 1) {
-		return "does not exist";
+		snprintf(reason, reason_len, "does not exist");
+		return 0;
 	}
 
 	if (iface_is_bridge(gw_interface) != 1) {
-		return "is not a bridge, which is required";
+
+		if (iface_is_vlan(gw_interface) == 1) {
+			snprintf(reason, reason_len,
+				"is a VLAN device, not a bridge, which is required - create a bridge device, for example br-guests, with list ports '%s', set the network interface of that VLAN to use the new bridge, and set gatewayinterface to the new bridge - see \"Using openNDS with a DSA VLAN-filtering bridge\" in the documentation",
+				gw_interface
+			);
+			return 0;
+		}
+
+		snprintf(reason, reason_len, "is not a bridge, which is required");
+		return 0;
 	}
 
 	if (get_iface_ipv4(gw_interface, addr, sizeof(addr)) != 1) {
-		return "is a bridge with no IPv4 address";
+		snprintf(reason, reason_len, "is a bridge with no IPv4 address");
+		return 0;
 	}
 
-	return NULL;
+	return 1;
 }
 
 /* Logs optional packages that are missing */
@@ -446,8 +460,8 @@ static void wait_while_dormant(void)
 {
 	char *option;
 	char *gw_interface;
-	const char *reason;
 	char candidates[SMALL_BUF];
+	char reason_text[SMALL_BUF];
 	char message[MID_BUF];
 	char last_message[MID_BUF];
 	unsigned int auto_run;
@@ -476,12 +490,11 @@ static void wait_while_dormant(void)
 		run_now = (auto_run == 1 || test_mode);
 
 		gw_interface = set_option_str("gatewayinterface", DEFAULT_GATEWAYINTERFACE, "0");
-		reason = NULL;
+		reason_text[0] = '\0';
 
 		if (run_now) {
-			reason = gateway_not_ready_reason(gw_interface);
 
-			if (reason == NULL) {
+			if (gateway_not_ready_reason(gw_interface, reason_text, sizeof(reason_text)) == 1) {
 
 				if (dormant == 1) {
 
@@ -518,11 +531,21 @@ static void wait_while_dormant(void)
 				auto_run,
 				candidates
 			);
+
+			// A configured gateway interface that is a VLAN device gets the same hint while auto_run is 0
+			if (iface_exists(gw_interface) == 1 && iface_is_bridge(gw_interface) != 1 && iface_is_vlan(gw_interface) == 1) {
+				gateway_not_ready_reason(gw_interface, reason_text, sizeof(reason_text));
+				snprintf(message + strlen(message), sizeof(message) - strlen(message),
+					" - gateway interface %s %s",
+					gw_interface,
+					reason_text
+				);
+			}
 		} else if (test_mode) {
 			snprintf(message, sizeof(message),
 				"auto_run test mode is on - gateway interface %s %s - openNDS is dormant and checks again every %d seconds - candidate gateway interfaces: %s",
 				gw_interface,
-				reason,
+				reason_text,
 				DORMANT_CHECK_INTERVAL,
 				candidates
 			);
@@ -530,7 +553,7 @@ static void wait_while_dormant(void)
 			snprintf(message, sizeof(message),
 				"Gateway interface %s %s - openNDS is dormant and checks again every %d seconds - candidate gateway interfaces: %s",
 				gw_interface,
-				reason,
+				reason_text,
 				DORMANT_CHECK_INTERVAL,
 				candidates
 			);

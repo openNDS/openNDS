@@ -1080,6 +1080,51 @@ int iface_is_bridge(const char ifname[])
 	return iface_sysfs_exists(ifname, "/bridge");
 }
 
+/* Returns 1 if the network interface is an 802.1Q VLAN device,
+ * from DEVTYPE=vlan in /sys/class/net/<ifname>/uevent
+ */
+int iface_is_vlan(const char ifname[])
+{
+	char path[128];
+	char line[128];
+	FILE *fp;
+	int len;
+	int is_vlan = 0;
+
+	if (ifname == NULL || ifname[0] == '\0') {
+		return 0;
+	}
+
+	if (strchr(ifname, '/') != NULL) {
+		return 0;
+	}
+
+	len = snprintf(path, sizeof(path), "/sys/class/net/%s/uevent", ifname);
+
+	if (len < 0 || (size_t)len >= sizeof(path)) {
+		return 0;
+	}
+
+	fp = fopen(path, "r");
+
+	if (fp == NULL) {
+		return 0;
+	}
+
+	while (fgets(line, sizeof(line), fp) != NULL) {
+		line[strcspn(line, "\r\n")] = '\0';
+
+		if (strcmp(line, "DEVTYPE=vlan") == 0) {
+			is_vlan = 1;
+			break;
+		}
+	}
+
+	fclose(fp);
+
+	return is_vlan;
+}
+
 /* Copies the first IPv4 address of the interface into addr.
  * Returns 1 if the interface has an IPv4 address, otherwise 0
  */

@@ -53,6 +53,7 @@ char *get_iface_ip(const char ifname[], int ip6);
 /* @brief Check a network interface (return 1 if true) */
 int iface_exists(const char ifname[]);
 int iface_is_bridge(const char ifname[]);
+int iface_is_vlan(const char ifname[]);
 
 /* @brief Get the first IPv4 address of an interface (return 1 if found) */
 int get_iface_ipv4(const char ifname[], char *addr, size_t addr_len);

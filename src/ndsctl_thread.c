@@ -92,7 +92,8 @@ ndsctl_resume_accept(int epoll_fd, int sock)
 	struct epoll_event ev;
 
 	memset(&ev, 0, sizeof(ev));
-	ev.events = EPOLLIN | EPOLLET;
+	// Level-triggered: one client is accepted per event, more may be waiting.
+	ev.events = EPOLLIN;
 	ev.data.fd = sock;
 
 	if (epoll_ctl(epoll_fd, EPOLL_CTL_ADD, sock, &ev) < 0) {
@@ -177,7 +178,7 @@ thread_ndsctl(void *arg)
 	memset(&ev, 0, sizeof(struct epoll_event));
 	epoll_fd = epoll_create(MAX_EVENT_SIZE);
 
-	ev.events = EPOLLIN | EPOLLET;
+	ev.events = EPOLLIN;
 	ev.data.fd = sock;
 
 	if (epoll_ctl(epoll_fd, EPOLL_CTL_ADD, sock, &ev) < 0) {

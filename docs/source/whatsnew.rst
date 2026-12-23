@@ -4,6 +4,7 @@ What's New - openNDS 12
 Changes in the current major version, 12.0.0, and in openNDS 11. For earlier versions see :doc:`changelog`.
 
 opennds (12.0.0)
+  * Fix - the opennds control socket stopped answering when two clients were waiting to be accepted at once; the listening socket is now level-triggered (PR 780) [cateim]
   * Add - if gatewayinterface is a VLAN device such as br-lan.11, the dormant log says it is a VLAN device rather than a bridge and gives the bridge to create around it; the documentation has a section on using openNDS with a DSA VLAN-filtering bridge [bluewavenet]
   * Change - status table: the IPv6 addresses of a client in opennds status table are printed one per line, with the later addresses lined up under the first; a client with no IPv6 address still has no IPv6 line [bluewavenet]
   * Change - status: the client "ip6" array in opennds status, opennds clients and the deprecated json output is printed with one IPv6 address per line, indented inside the array; an empty list is still printed as [] [bluewavenet]

@@ -318,7 +318,14 @@ int check_routing(int watchdog)
 }
 
 
-int ndsctl_lock()
+/* lockf() does not keep threads of the same process apart, and BinAuth can run in
+ * the web server and client check threads at the same time. They share one lock:
+ * the first one in takes it, the last one out releases it.
+ */
+static pthread_mutex_t ndsctl_lock_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int ndsctl_lock_count = 0;
+
+static int ndsctl_lockfile_lock(void)
 {
 	char *lockfile;
 	s_config *config = config_get_config();
@@ -353,15 +360,42 @@ int ndsctl_lock()
 	}
 }
 
+int ndsctl_lock()
+{
+	int ret = 0;
+
+	pthread_mutex_lock(&ndsctl_lock_mutex);
+
+	if (ndsctl_lock_count == 0) {
+		ret = ndsctl_lockfile_lock();
+	}
+
+	if (ret == 0) {
+		ndsctl_lock_count++;
+	}
+
+	pthread_mutex_unlock(&ndsctl_lock_mutex);
+	return ret;
+}
+
 void ndsctl_unlock()
 {
 	s_config *config = config_get_config();
+
+	pthread_mutex_lock(&ndsctl_lock_mutex);
+	ndsctl_lock_count--;
+
+	if (ndsctl_lock_count > 0) {
+		pthread_mutex_unlock(&ndsctl_lock_mutex);
+		return;
+	}
 
 	if (lockf(config->lockfd, F_ULOCK, 0) < 0) {
 		debug(LOG_ERR, "Unable to Unlock ndsctl");
 	}
 
 	close(config->lockfd);
+	pthread_mutex_unlock(&ndsctl_lock_mutex);
 }
 
 

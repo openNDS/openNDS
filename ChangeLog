@@ -1,4 +1,6 @@
 opennds (12.0.0)
+  * Fix - opennds could crash with a divide by zero (signal 8) in the client rate check if a client logged in while the check was running; the check now uses a window of at least one second (issue 781, PR 783) [sa-fw-an]
+  * Fix - the BinAuth lock could be taken by the web server and client check threads at the same time, leaking one file descriptor and closing another twice; the lock is now shared by counting its holders (PR 784) [sa-fw-an]
   * Fix - the opennds control socket stopped answering when two clients were waiting to be accepted at once; the listening socket is now level-triggered (PR 780) [cateim]
   * Add - if gatewayinterface is a VLAN device such as br-lan.11, the dormant log says it is a VLAN device rather than a bridge and gives the bridge to create around it; the documentation has a section on using openNDS with a DSA VLAN-filtering bridge [bluewavenet]
   * Change - status table: the IPv6 addresses of a client in opennds status table are printed one per line, with the later addresses lined up under the first; a client with no IPv6 address still has no IPv6 line [bluewavenet]

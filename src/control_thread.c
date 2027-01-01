@@ -416,9 +416,12 @@ control_handler(int fd)
 	if (strcmp(request, "status") == 0) {
 		control_status(fp);
 	} else if (strcmp(request, "status table") == 0) {
+		// Kept as the full table, so anything that already sends "status table" gets what it got before
 		control_status_table(fp);
+	} else if (strcmp(request, "status table,short") == 0) {
+		control_status_table_short(fp);
 	} else if (strncmp(request, "status ", 7) == 0) {
-		fprintf(fp, "Unknown status option. Use 'status' or 'status table'.\n");
+		fprintf(fp, "Unknown status option. Use 'status', 'status table' or 'status table full'.\n");
 	} else if (strcmp(request, "email_status") == 0) {
 		email_status(fp);
 	} else if (strcmp(request, "blacklist") == 0) {

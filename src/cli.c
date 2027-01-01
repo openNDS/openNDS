@@ -184,8 +184,9 @@ void cli_usage(const char *progname)
 	}
 
 	printf(
-		"  status [table]\n"
-		"	View the status of opennds as JSON. Use 'status table' for a human-readable table\n\n"
+		"  status [table [full]]\n"
+		"	View the status of opennds as JSON. Use 'status table' for a short human-readable summary,\n"
+		"	or 'status table full' for the full table\n\n"
 		"  clients [mac|ip|token]\n"
 		"	Display the client list in json format\n"
 		"	mac|ip|token is optional; if not specified, all clients are listed\n\n"
@@ -693,6 +694,16 @@ int cli_main(const char *progname, int argc, char **argv)
 			}
 
 			used += (size_t)n;
+		}
+	}
+
+	// "status table" asks for the short summary, sent as the new command "status table,short".
+	// "status table full" asks for the full table, which the control socket still returns for "status table".
+	if (strcmp(arg->cmd, "status") == 0) {
+		if (strcmp(args, "table") == 0) {
+			snprintf(args, sizeof(args), "%s", "table,short");
+		} else if (strcmp(args, "table,full") == 0) {
+			snprintf(args, sizeof(args), "%s", "table");
 		}
 	}
 

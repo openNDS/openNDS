@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Runtime checks for opennds/ndsctl status, status table, clients and json.
+# Runtime checks for opennds/ndsctl status, status table, status table full, clients and json.
 # Usage: tests/test_cli_status.sh [path-to-build-dir]
 # The build dir must contain $OPENNDS, $NDSCTL and a prepared run/ tree
 # (as made by opennds-sdk-quick.sh). Starts the daemon, checks each form,
@@ -168,7 +168,7 @@ then
 fi
 json_ok /tmp/opennds-cli-status.json "status"
 
-# status table: human text, not JSON
+# status table: the short summary, not JSON
 $NDSCTL status table > /tmp/opennds-cli-status-table.txt
 if python3 -c 'import json,sys; json.load(sys.stdin)' < /tmp/opennds-cli-status-table.txt 2>/dev/null; then
 	echo "FAIL status table parsed as JSON (should be a table)"
@@ -176,17 +176,15 @@ if python3 -c 'import json,sys; json.load(sys.stdin)' < /tmp/opennds-cli-status-
 else
 	echo "ok   status table is not JSON"
 fi
-if grep -q "openNDS Status" /tmp/opennds-cli-status-table.txt \
-	&& grep -q "Version:" /tmp/opennds-cli-status-table.txt \
-	&& grep -q "Clients:" /tmp/opennds-cli-status-table.txt; then
-	echo "ok   status table has aligned status headings"
+
+if [ "$(head -n 1 /tmp/opennds-cli-status-table.txt)" = "Short status. Full table: opennds status table full   JSON: opennds status" ]; then
+	echo "ok   status table starts with the usage hint"
 else
-	echo "FAIL status table is missing expected headings"
+	echo "FAIL status table does not start with the usage hint"
 	fail=1
 fi
 
-for heading in "Package version:" "Build commit:" "PID:" "Crypto:" "Running SHA-256:" "Installed SHA-256:" \
-	"Restart needed:" "Enabled:" "Auto run:" "Portal type:" "Login option:" "Label MAC:"; do
+for heading in "Version:" "Uptime:" "Gateway Name:" "Managed interface:" "Upstream online:" "Portal type:" "Login option:"; do
 	if grep -q "^$heading" /tmp/opennds-cli-status-table.txt; then
 		echo "ok   status table has $heading"
 	else
@@ -195,32 +193,91 @@ for heading in "Package version:" "Build commit:" "PID:" "Crypto:" "Running SHA-
 	fi
 done
 
-if grep -q "IP address range" /tmp/opennds-cli-status-table.txt; then
-	echo "FAIL status table still has IP address range"
+if grep -q "^Clients: [0-9][0-9]* (authenticated [0-9][0-9]*, preauthenticated [0-9][0-9]*)$" /tmp/opennds-cli-status-table.txt; then
+	echo "ok   status table has the client counts"
+else
+	echo "FAIL status table is missing the client counts"
+	fail=1
+fi
+
+for heading in "Package version:" "Build commit:" "Running SHA-256:" "Trusted MAC addresses" "Preemptive MAC addresses" "Walled garden" "Blocklist"; do
+	if grep -q "^$heading" /tmp/opennds-cli-status-table.txt; then
+		echo "FAIL short status table has $heading"
+		fail=1
+	else
+		echo "ok   short status table has no $heading"
+	fi
+done
+
+# The same through the opennds command
+$OPENNDS status table > /tmp/opennds-cli-status-table-opennds.txt
+if cmp -s /tmp/opennds-cli-status-table.txt /tmp/opennds-cli-status-table-opennds.txt; then
+	echo "ok   opennds status table matches ndsctl status table"
+else
+	echo "FAIL opennds status table differs from ndsctl status table"
+	fail=1
+fi
+
+# status table full: the full human text, not JSON
+$NDSCTL status table full > /tmp/opennds-cli-status-table-full.txt
+if python3 -c 'import json,sys; json.load(sys.stdin)' < /tmp/opennds-cli-status-table-full.txt 2>/dev/null; then
+	echo "FAIL status table full parsed as JSON (should be a table)"
 	fail=1
 else
-	echo "ok   status table has no IP address range"
+	echo "ok   status table full is not JSON"
+fi
+if grep -q "openNDS Status" /tmp/opennds-cli-status-table-full.txt \
+	&& grep -q "Version:" /tmp/opennds-cli-status-table-full.txt \
+	&& grep -q "Clients:" /tmp/opennds-cli-status-table-full.txt; then
+	echo "ok   status table full has aligned status headings"
+else
+	echo "FAIL status table full is missing expected headings"
+	fail=1
+fi
+
+if [ "$(head -n 1 /tmp/opennds-cli-status-table-full.txt)" = "Full status. Short table: opennds status table   JSON: opennds status" ]; then
+	echo "ok   status table full starts with the usage hint"
+else
+	echo "FAIL status table full does not start with the usage hint"
+	fail=1
+fi
+
+for heading in "Package version:" "Build commit:" "PID:" "Crypto:" "Running SHA-256:" "Installed SHA-256:" \
+	"Restart needed:" "Enabled:" "Auto run:" "Portal type:" "Login option:" "Label MAC:"; do
+	if grep -q "^$heading" /tmp/opennds-cli-status-table-full.txt; then
+		echo "ok   status table full has $heading"
+	else
+		echo "FAIL status table full is missing $heading"
+		fail=1
+	fi
+done
+
+if grep -q "IP address range" /tmp/opennds-cli-status-table-full.txt; then
+	echo "FAIL status table full still has IP address range"
+	fail=1
+else
+	echo "ok   status table full has no IP address range"
 fi
 
 # This runtime config uses login_option_enabled 1, so FAS must not be shown even if fas_port was set
-if grep -q "^Login option:.* 1" /tmp/opennds-cli-status-table.txt \
-	&& grep -q "^FAS:.*Disabled" /tmp/opennds-cli-status-table.txt; then
-	echo "ok   status table shows FAS Disabled when login_option is 1"
+if grep -q "^Login option:.* 1" /tmp/opennds-cli-status-table-full.txt \
+	&& grep -q "^FAS:.*Disabled" /tmp/opennds-cli-status-table-full.txt; then
+	echo "ok   status table full shows FAS Disabled when login_option is 1"
 else
-	echo "FAIL status table should show FAS Disabled when login_option is 1"
+	echo "FAIL status table full should show FAS Disabled when login_option is 1"
 	fail=1
 fi
 
-if grep -q "Trusted MAC addresses" /tmp/opennds-cli-status-table.txt; then
-	echo "ok   status table has Trusted MAC addresses"
+if grep -q "Trusted MAC addresses" /tmp/opennds-cli-status-table-full.txt; then
+	echo "ok   status table full has Trusted MAC addresses"
 else
-	echo "FAIL status table is missing Trusted MAC addresses"
+	echo "FAIL status table full is missing Trusted MAC addresses"
 	fail=1
 fi
-if grep -q "Preemptive MAC addresses" /tmp/opennds-cli-status-table.txt; then
-	echo "ok   status table has Preemptive MAC addresses"
+if grep -q "Preemptive MAC addresses" /tmp/opennds-cli-status-table-full.txt; then
+	echo "ok   status table full has Preemptive MAC addresses"
 else
-	echo "FAIL status table is missing Preemptive MAC addresses"
+	echo "FAIL status table full is missing Preemptive MAC addresses"
 	fail=1
 fi
 
@@ -248,11 +305,11 @@ PMJSON
 	else
 		fail=1
 	fi
-	$NDSCTL status table > /tmp/opennds-cli-status-table-pm.txt
-	if grep -q "$PM_STATUS" /tmp/opennds-cli-status-table-pm.txt; then
-		echo "ok   status table lists the configured preemptivemac"
+	$NDSCTL status table full > /tmp/opennds-cli-status-table-full-pm.txt
+	if grep -q "$PM_STATUS" /tmp/opennds-cli-status-table-full-pm.txt; then
+		echo "ok   status table full lists the configured preemptivemac"
 	else
-		echo "FAIL status table is missing the configured preemptivemac"
+		echo "FAIL status table full is missing the configured preemptivemac"
 		fail=1
 	fi
 else
@@ -262,7 +319,10 @@ fi
 
 # unknown option
 got=$($NDSCTL status wiggly 2>/dev/null)
-ok "$got" "Unknown status option. Use 'status' or 'status table'." "status with an unknown option is refused"
+ok "$got" "Unknown status option. Use 'status', 'status table' or 'status table full'." "status with an unknown option is refused"
+
+got=$($NDSCTL status table wiggly 2>/dev/null)
+ok "$got" "Unknown status option. Use 'status', 'status table' or 'status table full'." "status table with an unknown option is refused"
 
 # clients: same shape as the old json (no Warning)
 $NDSCTL clients > /tmp/opennds-cli-clients.json

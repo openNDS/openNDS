@@ -32,11 +32,17 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is deprecated. It is k
 
     After the clients object, the status has the configured trusted MAC addresses (``trusted_list_length`` and ``trusted``) and the configured UCI ``preemptivemac`` list (``preemptive_list_length`` and ``preemptive``). Each length is a quoted decimal string. Each array is a list of MAC address strings in lowercase ``xx:xx:xx:xx:xx:xx``. The lists show the configured addresses, not whether a client is currently authenticated.
 
-* To print the same status as a human-readable table (labels and values aligned; one compact line per client, with extra detail lines when needed):
+* To print a short human-readable summary of the status:
 
     ``/usr/bin/ndsctl status table``
 
-    The table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line, one address per line, with the later addresses lined up under the first; a client with no IPv6 address has no ``IPv6:`` line. After the client table, ``Trusted MAC addresses`` and ``Preemptive MAC addresses`` each list the configured addresses, or ``none``.
+    The summary shows the openNDS version, the uptime, the gateway name and managed interface, whether the upstream is online, the portal type and the login option, and the number of clients, with how many of them are authenticated and how many are preauthenticated. Then it has one line per client: its MAC address, IPv4 address, state, and the download and upload of this session in kB. The first line is a hint: ``Short status. Full table: opennds status table full   JSON: opennds status``.
+
+* To print the same status as a full human-readable table (labels and values aligned; one compact line per client, with extra detail lines when needed):
+
+    ``/usr/bin/ndsctl status table full``
+
+    The first line is a hint: ``Full status. Short table: opennds status table   JSON: opennds status``. After it, the table starts with the same identity values as the JSON (``Version:``, ``Package version:``, ``Build commit:``, ``PID:``, ``Crypto:``, ``Running SHA-256:``, ``Installed SHA-256:``, ``Restart needed:``, ``Enabled:``, ``Auto run:``, ``Portal type:``, ``Login option:`` and ``Label MAC:``). The FAS lines are shown only when a FAS is really in use, as above; otherwise the table has ``FAS: Disabled``. IPv6 client addresses are shown on an ``IPv6:`` detail line, one address per line, with the later addresses lined up under the first; a client with no IPv6 address has no ``IPv6:`` line. After the client table, ``Trusted MAC addresses`` and ``Preemptive MAC addresses`` each list the configured addresses, or ``none``.
 
 * To print to stdout the list of clients and trusted devices in json format:
 
@@ -46,7 +52,7 @@ In openNDS v12 the command is ``opennds``, and ``ndsctl`` is deprecated. It is k
 
     ``/usr/bin/ndsctl clients [mac|ip|token|hid]``
 
-    ``"idle_timeout"`` is the idle timeout of the client in minutes, or ``"null"`` if there is none. For an authenticated client it is the client's own value, or ``authidletimeout``; for a preauthenticated client it is ``preauthidletimeout``. ``"idle_timeout_source"`` is ``"client"`` if the client has its own idle timeout, or ``"global"`` if the option applies. ``opennds status table`` shows the same as ``Idle timeout``.
+    ``"idle_timeout"`` is the idle timeout of the client in minutes, or ``"null"`` if there is none. For an authenticated client it is the client's own value, or ``authidletimeout``; for a preauthenticated client it is ``preauthidletimeout``. ``"idle_timeout_source"`` is ``"client"`` if the client has its own idle timeout, or ``"global"`` if the option applies. ``opennds status table full`` shows the same as ``Idle timeout``.
 
     A client is one device (one MAC address). ``"ip"`` is its IPv4 address, or its first IPv6 address if it has not used IPv4. ``"ip6"`` lists its IPv6 addresses (global and ULA, at most 8, oldest first), learned from its requests and from the neighbour table. Any of its addresses finds it. Its IPv6 addresses are printed one per line, and an empty list is printed as ``[]``.
 

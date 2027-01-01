@@ -2161,6 +2161,7 @@ control_status_table(FILE *fp)
 	uptimesecs = status_uptime_seconds();
 	format_duration(0, uptimesecs, durationbuf);
 
+	fprintf(fp, "Full status. Short table: opennds status table   JSON: opennds status\n\n");
 	fprintf(fp, "openNDS Status\n");
 	fprintf(fp, "==============\n\n");
 
@@ -2356,6 +2357,94 @@ control_status_table(FILE *fp)
 	msg = status_legacy_list("blocklist_port_list", "all");
 	status_line(fp, "Ports:", msg);
 	free(msg);
+}
+
+void
+control_status_table_short(FILE *fp)
+{
+	char durationbuf[64];
+	char running_hash[CRYPTO_SHA256_HEX_SIZE];
+	char installed_hash[CRYPTO_SHA256_HEX_SIZE];
+	char label_mac[LABEL_MAC_TEXT_SIZE];
+	struct ident_report report;
+	s_config *config;
+	t_client *client;
+	unsigned long int uptimesecs;
+	unsigned long long int down_bytes;
+	unsigned long long int up_bytes;
+	const char *state;
+	int watchdog = 0;
+	int routercheck;
+	int client_count;
+	int authenticated_count = 0;
+	int preauthenticated_count = 0;
+
+	config = config_get_config();
+	uptimesecs = status_uptime_seconds();
+	format_duration(0, uptimesecs, durationbuf);
+
+	fprintf(fp, "Short status. Full table: opennds status table full   JSON: opennds status\n\n");
+	fprintf(fp, "openNDS Status\n");
+	fprintf(fp, "==============\n\n");
+
+	status_identity(&report, running_hash, installed_hash, label_mac, sizeof(running_hash));
+
+	status_line(fp, "Version:", report.version);
+	status_line(fp, "Uptime:", durationbuf);
+	status_line(fp, "Gateway Name:", config->gw_name);
+	status_line(fp, "Managed interface:", config->gw_interface);
+
+	routercheck = check_routing(watchdog);
+
+	if (routercheck > 0) {
+		status_line(fp, "Upstream online:", "yes");
+	} else {
+		status_line(fp, "Upstream online:", "no");
+	}
+
+	status_line(fp, "Portal type:", report.portal_type);
+	status_linef(fp, "Login option:", "%d", report.login_option);
+
+	LOCK_CLIENT_LIST();
+	firewall_counters_update();
+	client_count = get_client_list_length();
+	client = client_get_first_client();
+
+	while (client != NULL) {
+		if ((unsigned int)client->fw_connection_state == FW_MARK_AUTHENTICATED) {
+			authenticated_count++;
+		} else if ((unsigned int)client->fw_connection_state == FW_MARK_PREAUTHENTICATED) {
+			preauthenticated_count++;
+		}
+
+		client = client->next;
+	}
+
+	fprintf(fp, "\nClients: %d (authenticated %d, preauthenticated %d)\n",
+		client_count, authenticated_count, preauthenticated_count);
+
+	if (client_count > 0) {
+		fprintf(fp, "  %-17s %-15s %-16s %-10s %s\n",
+			"MAC", "IPv4", "State", "Down kB", "Up kB");
+	}
+
+	client = client_get_first_client();
+
+	while (client != NULL) {
+		state = fw_connection_state_as_string(client->fw_connection_state);
+		down_bytes = client->counters.incoming;
+		up_bytes = client->counters.outgoing;
+
+		fprintf(fp, "  %-17s %-15s %-16s %-10llu %llu\n",
+			client->mac,
+			client->ip,
+			state,
+			down_bytes / 1024,
+			up_bytes / 1024);
+		client = client->next;
+	}
+
+	UNLOCK_CLIENT_LIST();
 }
 
 static void

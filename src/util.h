@@ -164,6 +164,11 @@ void control_status(FILE *fp);
 void control_status_table(FILE *fp);
 
 /*
+ * @brief Writes a short summary of the status of the opennds process
+ */
+void control_status_table_short(FILE *fp);
+
+/*
  * @brief Writes the client list, or one client, as JSON
  */
 void control_clients(FILE *fp, const char *arg);

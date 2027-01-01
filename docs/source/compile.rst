@@ -70,11 +70,11 @@ It can be manually started, restarted, stopped or disabled with the following co
 
  sudo systemctl disable opennds
 
-The status of openNDS can be checked with the following command (JSON; use ``ndsctl status table`` for a human-readable table):
+The status of openNDS can be checked with the following command (JSON; use ``opennds status table`` for a human-readable table):
 
 .. code::
 
- sudo ndsctl status
+ sudo opennds status
 
 The status shows the package version and the short git commit the binary was built from (``package_version`` and ``build_commit``). Neither is needed to build openNDS. Pass the package version to make as ``OPENNDS_PACKAGE_VERSION=<version>`` (the OpenWrt package does this). The commit is taken from ``OPENNDS_BUILD_COMMIT`` if it is set, otherwise from the first 7 characters of a file named ``.build_commit`` in the top directory of the source (put there when a source archive is made), otherwise from ``git rev-parse --short=7 HEAD`` if the source is a git checkout. If none of these is known the status shows the version for the package version and an empty commit.
 

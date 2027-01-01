@@ -556,7 +556,7 @@ static int binauth_action(t_client *client, const char *reason, const char *cust
 	unsigned long int sessionend;
 	char *deauth = "deauth";
 	char *client_auth = "client_auth";
-	char *ndsctl_auth = "ndsctl_auth";
+	char *cli_auth_reason = "ndsctl_auth";
 	const char *custom_arg;
 	char *custom_copy;
 	char *binauth_argv[9];
@@ -603,14 +603,14 @@ static int binauth_action(t_client *client, const char *reason, const char *cust
 	}
 
 	// Check for ndsctl_auth reason
-	if (strstr(reason, ndsctl_auth) != NULL) {
+	if (strstr(reason, cli_auth_reason) != NULL) {
 		sessionstart = now;
 	}
 
-	// ndsctl will deadlock if run within the custom binauth script so lock it.
-	// But if a call to ndsctl auth or deauth brought us here then it is locked already.
-	if (strstr(reason, deauth) == NULL && strstr(reason, ndsctl_auth) == NULL) {
-		ret = ndsctl_lock();
+	// The opennds CLI or ndsctl will fail to get the lock if run within the custom binauth script, so lock it.
+	// But if a call to opennds auth or deauth (or ndsctl) brought us here then it is locked already.
+	if (strstr(reason, deauth) == NULL && strstr(reason, cli_auth_reason) == NULL) {
+		ret = control_lock();
 	}
 
 	debug(LOG_DEBUG, "BinAuth %s - client session end time: [ %lu ]", reason, sessionend);
@@ -640,10 +640,10 @@ static int binauth_action(t_client *client, const char *reason, const char *cust
 
 	debug(LOG_DEBUG, "binauth return code %d", rc);
 
-	if (strstr(reason, deauth) == NULL && strstr(reason, ndsctl_auth) == NULL) {
-		// unlock ndsctl
+	if (strstr(reason, deauth) == NULL && strstr(reason, cli_auth_reason) == NULL) {
+		// unlock the control lock
 		if (ret == 0) {
-			ndsctl_unlock();
+			control_unlock();
 		}
 	}
 

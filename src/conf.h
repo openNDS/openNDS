@@ -113,7 +113,7 @@
 #define DEFAULT_DOWNLOAD_QUOTA "0" // 0 means no limit
 #define DEFAULT_FUP_UPLOAD_THROTTLE_RATE "0" // 0 means BLOCK the client until deauthed
 #define DEFAULT_FUP_DOWNLOAD_THROTTLE_RATE "0" // 0 means BLOCK the client until deauthed
-#define DEFAULT_NDSCTL_SOCK "ndsctl.sock"
+#define DEFAULT_CONTROL_SOCK "ndsctl.sock"
 #define DEFAULT_FW_MARK_AUTHENTICATED "0x30000"
 #define DEFAULT_FW_MARK_AUTH_BLOCKED "0x30001"
 #define DEFAULT_AUTHENTICATION_MARK "0x00030000"
@@ -213,7 +213,7 @@ typedef struct _FASFILE_t {
 // Configuration structure
 typedef struct {
 	char configfile[255];					//@brief name of the config file
-	char *ndsctl_sock;					//@brief ndsctl socket: option ndsctlsocket, then the full path under the tmpfs
+	char *control_sock;					//@brief control socket: option ndsctlsocket, then the full path under the tmpfs
 	char *internal_sock;					//@brief internal path to socket
 	int enabled;						//@brief if openNDS is enabled
 	int daemon;						//@brief if daemon != 0, use daemon mode
@@ -330,7 +330,7 @@ typedef struct {
 	int custombinauth_enable;				//@brief 1 to run the custom binauth script, 0 (default) never to run it
 	char *custombinauth;					//@brief external custom postauthentication program
 	char *preauth;						//@brief external preauthentication program
-	int lockfd;						//@brief ndsctl lockfile file descriptor
+	int lockfd;						//@brief control lockfile file descriptor
 } s_config;
 
 // @brief Get the current gateway configuration

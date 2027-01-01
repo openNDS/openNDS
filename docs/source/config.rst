@@ -89,7 +89,7 @@ anything that has gone. See :doc:`debug`.
 ndsctlsocket - Ndsctl Socket Access
 ***********************************
 
-Set the socket name to use for ndsctl socket access, relative to the tmpfs mountpoint.
+Set the socket name to use for control socket access by the ``opennds`` command (and the deprecated ``ndsctl`` wrapper), relative to the tmpfs mountpoint. The option keeps its v11 name.
 
 Any directory/folder specified must exist.
 Default: ndsctl.sock (Do not add a leading "/")
@@ -396,7 +396,7 @@ Default: 1 - Enabled
 
 Disable by setting to 0
 
-This allows the ndsctl utility to preemptively authorise **connected** clients that have not entered the preauthenticated state.
+This allows the opennds command to preemptively authorise **connected** clients that have not entered the preauthenticated state.
 
 This is useful for example with IoT devices that do not have CPD (captive portal detection)
 

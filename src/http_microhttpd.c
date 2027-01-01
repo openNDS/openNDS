@@ -288,14 +288,14 @@ static int do_binauth(
 		binauth_argv[0], binauth_argv[1], binauth_argv[2], binauth_argv[3],
 		binauth_argv[4], binauth_argv[5], binauth_argv[6]);
 
-	// ndsctl will deadlock if run within the custom binauth script so lock it
+	// The opennds CLI or ndsctl will fail to get the lock if run within the custom binauth script, so lock it
 	result = safe_calloc(sizeof(*result));
 
-	if (ndsctl_lock() == 0) {
+	if (control_lock() == 0) {
 		rc = auth_binauth_builtin(7, binauth_argv, result);
 
-		// unlock ndsctl
-		ndsctl_unlock();
+		// unlock the control lock
+		control_unlock();
 	}
 
 	free(custom_enc);

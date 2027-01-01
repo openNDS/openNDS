@@ -6,16 +6,16 @@ status=$1
 clientip=$2
 b64query=$3
 
-# The ndsctl command and each of its arguments are passed as separate arguments.
-# They are passed to ndsctl unchanged and are never evaluated as shell code.
-do_ndsctl () {
+# The opennds command and each of its arguments are passed as separate arguments.
+# They are passed to opennds unchanged and are never evaluated as shell code.
+do_opennds () {
 	local timeout=4
 
 	for tic in $(seq $timeout); do
 		ndsstatus="ready"
-		ndsctlout=$(ndsctl "$@")
+		cliout=$(opennds "$@")
 
-		for keyword in $ndsctlout; do
+		for keyword in $cliout; do
 
 			if [ $keyword = "locked" ]; then
 				ndsstatus="busy"
@@ -128,10 +128,10 @@ parse_variables() {
 parse_parameters() {
 
 	if [ "$status" = "status" ]; then
-		do_ndsctl json "$clientip"
+		do_opennds json "$clientip"
 
 		if [ "$ndsstatus" = "ready" ]; then
-			param_str=$ndsctlout
+			param_str=$cliout
 
 			for param in gatewayname gatewayaddress gatewayfqdn mac version ip client_type clientif session_start session_end \
 				last_active token state upload_rate_limit_threshold download_rate_limit_threshold \
@@ -371,8 +371,8 @@ if [ "$status" = "status" ] || [ "$status" = "err511" ]; then
 	querystr=""
 
 	if [ ! -z "$b64query" ]; then
-		do_ndsctl b64decode "$b64query"
-		querystr=$ndsctlout	
+		do_opennds b64decode "$b64query"
+		querystr=$cliout
 
 		# strip off leading "?" character
 		querystr=${querystr:1:1024}

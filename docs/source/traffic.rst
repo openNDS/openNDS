@@ -117,7 +117,7 @@ At FAS level 3 (every remote FAS) the FAS can set quota values for each client i
 
 FAS levels 1 and 2
 ------------------
-These levels, for a FAS on the router, can either use BinAuth to set quota values determined by the FAS, or if local to the router can use ndsctl authentication with quota values passed as arguments.
+These levels, for a FAS on the router, can either use BinAuth to set quota values determined by the FAS, or if local to the router can use opennds auth with quota values passed as arguments.
 
 If using BinAuth, the FAS would utilise the BinAuth custom variable to send quota values to a BinAuth script configured to interpret the data passed to it in the variable. There is no set method for doing this, it is left to individual installers to develop their own method.
 
@@ -197,7 +197,7 @@ Values are in kb/s.
 
 If set to 0, there is no limit.
 
-Quotas and rates can also be set by a FAS at level 3, ThemeSpec scripts, BinAuth, and ndsctl auth. Values set by these methods, will override values set in the config file.
+Quotas and rates can also be set by a FAS at level 3, ThemeSpec scripts, BinAuth, and opennds auth (or the deprecated ndsctl auth). Values set by these methods, will override values set in the config file.
 
 Rates:
 
@@ -251,7 +251,7 @@ Disable Rate Quotas
 
 All rate limits can be globally disabled by setting this option to 0 (zero).
 
-Example: Disable all rate quotas for all clients, overriding settings made by a FAS at level 3, ThemeSpec scripts, BinAuth, and ndsctl auth:
+Example: Disable all rate quotas for all clients, overriding settings made by a FAS at level 3, ThemeSpec scripts, BinAuth, and opennds auth:
 
 ``option ratecheckwindow '0'``
 

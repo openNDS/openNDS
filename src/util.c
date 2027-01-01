@@ -25,7 +25,7 @@
   @author Copyright (C) 2004 Philippe April <papril777@yahoo.com>
   @author Copyright (C) 2006 Benoit Grégoire <bock@step.polymtl.ca>
   @author Copyright (C) 2008 Paul Kube <nodogsplash@kokoro.ucsd.edu>
-  @author Copyright (C) 2021 ndsctl_lock() and ndsctl_unlock() based on code by Linus Lüssing <ll@simonwunderlich.de>
+  @author Copyright (C) 2021 control_lock() and control_unlock() based on code by Linus Lüssing <ll@simonwunderlich.de>
   @author Copyright (C) 2015-2026 Modifications and additions by BlueWave Projects and Services <opennds@blue-wave.net>
 
  */
@@ -322,10 +322,10 @@ int check_routing(int watchdog)
  * the web server and client check threads at the same time. They share one lock:
  * the first one in takes it, the last one out releases it.
  */
-static pthread_mutex_t ndsctl_lock_mutex = PTHREAD_MUTEX_INITIALIZER;
-static int ndsctl_lock_count = 0;
+static pthread_mutex_t control_lock_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int control_lock_count = 0;
 
-static int ndsctl_lockfile_lock(void)
+static int control_lockfile_lock(void)
 {
 	char *lockfile;
 	s_config *config = config_get_config();
@@ -353,49 +353,49 @@ static int ndsctl_lockfile_lock(void)
 			return 6;
 		}
 
-		debug(LOG_ERR, "ndsctl is locked by another process");
+		debug(LOG_ERR, "The control lock is held by another process");
 		free(lockfile);
 		close(config->lockfd);
 		return 4;
 	}
 }
 
-int ndsctl_lock()
+int control_lock()
 {
 	int ret = 0;
 
-	pthread_mutex_lock(&ndsctl_lock_mutex);
+	pthread_mutex_lock(&control_lock_mutex);
 
-	if (ndsctl_lock_count == 0) {
-		ret = ndsctl_lockfile_lock();
+	if (control_lock_count == 0) {
+		ret = control_lockfile_lock();
 	}
 
 	if (ret == 0) {
-		ndsctl_lock_count++;
+		control_lock_count++;
 	}
 
-	pthread_mutex_unlock(&ndsctl_lock_mutex);
+	pthread_mutex_unlock(&control_lock_mutex);
 	return ret;
 }
 
-void ndsctl_unlock()
+void control_unlock()
 {
 	s_config *config = config_get_config();
 
-	pthread_mutex_lock(&ndsctl_lock_mutex);
-	ndsctl_lock_count--;
+	pthread_mutex_lock(&control_lock_mutex);
+	control_lock_count--;
 
-	if (ndsctl_lock_count > 0) {
-		pthread_mutex_unlock(&ndsctl_lock_mutex);
+	if (control_lock_count > 0) {
+		pthread_mutex_unlock(&control_lock_mutex);
 		return;
 	}
 
 	if (lockf(config->lockfd, F_ULOCK, 0) < 0) {
-		debug(LOG_ERR, "Unable to Unlock ndsctl");
+		debug(LOG_ERR, "Unable to release the control lock");
 	}
 
 	close(config->lockfd);
-	pthread_mutex_unlock(&ndsctl_lock_mutex);
+	pthread_mutex_unlock(&control_lock_mutex);
 }
 
 
@@ -1449,7 +1449,7 @@ json_prop_fmt(FILE *fp, const char *indent, const char *key, int comma, const ch
 }
 
 static unsigned long int
-ndsctl_uptime_seconds(void)
+status_uptime_seconds(void)
 {
 	time_t sysuptime;
 	unsigned long int now;
@@ -1689,10 +1689,10 @@ status_client_table_row(FILE *fp, const t_client *client, time_t now)
 }
 
 static void
-ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent);
+status_json_client(FILE *fp, const t_client *client, time_t now, char *indent);
 
 static void
-ndsctl_write_clients_object(FILE *fp, const char *indent)
+status_write_clients_object(FILE *fp, const char *indent)
 {
 	t_client *client;
 	time_t now;
@@ -1706,7 +1706,7 @@ ndsctl_write_clients_object(FILE *fp, const char *indent)
 		fprintf(fp, "%s", indent);
 		json_write_string(fp, client->mac);
 		fputs(":{\n", fp);
-		ndsctl_json_client(fp, client, now, (char *)indent);
+		status_json_client(fp, client, now, (char *)indent);
 
 		client = client->next;
 
@@ -1721,7 +1721,7 @@ ndsctl_write_clients_object(FILE *fp, const char *indent)
 }
 
 static void
-ndsctl_write_trusted_array(FILE *fp)
+status_write_trusted_array(FILE *fp)
 {
 	t_MAC *trust_mac;
 	s_config *config;
@@ -1779,7 +1779,7 @@ status_preemptive_list(void)
 }
 
 static void
-ndsctl_write_preemptive_array(FILE *fp)
+status_write_preemptive_array(FILE *fp)
 {
 	char *list;
 	char (*macs)[18];
@@ -1815,7 +1815,7 @@ ndsctl_write_preemptive_array(FILE *fp)
 }
 
 static void
-ndsctl_write_preemptive_table(FILE *fp)
+status_write_preemptive_table(FILE *fp)
 {
 	char *list;
 	char (*macs)[18];
@@ -1859,7 +1859,7 @@ static pthread_mutex_t status_ident_mutex = PTHREAD_MUTEX_INITIALIZER;
 static char status_label_mac[LABEL_MAC_TEXT_SIZE];
 
 void
-ndsctl_status_identity_init(void)
+status_identity_init(void)
 {
 	pthread_mutex_lock(&status_ident_mutex);
 	ident_binary_init(&status_binary, "/proc/self/exe", IDENT_INSTALLED_PATH);
@@ -1931,7 +1931,7 @@ status_fas_in_use(const s_config *config)
 }
 
 static void
-ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
+status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 {
 	s_config *config;
 	char durationbuf[64];
@@ -2073,7 +2073,7 @@ ndsctl_status_json_gateway(FILE *fp, unsigned long int uptimesecs)
 }
 
 void
-ndsctl_status(FILE *fp)
+control_status(FILE *fp)
 {
 	unsigned long int uptimesecs;
 	unsigned long long int download_bytes;
@@ -2084,11 +2084,11 @@ ndsctl_status(FILE *fp)
 	char *blocklist_ports;
 	char indent[5] = {0};
 
-	uptimesecs = ndsctl_uptime_seconds();
+	uptimesecs = status_uptime_seconds();
 	snprintf(indent, sizeof(indent), "%s", "    ");
 
 	fprintf(fp, "{\n");
-	ndsctl_status_json_gateway(fp, uptimesecs);
+	status_json_gateway(fp, uptimesecs);
 
 	download_bytes = firewall_total_download();
 	upload_bytes = firewall_total_upload();
@@ -2106,13 +2106,13 @@ ndsctl_status(FILE *fp)
 	LOCK_CLIENT_LIST();
 	firewall_counters_update();
 	fprintf(fp, "  \"client_list_length\":\"%d\",\n", get_client_list_length());
-	ndsctl_write_clients_object(fp, indent);
+	status_write_clients_object(fp, indent);
 	UNLOCK_CLIENT_LIST();
 
 	fputs(",\n", fp);
-	ndsctl_write_trusted_array(fp);
+	status_write_trusted_array(fp);
 	fputs(",\n", fp);
-	ndsctl_write_preemptive_array(fp);
+	status_write_preemptive_array(fp);
 	fputs(",\n", fp);
 	email_status_json(fp, 1);
 
@@ -2135,7 +2135,7 @@ ndsctl_status(FILE *fp)
 }
 
 void
-ndsctl_status_table(FILE *fp)
+control_status_table(FILE *fp)
 {
 	char enrol_text[1024];
 	char durationbuf[64];
@@ -2158,7 +2158,7 @@ ndsctl_status_table(FILE *fp)
 
 	config = config_get_config();
 	mhdversion = MHD_get_version();
-	uptimesecs = ndsctl_uptime_seconds();
+	uptimesecs = status_uptime_seconds();
 	format_duration(0, uptimesecs, durationbuf);
 
 	fprintf(fp, "openNDS Status\n");
@@ -2335,7 +2335,7 @@ ndsctl_status_table(FILE *fp)
 
 	UNLOCK_CONFIG();
 
-	ndsctl_write_preemptive_table(fp);
+	status_write_preemptive_table(fp);
 
 	fprintf(fp, "\nWalled garden\n-------------\n");
 
@@ -2359,7 +2359,7 @@ ndsctl_status_table(FILE *fp)
 }
 
 static void
-ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
+status_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 {
 	unsigned long int durationsecs;
 	unsigned long long int download_bytes, upload_bytes;
@@ -2518,7 +2518,7 @@ ndsctl_json_client(FILE *fp, const t_client *client, time_t now, char *indent)
 }
 
 static void
-ndsctl_json_one(FILE *fp, const char *arg, char *indent, int warn)
+status_json_one(FILE *fp, const char *arg, char *indent, int warn)
 {
 	t_client *client;
 	time_t now;
@@ -2539,7 +2539,7 @@ ndsctl_json_one(FILE *fp, const char *arg, char *indent, int warn)
 			fputs(",\n", fp);
 		}
 
-		ndsctl_json_client(fp, client, now, indent);
+		status_json_client(fp, client, now, indent);
 		fprintf(fp, "}\n");
 	} else if (warn) {
 		fprintf(fp, "{\n");
@@ -2553,7 +2553,7 @@ ndsctl_json_one(FILE *fp, const char *arg, char *indent, int warn)
 }
 
 static void
-ndsctl_json_all(FILE *fp, char *indent, int warn)
+status_json_all(FILE *fp, char *indent, int warn)
 {
 	t_client *client;
 	time_t now;
@@ -2584,7 +2584,7 @@ ndsctl_json_all(FILE *fp, char *indent, int warn)
 
 	while (client != NULL) {
 		fprintf(fp, "%s\"%s\":{\n", indent, client->mac);
-		ndsctl_json_client(fp, client, now, indent);
+		status_json_client(fp, client, now, indent);
 
 		client = client->next;
 		if (client) {
@@ -2626,12 +2626,12 @@ ndsctl_json_all(FILE *fp, char *indent, int warn)
 	}
 
 	UNLOCK_CONFIG();
-	ndsctl_write_preemptive_array(fp);
+	status_write_preemptive_array(fp);
 	fprintf(fp, "\n}\n");
 }
 
 static void
-ndsctl_json_body(FILE *fp, const char *arg, int warn, int legacy_arg_len)
+status_json_body(FILE *fp, const char *arg, int warn, int legacy_arg_len)
 {
 	char indent[5] = {0};
 	int one;
@@ -2649,25 +2649,25 @@ ndsctl_json_body(FILE *fp, const char *arg, int warn, int legacy_arg_len)
 	}
 
 	if (one) {
-		ndsctl_json_one(fp, arg, indent, warn);
+		status_json_one(fp, arg, indent, warn);
 	} else {
 		snprintf(indent, sizeof(indent), "%s", "    ");
-		ndsctl_json_all(fp, indent, warn);
+		status_json_all(fp, indent, warn);
 	}
 }
 
 void
-ndsctl_clients(FILE *fp, const char *arg)
+control_clients(FILE *fp, const char *arg)
 {
 	// Any non-empty argument selects one client (including short IPv6 such as ::1)
-	ndsctl_json_body(fp, arg, 0, 0);
+	status_json_body(fp, arg, 0, 0);
 }
 
 void
-ndsctl_json(FILE *fp, const char *arg)
+control_json(FILE *fp, const char *arg)
 {
 	// Keep the previous "argument longer than 6 characters" rule for one vs all
-	ndsctl_json_body(fp, arg, 1, 1);
+	status_json_body(fp, arg, 1, 1);
 }
 
 

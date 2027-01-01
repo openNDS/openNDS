@@ -35,7 +35,7 @@ config opennds 'setup'
 	###########################################################################################
 
 	# ndsctlsocket
-	# The socket name to use for ndsctl socket access, relative to the tmpfs mountpoint.
+	# The socket name to use for control socket access by the opennds command (and the deprecated ndsctl wrapper), relative to the tmpfs mountpoint.
 	# Any directory/folder specified must exist.
 	# Default: ndsctl.sock (Do not add a leading "/")
 	# Full default socket path would be /tmp/ndsctl.sock in OpenWrt
@@ -251,7 +251,7 @@ config opennds 'setup'
 	# Allow Preemptive Authentication
 	# Default: 1 - Enabled
 	# Disable by setting to 0
-	# This allows the ndsctl utility to preemptively authorise **connected** clients
+	# This allows the opennds command to preemptively authorise **connected** clients
 	# that have not entered the preauthenticated state.
 	# This is used by default to re-authenticate clients after a restart.
 	# This is also useful for example with IoT devices that do not have CPD (captive portal detection)
@@ -583,7 +583,7 @@ config opennds 'setup'
 	#
 	# A single client can have its own idle timeout (minutes) instead, given when it is authenticated:
 	# by BinAuth (idletimeout), a level 3 FAS (the last field of an auth list entry),
-	# ndsctl auth (the last argument), a ThemeSpec (idletimeout) or a preemptivemac entry (idletimeout=).
+	# opennds auth (the last argument), a ThemeSpec (idletimeout) or a preemptivemac entry (idletimeout=).
 	# 0 or not set means this authidletimeout value is used.
 
 	# Session Timeout is the interval after which clients are forced out (a value of 0 means never)
@@ -609,7 +609,7 @@ config opennds 'setup'
 	# Values are in kb/s
 	# If set to 0, there is no upper limit
 	#
-	# Quotas and rates can also be set by FAS via Authmon Daemon, ThemeSpec scripts, BinAuth, and ndsctl auth.
+	# Quotas and rates can also be set by FAS via Authmon Daemon, ThemeSpec scripts, BinAuth, and opennds auth.
 	# Values set by these methods, will override values set in this config file.
 	#
 	# Rates:
@@ -653,7 +653,7 @@ config opennds 'setup'
 	# All rate limits can be globally disabled by setting this option to 0 (zero)
 	#
 	# Example: Disable all rate quotas for all clients, overriding settings made in FAS via Authmon Daemon,
-	#	ThemeSpec scripts, BinAuth, and ndsctl auth:
+	#	ThemeSpec scripts, BinAuth, and opennds auth:
 	#option ratecheckwindow '0'
 	#
 	# Example: Set to 3 checkinterval periods:

@@ -89,11 +89,11 @@ int download_brand_pictures(int refresh);
 /* Collect background children recorded by download_remotes. Safe to call from the SIGCHLD handler. */
 void reap_registered_children(void);
 
-// @brief locks ndsctl
-int ndsctl_lock();
+// @brief takes the control lock (the ndsctl.lock file), shared with the opennds CLI and ndsctl
+int control_lock();
 
-// @brief unlocks ndsctl
-void ndsctl_unlock();
+// @brief releases the control lock
+void control_unlock();
 
 
 // @brief count substrings
@@ -151,27 +151,27 @@ char *get_uptime_string(char buf[64]);
 /*
  * @brief Hashes the running and installed daemon binary once, at daemon start, for the status
  */
-void ndsctl_status_identity_init(void);
+void status_identity_init(void);
 
 /*
  * @brief Writes the status of the opennds process as JSON
  */
-void ndsctl_status(FILE *fp);
+void control_status(FILE *fp);
 
 /*
  * @brief Writes the status of the opennds process as a human-readable table
  */
-void ndsctl_status_table(FILE *fp);
+void control_status_table(FILE *fp);
 
 /*
  * @brief Writes the client list, or one client, as JSON
  */
-void ndsctl_clients(FILE *fp, const char *arg);
+void control_clients(FILE *fp, const char *arg);
 
 /*
  * @brief Writes the client list, or one client, as JSON, with a deprecation warning
  */
-void ndsctl_json(FILE *fp, const char *arg);
+void control_json(FILE *fp, const char *arg);
 
 /** @brief cheap random */
 unsigned short rand16(void);

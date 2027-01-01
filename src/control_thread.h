@@ -19,17 +19,17 @@
  *                                                                  *
 \********************************************************************/
 
-/** @file ndsctl_thread.h
+/** @file control_thread.h
     @brief opennds monitoring thread
     @author Copyright (C) 2004 Alexandre Carmel-Veilleux <acv@acv.ca>
     @author Copyright (C) 2015-2026 Modifications and additions by BlueWave Projects and Services <opennds@blue-wave.net>
 */
 
-#ifndef _NDSCTL_THREAD_H_
-#define _NDSCTL_THREAD_H_
+#ifndef _CONTROL_THREAD_H_
+#define _CONTROL_THREAD_H_
 
 /** @brief Listen for opennds control messages on a unix domain socket */
-void *thread_ndsctl(void *arg);
+void *thread_control(void *arg);
 
 /** @brief Authenticate a client as "ndsctl auth" does
  *
@@ -38,9 +38,9 @@ void *thread_ndsctl(void *arg);
  * Every field after the first is optional. Returns 0 if the client was
  * authenticated, -1 if not.
  */
-int ndsctl_auth_request(const char *arg);
+int control_auth_request(const char *arg);
 
-/** @brief ndsctl_auth_request() for a client in a FAS auth list (level 3 polls)
+/** @brief control_auth_request() for a client in a FAS auth list (level 3 polls)
  *
  * When the custom string holds an email address (emailaddress=), the login first gets the email
  * checks of the built-in login (email_fas_check()), and with email_enable 1 a successful login
@@ -49,6 +49,6 @@ int ndsctl_auth_request(const char *arg);
  * attempts_left the blocked attempts left before the device is blacklisted (0 for a BinAuth
  * refusal, which is not counted). Returns 0 if the client was authenticated, -1 if not.
  */
-int ndsctl_fas_auth_request(const char *arg, int *refused, int *attempts_left);
+int control_fas_auth_request(const char *arg, int *refused, int *attempts_left);
 
 #endif

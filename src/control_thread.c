@@ -19,7 +19,7 @@
  *                                                                  *
 \********************************************************************/
 
-/* @file ndsctl_thread.c
+/* @file control_thread.c
     @brief Monitoring and control of opennds, server part
     @author Copyright (C) 2004 Alexandre Carmel-Veilleux <acv@acv.ca>
     @author Copyright (C) 2015-2026 Modifications and additions by BlueWave Projects and Services <opennds@blue-wave.net>
@@ -59,7 +59,7 @@
 #include "lib/session.h"
 #include "lib/fasapi.h"
 
-#include "ndsctl_thread.h"
+#include "control_thread.h"
 #include "email.h"
 #include "portal.h"
 #include "http_microhttpd_utils.h"
@@ -70,24 +70,24 @@
 extern pthread_mutex_t client_list_mutex;
 extern pthread_mutex_t config_mutex;
 
-static int ndsctl_handler(int fd);
-static void ndsctl_trust(FILE *fp, char *arg);
-static void ndsctl_untrust(FILE *fp, char *arg);
-static void ndsctl_auth(FILE *fp, char *arg);
-static void ndsctl_deauth(FILE *fp, char *arg);
-static void ndsctl_debuglevel(FILE *fp, char *arg);
-static void ndsctl_fas(FILE *fp, const char *action, const char *arg);
-static void ndsctl_enrol_status(FILE *fp);
+static int control_handler(int fd);
+static void control_trust(FILE *fp, char *arg);
+static void control_untrust(FILE *fp, char *arg);
+static void control_auth(FILE *fp, char *arg);
+static void control_deauth(FILE *fp, char *arg);
+static void control_debuglevel(FILE *fp, char *arg);
+static void control_fas(FILE *fp, const char *action, const char *arg);
+static void control_enrol_status(FILE *fp);
 static int auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left);
 
 static int socket_set_non_blocking(int sockfd);
-static int ndsctl_resume_accept(int epoll_fd, int sock);
+static int control_resume_accept(int epoll_fd, int sock);
 
 /* Put the listen socket back into the epoll set once a client slot is free.
  * It is removed while the set is full so epoll_wait cannot write past events.
  */
 static int
-ndsctl_resume_accept(int epoll_fd, int sock)
+control_resume_accept(int epoll_fd, int sock)
 {
 	struct epoll_event ev;
 
@@ -102,7 +102,7 @@ ndsctl_resume_accept(int epoll_fd, int sock)
 			return 0;
 		}
 
-		debug(LOG_ERR, "Could not resume accepting ndsctl connections: %s", strerror(errno));
+		debug(LOG_ERR, "Could not resume accepting control socket connections: %s", strerror(errno));
 		return -1;
 	}
 
@@ -114,7 +114,7 @@ ndsctl_resume_accept(int epoll_fd, int sock)
  @todo This thread loops infinitely, need a watchdog to verify that it is still running?
  */
 void*
-thread_ndsctl(void *arg)
+thread_control(void *arg)
 {
 	int sock, fd, epoll_fd;
 	const char *sock_name;
@@ -131,14 +131,14 @@ thread_ndsctl(void *arg)
 	int watch_shutdown;
 	mode_t old_umask;
 
-	debug(LOG_DEBUG, "Starting ndsctl thread");
+	debug(LOG_DEBUG, "Starting control thread");
 
 	memset(&sa_un, 0, sizeof(sa_un));
 	sock_name = (char *)arg;
 	debug(LOG_DEBUG, "Socket name: %s", sock_name);
 
 	if (strlen(sock_name) > (sizeof(sa_un.sun_path) - 1)) {
-		debug(LOG_ERR, "NDSCTL socket name too long");
+		debug(LOG_ERR, "Control socket name too long");
 		exit(1);
 	}
 
@@ -210,7 +210,7 @@ thread_ndsctl(void *arg)
 	current_fd_count = 1;
 	accepting = 1;
 
-	debug(LOG_DEBUG, "Entering ndsctl thread loop");
+	debug(LOG_DEBUG, "Entering control thread loop");
 
 	while (1) {
 		int wait_ms = -1;
@@ -277,7 +277,7 @@ thread_ndsctl(void *arg)
 					current_fd_count -= 1;
 
 					if (!accepting && current_fd_count < MAX_EVENT_SIZE) {
-						if (ndsctl_resume_accept(epoll_fd, sock) == 0) {
+						if (control_resume_accept(epoll_fd, sock) == 0) {
 							accepting = 1;
 						} else {
 							free(events);
@@ -294,10 +294,10 @@ thread_ndsctl(void *arg)
 				// backlog and stop watching the listen socket until a slot frees.
 				if (current_fd_count >= MAX_EVENT_SIZE) {
 					if (accepting) {
-						debug(LOG_WARNING, "Too many ndsctl connections, not accepting more");
+						debug(LOG_WARNING, "Too many control socket connections, not accepting more");
 
 						if (epoll_ctl(epoll_fd, EPOLL_CTL_DEL, sock, NULL) < 0) {
-							debug(LOG_ERR, "Could not stop accepting ndsctl connections: %s", strerror(errno));
+							debug(LOG_ERR, "Could not stop accepting control socket connections: %s", strerror(errno));
 						}
 
 						accepting = 0;
@@ -324,10 +324,10 @@ thread_ndsctl(void *arg)
 					current_fd_count += 1;
 
 					if (current_fd_count >= MAX_EVENT_SIZE) {
-						debug(LOG_WARNING, "Too many ndsctl connections, not accepting more");
+						debug(LOG_WARNING, "Too many control socket connections, not accepting more");
 
 						if (epoll_ctl(epoll_fd, EPOLL_CTL_DEL, sock, NULL) < 0) {
-							debug(LOG_ERR, "Could not stop accepting ndsctl connections: %s", strerror(errno));
+							debug(LOG_ERR, "Could not stop accepting control socket connections: %s", strerror(errno));
 						}
 
 						accepting = 0;
@@ -335,20 +335,20 @@ thread_ndsctl(void *arg)
 				}
 
 			} else {
-				if (ndsctl_handler(events[i].data.fd)) {
+				if (control_handler(events[i].data.fd)) {
 					free(events);
 					pthread_exit(NULL);
 				}
 				epoll_ctl(epoll_fd, EPOLL_CTL_DEL, events[i].data.fd, &ev);
 				current_fd_count -= 1;
 
-				// socket was closed on 'ndsctl_handler'
+				// socket was closed on 'control_handler'
 				if (events[i].data.fd > 0) {
 					events[i].data.fd = 0;
 				}
 
 				if (!accepting && current_fd_count < MAX_EVENT_SIZE) {
-					if (ndsctl_resume_accept(epoll_fd, sock) == 0) {
+					if (control_resume_accept(epoll_fd, sock) == 0) {
 						accepting = 1;
 					} else {
 						free(events);
@@ -363,7 +363,7 @@ thread_ndsctl(void *arg)
 }
 
 static int
-ndsctl_handler(int fd)
+control_handler(int fd)
 {
 	int done, i, ret = 0;
 	char request[MAX_BUF];
@@ -371,7 +371,7 @@ ndsctl_handler(int fd)
 	ssize_t len;
 	FILE* fp;
 
-	debug(LOG_DEBUG, "Entering thread_ndsctl_handler....");
+	debug(LOG_DEBUG, "Entering control_handler....");
 
 	// Init variables
 	read_bytes = 0;
@@ -384,7 +384,7 @@ ndsctl_handler(int fd)
 	// Read....
 	// The accepted socket is non-blocking. read() returns -1 on EAGAIN and 0
 	// on EOF. Neither is a byte count: adding it walks off the front of
-	// request, and a 0 return spins this thread so later ndsctl commands stall.
+	// request, and a 0 return spins this thread so later control commands stall.
 	while (!done && read_bytes < (int)sizeof(request) - 1) {
 		len = read(fd, request + read_bytes, sizeof(request) - (size_t)read_bytes - 1);
 
@@ -411,12 +411,12 @@ ndsctl_handler(int fd)
 		read_bytes += (int)len;
 	}
 
-	debug(LOG_DEBUG, "ndsctl request received: [%s]", request);
+	debug(LOG_DEBUG, "Control request received: [%s]", request);
 
 	if (strcmp(request, "status") == 0) {
-		ndsctl_status(fp);
+		control_status(fp);
 	} else if (strcmp(request, "status table") == 0) {
-		ndsctl_status_table(fp);
+		control_status_table(fp);
 	} else if (strncmp(request, "status ", 7) == 0) {
 		fprintf(fp, "Unknown status option. Use 'status' or 'status table'.\n");
 	} else if (strcmp(request, "email_status") == 0) {
@@ -430,30 +430,30 @@ ndsctl_handler(int fd)
 	} else if (strncmp(request, "blocklist ", 10) == 0) {
 		email_blocklist(fp, request + 10);
 	} else if (strcmp(request, "clients") == 0) {
-		ndsctl_clients(fp, "");
+		control_clients(fp, "");
 	} else if (strncmp(request, "clients ", 8) == 0) {
-		ndsctl_clients(fp, request + 8);
+		control_clients(fp, request + 8);
 	} else if (strcmp(request, "json") == 0) {
-		ndsctl_json(fp, "");
+		control_json(fp, "");
 	} else if (strncmp(request, "json ", 5) == 0) {
-		ndsctl_json(fp, request + 5);
+		control_json(fp, request + 5);
 	} else if (strncmp(request, "stop", 4) == 0) {
 		// tell the caller to stop the thread
 		ret = 1;
 	} else if (strncmp(request, "trust", 5) == 0) {
-		ndsctl_trust(fp, (request + 6));
+		control_trust(fp, (request + 6));
 	} else if (strncmp(request, "untrust", 7) == 0) {
-		ndsctl_untrust(fp, (request + 8));
+		control_untrust(fp, (request + 8));
 	} else if (strncmp(request, "auth", 4) == 0) {
-		ndsctl_auth(fp, (request + 5));
+		control_auth(fp, (request + 5));
 	} else if (strncmp(request, "deauth", 6) == 0) {
-		ndsctl_deauth(fp, (request + 7));
+		control_deauth(fp, (request + 7));
 	} else if (strncmp(request, "fas_custom ", 11) == 0) {
-		ndsctl_fas(fp, "custom", (request + 11));
+		control_fas(fp, "custom", (request + 11));
 	} else if (strncmp(request, "fas_deauthed ", 13) == 0) {
-		ndsctl_fas(fp, "deauthed", (request + 13));
+		control_fas(fp, "deauthed", (request + 13));
 	} else if (strncmp(request, "enrol_status", 12) == 0) {
-		ndsctl_enrol_status(fp);
+		control_enrol_status(fp);
 	} else if (strncmp(request, "enrol_request", 13) == 0) {
 		if (enrol_request_new() == 0) {
 			fprintf(fp, "Yes");
@@ -467,18 +467,18 @@ ndsctl_handler(int fd)
 		// also turned to NUL, or stays 0 if it was not read). With an
 		// argument, a space is at [10] and the value starts at [11].
 		if (request[10] == ' ') {
-			ndsctl_debuglevel(fp, request + 11);
+			control_debuglevel(fp, request + 11);
 		} else {
-			ndsctl_debuglevel(fp, "");
+			control_debuglevel(fp, "");
 		}
 	}
 
 	if (!done) {
-		debug(LOG_ERR, "Invalid ndsctl request.");
+		debug(LOG_ERR, "Invalid control request.");
 	}
 
-	debug(LOG_DEBUG, "ndsctl request processed: [%s]", request);
-	debug(LOG_DEBUG, "Exiting thread_ndsctl_handler....");
+	debug(LOG_DEBUG, "Control request processed: [%s]", request);
+	debug(LOG_DEBUG, "Exiting control_handler....");
 
 	// Close and flush fp, also closes underlying fd
 	fclose(fp);
@@ -487,7 +487,7 @@ ndsctl_handler(int fd)
 
 /* opennds enrol status */
 static void
-ndsctl_enrol_status(FILE *fp)
+control_enrol_status(FILE *fp)
 {
 	char text[1024];
 
@@ -497,7 +497,7 @@ ndsctl_enrol_status(FILE *fp)
 
 /* A string for the FAS, base64 encoded by the CLI. The FAS thread sends it. */
 static void
-ndsctl_fas(FILE *fp, const char *action, const char *arg)
+control_fas(FILE *fp, const char *action, const char *arg)
 {
 	char *text;
 	size_t len = 0;
@@ -529,9 +529,9 @@ ndsctl_fas(FILE *fp, const char *action, const char *arg)
 }
 
 static void
-ndsctl_auth(FILE *fp, char *arg)
+control_auth(FILE *fp, char *arg)
 {
-	if (ndsctl_auth_request(arg) == 0) {
+	if (control_auth_request(arg) == 0) {
 		fprintf(fp, "Yes");
 	} else {
 		fprintf(fp, "No");
@@ -539,13 +539,13 @@ ndsctl_auth(FILE *fp, char *arg)
 }
 
 int
-ndsctl_auth_request(const char *arg)
+control_auth_request(const char *arg)
 {
 	return auth_request(arg, 0, NULL, NULL);
 }
 
 int
-ndsctl_fas_auth_request(const char *arg, int *refused, int *attempts_left)
+control_fas_auth_request(const char *arg, int *refused, int *attempts_left)
 {
 	*refused = 0;
 	*attempts_left = 0;
@@ -600,12 +600,12 @@ auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left)
 	int found;
 	int refusal;
 
-	debug(LOG_DEBUG, "Entering ndsctl_auth [%s]", arg);
+	debug(LOG_DEBUG, "Entering control_auth [%s]", arg);
 
 	argbase = strdup(arg);
 
 	if (argbase == NULL) {
-		debug(LOG_ERR, "ndsctl_auth: out of memory");
+		debug(LOG_ERR, "control_auth: out of memory");
 		return -1;
 	}
 
@@ -803,7 +803,7 @@ auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left)
 			client->download_quota = downloadquota;
 			client->idle_timeout = idle_timeout;
 
-			debug(LOG_DEBUG, "ndsctl_thread: client session start time [ %lu ], end time [ %lu ]", now, client->session_end);
+			debug(LOG_DEBUG, "control_thread: client session start time [ %lu ], end time [ %lu ]", now, client->session_end);
 
 			rc = auth_client_auth_nolock(id, "ndsctl_auth", customdata);
 		}
@@ -835,19 +835,19 @@ auth_request(const char *arg, int remote_fas, int *refused, int *attempts_left)
 
 	free(argbase);
 	free(customdata);
-	debug(LOG_DEBUG, "Exiting ndsctl_auth...");
+	debug(LOG_DEBUG, "Exiting control_auth...");
 
 	return rc;
 }
 
 static void
-ndsctl_deauth(FILE *fp, char *arg)
+control_deauth(FILE *fp, char *arg)
 {
 	t_client *client;
 	unsigned id;
 	int rc;
 
-	debug(LOG_DEBUG, "Entering ndsctl_deauth [%s]", arg);
+	debug(LOG_DEBUG, "Entering control_deauth [%s]", arg);
 
 	LOCK_CLIENT_LIST();
 	client = client_list_find_by_any(arg, arg, arg);
@@ -867,15 +867,15 @@ ndsctl_deauth(FILE *fp, char *arg)
 		fprintf(fp, "No");
 	}
 
-	debug(LOG_DEBUG, "Exiting ndsctl_deauth...");
+	debug(LOG_DEBUG, "Exiting control_deauth...");
 }
 
 static void
-ndsctl_trust(FILE *fp, char *arg)
+control_trust(FILE *fp, char *arg)
 {
 	int rc;
 
-	debug(LOG_DEBUG, "Entering ndsctl_trust [%s]", arg);
+	debug(LOG_DEBUG, "Entering control_trust [%s]", arg);
 
 	rc = auth_client_trust(arg);
 	if (rc == 0) {
@@ -884,15 +884,15 @@ ndsctl_trust(FILE *fp, char *arg)
 		fprintf(fp, "No");
 	}
 
-	debug(LOG_DEBUG, "Exiting ndsctl_trust.");
+	debug(LOG_DEBUG, "Exiting control_trust.");
 }
 
 static void
-ndsctl_untrust(FILE *fp, char *arg)
+control_untrust(FILE *fp, char *arg)
 {
 	int rc;
 
-	debug(LOG_DEBUG, "Entering ndsctl_untrust [%s]", arg);
+	debug(LOG_DEBUG, "Entering control_untrust [%s]", arg);
 
 	rc = auth_client_untrust(arg);
 	if (rc == 0) {
@@ -901,15 +901,15 @@ ndsctl_untrust(FILE *fp, char *arg)
 		fprintf(fp, "No");
 	}
 
-	debug(LOG_DEBUG, "Exiting ndsctl_untrust.");
+	debug(LOG_DEBUG, "Exiting control_untrust.");
 }
 
 static void
-ndsctl_debuglevel(FILE *fp, char *arg)
+control_debuglevel(FILE *fp, char *arg)
 {
 	s_config *config = config_get_config();
 
-	debug(LOG_DEBUG, "Entering ndsctl_debuglevel [%s]", arg);
+	debug(LOG_DEBUG, "Entering control_debuglevel [%s]", arg);
 
 	LOCK_CONFIG();
 
@@ -924,7 +924,7 @@ ndsctl_debuglevel(FILE *fp, char *arg)
 
 	UNLOCK_CONFIG();
 
-	debug(LOG_DEBUG, "Exiting ndsctl_debuglevel.");
+	debug(LOG_DEBUG, "Exiting control_debuglevel.");
 }
 
 static int

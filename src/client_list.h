@@ -137,10 +137,10 @@ int client_has_address(const t_client *client, const char *ip);
 t_client * client_list_find_by_id(const unsigned id);
 
 /** @brief Finds a client only by its IP */
-t_client *client_list_find_by_ip(const char ip[]); /* needed by firewall.c, auth.c * and ndsctl_thread.c */
+t_client *client_list_find_by_ip(const char ip[]); /* needed by firewall.c, auth.c * and control_thread.c */
 
 /** @brief Finds a client only by its MAC */
-t_client *client_list_find_by_mac(const char mac[]); /* needed by ndsctl_thread.c */
+t_client *client_list_find_by_mac(const char mac[]); /* needed by control_thread.c */
 
 /** @brief Finds a client by its token */
 t_client *client_list_find_by_token(const char token[]);

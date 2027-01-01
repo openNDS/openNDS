@@ -68,10 +68,10 @@ get_debuglevel() {
 
 # Encode the custom string
 encode_custom() {
-	do_ndsctl b64encode "$binauth_custom"
+	do_opennds b64encode "$binauth_custom"
 
 	if [ "$ndsstatus" = "ready" ]; then
-		custom=$ndsctlout
+		custom=$cliout
 	else
 		custom=""
 	fi
@@ -161,17 +161,17 @@ get_data_file() {
 }
 
 # Function to send commands to openNDS:
-# The ndsctl command and each of its arguments are passed as separate arguments, eg:
-# do_ndsctl b64decode "$b64frag"
-# They are passed to ndsctl unchanged and are never evaluated as shell code.
-do_ndsctl () {
+# The opennds command and each of its arguments are passed as separate arguments, eg:
+# do_opennds b64decode "$b64frag"
+# They are passed to opennds unchanged and are never evaluated as shell code.
+do_opennds () {
 	local timeout=16
 
 	for tic in $(seq $timeout); do
 		ndsstatus="ready"
-		ndsctlout=$(ndsctl "$@")
+		cliout=$(opennds "$@")
 
-		for keyword in $ndsctlout; do
+		for keyword in $cliout; do
 
 			if [ "$keyword" = "locked" ] || [ "$keyword" = "busy," ]; then
 				ndsstatus="busy"
@@ -219,6 +219,11 @@ do_ndsctl () {
 			break
 		fi
 	done
+}
+
+# Old name of do_opennds, kept so custom ThemeSpec and statuspath scripts that call it keep working
+do_ndsctl () {
+	do_opennds "$@"
 }
 
 get_theme_environment() {
@@ -336,9 +341,9 @@ get_theme_environment() {
 			fi
 
 			#base64 decode the current fragment
-			do_ndsctl b64decode "$b64frag"
-			frag=$ndsctlout
-			ndsctlout=""
+			do_opennds b64decode "$b64frag"
+			frag=$cliout
+			cliout=""
 
 			# parse variables in this fragment (each time round this loop we will add more parsed variables)
 			query="$frag"
@@ -574,17 +579,17 @@ auth_log () {
 
 	if [ -n "$idletimeout" ]; then
 		# The idle timeout follows the custom string, which may be empty
-		do_ndsctl auth "$rhid" $quotas "$custom" "$idletimeout"
+		do_opennds auth "$rhid" $quotas "$custom" "$idletimeout"
 	elif [ -z "$custom" ]; then
-		do_ndsctl auth "$rhid" $quotas
+		do_opennds auth "$rhid" $quotas
 	else
-		do_ndsctl auth "$rhid" $quotas "$custom"
+		do_opennds auth "$rhid" $quotas "$custom"
 	fi
 
 	set +f
 
-	authstat=$ndsctlout
-	# $authstat contains the response from do_ndsctl
+	authstat=$cliout
+	# $authstat contains the response from do_opennds
 
 	loginfo="$userinfo, status=$authstat, mac=$clientmac, ip=$clientip, client_type=$client_type, cpi_query=$cpi_query, zone=$client_zone, ua=$user_agent"
 	write_log
@@ -1037,8 +1042,11 @@ preemptivemac() {
 		return 0
 	fi
 
-	custom=$(ndsctl b64encode "preemptivemac-$1")
-	ndsctl auth "$1" 0 0 0 0 0 "$custom" > /dev/null
+	# Not a portal page, so a busy daemon must not print the busy page
+	libcall="yes"
+	do_opennds b64encode "preemptivemac-$1"
+	custom=$cliout
+	do_opennds auth "$1" 0 0 0 0 0 "$custom" > /dev/null
 }
 
 resolve_fqdn() {
@@ -1201,7 +1209,7 @@ if [ "$query_type" = "%3ffas%3d" ]; then
 	# Client Custom String
 	custom=""
 	# You can choose to define a custom string. This will be b64 encoded and sent to openNDS.
-	# There it will be made available to be displayed in the output of ndsctl json as well as being sent
+	# There it will be made available to be displayed in the output of opennds clients as well as being sent
 	#	to the BinAuth post authentication processing script if enabled.
 	# Set the variable $binauth_custom to the desired value.
 	# Values set here can be overridden by the themespec file
@@ -1743,13 +1751,13 @@ elif [ "$1" = "auth" ]; then
 		exit 1
 	else
 
-		authstr=$(ndsctl b64decode "$2")
+		authstr=$(opennds b64decode "$2")
 
 		libcall="yes"
 
 		# authstr is a space separated list of fields, so it is split into arguments.
 		set -f
-		do_ndsctl auth $authstr
+		do_opennds auth $authstr
 		set +f
 
 		if [ "$ndsstatus" = "authenticated" ]; then
@@ -1758,7 +1766,7 @@ elif [ "$1" = "auth" ]; then
 			debugtype="debug"
 		fi
 
-		syslogmessage="$ndsctlout"
+		syslogmessage="$cliout"
 		write_to_syslog
 	fi
 
@@ -1777,10 +1785,10 @@ elif [ "$1" = "deauth" ]; then
 	else
 		clientaddress=$2
 		libcall="yes"
-		do_ndsctl deauth "$clientaddress"
+		do_opennds deauth "$clientaddress"
 
-		authstat=$ndsctlout
-		# $authstat contains the response from do_ndsctl
+		authstat=$cliout
+		# $authstat contains the response from do_opennds
 		echo "$authstat"
 	fi
 

@@ -712,7 +712,7 @@ config_init(int argc, char **argv)
 	config.denydir = set_option_str("denydir", DEFAULT_DENYDIR, debug_level);
 	config.preauthdir = set_option_str("preauthdir", DEFAULT_PREAUTHDIR, debug_level);
 	// The socket name, relative to the tmpfs mountpoint, as ndsctl and the opennds CLI read it
-	config.ndsctl_sock = set_option_str("ndsctlsocket", DEFAULT_NDSCTL_SOCK, debug_level);
+	config.control_sock = set_option_str("ndsctlsocket", DEFAULT_CONTROL_SOCK, debug_level);
 	config.authentication_mark = set_option_str("authentication_mark", DEFAULT_AUTHENTICATION_MARK, debug_level);
 	config.custombinauth = set_option_str("custombinauth", DEFAULT_CUSTOMBINAUTH, debug_level);
 	sscanf(set_option_str("custombinauth_enable", DEFAULT_CUSTOMBINAUTH_ENABLE, debug_level), "%u", &config.custombinauth_enable);
@@ -904,7 +904,7 @@ config_init(int argc, char **argv)
 	lockfile = safe_calloc(STATUS_BUF);
 	safe_snprintf(lockfile, STATUS_BUF, "%s/ndsctl.lock", config.tmpfsmountpoint);
 
-	//Remove ndsctl lock file if it exists
+	//Remove the control lock file if it exists
 	if ((fd = fopen(lockfile, "r")) != NULL) {
 		fclose(fd);
 		remove(lockfile);

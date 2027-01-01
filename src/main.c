@@ -71,7 +71,7 @@
 #include "commandline.h"
 #include "auth.h"
 #include "client_list.h"
-#include "ndsctl_thread.h"
+#include "control_thread.h"
 #include "enrol.h"
 #include "firewall.h"
 #include "fas.h"
@@ -636,11 +636,11 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Maximum Html Page size is [ %llu ] Bytes", HTMLMAXSIZE);
 
 	// The ndsctl socket name (option ndsctlsocket) is relative to the tmpfs mountpoint, as ndsctl reads it
-	safe_asprintf(&socket, "%s/%s", config->tmpfsmountpoint, config->ndsctl_sock);
-	free(config->ndsctl_sock);
-	config->ndsctl_sock = socket;
+	safe_asprintf(&socket, "%s/%s", config->tmpfsmountpoint, config->control_sock);
+	free(config->control_sock);
+	config->control_sock = socket;
 
-	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
+	debug(LOG_NOTICE, "Socket access at %s", config->control_sock);
 
 	// Check if login script or custom preauth script is enabled
 	// Modes 1, 2, 4, 5 and 6 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
@@ -910,7 +910,7 @@ main_loop(int argc, char **argv)
 	}
 
 	// The hash of the running daemon binary, for the status
-	ndsctl_status_identity_init();
+	status_identity_init();
 
 	// libuclient (FAS requests) and libubus share uloop. Set it up before any thread starts.
 	if (fetch_init() != 0) {
@@ -955,9 +955,9 @@ main_loop(int argc, char **argv)
 	}
 
 	// Start control thread
-	result = pthread_create(&tid, NULL, thread_ndsctl, (void *)(config->ndsctl_sock));
+	result = pthread_create(&tid, NULL, thread_control, (void *)(config->control_sock));
 	if (result != 0) {
-		debug(LOG_ERR, "FATAL: Failed to create thread_ndsctl - exiting");
+		debug(LOG_ERR, "FATAL: Failed to create thread_control - exiting");
 		termination_handler(1);
 	}
 

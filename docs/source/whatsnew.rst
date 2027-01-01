@@ -4,6 +4,10 @@ What's New - openNDS 12
 Changes in the current major version, 12.0.0, and in openNDS 11. For earlier versions see :doc:`changelog`.
 
 opennds (12.0.0)
+  * Change - the internal ndsctl thread, lock and status functions are renamed to control_* and status_* names, and ndsctl_thread.c to control_thread.c; no change to behaviour or to the ndsctl compatibility wrapper [bluewavenet]
+  * Change - the legacy helper libopennds.sh and the community statuspath example now call the opennds command instead of ndsctl; do_ndsctl is kept as an alias of do_opennds [bluewavenet]
+  * Fix - libopennds preemptivemac with a client MAC now uses the same lock and retry as the other helper calls [bluewavenet]
+  * Docs - ndsctl is described as deprecated, and examples use the opennds command [bluewavenet]
   * Fix - opennds could crash with a divide by zero (signal 8) in the client rate check if a client logged in while the check was running; the check now uses a window of at least one second (issue 781, PR 783) [sa-fw-an]
   * Fix - the BinAuth lock could be taken by the web server and client check threads at the same time, leaking one file descriptor and closing another twice; the lock is now shared by counting its holders (PR 784) [sa-fw-an]
   * Fix - the opennds control socket stopped answering when two clients were waiting to be accepted at once; the listening socket is now level-triggered (PR 780) [cateim]

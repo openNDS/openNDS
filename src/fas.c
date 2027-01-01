@@ -35,7 +35,7 @@
 #include "enrol.h"
 #include "fas.h"
 #include "main.h"
-#include "ndsctl_thread.h"
+#include "control_thread.h"
 #include "safe.h"
 #include "lib/cfg.h"
 #include "lib/crypto.h"
@@ -274,7 +274,7 @@ static void auth_from_list(const char *reply, char *ack, size_t ack_size, char *
 			continue;
 		}
 
-		if (ndsctl_fas_auth_request(arg, &refused, &attempts_left) == 0) {
+		if (control_fas_auth_request(arg, &refused, &attempts_left) == 0) {
 			ack_add(ack, ack_size, rhid);
 		} else if (refused != 0) {
 			if (refused == FASAPI_REFUSED_BINAUTH) {

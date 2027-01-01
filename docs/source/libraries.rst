@@ -352,7 +352,7 @@ preemptivemac
 
     arg1: preemptivemac, prints the preemptivemac list. openNDS reads the list itself every checkinterval and authenticates the clients in it that have a DHCP lease.
 
-    arg2: optional client mac address to authenticate now (with ndsctl auth and the global limits) instead of printing the list
+    arg2: optional client mac address to authenticate now (with opennds auth and the global limits) instead of printing the list
 
 Returns exit code 0 always
 

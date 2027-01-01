@@ -1,7 +1,7 @@
 Using ndsctl
 ############
 
-In openNDS v12 the command is ``opennds``, and ``ndsctl`` is kept as a compatibility wrapper for it, so existing scripts keep working: ``ndsctl <command>`` runs the same code as ``opennds <command>``. ``opennds help`` (or ``ndsctl help``) lists every command, including the newer ones such as ``opennds faskey`` (see :doc:`fas_api`) and ``opennds enrol`` (see :doc:`enrol`). Some command line options:
+In openNDS v12 the command is ``opennds``, and ``ndsctl`` is deprecated. It is kept as a compatibility wrapper for it, so existing scripts keep working, and is planned to be removed in a later version: ``ndsctl <command>`` runs the same code as ``opennds <command>``. ``opennds help`` (or ``ndsctl help``) lists every command, including the newer ones such as ``opennds faskey`` (see :doc:`fas_api`) and ``opennds enrol`` (see :doc:`enrol`). Some command line options:
 
 * To print to stdout the status of the openNDS daemon as JSON (gateway details, totals, clients, trusted MAC addresses and preemptive MAC addresses; the gateway fields are in a ``gateway`` object):
 

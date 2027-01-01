@@ -11,7 +11,7 @@ Der Betreiber ist dafür verantwortlich, dass diese Bedingungen und der Betrieb 
 Um den Dienst betreiben zu können, speichern wir:
 
 - die Daten, die Sie bei der Anmeldung angeben, zum Beispiel einen Benutzernamen oder eine E-Mail-Adresse
-- technische Daten Ihres Geräts, die der Dienst zum Betrieb benötigt, zum Beispiel seine Netzwerkadressen
+- technische Daten Ihres Endgeräts, die für den Betrieb erforderlich sind, zum Beispiel seine Netzwerkadressen
 
 Wir speichern diese Informationen, damit der Dienst funktioniert, für die Unterstützung bei Problemen sowie zu Ihrem Schutz und zum Schutz des Betreibers. Sie werden sicher aufbewahrt und nicht an Dritte weitergegeben, außer wenn das Gesetz es verlangt oder sie als Nachweis bei missbräuchlicher Nutzung benötigt werden.
 

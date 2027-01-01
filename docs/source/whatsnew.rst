@@ -4,6 +4,7 @@ What's New - openNDS 12
 Changes in the current major version, 12.0.0, and in openNDS 11. For earlier versions see :doc:`changelog`.
 
 opennds (12.0.0)
+  * Fix - German terms: the device data point in the Datenschutz section is reworded so it reads naturally; thanks to Sr. Johanna for the review [bluewavenet]
   * Change - the internal ndsctl thread, lock and status functions are renamed to control_* and status_* names, and ndsctl_thread.c to control_thread.c; no change to behaviour or to the ndsctl compatibility wrapper [bluewavenet]
   * Change - the legacy helper libopennds.sh and the community statuspath example now call the opennds command instead of ndsctl; do_ndsctl is kept as an alias of do_opennds [bluewavenet]
   * Fix - libopennds preemptivemac with a client MAC now uses the same lock and retry as the other helper calls [bluewavenet]

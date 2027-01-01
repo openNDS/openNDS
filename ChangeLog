@@ -1,4 +1,5 @@
 opennds (12.0.0)
+  * Change - German terms: rewritten as natural German rather than a literal translation, following review by Sr. Johanna [bluewavenet]
   * Change - opennds status table (and ndsctl status table) now prints a short summary: version, uptime, gateway name and interface, upstream online state, portal type and login option, the client counts (total, authenticated and preauthenticated) and one line per client with MAC, IP, state and this session's download and upload; opennds status table full prints the full table as before, apart from a new first line that points to the short table and the JSON; the short table starts with a similar line pointing to the full table and the JSON; the JSON from opennds status is unchanged [bluewavenet]
   * Fix - German terms: the device data point in the Datenschutz section is reworded so it reads naturally; thanks to Sr. Johanna for the review [bluewavenet]
   * Change - the internal ndsctl thread, lock and status functions are renamed to control_* and status_* names, and ndsctl_thread.c to control_thread.c; no change to behaviour or to the ndsctl compatibility wrapper [bluewavenet]

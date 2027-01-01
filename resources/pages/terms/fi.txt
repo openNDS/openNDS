@@ -1,0 +1,57 @@
+# Käyttöehdot — ensimmäinen käännös.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} tarjoaa tämän Wi-Fi-palvelun. Käyttämällä sitä hyväksyt nämä ehdot.
+
+Operaattori vastaa siitä, että nämä ehdot ja palvelun toteutus noudattavat sen maassa tai alueella sovellettavia lakeja ja määräyksiä. Tämä oletusteksti on vain lähtökohta. Se ei ole oikeudellista neuvontaa.
+
+## Tietosuoja
+
+Palvelun tarjoamiseksi säilytämme:
+
+- tiedot, jotka annat kirjautuessasi, kuten käyttäjätunnuksen tai sähköpostiosoitteen
+- laitteesi tekniset tiedot, joita palvelu tarvitsee toimiakseen, kuten verkon osoitteet
+
+Säilytämme näitä tietoja, jotta palvelu voi toimia, tukea varten sekä sinun ja operaattorin suojaamiseksi. Tiedot säilytetään turvallisesti, eikä niitä jaeta kolmansille osapuolille, paitsi jos laki sitä vaatii tai niitä tarvitaan väärinkäytön todisteena.
+
+Säilytämme näitä tietoja {{v:data_retention}}. Tietoja koskevat kysymykset: {{v:contact_email}}.
+
+## Hyväksyttävä käyttö
+
+Pääsy myönnetään sillä edellytyksellä, ettet käytä palvelua väärin.
+
+Vastaat itse laitteesi ja tietojesi turvallisuudesta.
+
+Saat käyttää palvelua vain tässä tarjottuun internetiin pääsyyn. Et saa myydä sitä eteenpäin etkä antaa laitteellesi toista verkko-osoitetta rajoitusten kiertämiseksi.
+
+Et saa:
+
+- käyttää niin paljon kapasiteettia, etteivät muut saa kohtuullista palvelua
+- yrittää murtaa suojausta tai käyttää järjestelmiä tai tietoja, joihin sinulla ei ole oikeutta
+- poistaa tekijänoikeus- tai muita ilmoituksia
+- kerätä tietoja muista käyttäjistä ilman lupaa
+- kirjautua väärällä henkilöllisyydellä
+- lähettää roskapostia tai muuta ei-toivottua viestintää
+- lähettää haittaohjelmia tai muuta haitallista ohjelmistoa
+- käyttää palvelua mihinkään lainvastaiseen, häiritsevään, loukkaavaan tai petolliseen tarkoitukseen
+
+Operaattori voi estää liikennettä suojatakseen palvelua ja muita käyttäjiä. Ilmoita osoitteeseen {{v:contact_email}}, jos saat tietää luvattomasta käytöstä tai tietoturvaongelmasta.
+
+## Ei takuuta
+
+Operaattori ei hallitse eikä ole vastuussa tiedoista, sisällöstä, palveluista tai tuotteista, joihin pääset tämän internetyhteyden kautta.
+
+Palvelu tarjotaan sellaisenaan. Lain sallimassa enimmäislaajuudessa operaattori kiistää kaikki takuut, mukaan lukien hiljaiset takuut kaupattavuudesta, tiettyyn tarkoitukseen sopivuudesta ja oikeuksien loukkaamattomuudesta.
+
+## Vastuu
+
+Lain sallimassa enimmäislaajuudessa operaattori ei ole vastuussa palvelun käytöstäsi, väärinkäytöstäsi tai siihen tukeutumisestasi eikä muiden käyttäjien teoista (mukaan lukien tekijänoikeuden tai muiden immateriaalioikeuksien loukkaukset). Kirjautumistiedot ja laitteen tunnisteet voidaan säilyttää ja, jos laki sen sallii, käyttää todisteena.
+
+Sitoudut korvaamaan operaattorille vaatimukset, jotka johtuvat palvelun käytöstäsi.
+
+## Muutokset
+
+Operaattori voi milloin tahansa muuttaa tai lopettaa palvelun tai nämä ehdot. Kun se on kohtuullista, ilmoitus annetaan, mutta se ei aina ole mahdollista. Lue nämä ehdot uudelleen aika ajoin.
+
+Operaattori voi myös milloin tahansa keskeyttää tai lopettaa käyttöoikeutesi. Silloin oikeutesi käyttää palvelua päättyy.

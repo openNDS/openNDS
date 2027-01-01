@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⁨⁨Willkommen⁩ — ⁨Example Network⁩⁩</title>
+  <link rel="stylesheet" href="../../splash.css">
+  <link rel="icon" href="../../images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="../../images/logo.png" width="200" height="99" alt="openNDS">
+      <p class="brand__name">⁨Example Network⁩</p>
+    </header>
+    <main>
+      <div class="hero-wrap">
+        <img class="hero" src="../../images/splash.jpg" width="800" height="450" alt="openNDS-WLAN-Anmeldeseite">
+      </div>
+      <h1 class="title">Willkommen</h1>
+      <p class="lede">⁨Sie sind mit ⁨Example Network⁩ verbunden. Um das Internet zu nutzen, stimmen Sie bitte den Nutzungsbedingungen zu.⁩</p>
+      <form class="form" method="get" action="status.html">
+        <!-- openNDS: hidden FAS / auth fields are inserted here -->
+        <button class="btn" type="submit">Nutzungsbedingungen zustimmen</button>
+      </form>
+      <a class="btn" href="terms.html">Nutzungsbedingungen lesen</a>
+    </main>
+    <footer class="foot">
+      <form class="langform" method="get" action="splash.html">
+        <!-- openNDS: hidden FAS / auth fields must be carried here too, so the session is kept when the language changes -->
+        <label class="langform__label" for="ui-lang">Sprache</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          <option value="cs" lang="cs" dir="ltr">Čeština</option>
+          <option value="cy" lang="cy" dir="ltr">Cymraeg</option>
+          <option value="da" lang="da" dir="ltr">Dansk</option>
+          <option value="de" lang="de" dir="ltr" selected>Deutsch</option>
+          <option value="el" lang="el" dir="ltr">Ελληνικά</option>
+          <option value="en" lang="en" dir="ltr">English</option>
+          <option value="es" lang="es" dir="ltr">Español</option>
+          <option value="fi" lang="fi" dir="ltr">Suomi</option>
+          <option value="fr" lang="fr" dir="ltr">Français</option>
+          <option value="ga" lang="ga" dir="ltr">Gaeilge</option>
+          <option value="gd" lang="gd" dir="ltr">Gàidhlig</option>
+          <option value="hi" lang="hi" dir="ltr">हिन्दी</option>
+          <option value="hu" lang="hu" dir="ltr">Magyar</option>
+          <option value="id" lang="id" dir="ltr">Indonesia</option>
+          <option value="it" lang="it" dir="ltr">Italiano</option>
+          <option value="ja" lang="ja" dir="ltr">日本語</option>
+          <option value="ko" lang="ko" dir="ltr">한국어</option>
+          <option value="nb" lang="nb" dir="ltr">Norsk Bokmål</option>
+          <option value="nl" lang="nl" dir="ltr">Nederlands</option>
+          <option value="pl" lang="pl" dir="ltr">Polski</option>
+          <option value="pt" lang="pt" dir="ltr">Português</option>
+          <option value="ro" lang="ro" dir="ltr">Română</option>
+          <option value="ru" lang="ru" dir="ltr">Русский</option>
+          <option value="sv" lang="sv" dir="ltr">Svenska</option>
+          <option value="tr" lang="tr" dir="ltr">Türkçe</option>
+          <option value="uk" lang="uk" dir="ltr">Українська</option>
+          <option value="vi" lang="vi" dir="ltr">Tiếng Việt</option>
+          <option value="zh-Hans" lang="zh-Hans" dir="ltr">简体中文</option>
+          <option value="zh-Hant" lang="zh-Hant" dir="ltr">繁體中文</option>
+          <option value="ar" lang="ar" dir="rtl">العربية</option>
+        </select>
+        <button class="langform__go" type="submit">OK</button>
+      </form>
+      <p>⁨Dieser WLAN-Zugang wird von ⁨Example Network⁩ bereitgestellt.⁩</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,57 @@
+# Machine-assisted translation. Please have a native speaker review.
+# This is an informational translation; the English version prevails.
+# Starting point only, not legal advice.
+
+{{v:operator_name}} proporciona este servicio Wi-Fi. Al usarlo, usted acepta estos términos.
+
+El operador es responsable de asegurarse de que estos términos, y la forma en que se presta el servicio, cumplan las leyes y normas aplicables en su país o región. Este texto predeterminado es solo un punto de partida. No constituye asesoramiento jurídico.
+
+## Privacidad
+
+Para operar el servicio almacenamos:
+
+- los datos que usted facilita al iniciar sesión, como un nombre de usuario o una dirección de correo electrónico
+- los datos técnicos de su dispositivo que el servicio necesita para funcionar, como sus direcciones de red
+
+Conservamos esta información para que el servicio pueda funcionar, para el soporte y para protegerle a usted y al operador. Se almacena de forma segura y no se comparte con terceros, salvo cuando la ley lo exija o cuando sea necesaria como prueba de un uso indebido.
+
+Conservamos esta información durante {{v:data_retention}}. Para preguntas sobre sus datos, contacte con {{v:contact_email}}.
+
+## Uso aceptable
+
+El acceso se concede con el entendimiento de que usted no hará un uso indebido del servicio.
+
+Usted es responsable de la seguridad de su propio dispositivo y de sus datos.
+
+Solo puede usar el servicio para acceder a Internet como se indica aquí. No debe revenderlo ni asignar a su dispositivo una dirección de red distinta para eludir los controles.
+
+No debe:
+
+- usar tanta capacidad que otras personas no puedan obtener un servicio justo
+- intentar eludir la seguridad, o acceder a sistemas o datos que no tiene permiso para usar
+- quitar avisos de derechos de autor u otros avisos
+- recopilar información sobre otros usuarios sin permiso
+- iniciar sesión con datos falsos
+- enviar correo no deseado u otros mensajes no solicitados
+- enviar malware u otro software dañino
+- usar el servicio para algo ilícito, de acoso, abusivo o fraudulento
+
+El operador puede bloquear tráfico para proteger el servicio y a otros usuarios. Informe a {{v:contact_email}} si tiene conocimiento de un uso no autorizado o de un problema de seguridad.
+
+## Sin garantía
+
+El operador no controla ni es responsable de los datos, contenidos, servicios o productos a los que usted acceda a través de esta conexión a Internet.
+
+El servicio se proporciona tal cual. En la máxima medida permitida por la ley, el operador excluye todas las garantías, incluidas las garantías implícitas de comerciabilidad, idoneidad para un fin y no infracción.
+
+## Responsabilidad
+
+En la máxima medida permitida por la ley, el operador no es responsable de su uso, mal uso o confianza en el servicio, ni de los actos de otros usuarios (incluida la infracción de derechos de autor u otros derechos de propiedad intelectual). Los datos de inicio de sesión y los identificadores del dispositivo pueden conservarse y, cuando la ley lo permita, usarse como prueba.
+
+Usted acepta indemnizar al operador frente a reclamaciones de terceros que se deriven de su uso del servicio.
+
+## Cambios
+
+El operador puede cambiar o poner fin al servicio, o a estos términos, en cualquier momento. Cuando sea razonable, se dará un aviso, pero no siempre será posible. Lea estos términos de vez en cuando.
+
+El operador también puede suspender o poner fin a su acceso en cualquier momento. Si eso ocurre, finaliza su derecho a usar el servicio.

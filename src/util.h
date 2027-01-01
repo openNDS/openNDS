@@ -28,6 +28,8 @@
 #ifndef _UTIL_H_
 #define _UTIL_H_
 
+#include <sys/types.h>
+
 #define MIN(X, Y) (((X) < (Y)) ? (X) : (Y))
 #define MAX(X, Y) (((X) > (Y)) ? (X) : (Y))
 
@@ -51,6 +53,7 @@ char *get_iface_ip(const char ifname[], int ip6);
 /* @brief Check a network interface (return 1 if true) */
 int iface_exists(const char ifname[]);
 int iface_is_bridge(const char ifname[]);
+int iface_is_vlan(const char ifname[]);
 
 /* @brief Get the first IPv4 address of an interface (return 1 if found) */
 int get_iface_ipv4(const char ifname[], char *addr, size_t addr_len);
@@ -76,43 +79,69 @@ time_t get_system_uptime();
 /* @brief Returns the hash of a string */
 int hash_str(char *buf, int hash_len, const char *src);
 
-// @brief Downloads remote files specified in the configured themespec
+// @brief Start "opennds download" in the background for the remote images and files of a themespec or status page script
 int download_remotes(int refresh);
+
+// @brief With prefetch_resources 1, start "opennds download_brand" in the background for the brand pictures given as http(s) addresses.
+// refresh 1 downloads them again; 0 downloads only what is missing, trying again after 1, 2, 5, then every 15 minutes
+int download_brand_pictures(int refresh);
 
 /* Collect background children recorded by download_remotes. Safe to call from the SIGCHLD handler. */
 void reap_registered_children(void);
 
-// @brief locks ndsctl
-int ndsctl_lock();
+// @brief takes the control lock (the ndsctl.lock file), shared with the opennds CLI and ndsctl
+int control_lock();
 
-// @brief unlocks ndsctl
-void ndsctl_unlock();
+// @brief releases the control lock
+void control_unlock();
 
-// @brief startdaemon
-int startdaemon(char *cmd, int daemonpid);
 
 // @brief count substrings
 int count_substrings(char* string, char* substring);
 
-// @brief stopdaemon
-int stopdaemon(int daemonpid);
 
-// @brief write_ndsinfo
+// @brief Write the ndsinfo file for themespecs and scripts. Exits if it cannot.
 void write_ndsinfo(void);
 
-/* @brief writes an element or elements of client info to the cidfile,
- * mode can be:
- * write (write the info)
- * or
- * parse (parse the info string for multiple elements and write)
+/* Client data (cid) files, read by themespecs and BinAuth. Each value is
+ * written in single quotes, so it is data when the file is sourced.
  */
-int write_client_info(char* msg, int msg_len, const char *mode, const char *cid, const char *info);
+int cid_remove(const char *cid);
+int cid_set(const char *cid, const char *name, const char *value);
+int cid_parse(const char *cid, const char *list);
+
+// @brief Append a line to ndslog.log (or another log in the log directory), as write_log did
+int write_ndslog(const char *logname, const char *text, int date_inhibit);
+
+// @brief Start a program in the background. The SIGCHLD handler collects it.
+int spawn_background(char *const argv[]);
+
+/** @brief As spawn_background, and started (if not NULL) gets the pid, or 0 if it was not started */
+int spawn_background_pid(char *const argv[], pid_t *started);
+
+/** @brief Is this pid, started by spawn_background_pid, still running (not yet collected)? Returns 1 or 0. */
+int reap_pending(pid_t pid);
 
 /* @brief Returns the client local interface,
  * meshnode mac address (null if mesh not present) and
  * local mesh interface (null if mesh not present)
  */
 int get_client_interface(char* clientif, int clientif_len, const char *climac);
+int get_client_address(const char *key, char *out, size_t out_size);
+int get_interface_by_ip(const char *ip, char *ifname, size_t ifname_size);
+
+/** @brief Is mac currently active on the gateway interface?
+ *
+ * 1 if the neighbour table has an IPv4 or IPv6 entry for mac in a usable
+ * state (not FAILED, INCOMPLETE or PROBE; the same as get_client_address)
+ * and that address is reached via the gateway interface. ip and found_mac
+ * (if not NULL) receive the address and MAC. A DHCP lease is not required.
+ */
+int client_active_on_gateway(const char *mac, char *ip, size_t ip_size, char *found_mac, size_t mac_size);
+
+int dhcp_lease_check(const char *key);
+int dhcp_lease_client(const char *ip, const char *mac);
+void mac_without_colons(const char *mac, char *out, size_t out_size);
 
 /*
  * @brief Mallocs and returns opennds uptime string
@@ -120,19 +149,29 @@ int get_client_interface(char* clientif, int clientif_len, const char *climac);
 char *get_uptime_string(char buf[64]);
 
 /*
- * @brief Writes a human-readable paragraph of the status of the opennds process
+ * @brief Hashes the running and installed daemon binary once, at daemon start, for the status
  */
-void ndsctl_status(FILE *fp);
+void status_identity_init(void);
 
 /*
- * @brief Writes a machine-readable dump of currently connected clients
+ * @brief Writes the status of the opennds process as JSON
  */
-void ndsctl_clients(FILE *fp);
+void control_status(FILE *fp);
 
 /*
- * @brief Writes a machine-readable json of currently connected clients
+ * @brief Writes the status of the opennds process as a human-readable table
  */
-void ndsctl_json(FILE *fp, const char *arg);
+void control_status_table(FILE *fp);
+
+/*
+ * @brief Writes the client list, or one client, as JSON
+ */
+void control_clients(FILE *fp, const char *arg);
+
+/*
+ * @brief Writes the client list, or one client, as JSON, with a deprecation warning
+ */
+void control_json(FILE *fp, const char *arg);
 
 /** @brief cheap random */
 unsigned short rand16(void);

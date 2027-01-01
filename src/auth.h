@@ -44,4 +44,20 @@ void *thread_client_timeout_check(void *arg);
 /** @brief Deauth all authenticated clients */
 void auth_client_deauth_all();
 
+/** @brief Log out every logged-in client with the given reason, eg fas_disabled_deauth */
+void auth_client_deauth_authenticated(const char *reason);
+
+/** @brief Queue the sessions saved by the last run, so they are restored (auth_restore) */
+void auth_restore_sessions(void);
+
+/** @brief 1 if mac is in the UCI preemptivemac list */
+int auth_is_preemptive_mac(const char *mac);
+
+struct binauth_result;
+
+/** @brief Run the built-in BinAuth. argv is the BinAuth arguments, method first.
+ *  Returns 0 to allow or 1 to deny. result gets the numbers.
+ */
+int auth_binauth_builtin(int argc, char *argv[], struct binauth_result *result);
+
 #endif

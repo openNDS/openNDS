@@ -1,0 +1,155 @@
+# openNDS v12 strings — Romanian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=ro
+dir=ltr
+name=Română
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal capitiv openNDS
+# %1 = gateway / network name
+footer.provided=Accesul Wi-Fi este oferit de %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 ore %2 minute
+fmt.time_h=%1 ore
+fmt.time_m=%1 minute
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 de zile
+fmt.days.one=%1 zi
+fmt.days.few=%1 zile
+fmt.hours=%1 de ore
+fmt.hours.one=%1 oră
+fmt.hours.few=%1 ore
+fmt.weeks=%1 de săptămâni
+fmt.weeks.one=%1 săptămână
+fmt.weeks.few=%1 săptămâni
+fmt.months=%1 de luni
+fmt.months.one=%1 lună
+fmt.months.few=%1 luni
+fmt.years=%1 de ani
+fmt.years.one=%1 an
+fmt.years.few=%1 ani
+# --- Welcome / splash ---
+splash.title=Bun venit
+# %1 = gateway name
+splash.lede=Sunteți conectat la %1. Pentru a accesa internetul, trebuie să acceptați termenii și condițiile.
+splash.continue=Acceptați termenii și condițiile
+splash.terms_link=Citiți termenii și condițiile
+# --- Sign in / login ---
+login.kicker=Autentificare
+login.title=Intrați online
+# %1 = gateway name
+login.lede=Introduceți datele pentru a accesa internetul pe %1.
+login.username=Nume de utilizator
+login.email=E-mail
+login.invalid=Unele date lipsesc sau nu sunt valide. Verificați-le și încercați din nou.
+login.email_blocked=Această adresă de e-mail nu poate fi folosită. Introduceți o altă adresă de e-mail.
+login.blacklisted=Acest dispozitiv a fost blocat după încercări repetate de autentificare nevalide. Dacă considerați că este o greșeală, vă rugăm să contactați operatorul rețelei.
+login.attempts_left=Numărul de încercări rămase înainte ca acest dispozitiv să fie blocat: %1
+login.password=Parolă
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Sunt de acord cu 
+login.terms_link=termenii și condițiile
+login.terms_suffix=.
+login.submit=Autentificare
+login.terms_heading=Termeni și condiții
+login.terms_body=Acesta este un text provizoriu al termenilor pentru machetă. Înlocuiți-l cu condițiile operatorului, politica de utilizare rezonabilă și orice notă de confidențialitate care trebuie acceptată înainte de acordarea accesului.
+# --- Status / CPI (user portal) ---
+status.kicker=Stare
+status.title=Sunteți online
+status.connected=Conectat
+# %1 = gateway name
+status.lede=Detaliile sesiunii acestui dispozitiv pe %1.
+status.time_left=Timp rămas
+status.downloaded=Descărcat
+status.uploaded=Încărcat
+status.data_label=Date utilizate
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 din %2 utilizate (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 din %2
+status.data_total=%1 utilizate
+status.no_limit=Fără limită
+status.logout=Deconectare
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Bun venit
+welcome.title=Sunteți online
+welcome.lede=Acest dispozitiv poate folosi acum internetul prin %1. Browserul și aplicațiile funcționează ca de obicei.
+welcome.continue=Continuare
+# --- Please wait ---
+wait.kicker=Vă rugăm așteptați
+wait.title=Vă conectăm
+# %1 = gateway name
+wait.lede=%1 autorizează acest dispozitiv. De obicei durează câteva secunde. Lăsați această pagină deschisă.
+wait.aria=Se autorizează, vă rugăm așteptați
+wait.caption=Nu închideți această fereastră până când sunteți online.
+# --- Error ---
+error.kicker=Eroare
+error.title=A apărut o problemă
+# %1 = gateway name
+error.lede=%1 nu a putut autoriza acest dispozitiv. Puteți încerca din nou sau cereți ajutor operatorului rețelei dacă situația persistă.
+error.retry=Încercați din nou
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Acces refuzat
+denied.lede=Nu sunteți autorizat să accesați internetul în această rețea
+
+# --- Language selector ---
+ui.language=Limbă
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Termeni
+terms.title=Termeni și condiții
+terms.back=Înapoi
+terms.fallback=O traducere a acestor termeni nu este instalată. Termenii în limba engleză sunt afișați mai jos.
+terms.informational=Aceasta este o traducere informativă. În caz de diferențe, prevalează versiunea în limba engleză.
+terms.contact_unset=operatorul rețelei
+terms.retention_unset=90 de zile
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Mai multe detalii
+status.device=Acest dispozitiv
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online din
+status.ends=Sesiunea se încheie
+status.speed_limit=Limită de viteză
+status.speed_now=Viteza actuală
+status.allowance=Volum de date
+fmt.updown=Descărcare %1, încărcare %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Configurarea portalului nu este încă finalizată.
+pending.lede=Dacă această situație persistă, anunțați o persoană responsabilă.
+pending.code=Cod de asociere: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Bun venit la %1
+mail.welcome.body=Bună ziua,\n\nbun venit la serviciul de internet %1. Acum sunteți online.\n\nAcest e-mail a fost trimis deoarece această adresă a fost introdusă pe pagina de autentificare.\nDacă nu ați fost dumneavoastră, puteți ignora acest e-mail.\n\nE-mail: %2\n
+mail.welcome_back.subject=Bine ați revenit la %1
+mail.welcome_back.body=Bună ziua,\n\nbine ați revenit la serviciul de internet %1. Acum sunteți online.\n\nAcest e-mail a fost trimis deoarece această adresă a fost introdusă pe pagina de autentificare.\nDacă nu ați fost dumneavoastră, puteți ignora acest e-mail.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Autentificare nouă la hotspot la %1
+mail.admin.login.body=Un client s-a autentificat la hotspotul WiFi.
+mail.admin.blocked.subject=Autentificare blocată nouă la %1
+mail.admin.blocked.body=O încercare de autentificare a fost refuzată.
+mail.admin.blacklisted.subject=Autentificare nouă de la un dispozitiv blocat la %1
+mail.admin.blacklisted.body=Un dispozitiv a atins limita de încercări blocate și nu se mai poate autentifica.
+mail.admin.bounce.subject=Adresă returnată la %1
+mail.admin.bounce.body=Un e-mail de bun venit a fost returnat, așa că această adresă nu mai poate fi folosită pentru autentificare.
+mail.admin.start.subject=openNDS pornit la %1
+mail.admin.start.body=openNDS a pornit sau a repornit.

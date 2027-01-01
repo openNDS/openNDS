@@ -1,0 +1,57 @@
+# Machine-assisted translation. Please have a native speaker review.
+# This is an informational translation; the English version prevails.
+# Starting point only, not legal advice.
+
+{{v:operator_name}} świadczy tę usługę Wi-Fi. Korzystając z niej, akceptujesz niniejsze warunki.
+
+Operator odpowiada za to, aby te warunki oraz sposób prowadzenia usługi były zgodne z przepisami obowiązującymi w jego kraju lub regionie. Ten domyślny tekst jest tylko punktem wyjścia. Nie stanowi porady prawnej.
+
+## Prywatność
+
+Aby świadczyć usługę, przechowujemy:
+
+- dane, które podajesz przy logowaniu, na przykład nazwę użytkownika lub adres e-mail
+- dane techniczne twojego urządzenia, których usługa potrzebuje do działania, na przykład jego adresy sieciowe
+
+Przechowujemy te informacje, aby usługa mogła działać, w celu wsparcia oraz w celu ochrony ciebie i operatora. Są przechowywane w sposób bezpieczny i nie są udostępniane osobom trzecim, chyba że wymaga tego prawo lub są potrzebne jako dowód nadużycia.
+
+Przechowujemy te informacje przez {{v:data_retention}}. W sprawach dotyczących twoich danych skontaktuj się z {{v:contact_email}}.
+
+## Dozwolone użytkowanie
+
+Dostęp jest udzielany przy założeniu, że nie będziesz nadużywać usługi.
+
+Odpowiadasz za bezpieczeństwo własnego urządzenia i swoich danych.
+
+Usługi możesz używać wyłącznie do dostępu do Internetu w sposób tutaj przewidziany. Nie wolno jej odsprzedawać ani przypisywać urządzeniu innego adresu sieciowego w celu obejścia mechanizmów kontroli.
+
+Nie wolno:
+
+- zużywać tyle pojemności, że inni nie mogą korzystać z usługi w uczciwy sposób
+- próbować łamać zabezpieczeń ani uzyskiwać dostępu do systemów lub danych, których nie masz prawa używać
+- usuwać informacji o prawach autorskich ani innych zastrzeżeń
+- zbierać informacji o innych użytkownikach bez zgody
+- logować się na podstawie fałszywych danych
+- wysyłać spamu ani innych niechcianych wiadomości
+- wysyłać złośliwego oprogramowania ani innego szkodliwego oprogramowania
+- używać usługi do celów bezprawnych, nękania, nadużyć lub oszustwa
+
+Operator może blokować ruch, aby chronić usługę i innych użytkowników. Poinformuj {{v:contact_email}}, jeśli dowiesz się o nieuprawnionym użyciu lub problemie z bezpieczeństwem.
+
+## Brak gwarancji
+
+Operator nie kontroluje i nie odpowiada za dane, treści, usługi ani produkty, do których uzyskujesz dostęp przez to połączenie internetowe.
+
+Usługa jest świadczona w stanie, w jakim jest. W najszerszym zakresie dozwolonym przez prawo operator wyłącza wszelkie gwarancje, w tym dorozumiane gwarancje przydatności handlowej, przydatności do określonego celu i nienaruszania praw.
+
+## Odpowiedzialność
+
+W najszerszym zakresie dozwolonym przez prawo operator nie ponosi odpowiedzialności za twoje korzystanie z usługi, jej nadużycie lub poleganie na niej, ani za działania innych użytkowników (w tym naruszenie praw autorskich lub innych praw własności intelektualnej). Dane logowania i identyfikatory urządzeń mogą być przechowywane i — jeśli prawo na to pozwala — używane jako dowód.
+
+Zgadzasz się zwolnić operatora z roszczeń osób trzecich wynikających z twojego korzystania z usługi.
+
+## Zmiany
+
+Operator może w każdej chwili zmienić lub zakończyć usługę albo te warunki. Gdy jest to uzasadnione, zostanie podane zawiadomienie, ale nie zawsze jest to możliwe. Czytaj te warunki od czasu do czasu.
+
+Operator może także w każdej chwili zawiesić lub zakończyć twój dostęp. W takim przypadku twoje prawo do korzystania z usługi wygasa.

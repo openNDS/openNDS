@@ -1,0 +1,150 @@
+# openNDS v12 strings — Traditional Chinese
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=zh-Hant
+dir=ltr
+name=繁體中文
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS 強制入口網站
+# %1 = gateway / network name
+footer.provided=Wi-Fi 連線由 %1 提供。
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 小時 %2 分鐘
+fmt.time_h=%1 小時
+fmt.time_m=%1 分鐘
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 天
+fmt.hours=%1 小時
+fmt.weeks=%1 週
+fmt.months=%1 個月
+fmt.years=%1 年
+fmt.days.one=%1 天
+fmt.hours.one=%1 小時
+fmt.weeks.one=%1 週
+fmt.months.one=%1 個月
+fmt.years.one=%1 年
+# --- Welcome / splash ---
+splash.title=歡迎
+# %1 = gateway name
+splash.lede=您已連上 %1。要使用網際網路，您必須接受服務條款。
+splash.continue=接受服務條款
+splash.terms_link=閱讀服務條款
+# --- Sign in / login ---
+login.kicker=登入
+login.title=開始上網
+# %1 = gateway name
+login.lede=請輸入資料，以便在 %1 使用網際網路。
+login.username=使用者名稱
+login.email=電子郵件
+login.invalid=部分資料缺漏或無效。請檢查後再試一次。
+login.email_blocked=無法使用此電子郵件地址。請輸入其他電子郵件地址。
+login.blacklisted=此裝置因多次無效的登入嘗試已被封鎖。如果您認為這是誤判，請聯絡網路營運者。
+login.attempts_left=此裝置被封鎖前剩餘的嘗試次數：%1
+login.password=密碼
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=我同意
+login.terms_link=服務條款
+login.terms_suffix=。
+login.submit=登入
+login.terms_heading=服務條款
+login.terms_body=這是供預覽用的條款範例文字。請改為營運者的條件、公平使用政策，以及在允許連線前必須同意的隱私權聲明。
+# --- Status / CPI (user portal) ---
+status.kicker=狀態
+status.title=您已上網
+status.connected=已連線
+# %1 = gateway name
+status.lede=此裝置在 %1 的工作階段詳細資料。
+status.time_left=剩餘時間
+status.downloaded=已下載
+status.uploaded=已上傳
+status.data_label=已用資料量
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=已使用 %2 中的 %1（%3%%）
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%2 中的 %1
+status.data_total=已使用 %1
+status.no_limit=沒有限制
+status.logout=登出
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=歡迎
+welcome.title=您已上網
+welcome.lede=此裝置現在可以透過 %1 使用網際網路。瀏覽器和應用程式可照常使用。
+welcome.continue=繼續
+# --- Please wait ---
+wait.kicker=請稍候
+wait.title=正在為您連線
+# %1 = gateway name
+wait.lede=%1 正在授權此裝置。通常只需幾秒鐘。請保持此頁面開啟。
+wait.aria=正在授權，請稍候
+wait.caption=在連上線之前，請勿關閉此視窗。
+# --- Error ---
+error.kicker=錯誤
+error.title=發生問題
+# %1 = gateway name
+error.lede=%1 無法授權此裝置。請再試一次；若持續發生，請向網路營運者尋求協助。
+error.retry=再試一次
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=存取遭拒
+denied.lede=您無權在此網路上存取網際網路
+
+# --- Language selector ---
+ui.language=語言
+ui.language_go=套用
+# --- Terms of service page ---
+terms.kicker=條款
+terms.title=服務條款
+terms.back=返回
+terms.fallback=尚未安裝這些條款的譯本。以下顯示英文條款。
+terms.informational=這是參考用譯本。如有任何差異，以英文版本為準。
+terms.contact_unset=網路營運者
+terms.retention_unset=90 天
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=更多詳細資料
+status.device=此裝置
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=上線時間
+status.ends=工作階段結束
+status.speed_limit=速度限制
+status.speed_now=目前速度
+status.allowance=資料配額
+fmt.updown=下載 %1，上傳 %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=入口網站設定尚未完成。
+pending.lede=若情況持續，請告知負責人員。
+pending.code=配對碼：%1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=歡迎來到 %1
+mail.welcome.body=您好，\n\n歡迎使用 %1 的網際網路服務。您現在已上網。\n\n寄送此郵件是因為此地址在登入頁面上被輸入。\n如果這不是您本人操作，可以忽略此郵件。\n\n電子郵件: %2\n
+mail.welcome_back.subject=歡迎回到 %1
+mail.welcome_back.body=您好，\n\n歡迎再次使用 %1 的網際網路服務。您現在已上網。\n\n寄送此郵件是因為此地址在登入頁面上被輸入。\n如果這不是您本人操作，可以忽略此郵件。\n\n電子郵件: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1 有新的熱點登入
+mail.admin.login.body=一個用戶端登入了 WiFi 熱點。
+mail.admin.blocked.subject=%1 有新的遭封鎖的登入
+mail.admin.blocked.body=一次登入嘗試遭拒。
+mail.admin.blacklisted.subject=%1 有來自遭封鎖裝置的新登入
+mail.admin.blacklisted.body=一個裝置已達到遭封鎖嘗試次數的上限，無法再登入。
+mail.admin.bounce.subject=%1 有地址退信
+mail.admin.bounce.body=一封歡迎郵件遭退回，因此此地址無法再用於登入。
+mail.admin.start.subject=%1 的 openNDS 已啟動
+mail.admin.start.body=openNDS 已啟動或重新啟動。

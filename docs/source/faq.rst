@@ -84,7 +84,7 @@ You cannot upgrade from NoDogSplash to openNDS, instead you must first uninstall
 
  * **Enhanced Data Rate Quotas**
 
-   Data Rate Quotas are now enhanced with packet rate limiting being applied when a client average rate rises above its preset threshold. The time window over which the rate is averaged can be tuned using settings in the config file, allowing rate bursting for best user experience while still limiting the rate of larger downloads or uploads that might otherwise impact other clients.
+   Data Rate Quotas are now enhanced with byte rate limiting being applied when a client average rate rises above its preset threshold. The time window over which the rate is averaged can be tuned using settings in the config file, allowing rate bursting for best user experience while still limiting the rate of larger downloads or uploads that might otherwise impact other clients.
 
 **openNDS v10** This version introduces major changes, including:
 

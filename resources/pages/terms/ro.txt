@@ -1,0 +1,57 @@
+# Termeni și condiții — traducere inițială.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} furnizează acest serviciu Wi-Fi. Folosindu-l, sunteți de acord cu acești termeni.
+
+Operatorul este responsabil să se asigure că acești termeni și modul în care este desfășurat serviciul respectă legile și reglementările aplicabile în țara sau regiunea sa. Acest text implicit este doar un punct de plecare. Nu constituie consultanță juridică.
+
+## Confidențialitate
+
+Pentru a opera serviciul stocăm:
+
+- datele pe care le furnizați la autentificare, cum ar fi un nume de utilizator sau o adresă de e-mail
+- detalii tehnice ale dispozitivului dumneavoastră de care serviciul are nevoie pentru a funcționa, cum ar fi adresele de rețea
+
+Păstrăm aceste informații pentru ca serviciul să poată funcționa, pentru asistență și pentru a vă proteja pe dumneavoastră și pe operator. Sunt stocate în siguranță și nu sunt partajate cu terți, exceptând cazurile în care legea o cere sau sunt necesare ca probe ale unei utilizări abuzive.
+
+Păstrăm aceste informații timp de {{v:data_retention}}. Pentru întrebări despre datele dumneavoastră, contactați {{v:contact_email}}.
+
+## Utilizare acceptabilă
+
+Accesul este acordat cu înțelegerea că nu veți abuza de serviciu.
+
+Sunteți responsabil pentru securitatea propriului dispozitiv și a datelor dumneavoastră.
+
+Puteți folosi serviciul numai pentru a accesa internetul furnizat aici. Nu trebuie să îl revindeți sau să atribuiți dispozitivului o altă adresă de rețea pentru a ocoli controalele.
+
+Nu trebuie:
+
+- să folosiți atât de multă capacitate încât alții să nu poată primi un serviciu corect
+- să încercați să spargeți securitatea sau să accesați sisteme ori date pe care nu aveți dreptul să le folosiți
+- să eliminați mențiuni de drepturi de autor sau alte mențiuni
+- să colectați informații despre alți utilizatori fără permisiune
+- să vă autentificați sub o identitate falsă
+- să trimiteți mesaje nesolicitate sau alte mesaje nedorite
+- să trimiteți programe malițioase sau alt software dăunător
+- să folosiți serviciul pentru orice este ilegal, hărțuitor, abuziv sau fraudulos
+
+Operatorul poate bloca traficul pentru a proteja serviciul și pe ceilalți utilizatori. Anunțați {{v:contact_email}} dacă aflați de o utilizare neautorizată sau de o problemă de securitate.
+
+## Fără garanție
+
+Operatorul nu controlează și nu este responsabil pentru datele, conținutul, serviciile sau produsele pe care le atingeți prin această conexiune la internet.
+
+Serviciul este furnizat ca atare. În măsura maximă permisă de lege, operatorul declină toate garanțiile, inclusiv garanțiile implicite de vandabilitate, adecvare pentru un scop și neîncălcare a drepturilor.
+
+## Răspundere
+
+În măsura maximă permisă de lege, operatorul nu este răspunzător pentru utilizarea, utilizarea abuzivă sau încrederea dumneavoastră în serviciu, ori pentru faptele altor utilizatori (inclusiv încălcarea drepturilor de autor sau a altor drepturi de proprietate intelectuală). Datele de autentificare și identificatorii dispozitivului pot fi păstrate și, acolo unde legea o permite, folosite ca probe.
+
+Sunteți de acord să despăgubiți operatorul față de pretențiile altora care decurg din utilizarea serviciului de către dumneavoastră.
+
+## Modificări
+
+Operatorul poate schimba sau încheia serviciul, sau acești termeni, în orice moment. Acolo unde este rezonabil, se va da o notificare, dar acest lucru nu este întotdeauna posibil. Citiți din când în când acești termeni din nou.
+
+Operatorul vă poate de asemenea suspenda sau încheia accesul în orice moment. Dacă se întâmplă acest lucru, dreptul dumneavoastră de a folosi serviciul încetează.

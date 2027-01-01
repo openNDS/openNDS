@@ -1,0 +1,57 @@
+# Điều khoản dịch vụ — bản dịch ban đầu.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} cung cấp dịch vụ Wi-Fi này. Việc sử dụng dịch vụ đồng nghĩa với việc bạn đồng ý với các điều khoản này.
+
+Nhà khai thác chịu trách nhiệm bảo đảm rằng các điều khoản này và cách vận hành dịch vụ tuân thủ luật pháp và quy định áp dụng tại quốc gia hoặc khu vực của họ. Văn bản mặc định này chỉ là điểm xuất phát. Đây không phải là tư vấn pháp lý.
+
+## Quyền riêng tư
+
+Để vận hành dịch vụ, chúng tôi lưu trữ:
+
+- các thông tin bạn cung cấp khi đăng nhập, chẳng hạn tên người dùng hoặc địa chỉ email
+- các chi tiết kỹ thuật của thiết bị cần thiết để dịch vụ hoạt động, chẳng hạn địa chỉ mạng
+
+Chúng tôi giữ thông tin này để dịch vụ hoạt động, để hỗ trợ, và để bảo vệ bạn cũng như nhà khai thác. Thông tin được lưu trữ an toàn và không chia sẻ với bên thứ ba, trừ khi pháp luật yêu cầu hoặc khi cần làm bằng chứng về việc sử dụng sai.
+
+Chúng tôi giữ thông tin này trong {{v:data_retention}}. Nếu có câu hỏi về dữ liệu của bạn, hãy liên hệ {{v:contact_email}}.
+
+## Sử dụng chấp nhận được
+
+Quyền truy cập được cấp với hiểu biết rằng bạn sẽ không lạm dụng dịch vụ.
+
+Bạn chịu trách nhiệm về bảo mật thiết bị và dữ liệu của mình.
+
+Bạn chỉ được dùng dịch vụ để truy cập Internet được cung cấp tại đây. Bạn không được bán lại, hoặc gán một địa chỉ mạng khác cho thiết bị để vượt qua các kiểm soát.
+
+Bạn không được:
+
+- dùng quá nhiều dung lượng khiến người khác không nhận được dịch vụ công bằng
+- cố phá vỡ bảo mật, hoặc truy cập hệ thống hay dữ liệu mà bạn không được phép dùng
+- gỡ các thông báo bản quyền hoặc thông báo khác
+- thu thập thông tin về người dùng khác mà không có sự cho phép
+- đăng nhập dưới danh nghĩa giả
+- gửi thư rác hoặc các tin nhắn không mong muốn khác
+- gửi phần mềm độc hại hoặc phần mềm có hại khác
+- dùng dịch vụ cho bất kỳ hành vi bất hợp pháp, quấy rối, lạm dụng hoặc gian lận nào
+
+Nhà khai thác có thể chặn lưu lượng để bảo vệ dịch vụ và những người dùng khác. Hãy báo cho {{v:contact_email}} nếu bạn biết về việc sử dụng trái phép hoặc một vấn đề bảo mật.
+
+## Không bảo đảm
+
+Nhà khai thác không kiểm soát và không chịu trách nhiệm về dữ liệu, nội dung, dịch vụ hoặc sản phẩm mà bạn tiếp cận qua kết nối Internet này.
+
+Dịch vụ được cung cấp nguyên trạng. Trong phạm vi pháp luật cho phép tối đa, nhà khai thác từ chối mọi bảo đảm, kể cả các bảo đảm ngụ ý về khả năng bán được, sự phù hợp cho một mục đích, và không xâm phạm quyền.
+
+## Trách nhiệm
+
+Trong phạm vi pháp luật cho phép tối đa, nhà khai thác không chịu trách nhiệm về việc bạn sử dụng, sử dụng sai hoặc dựa vào dịch vụ, hoặc về hành vi của người dùng khác (kể cả xâm phạm bản quyền hoặc quyền sở hữu trí tuệ khác). Thông tin đăng nhập và định danh thiết bị có thể được lưu giữ và, khi pháp luật cho phép, được dùng làm bằng chứng.
+
+Bạn đồng ý bồi thường cho nhà khai thác đối với các khiếu nại của người khác phát sinh từ việc bạn sử dụng dịch vụ.
+
+## Thay đổi
+
+Nhà khai thác có thể thay đổi hoặc chấm dứt dịch vụ, hoặc các điều khoản này, bất cứ lúc nào. Khi hợp lý, sẽ có thông báo, nhưng điều này không phải lúc nào cũng thực hiện được. Hãy đọc lại các điều khoản này đôi khi.
+
+Nhà khai thác cũng có thể tạm ngưng hoặc chấm dứt quyền truy cập của bạn bất cứ lúc nào. Khi đó, quyền sử dụng dịch vụ của bạn sẽ chấm dứt.

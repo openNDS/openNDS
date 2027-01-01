@@ -1,0 +1,155 @@
+# openNDS v12 strings — Czech
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=cs
+dir=ltr
+name=Čeština
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Zachytávací portál openNDS
+# %1 = gateway / network name
+footer.provided=Přístup k Wi-Fi zajišťuje %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 hodin %2 minut
+fmt.time_h=%1 hodin
+fmt.time_m=%1 minut
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 dní
+fmt.days.one=%1 den
+fmt.days.few=%1 dny
+fmt.hours=%1 hodin
+fmt.hours.one=%1 hodina
+fmt.hours.few=%1 hodiny
+fmt.weeks=%1 týdnů
+fmt.weeks.one=%1 týden
+fmt.weeks.few=%1 týdny
+fmt.months=%1 měsíců
+fmt.months.one=%1 měsíc
+fmt.months.few=%1 měsíce
+fmt.years=%1 let
+fmt.years.one=%1 rok
+fmt.years.few=%1 roky
+# --- Welcome / splash ---
+splash.title=Vítejte
+# %1 = gateway name
+splash.lede=Jste připojeni k síti %1. Pro přístup k internetu musíte přijmout podmínky služby.
+splash.continue=Přijmout podmínky služby
+splash.terms_link=Přečíst podmínky služby
+# --- Sign in / login ---
+login.kicker=Přihlášení
+login.title=Přejít online
+# %1 = gateway name
+login.lede=Zadejte své údaje pro přístup k internetu v síti %1.
+login.username=Uživatelské jméno
+login.email=E-mail
+login.invalid=Některé údaje chybí nebo nejsou platné. Zkontrolujte je a zkuste to znovu.
+login.email_blocked=Tuto e-mailovou adresu nelze použít. Zadejte prosím jinou e-mailovou adresu.
+login.blacklisted=Toto zařízení bylo zablokováno po opakovaných neplatných pokusech o přihlášení. Pokud se domníváte, že jde o omyl, obraťte se prosím na provozovatele sítě.
+login.attempts_left=Počet zbývajících pokusů před zablokováním tohoto zařízení: %1
+login.password=Heslo
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Souhlasím s 
+login.terms_link=podmínkami služby
+login.terms_suffix=.
+login.submit=Přihlásit se
+login.terms_heading=Podmínky služby
+login.terms_body=Toto je ukázkový text podmínek pro návrh. Nahraďte jej podmínkami provozovatele, zásadami přiměřeného užívání a případným oznámením o ochraně soukromí, které je nutné přijmout před poskytnutím přístupu.
+# --- Status / CPI (user portal) ---
+status.kicker=Stav
+status.title=Jste online
+status.connected=Připojeno
+# %1 = gateway name
+status.lede=Podrobnosti relace tohoto zařízení v síti %1.
+status.time_left=Zbývající čas
+status.downloaded=Staženo
+status.uploaded=Odesláno
+status.data_label=Spotřebovaná data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=Spotřebováno %1 z %2 (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 z %2
+status.data_total=Spotřebováno %1
+status.no_limit=Bez omezení
+status.logout=Odhlásit se
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Vítejte
+welcome.title=Jste online
+welcome.lede=Toto zařízení nyní může používat internet prostřednictvím sítě %1. Prohlížeč a aplikace fungují jako obvykle.
+welcome.continue=Pokračovat
+# --- Please wait ---
+wait.kicker=Čekejte prosím
+wait.title=Připojujeme vás
+# %1 = gateway name
+wait.lede=%1 právě autorizuje toto zařízení. Obvykle to trvá několik sekund. Nechte tuto stránku otevřenou.
+wait.aria=Probíhá autorizace, čekejte prosím
+wait.caption=Toto okno nezavírejte, dokud nebudete online.
+# --- Error ---
+error.kicker=Chyba
+error.title=Něco se pokazilo
+# %1 = gateway name
+error.lede=%1 nemohl toto zařízení autorizovat. Můžete to zkusit znovu, nebo požádat o pomoc provozovatele sítě, pokud se to opakuje.
+error.retry=Zkusit znovu
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Přístup odepřen
+denied.lede=Nemáte oprávnění k přístupu na internet v této síti
+
+# --- Language selector ---
+ui.language=Jazyk
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Podmínky
+terms.title=Podmínky služby
+terms.back=Zpět
+terms.fallback=Překlad těchto podmínek není nainstalován. Níže jsou zobrazeny anglické podmínky.
+terms.informational=Toto je informativní překlad. V případě rozdílu platí anglická verze.
+terms.contact_unset=provozovatel sítě
+terms.retention_unset=90 dní
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Další podrobnosti
+status.device=Toto zařízení
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online od
+status.ends=Relace končí
+status.speed_limit=Omezení rychlosti
+status.speed_now=Aktuální rychlost
+status.allowance=Datový limit
+fmt.updown=Stahování %1, odesílání %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Konfigurace portálu ještě není dokončena.
+pending.lede=Pokud to trvá, informujte odpovědnou osobu.
+pending.code=Párovací kód: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Vítejte v %1
+mail.welcome.body=Dobrý den,\n\nvítejte v internetové službě %1. Nyní jste online.\n\nTento e-mail byl odeslán, protože tato adresa byla zadána na přihlašovací stránce.\nPokud jste to nebyli vy, můžete tento e-mail ignorovat.\n\nE-mail: %2\n
+mail.welcome_back.subject=Vítejte zpět v %1
+mail.welcome_back.body=Dobrý den,\n\nvítejte zpět v internetové službě %1. Nyní jste online.\n\nTento e-mail byl odeslán, protože tato adresa byla zadána na přihlašovací stránce.\nPokud jste to nebyli vy, můžete tento e-mail ignorovat.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nové přihlášení k hotspotu v %1
+mail.admin.login.body=Klient se přihlásil k WiFi hotspotu.
+mail.admin.blocked.subject=Nové zablokované přihlášení v %1
+mail.admin.blocked.body=Pokus o přihlášení byl odmítnut.
+mail.admin.blacklisted.subject=Nové přihlášení ze zablokovaného zařízení v %1
+mail.admin.blacklisted.body=Zařízení dosáhlo limitu zablokovaných pokusů a již se nemůže přihlásit.
+mail.admin.bounce.subject=Nedoručená adresa v %1
+mail.admin.bounce.body=Uvítací e-mail se vrátil jako nedoručený, takže tuto adresu již nelze použít k přihlášení.
+mail.admin.start.subject=openNDS spuštěn v %1
+mail.admin.start.body=openNDS byl spuštěn nebo restartován.

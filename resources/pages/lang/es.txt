@@ -1,0 +1,147 @@
+# openNDS v12 strings — Español
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=es
+dir=ltr
+name=Español
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal cautivo openNDS
+footer.provided=Acceso Wi-Fi proporcionado por %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 horas %2 minutos
+fmt.time_h=%1 horas
+fmt.time_m=%1 minutos
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 días
+fmt.days.one=%1 día
+fmt.hours=%1 horas
+fmt.hours.one=%1 hora
+fmt.weeks=%1 semanas
+fmt.weeks.one=%1 semana
+fmt.months=%1 meses
+fmt.months.one=%1 mes
+fmt.years=%1 años
+fmt.years.one=%1 año
+
+# --- Welcome / splash ---
+splash.title=Bienvenido
+splash.lede=Está conectado a %1. Para acceder a Internet debe aceptar los términos de uso.
+splash.continue=Aceptar los términos de uso
+splash.terms_link=Leer los términos de uso
+# --- Sign in / login ---
+login.kicker=Iniciar sesión
+login.title=Conectarse
+login.lede=Introduzca sus datos para acceder a Internet en %1.
+login.username=Usuario
+login.email=Correo electrónico
+login.invalid=Faltan algunos datos o no son válidos. Compruébalos e inténtalo de nuevo.
+login.email_blocked=No se puede usar esta dirección de correo electrónico. Introduzca una dirección de correo electrónico diferente.
+login.blacklisted=Este dispositivo ha sido bloqueado tras repetidos intentos de inicio de sesión no válidos. Si cree que se trata de un error, póngase en contacto con el operador de la red.
+login.attempts_left=Intento(s) restante(s) antes de que se bloquee este dispositivo: %1
+login.password=Contraseña
+login.terms_prefix=Acepto los 
+login.terms_link=términos de uso
+login.terms_suffix=.
+login.submit=Iniciar sesión
+login.terms_heading=Términos de uso
+login.terms_body=Este es un texto de ejemplo de los términos de uso. Sustitúyalo por las condiciones del operador, la política de uso razonable y cualquier aviso de privacidad que deba aceptarse antes de conceder el acceso.
+
+# --- Status / CPI ---
+status.kicker=Estado
+status.title=Está en línea
+status.connected=Conectado
+status.lede=Detalles de la sesión de este dispositivo en %1.
+status.time_left=Tiempo restante
+status.downloaded=Descargado
+status.uploaded=Subido
+status.data_label=Datos usados
+status.data_used=%1 de %2 usados (%3%%)
+
+status.data_of=%1 de %2
+status.data_total=%1 usados
+status.no_limit=Sin límite
+status.logout=Cerrar sesión
+
+# --- Please wait ---
+wait.kicker=Espere
+wait.title=Conectándole
+wait.lede=%1 está autorizando este dispositivo. Suele tardar unos segundos. No cierre esta página.
+wait.aria=Autorizando, espere
+wait.caption=No cierre esta ventana hasta que esté en línea.
+
+# --- Error ---
+error.kicker=Error
+error.title=Algo ha fallado
+error.lede=%1 no ha podido autorizar este dispositivo. Puede intentarlo de nuevo o pedir ayuda al operador de la red si el problema continúa.
+error.retry=Reintentar
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Acceso denegado
+denied.lede=No tiene autorización para acceder a Internet en esta red
+
+# --- Language selector ---
+ui.language=Idioma
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Términos
+terms.title=Términos de uso
+terms.back=Volver
+terms.fallback=No hay una traducción instalada de estos términos. A continuación se muestran los términos en inglés.
+terms.informational=Esta es una traducción informativa. En caso de diferencia, prevalece la versión en inglés.
+terms.contact_unset=el operador de la red
+terms.retention_unset=90 días
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Bienvenido
+welcome.title=Está en línea
+welcome.lede=Este dispositivo ya puede usar Internet a través de %1. Su navegador y sus aplicaciones funcionan con normalidad.
+welcome.continue=Continuar
+
+# --- Status page details (added for openNDS) ---
+status.details=Más detalles
+status.device=Este dispositivo
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=En línea desde
+status.ends=La sesión termina
+status.speed_limit=Límite de velocidad
+status.speed_now=Velocidad actual
+status.allowance=Datos disponibles
+fmt.updown=Bajada %1, subida %2
+unit.kbps=kbit/s
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Configuración del portal pendiente.
+pending.lede=Si esto continúa, avise a una persona responsable.
+pending.code=Código de emparejamiento: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Le damos la bienvenida a %1
+mail.welcome.body=Hola:\n\nle damos la bienvenida al servicio de Internet de %1. Ya está en línea.\n\nEste correo se envió porque esta dirección se introdujo en la página de inicio de sesión.\nSi no fue usted, puede ignorar este correo.\n\nCorreo electrónico: %2\n
+mail.welcome_back.subject=Le damos de nuevo la bienvenida a %1
+mail.welcome_back.body=Hola:\n\nle damos de nuevo la bienvenida al servicio de Internet de %1. Ya está en línea.\n\nEste correo se envió porque esta dirección se introdujo en la página de inicio de sesión.\nSi no fue usted, puede ignorar este correo.\n\nCorreo electrónico: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nuevo inicio de sesión en el punto de acceso de %1
+mail.admin.login.body=Un cliente inició sesión en el punto de acceso WiFi.
+mail.admin.blocked.subject=Nuevo inicio de sesión bloqueado en %1
+mail.admin.blocked.body=Se rechazó un intento de inicio de sesión.
+mail.admin.blacklisted.subject=Nuevo inicio de sesión de un dispositivo bloqueado en %1
+mail.admin.blacklisted.body=Un dispositivo alcanzó el límite de intentos bloqueados y ya no puede iniciar sesión.
+mail.admin.bounce.subject=Dirección rebotada en %1
+mail.admin.bounce.body=Un correo de bienvenida rebotó, por lo que esta dirección ya no puede usarse para iniciar sesión.
+mail.admin.start.subject=openNDS iniciado en %1
+mail.admin.start.body=openNDS se inició o se reinició.

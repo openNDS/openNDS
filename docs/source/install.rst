@@ -28,6 +28,8 @@ Installing on OpenWrt
 
 * openNDS v10.0.0 or higher, will not work on versions of OpenWrt less than 22.03.x
 
+* openNDS uses nftables only, and the package installs nftables if it is not there. Do not use iptables rules (iptables, iptables-legacy or iptables-nft, or packages that add them) on the same router: mixing iptables and nftables rules for the same traffic breaks openNDS in ways that are hard to find. The standard OpenWrt firewall (fw4) uses nftables and works with openNDS.
+
 * Make sure your router is working correctly before you try to install  openNDS. In particular, make sure your DHCP daemon is serving addresses on the interface that openNDS will manage.
 
   The default interface is br-lan but can be changed to any LAN interface by editing the /etc/config/opennds file.
@@ -43,6 +45,8 @@ Installing on OpenWrt
 * After install, openNDS is dormant until auto_run is set. It sets up no firewall rules, so it cannot cut off access to the router. The system log lists the candidate gateway interfaces.
 
 * Edit /etc/config/opennds and set the gatewayinterface option to the bridge that you want openNDS to manage (the default is br-lan), then set ``option auto_run '1'``.
+
+* Alternatively, after setting gatewayinterface, an installer can run ``opennds auto_run test`` to start openNDS for this boot only (a reboot returns to the dormant state), then ``opennds auto_run enable`` to commit auto_run to 1. ``opennds auto_run disable`` commits auto_run to 0. Each command asks for confirmation; only the exact answer ``yes`` proceeds. See :ref:`set-auto-run`.
 
 * openNDS will then start within about 15 seconds, and automatically on reboot. It can also be started and stopped manually.
 
@@ -69,6 +73,21 @@ Installing on OpenWrt
 * To uninstall openNDS:
 
     ``opkg remove opennds``
+
+Upgrading from v11 to v12
+*************************
+
+Installing the v12 package (for example ``apk add`` on OpenWrt 25.12) replaces the v11 files while the v11 daemon is still running. Until the new daemon starts, a few seconds later, the old one may log messages like these. They are expected and can be ignored:
+
+* ``libopennds - [The openNDS nftables ruleset is missing or has been removed by another process.]`` (at emerg level), followed by ``libopennds - [Restarting....]``
+* ``sh: /usr/lib/opennds/dnsconfig.sh: not found`` and ``Dnsmasq restart failed!``
+* ``BinAuth posix_spawn failed: No such file or directory``
+
+The old daemon then deauthenticates its clients and exits. When v12 starts, it logs them in again from the authlog with the time left in their sessions (``[n] client(s) queued from the authlog``), so they do not have to log in again.
+
+If /etc/config/opennds had been edited, the package keeps it and puts the new default config beside it as ``/etc/config/opennds.apk-new`` (``opennds-opkg`` with opkg). openNDS does not use that file. Compare it with your config to see the new options, then delete it. v12 runs with a v11 config: options that have gone are ignored (see :doc:`whatsnew`).
+
+The style sheet and images in /etc/opennds/htdocs are replaced by the v12 ones if they had not been edited. The v11 style sheet is kept as ``splash-v11.css``.
 
 Upgrading to v11.2.0 or later
 *****************************

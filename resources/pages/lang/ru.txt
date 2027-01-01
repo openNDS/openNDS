@@ -1,0 +1,155 @@
+# openNDS v12 strings — Russian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=ru
+dir=ltr
+name=Русский
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Перехватывающий портал openNDS
+# %1 = gateway / network name
+footer.provided=Доступ к Wi-Fi предоставлен сетью %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 ч %2 мин
+fmt.time_h=%1 ч
+fmt.time_m=%1 мин
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=КБ
+unit.mb=МБ
+unit.gb=ГБ
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 дней
+fmt.days.one=%1 день
+fmt.days.few=%1 дня
+fmt.hours=%1 часов
+fmt.hours.one=%1 час
+fmt.hours.few=%1 часа
+fmt.weeks=%1 недель
+fmt.weeks.one=%1 неделя
+fmt.weeks.few=%1 недели
+fmt.months=%1 месяцев
+fmt.months.one=%1 месяц
+fmt.months.few=%1 месяца
+fmt.years=%1 лет
+fmt.years.one=%1 год
+fmt.years.few=%1 года
+# --- Welcome / splash ---
+splash.title=Добро пожаловать
+# %1 = gateway name
+splash.lede=Вы подключены к сети %1. Чтобы получить доступ к Интернету, необходимо принять условия обслуживания.
+splash.continue=Принять условия обслуживания
+splash.terms_link=Прочитать условия обслуживания
+# --- Sign in / login ---
+login.kicker=Вход
+login.title=Выход в Интернет
+# %1 = gateway name
+login.lede=Введите свои данные, чтобы получить доступ к Интернету в сети %1.
+login.username=Имя пользователя
+login.email=Эл. почта
+login.invalid=Некоторые данные отсутствуют или недействительны. Проверьте их и повторите попытку.
+login.email_blocked=Этот адрес эл. почты нельзя использовать. Введите другой адрес эл. почты.
+login.blacklisted=Это устройство было заблокировано после повторных недействительных попыток входа. Если вы считаете, что это ошибка, обратитесь к оператору сети.
+login.attempts_left=Осталось попыток до блокировки этого устройства: %1
+login.password=Пароль
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Я соглашаюсь с 
+login.terms_link=условиями обслуживания
+login.terms_suffix=.
+login.submit=Войти
+login.terms_heading=Условия обслуживания
+login.terms_body=Это образец текста условий для макета. Замените его условиями оператора, правилами справедливого использования и уведомлением о конфиденциальности, с которым нужно согласиться до предоставления доступа.
+# --- Status / CPI (user portal) ---
+status.kicker=Состояние
+status.title=Вы в сети
+status.connected=Подключено
+# %1 = gateway name
+status.lede=Сведения о сеансе этого устройства в сети %1.
+status.time_left=Осталось времени
+status.downloaded=Загружено
+status.uploaded=Отправлено
+status.data_label=Использовано данных
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 из %2 использовано (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 из %2
+status.data_total=Использовано %1
+status.no_limit=Без ограничения
+status.logout=Выйти
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Добро пожаловать
+welcome.title=Вы в сети
+welcome.lede=Это устройство теперь может выходить в Интернет через сеть %1. Браузер и приложения работают как обычно.
+welcome.continue=Продолжить
+# --- Please wait ---
+wait.kicker=Подождите
+wait.title=Идёт подключение
+# %1 = gateway name
+wait.lede=Сеть %1 разрешает доступ этому устройству. Обычно это занимает несколько секунд. Не закрывайте эту страницу.
+wait.aria=Идёт разрешение доступа, подождите
+wait.caption=Не закрывайте это окно, пока не появится доступ в Интернет.
+# --- Error ---
+error.kicker=Ошибка
+error.title=Что-то пошло не так
+# %1 = gateway name
+error.lede=Сеть %1 не смогла разрешить доступ этому устройству. Попробуйте ещё раз или обратитесь к оператору сети, если это повторяется.
+error.retry=Попробовать снова
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Доступ запрещён
+denied.lede=У вас нет прав на доступ к интернету в этой сети
+
+# --- Language selector ---
+ui.language=Язык
+ui.language_go=ОК
+# --- Terms of service page ---
+terms.kicker=Условия
+terms.title=Условия обслуживания
+terms.back=Назад
+terms.fallback=Перевод этих условий не установлен. Ниже показан английский текст.
+terms.informational=Это ознакомительный перевод. При расхождениях приоритет имеет английская версия.
+terms.contact_unset=оператор сети
+terms.retention_unset=90 дней
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Подробнее
+status.device=Это устройство
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=В сети с
+status.ends=Сеанс заканчивается
+status.speed_limit=Ограничение скорости
+status.speed_now=Текущая скорость
+status.allowance=Лимит данных
+fmt.updown=Входящий %1, исходящий %2
+unit.kbps=кбит/с
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Настройка портала ещё не завершена.
+pending.lede=Если это продолжается, сообщите ответственному лицу.
+pending.code=Код сопряжения: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Добро пожаловать в %1
+mail.welcome.body=Здравствуйте!\n\nдобро пожаловать в интернет-сервис %1. Теперь вы в сети.\n\nЭто письмо отправлено, потому что этот адрес был введён на странице входа.\nЕсли это были не вы, просто проигнорируйте это письмо.\n\nЭл. почта: %2\n
+mail.welcome_back.subject=С возвращением в %1
+mail.welcome_back.body=Здравствуйте!\n\nрады снова видеть вас в интернет-сервисе %1. Теперь вы в сети.\n\nЭто письмо отправлено, потому что этот адрес был введён на странице входа.\nЕсли это были не вы, просто проигнорируйте это письмо.\n\nЭл. почта: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Новый вход в хотспот в %1
+mail.admin.login.body=Клиент вошёл в хотспот WiFi.
+mail.admin.blocked.subject=Новый заблокированный вход в %1
+mail.admin.blocked.body=Попытка входа была отклонена.
+mail.admin.blacklisted.subject=Новый вход с заблокированного устройства в %1
+mail.admin.blacklisted.body=Устройство достигло предела заблокированных попыток и больше не может войти.
+mail.admin.bounce.subject=Адрес недоступен в %1
+mail.admin.bounce.body=Приветственное письмо не было доставлено, поэтому этот адрес больше нельзя использовать для входа.
+mail.admin.start.subject=openNDS запущен в %1
+mail.admin.start.body=openNDS был запущен или перезапущен.

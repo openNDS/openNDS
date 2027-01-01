@@ -1,0 +1,158 @@
+# openNDS v12 strings — Deutsch
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=de
+dir=ltr
+name=Deutsch
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS-WLAN-Anmeldeseite
+# %1 = gateway / network name
+footer.provided=Dieser WLAN-Zugang wird von %1 bereitgestellt.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 Stunden %2 Minuten
+fmt.time_h=%1 Stunden
+fmt.time_m=%1 Minuten
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 Tage
+fmt.days.one=%1 Tag
+fmt.hours=%1 Stunden
+fmt.hours.one=%1 Stunde
+fmt.weeks=%1 Wochen
+fmt.weeks.one=%1 Woche
+fmt.months=%1 Monate
+fmt.months.one=%1 Monat
+fmt.years=%1 Jahre
+fmt.years.one=%1 Jahr
+
+# --- Welcome / splash ---
+splash.title=Willkommen
+# %1 = gateway name
+splash.lede=Sie sind mit %1 verbunden. Um das Internet zu nutzen, stimmen Sie bitte den Nutzungsbedingungen zu.
+splash.continue=Nutzungsbedingungen zustimmen
+splash.terms_link=Nutzungsbedingungen lesen
+
+# --- Sign in / login ---
+login.kicker=Anmeldung
+login.title=Online gehen
+# %1 = gateway name
+login.lede=Bitte geben Sie Ihre Daten ein, um über %1 auf das Internet zuzugreifen.
+login.username=Benutzername
+login.email=E-Mail-Adresse
+login.invalid=Einige Angaben fehlen oder sind ungültig. Bitte überprüfen Sie Ihre Eingaben und versuchen Sie es erneut.
+login.email_blocked=Diese E-Mail-Adresse kann nicht verwendet werden. Bitte geben Sie eine andere Adresse ein.
+login.blacklisted=Dieses Gerät wurde nach wiederholten ungültigen Anmeldeversuchen gesperrt. Falls es sich dabei um einen Irrtum handelt, wenden Sie sich bitte an den Netzwerkbetreiber.
+login.attempts_left=Noch %1 Versuch(e), bis dieses Gerät gesperrt wird
+login.password=Passwort
+# Linked sentence: prefix + <a>link</a> + suffix. German needs “zu” after the link.
+# Keep the trailing space on the prefix.
+login.terms_prefix=Ich stimme den 
+login.terms_link=Nutzungsbedingungen
+login.terms_suffix= zu.
+login.submit=Anmelden
+login.terms_heading=Nutzungsbedingungen
+login.terms_body=Dies ist ein Platzhaltertext für die Nutzungsbedingungen. Ersetzen Sie ihn durch die Bedingungen des Betreibers, die Regeln zur fairen Nutzung und den Datenschutzhinweis, denen vor dem Zugang zugestimmt werden muss.
+
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Sie sind online
+status.connected=Verbunden
+# %1 = gateway name
+status.lede=Angaben zur Sitzung dieses Geräts bei %1.
+status.time_left=Verbleibende Zeit
+status.downloaded=Heruntergeladen
+status.uploaded=Hochgeladen
+status.data_label=Datenverbrauch
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 von %2 verbraucht (%3%%)
+
+status.data_of=%1 von %2
+status.data_total=%1 verbraucht
+status.no_limit=Unbegrenzt
+status.logout=Abmelden
+
+# --- Please wait ---
+wait.kicker=Bitte warten
+wait.title=Verbindung wird hergestellt
+# %1 = gateway name
+wait.lede=%1 schaltet dieses Gerät frei. Das dauert in der Regel nur wenige Sekunden. Bitte lassen Sie diese Seite geöffnet.
+wait.aria=Freischaltung läuft, bitte warten
+wait.caption=Schließen Sie dieses Fenster nicht, bis Sie online sind.
+
+# --- Error ---
+error.kicker=Fehler
+error.title=Etwas ist schiefgegangen
+# %1 = gateway name
+error.lede=%1 konnte dieses Gerät nicht freischalten. Bitte versuchen Sie es erneut. Falls das Problem weiterhin besteht, wenden Sie sich bitte an den Netzwerkbetreiber.
+error.retry=Erneut versuchen
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Zugriff verweigert
+denied.lede=Sie sind nicht berechtigt, über dieses Netzwerk auf das Internet zuzugreifen
+
+# --- Language selector ---
+ui.language=Sprache
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Bedingungen
+terms.title=Nutzungsbedingungen
+terms.back=Zurück
+terms.fallback=Eine Übersetzung dieser Bedingungen ist nicht verfügbar. Unten wird die englische Fassung angezeigt.
+terms.informational=Diese Übersetzung dient nur zur Information. Bei Abweichungen ist die englische Fassung maßgeblich.
+terms.contact_unset=den Netzwerkbetreiber
+terms.retention_unset=90 Tage
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Willkommen
+welcome.title=Sie sind online
+welcome.lede=Dieses Gerät kann das Internet jetzt über %1 nutzen. Browser und Apps funktionieren wie gewohnt.
+welcome.continue=Weiter
+
+# --- Status page details (added for openNDS) ---
+status.details=Weitere Details
+status.device=Dieses Gerät
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online seit
+status.ends=Ende der Sitzung
+status.speed_limit=Maximale Geschwindigkeit
+status.speed_now=Aktuelle Geschwindigkeit
+status.allowance=Datenvolumen
+fmt.updown=Download %1, Upload %2
+unit.kbps=kbit/s
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Die Einrichtung des Portals ist noch nicht abgeschlossen
+pending.lede=Falls dies länger andauert, wenden Sie sich bitte an eine zuständige Person.
+pending.code=Kopplungscode: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Willkommen bei %1
+mail.welcome.body=Hallo,\n\nherzlich willkommen beim Internetzugang von %1. Sie sind jetzt online.\n\nSie erhalten diese E-Mail, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nFalls Sie das nicht waren, können Sie diese E-Mail einfach ignorieren.\n\nE-Mail: %2\n
+mail.welcome_back.subject=Willkommen zurück bei %1
+mail.welcome_back.body=Hallo,\n\nschön, dass Sie wieder da sind! Willkommen zurück beim Internetzugang von %1. Sie sind jetzt online.\n\nSie erhalten diese E-Mail, weil diese Adresse auf der Anmeldeseite eingegeben wurde.\nFalls Sie das nicht waren, können Sie diese E-Mail einfach ignorieren.\n\nE-Mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Neue Hotspot-Anmeldung bei %1
+mail.admin.login.body=Ein Gerät hat sich am WLAN-Hotspot angemeldet.
+mail.admin.blocked.subject=Neuer abgelehnter Anmeldeversuch bei %1
+mail.admin.blocked.body=Ein Anmeldeversuch wurde abgelehnt.
+mail.admin.blacklisted.subject=Neue Anmeldung von einem gesperrten Gerät bei %1
+mail.admin.blacklisted.body=Ein Gerät hat die zulässige Anzahl fehlgeschlagener Anmeldeversuche erreicht und kann sich nicht mehr anmelden.
+mail.admin.bounce.subject=Adresse unzustellbar bei %1
+mail.admin.bounce.body=Eine Willkommens-E-Mail war unzustellbar, daher kann diese Adresse nicht mehr zur Anmeldung verwendet werden.
+mail.admin.start.subject=openNDS bei %1 gestartet
+mail.admin.start.body=openNDS wurde gestartet oder neu gestartet.

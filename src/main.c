@@ -58,14 +58,27 @@
 #include "http_microhttpd_utils.h"
 #include "safe.h"
 #include "debug.h"
+#include "lib/net.h"
+#include "lib/crypto.h"
+#include "lib/session.h"
+#include "lib/codec.h"
+#include "lib/dns.h"
+#include "lib/faskey.h"
+#include "lib/fetch.h"
+#include "lib/log.h"
 #include "conf.h"
 #include "main.h"
 #include "commandline.h"
 #include "auth.h"
 #include "client_list.h"
-#include "ndsctl_thread.h"
-#include "fw_iptables.h"
+#include "control_thread.h"
+#include "enrol.h"
+#include "firewall.h"
+#include "fas.h"
 #include "util.h"
+#include "email.h"
+#include "gateway.h"
+#include "portal.h"
 
 #include <microhttpd.h>
 
@@ -85,6 +98,7 @@
  * in case we need them
  */
 static pthread_t tid_client_check = 0;
+static pthread_t tid_fw_check = 0;
 
 // Time when opennds started
 time_t started_time = 0;
@@ -146,6 +160,9 @@ static void request_termination(int s)
 	errno = saved_errno;
 }
 
+/* SHA-256 of "test", for the self test at startup */
+#define SHA256_OF_TEST "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
 static void catcher(int sig) {
 }
 
@@ -166,6 +183,73 @@ static void ignore_sigpipe(void) {
 }
 
 
+
+/* Drop the pending dhcp changes openNDS made (not if mesh11sd is installed: it keeps its own there) */
+static void revert_dhcp_changes(void)
+{
+	int rc = dns_revert();
+
+	if (rc == 0) {
+		debug(LOG_INFO, "Pending dhcp config changes reverted");
+	} else if (rc == 1) {
+		debug(LOG_INFO, "mesh11sd is installed, so pending dhcp config changes are kept");
+	} else {
+		debug(LOG_ERR, "Could not revert the pending dhcp config changes");
+	}
+}
+
+/* The gateway FQDN and DHCP option 114 (RFC8910), then reload dnsmasq and wait for it */
+static void setup_dnsmasq(s_config *config)
+{
+	const char *cpid_name;
+	int rc;
+
+	// For the client status page, dnsmasq answers the gateway FQDN with the gateway address
+	if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
+		// Kept, as the gateway IPv6 address dnsmasq answers with may change
+		config->gw_fqdn_dns = safe_strdup(config->gw_fqdn);
+
+		if (dns_gateway_fqdn(config->gw_interface, config->gw_ip, config->gw_fqdn) == 0) {
+			debug(LOG_INFO, "Client status Page: Configured");
+		} else {
+			debug(LOG_ERR, "Client Status Page: could not set the gateway FQDN in the dhcp config");
+		}
+
+		// And an AAAA answer, for IPv6 clients
+		if (config->gw_ip6 != NULL && dns_gateway_fqdn(config->gw_interface, config->gw_ip6, config->gw_fqdn) != 0) {
+			debug(LOG_ERR, "Client Status Page: could not set the gateway FQDN IPv6 address in the dhcp config");
+		}
+	}
+
+	if (config->dhcp_default_url_enable == 1) {
+		debug(LOG_DEBUG, "Enabling RFC8910 support");
+
+		if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
+			cpid_name = config->gw_fqdn;
+		} else {
+			cpid_name = config->gw_address;
+		}
+
+		rc = dns_captive_portal_url(config->gw_interface, cpid_name);
+
+		if (rc == 0) {
+			debug(LOG_INFO, "RFC8910 support is enabled");
+		} else if (rc == 1) {
+			debug(LOG_WARNING, "RFC8910: no network zone uses %s, so DHCP option 114 is not set", config->gw_interface);
+		} else {
+			debug(LOG_ERR, "RFC8910: could not set DHCP option 114 in the dhcp config");
+		}
+	} else {
+		debug(LOG_DEBUG, "RFC8910 support is disabled");
+	}
+
+	// Reload dnsmasq (because we need it to resolve our gateway fqdn) and wait for it
+	if (dns_dnsmasq("reload") == 0) {
+		debug(LOG_INFO, "Dnsmasq reloaded");
+	} else {
+		debug(LOG_ERR, "Dnsmasq reload failed!");
+	}
+}
 
 /**@internal
  * @brief Handles SIGCHLD signals to avoid zombie processes
@@ -195,15 +279,12 @@ void
 termination_handler(int s)
 {
 	static pthread_mutex_t sigterm_mutex = PTHREAD_MUTEX_INITIALIZER;
-	char *fasssl = NULL;
-	char *dnscmd;
-	char *msg;
 	s_config *config;
 	config = config_get_config();
 
 	debug(LOG_INFO, "Terminating with status %d", s);
 
-	// Makes sure we only call iptables_fw_destroy() once.
+	// Makes sure we only call firewall_destroy() once.
 	if (pthread_mutex_trylock(&sigterm_mutex)) {
 		debug(LOG_INFO, "Another thread already began global termination handler. I'm exiting");
 		pthread_exit(NULL);
@@ -211,54 +292,35 @@ termination_handler(int s)
 		debug(LOG_INFO, "Cleaning up and exiting");
 	}
 
-	// If authmon is running, kill it
-	if (config->fas_secure_enabled == 3 || config->fas_secure_enabled == 4) {
-		debug(LOG_INFO, "Explicitly killing the authmon daemon");
-		safe_asprintf(&fasssl, "kill $(pgrep -f \"usr/lib/opennds/authmon.sh\") > /dev/null 2>&1");
+	// Drop the pending dhcp changes openNDS made, then restart dnsmasq
+	revert_dhcp_changes();
 
-		if (system(fasssl) < 0) {
-			debug(LOG_ERR, "Error returned from system call - Continuing");
-		}
+	// If the dhcp changes were kept (mesh11sd), remove the walled garden and block list sections
+	dns_set_remove("walledgarden");
+	dns_set_remove("blocklist");
 
-		free(fasssl);
-	}
-
-	// Revert any uncommitted uci configs
-	safe_asprintf(&dnscmd, "/usr/lib/opennds/dnsconfig.sh \"revert\"");
-	msg = safe_calloc(STATUS_BUF);
-
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-		debug(LOG_INFO, "Revert request sent");
-	}
-
-	free(dnscmd);
-	free(msg);
-
-	// If Walled Garden nftset exists, destroy it.
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete walledgarden");
-	free(msg);
-
-	// If Block List nftset exists, destroy it.
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete blocklist");
-	free(msg);
-
-	// Restart dnsmasq
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"restart_only\" ");
-	debug(LOG_DEBUG, "restart command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
+	if (dns_dnsmasq("restart") == 0) {
 		debug(LOG_INFO, "Dnsmasq restarted");
 	} else {
 		debug(LOG_ERR, "Dnsmasq restart failed!");
 	}
-	free(dnscmd);
 
 	auth_client_deauth_all();
 
+	// Send the FAS the deauth notices, then stop the FAS thread
+	fas_stop();
+
 	debug(LOG_INFO, "Flushing firewall rules...");
-	iptables_fw_destroy();
+	firewall_destroy();
+
+	// No heartbeat now, so a new openNDS can start at once
+	if (config->tmpfsmountpoint != NULL && session_heartbeat_remove(config->tmpfsmountpoint) != 0) {
+		debug(LOG_ERR, "Unable to remove the heartbeat");
+	}
+
+	if (config->tmpfsmountpoint != NULL) {
+		log_pid_file_remove(config->tmpfsmountpoint);
+	}
 
 	debug(LOG_NOTICE, "Exiting...");
 	exit(s == 0 ? 0 : 1);
@@ -324,65 +386,96 @@ init_signals(void)
 /**@internal
  * Setup from Configuration values
  */
+/*
+ * The FAS levels of v12 (fas_secure_enabled).
+ * A remote FAS always uses level 3: https, the AES encrypted query and polls. A remote FAS set
+ * to level 1, 2 or 4 runs as level 3.
+ * A FAS on this router (fasremoteip or fasremotefqdn is the gateway) keeps level 1 (hid, http),
+ * level 2 (AES encrypted query, http) and level 3.
+ * Level 0 (no security) has been removed: it runs as level 3 for a remote FAS and as level 1 for
+ * a FAS on this router. Level 4 has been removed as a mode of its own: it runs as level 3.
+ */
+static void
+fas_level_set(s_config *config)
+{
+	int asked = config->fas_secure_enabled;
+	int local = 0;
+	int level;
+
+	if (strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+		local = 1;
+	}
+
+	if (config->gw_fqdn != NULL && strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0) {
+		local = 1;
+	}
+
+	if (local == 1 && asked >= 1 && asked <= 3) {
+		level = asked;
+	} else if (local == 1 && asked <= 0) {
+		level = 1;
+	} else {
+		level = 3;
+	}
+
+	if (level == asked) {
+		return;
+	}
+
+	if (asked == 0) {
+		debug(LOG_WARNING, "fas_secure_enabled 0 has been removed, so level %d is used", level);
+	} else if (asked == 4) {
+		debug(LOG_NOTICE, "fas_secure_enabled 4 has been removed, so level 3 is used");
+	} else if (local == 0 && (asked == 1 || asked == 2)) {
+		debug(LOG_NOTICE, "fas_secure_enabled %d is for a FAS on this router; a remote FAS uses level 3", asked);
+	} else {
+		debug(LOG_WARNING, "fas_secure_enabled %d is not a level, so level %d is used", asked, level);
+	}
+
+	config->fas_secure_enabled = level;
+}
+
 static void
 setup_from_config(void)
 {
 	char protocol[8] = {0};
 	char port[8] = {0};
-	char *msg;
 	char *mark_auth;
-	char *lib_cmd;
+	char mark_hex[16] = {0};
+	char mark_padded[16] = {0};
+	char test_hash[CRYPTO_SHA256_HEX_SIZE] = {0};
 	char gwhash[66] = {0};
-	char authmonpid[16] = {0};
 	char *socket;
 	char *fasurl = NULL;
-	char *fasssl = NULL;
-	char *gatewayhash = NULL;
-	char *fashid = NULL;
-	char *phpcmd = NULL;
+	int fas_by_ip = 0;
+	int fas_by_name = 0;
 	char *preauth_dir = NULL;
 	char *debuglevel = NULL;
 	char libscript[] = "/usr/lib/opennds/libopennds.sh";
-	char themespec1[] = "/usr/lib/opennds/theme_click-to-continue-basic.sh";
-	char themespec2[] = "/usr/lib/opennds/theme_user-email-login-basic.sh";
 	char gw_name_entityencoded[256] = {0};
 	char gw_name_urlencoded[256] = {0};
 	struct stat sb;
 	time_t sysuptime;
 	time_t now = time(NULL);
-	char *dnscmd;
 
 	s_config *config;
 
 	config = config_get_config();
 
-	safe_asprintf(&lib_cmd, "/usr/lib/opennds/libopennds.sh \"pad_string\" \"left\" \"00000000\" \"%x\"", config->fw_mark_authenticated);
-	msg = safe_calloc(SMALL_BUF);
+	// The authentication mark as 0x followed by eight hex digits
+	snprintf(mark_hex, sizeof(mark_hex), "%x", config->fw_mark_authenticated);
 
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, lib_cmd);
+	if (codec_pad_string("left", "00000000", mark_hex, mark_padded, sizeof(mark_padded)) != 0) {
+		snprintf(mark_padded, sizeof(mark_padded), "%s", mark_hex);
+	}
 
-	safe_asprintf(&mark_auth, "0x%s", msg);
+	safe_asprintf(&mark_auth, "0x%s", mark_padded);
 	config->authentication_mark = safe_strdup(mark_auth);
 	debug(LOG_DEBUG, "Authentication mark: %s", config->authentication_mark);
-	free(msg);
-	free(lib_cmd);
 	free(mark_auth);
 
-	// Revert any uncommitted uci configs
-	safe_asprintf(&dnscmd, "/usr/lib/opennds/dnsconfig.sh \"revert\"");
-	msg = safe_calloc(STATUS_BUF);
-
-	if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-		debug(LOG_INFO, "Revert request sent");
-	}
-	free(dnscmd);
-	free(msg);
-
-	if (!((stat(libscript, &sb) == 0) && S_ISREG(sb.st_mode) && (sb.st_mode & S_IXUSR))) {
-		debug(LOG_ERR, "Library libopennds does not exist or is not executable");
-		debug(LOG_ERR, "Exiting...");
-		exit(1);
-	}
+	// Drop pending dhcp changes left by an earlier run
+	revert_dhcp_changes();
 
 	debug(LOG_INFO, "tmpfs mountpoint is [%s]", config->tmpfsmountpoint);
 
@@ -411,7 +504,9 @@ setup_from_config(void)
 	routercheck = check_routing(watchdog);
 
 	// Warn if Preemptive Authentication is enabled
-	if (config->allow_preemptive_authentication == 1) {
+	if (config->allow_preemptive_authentication == 1 && config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+		debug(LOG_NOTICE, "Trusted only mode: UCI preemptivemac is honoured for clients active on the gateway interface; saved sessions and ndsctl auth of an unknown MAC are ignored");
+	} else if (config->allow_preemptive_authentication == 1) {
 		debug(LOG_NOTICE, "Preemptive authentication is enabled");
 	}
 
@@ -496,110 +591,18 @@ setup_from_config(void)
 		config->custom_files = safe_strdup("");
 	}
 
-	// Do any required dnsmasq configurations and restart it
-
-	// For Client status Page - configure the hosts file
-	if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0) {
-		/* Fixed text is 46 bytes. An IPv6 address is up to 45, a FQDN up to 253, plus NUL. */
-		size_t hostconf_len = sizeof("/usr/lib/opennds/dnsconfig.sh \"hostconf\" \"\" \"\"")
-			+ (INET6_ADDRSTRLEN - 1) + 253;
-
-		dnscmd = safe_calloc(hostconf_len);
-
-		if (safe_snprintf(dnscmd, hostconf_len, "/usr/lib/opennds/dnsconfig.sh \"hostconf\" \"%s\" \"%s\"",
-			config->gw_ip,
-			config->gw_fqdn
-		) < 1) {
-			debug(LOG_ERR, "Client Status Page: Hosts setup command does not fit");
-			free(dnscmd);
-		} else {
-			msg = safe_calloc(SMALL_BUF);
-
-			if (execute_ret_url_encoded(msg, SMALL_BUF - 1, dnscmd) == 0) {
-				debug(LOG_INFO, "Client status Page: Configured");
-			} else {
-				debug(LOG_ERR, "Client Status Page: Hosts setup script failed to execute");
-			}
-
-			free(dnscmd);
-			free(msg);
-		}
-	}
-
-	if (strcmp(config->gw_fqdn, "status.client") == 0) {
-		free(config->gw_fqdn);
-		config->gw_fqdn = safe_strdup(config->gw_ip);
-	}
-
-	if (config->dhcp_default_url_enable == 1) {
-		const char *cpid_name;
-		size_t cpidconf_len;
-
-		debug(LOG_DEBUG, "Enabling RFC8910 support");
-
-		if (strcmp(config->gw_fqdn, "disable") != 0 && strcmp(config->gw_fqdn, "disabled") != 0 && strcmp(config->gw_fqdn, "status.client") != 0) {
-			cpid_name = config->gw_fqdn;
-		} else {
-			cpid_name = config->gw_address;
-		}
-
-		/* Fixed text plus the name. set_option_str allows a name longer than STATUS_BUF. */
-		cpidconf_len = sizeof("/usr/lib/opennds/dnsconfig.sh \"cpidconf\" \"\"") + strlen(cpid_name);
-		dnscmd = safe_calloc(cpidconf_len);
-
-		if (safe_snprintf(dnscmd, cpidconf_len, "/usr/lib/opennds/dnsconfig.sh \"cpidconf\" \"%s\"", cpid_name) < 1) {
-			debug(LOG_ERR, "RFC8910 setup command does not fit");
-			free(dnscmd);
-		} else {
-			msg = safe_calloc(STATUS_BUF);
-
-			if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-				debug(LOG_INFO, "RFC8910 support is enabled");
-			} else {
-				debug(LOG_ERR, "RFC8910 setup script failed to execute");
-			}
-
-			free(dnscmd);
-			free(msg);
-		}
-	} else {
-		debug(LOG_DEBUG, "Disabling RFC8910 support");
-		dnscmd = safe_calloc(STATUS_BUF);
-		safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"cpidconf\"");
-		msg = safe_calloc(STATUS_BUF);
-
-		if (execute_ret_url_encoded(msg, STATUS_BUF - 1, dnscmd) == 0) {
-			debug(LOG_INFO, "RFC8910 support is disabled");
-		} else {
-			debug(LOG_ERR, "RFC8910 setup script failed to execute");
-		}
-		free(dnscmd);
-		free(msg);
-	}
-
-	// Reload dnsmasq (because we need it to resolve our gateway fqdn) and wait for it
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"reload_only\" ");
-	debug(LOG_DEBUG, "reload command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
-		debug(LOG_INFO, "Dnsmasq reloading");
-	} else {
-		debug(LOG_ERR, "Dnsmasq reload failed!");
-	}
-	free(dnscmd);
+	// Do any required dnsmasq configurations and reload it
+	setup_dnsmasq(config);
 
 	// Encode gatewayname
 	char idbuf[STATUS_BUF] = {0};
-	char cmd[STATUS_BUF] = {0};
 	char gatewayid[SMALL_BUF] = {0};
 
 	if (config->enable_serial_number_suffix == 1) {
 
-		snprintf(cmd, STATUS_BUF, "/usr/lib/opennds/libopennds.sh gatewayid \"%s\"",
-			config->gw_interface
-		);
-
-		if (execute_ret(idbuf, STATUS_BUF, cmd) == 0) {
+		// The gatewayid is the gateway interface mac without colons
+		if (net_iface_mac(config->gw_interface, gatewayid, sizeof(gatewayid)) == 0) {
+			mac_without_colons(gatewayid, idbuf, sizeof(idbuf));
 			snprintf(gatewayid, SMALL_BUF, "%s Node:%s ",
 				config->gw_name,
 				idbuf
@@ -632,34 +635,61 @@ setup_from_config(void)
 	debug(LOG_NOTICE, "Created web server on %s", config->gw_address);
 	debug(LOG_NOTICE, "Maximum Html Page size is [ %llu ] Bytes", HTMLMAXSIZE);
 
-	// Get the ndsctl socket path/filename
-	if (strcmp(config->ndsctl_sock, DEFAULT_NDSCTL_SOCK) == 0) {
-		safe_asprintf(&socket, "%s/%s", config->tmpfsmountpoint, DEFAULT_NDSCTL_SOCK);
-		config->ndsctl_sock = safe_strdup(socket);
-		free(socket);
-	}
+	// The ndsctl socket name (option ndsctlsocket) is relative to the tmpfs mountpoint, as ndsctl reads it
+	safe_asprintf(&socket, "%s/%s", config->tmpfsmountpoint, config->control_sock);
+	free(config->control_sock);
+	config->control_sock = socket;
 
-	debug(LOG_NOTICE, "Socket access at %s", config->ndsctl_sock);
+	debug(LOG_NOTICE, "Socket access at %s", config->control_sock);
 
 	// Check if login script or custom preauth script is enabled
+	// Modes 1, 2, 4, 5 and 6 (and mode 0 without a FAS) use the built-in pages: 1 click to continue,
+	// 2 name and email, 4 trusted only (an access denied page, nobody is logged in by the portal),
+	// 5 a theme folder (theme_path) whose files win over the built-in ones, 6 DHCP clients only (logged in with no input).
+	// Mode 3 runs a themespec with the legacy helper.
 	if (config->login_option_enabled >= 1) {
 		debug(LOG_NOTICE, "Login option is Enabled using mode %d.\n", config->login_option_enabled);
 		config->preauth = safe_strdup(libscript);
 
 		if (config->login_option_enabled == 1) {
-			config->themespec_path = safe_strdup(themespec1);
+			config->builtin_login = 1;
 		} else if (config->login_option_enabled == 2) {
-			config->themespec_path = safe_strdup(themespec2);
+			config->builtin_login = 2;
+		} else if (config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY) {
+			config->builtin_login = LOGIN_OPTION_TRUSTED_ONLY;
+		} else if (config->login_option_enabled == LOGIN_OPTION_THEME) {
+			config->builtin_login = LOGIN_OPTION_THEME;
+		} else if (config->login_option_enabled == LOGIN_OPTION_DHCP_AUTO) {
+			config->builtin_login = LOGIN_OPTION_DHCP_AUTO;
 		}
 
 	} else if (config->login_option_enabled == 0 && config->fas_port == 0 && config->preauth == NULL) {
 		debug(LOG_NOTICE, "Click to Continue option is Enabled.\n");
 		config->preauth = safe_strdup(libscript);
-		config->themespec_path = safe_strdup(themespec1);
+		config->builtin_login = 1;
 	} else if (config->login_option_enabled == 0 && config->fas_port >= 1 ) {
 		debug(LOG_NOTICE, "FAS Enabled.\n");
 		config->preauth = NULL;
 	}
+
+	// Only a themespec (mode 3) still runs the legacy helper
+	if (config->preauth != NULL && config->builtin_login == 0) {
+
+		if (!((stat(config->preauth, &sb) == 0) && S_ISREG(sb.st_mode) && (sb.st_mode & S_IXUSR))) {
+			debug(LOG_ERR, "The legacy themespec helper %s does not exist or is not executable", config->preauth);
+			debug(LOG_ERR, "Exiting...");
+			exit(1);
+		}
+	}
+
+	// The built-in pages need no themespec, so nothing is downloaded for one
+	if (config->builtin_login > 0) {
+		free(config->themespec_path);
+		config->themespec_path = safe_strdup("");
+	}
+
+	// Login option 5: say which theme is used, or why the built-in pages are used instead
+	portal_theme_startup();
 
 	if (config->login_option_enabled == 3) {
 		if (config->themespec_path == NULL || config->themespec_path[0] == '\0') {
@@ -669,24 +699,22 @@ setup_from_config(void)
 		}
 	}
 
-	// Check sha256sum command is available
-	msg = safe_calloc(SMALL_BUF);
-
-	if (execute_ret_url_encoded(msg, SMALL_BUF - 1, "printf 'test' | sha256sum") == 0) {
-		safe_asprintf(&fashid, "sha256sum");
-		debug(LOG_NOTICE, "sha256sum provider is available");
+	// Check SHA-256 works. It is built in (the crypto library), so sha256sum is no longer needed.
+	if (crypto_sha256_hex("test", test_hash) == 0 && strcmp(test_hash, SHA256_OF_TEST) == 0) {
+		debug(LOG_NOTICE, "SHA-256 is available (%s)", crypto_backend());
 	} else {
-		debug(LOG_ERR, "sha256sum provider not available - please install package to provide it");
+		debug(LOG_ERR, "SHA-256 self test failed (%s)", crypto_backend());
 		debug(LOG_ERR, "Exiting...");
 		exit(1);
 	}
 
-	config->fas_hid = safe_strdup(fashid);
-	free(fashid);
-	free(msg);
+	// fas_hid only says hid mode is available; the name is kept from v11
+	config->fas_hid = safe_strdup("sha256sum");
 
-	// If fasport not set, override any FAS configuration
-	if (config->fas_port == 443 && config->login_option_enabled > 0) {
+	// If fasport not set, override any FAS configuration.
+	// Trusted only (4) never uses a FAS, so it is always served by the router whatever fasport is.
+	if ((config->fas_port == 443 && config->login_option_enabled > 0) || config->login_option_enabled == LOGIN_OPTION_TRUSTED_ONLY
+			|| config->login_option_enabled == LOGIN_OPTION_DHCP_AUTO) {
 		debug(LOG_NOTICE, "Preauth is Enabled - Overriding FAS configuration.\n");
 		debug(LOG_INFO, "Preauth Script is %s\n", config->preauth);
 
@@ -733,54 +761,10 @@ setup_from_config(void)
 			exit(1);
 		}
 
-		// FAS secure Level 2 and 3
-		if (config->fas_key && config->fas_secure_enabled >= 2 && config->fas_secure_enabled <= 3) {
-			// PHP cli command can be php or php-cli depending on Linux version.
-			msg = safe_calloc(SMALL_BUF);
+		// The v12 FAS levels: 3 for a remote FAS, 1, 2 or 3 for a FAS on this router
+		fas_level_set(config);
 
-			if (execute_ret(msg, SMALL_BUF - 1, "php -v") == 0) {
-				safe_asprintf(&fasssl, "php");
-				debug(LOG_NOTICE, "SSL Provider is active");
-				debug(LOG_DEBUG, "SSL Provider: %s FAS key is: %s\n", msg, config->fas_key);
-				free(msg);
-
-			} else if (execute_ret(msg, SMALL_BUF - 1, "php-cli -v") == 0) {
-				safe_asprintf(&fasssl, "php-cli");
-				debug(LOG_NOTICE, "SSL Provider is active");
-				debug(LOG_DEBUG, "SSL Provider: %s FAS key is: %s\n", msg, config->fas_key);
-				free(msg);
-			} else {
-				debug(LOG_ERR, "PHP packages PHP CLI and PHP OpenSSL are required");
-
-				if (config->fas_secure_enabled == 3) {
-					debug(LOG_ERR, "Package ca-bundle is required for level 3 (https)");
-				}
-
-				free(msg);
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-			config->fas_ssl = safe_strdup(fasssl);
-			free(fasssl);
-			safe_asprintf(&phpcmd,
-				"echo '<?php "
-				"if (!extension_loaded (\"openssl\")) {exit(1);}"
-				" ?>' | %s", config->fas_ssl
-			);
-			msg = safe_calloc(STATUS_BUF);
-
-			if (execute_ret(msg, STATUS_BUF - 1, phpcmd) == 0) {
-				debug(LOG_INFO, "OpenSSL module is loaded\n");
-			} else {
-				debug(LOG_ERR, "OpenSSL PHP module is not loaded");
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-			free(phpcmd);
-			free(msg);
-		}
-
-		// set the protocol used, enforcing https for Level >= 3
+		// set the protocol used, https at level 3
 		if (config->fas_secure_enabled >= 3) {
 			snprintf(protocol, sizeof(protocol), "https");
 		} else {
@@ -795,71 +779,48 @@ setup_from_config(void)
 				protocol, config->fas_remoteip, config->fas_port, config->fas_path);
 			config->fas_url = safe_strdup(fasurl);
 			debug(LOG_DEBUG, "fasurl (ip) is %s\n", fasurl);
+			fas_by_ip = 1;
 		} else {
 			safe_snprintf(fasurl, SMALL_BUF, "%s://%s:%u%s",
 				protocol, config->fas_remotefqdn, config->fas_port, config->fas_path);
 			config->fas_url = safe_strdup(fasurl);
 			debug(LOG_DEBUG, "fasurl (fqdn) is %s\n", fasurl);
+
+			if (strcmp(config->fas_remotefqdn, config->gw_ip) == 0) {
+				fas_by_ip = 1;
+			}
+
+			// The FAS on this router by the gateway FQDN (the built-in login): a client that uses an address gets an address
+			if (config->gw_fqdn_dns != NULL
+					&& strcmp(config->fas_remotefqdn, config->gw_fqdn) == 0
+					&& strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+				safe_snprintf(fasurl, SMALL_BUF, "%s://%s:%u%s",
+					protocol, config->gw_ip, config->fas_port, config->fas_path);
+				config->fas_url4 = safe_strdup(fasurl);
+				fas_by_name = 1;
+			}
 		}
 
 		free(fasurl);
 
-		// Check if authmon is running and if it is, kill it
-		safe_asprintf(&fasssl, "kill $(pgrep -f \"usr/lib/opennds/authmon.sh\") > /dev/null 2>&1");
-		if (system(fasssl) < 0) {
-			debug(LOG_ERR, "Error returned from system call - Continuing");
+		// The FAS on this router: IPv6 clients reach it at the IPv6 address
+		if ((fas_by_ip == 1 || fas_by_name == 1) && strcmp(config->fas_remoteip, config->gw_ip) == 0) {
+			config->fas_local_ip6 = 1;
+			gateway_fas_url6_update(config);
 		}
-		free(fasssl);
 
-		// Start the authmon daemon if configured for Level >= 3
-		if (config->fas_key && config->fas_secure_enabled >= 3) {
+		// The FAS gateway hash: SHA-256 of the urlencoded gatewayname, as the FAS examples compute it
+		if (hash_str(gwhash, sizeof(gwhash), config->url_encoded_gw_name) == 0) {
+			config->fas_gatewayhash = safe_strdup(gwhash);
+			debug(LOG_DEBUG, "gatewayname digest is: %s\n", gwhash);
+		} else {
+			debug(LOG_ERR, "Error hashing gatewayname");
+			debug(LOG_ERR, "Exiting...");
+			exit(1);
+		}
 
-			// Get the sha256 digest of gatewayname
-			safe_asprintf(&fasssl,
-				"/usr/lib/opennds/libopennds.sh hash_str \"%s\"",
-				config->url_encoded_gw_name
-			);
-
-			if (execute_ret_url_encoded(gwhash, sizeof(gwhash), fasssl) == 0) {
-				safe_asprintf(&gatewayhash, "%s", gwhash);
-				debug(LOG_DEBUG, "gatewayname digest is: %s\n", gwhash);
-			} else {
-				debug(LOG_ERR, "Error hashing gatewayname");
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-			free(fasssl);
-
-			// Start authmon in the background
-			safe_asprintf(&fasssl,
-				"/usr/lib/opennds/authmon.sh \"%s\" \"%s\" \"%s\" &",
-				config->fas_url,
-				gatewayhash,
-				config->fas_ssl
-			);
-
-			debug(LOG_DEBUG, "authmon startup command is: %s\n", fasssl);
-
-			if (system(fasssl) != 0) {
-				debug(LOG_ERR, "Error returned from system call - Continuing");
-			}
-			free(fasssl);
-
-			// Check authmon is running
-			safe_asprintf(&fasssl,
-				"pgrep -f \"usr/lib/opennds/authmon.sh\""
-			);
-
-			if (execute_ret_url_encoded(authmonpid, sizeof(authmonpid) - 1, fasssl) == 0) {
-				debug(LOG_INFO, "authmon pid is: %s\n", authmonpid);
-			} else {
-				debug(LOG_ERR, "Error starting authmon daemon");
-				debug(LOG_ERR, "Exiting...");
-				exit(1);
-			}
-
-			free(fasssl);
-			free(gatewayhash);
+		if (config->fas_key_derived == 1) {
+			debug(LOG_NOTICE, "option faskey_derived has been removed and is ignored. The FAS uses faskey (with fas_enrol, the key the FAS gave this router).");
 		}
 
 		// Report the FAS FQDN
@@ -867,13 +828,8 @@ setup_from_config(void)
 			debug(LOG_INFO, "FAS FQDN is: %s\n", config->fas_remotefqdn);
 		}
 
-		// Report security warning
-		if (config->fas_secure_enabled == 0) {
-			debug(LOG_WARNING, "Warning - Forwarding Authentication - Security is DISABLED.\n");
-		}
-
 		// Report the Pre-Shared key is not available
-		if (config->fas_secure_enabled >= 1 && config->fas_key == NULL) {
+		if (config->fas_key == NULL) {
 			debug(LOG_ERR, "Error - faskey is not set - exiting...\n");
 			exit(1);
 		}
@@ -881,31 +837,24 @@ setup_from_config(void)
 		debug(LOG_NOTICE, "Forwarding Authentication is Enabled.\n");
 	}
 
-	// Report if BinAuth is enabled
-	if (config->binauth) {
-		debug(LOG_NOTICE, "Binauth is Enabled.\n");
-		debug(LOG_INFO, "Binauth Script is %s\n", config->binauth);
+	// FAS enrolment: decide whether it applies, and which key to use (src/enrol.c)
+	enrol_setup();
+
+	// BinAuth is built in and always on
+	if (config->custombinauth_enable == 1) {
+		debug(LOG_INFO, "The custom binauth script is %s\n", config->custombinauth);
+	} else {
+		debug(LOG_INFO, "The custom binauth script is disabled (custombinauth_enable is not 1)\n");
 	}
 
 	// Preload remote files defined in themespec
 	if (routercheck > 0) {
 		download_remotes(1);
+		download_brand_pictures(1);
 		// Initial download is in progress, so sleep for a while before starting watchdog thread.
 		sleep(2);
 		config->remotes_last_refresh = now;
 	}
-
-	// Check down/up bucket ratios rates are not less than minimum value of 1
-	if (config->download_bucket_ratio < 1) {
-		debug(LOG_WARNING, "Download bucket ratio setting of %llu disables rate limiting.", config->download_bucket_ratio);
-		config->download_bucket_ratio = 0;
-	}
-
-	if (config->upload_bucket_ratio < 1) {
-		debug(LOG_WARNING, "Upload bucket ratio setting of %llu disables rate limiting.", config->upload_bucket_ratio);
-		config->upload_bucket_ratio = 0;
-	}
-
 
 	// Flag debuglevel to externals
 	safe_asprintf(&debuglevel, "%d", config->debuglevel);
@@ -917,6 +866,11 @@ setup_from_config(void)
 	// Create the ndsinfo database
 	write_ndsinfo();
 
+	// Scripts and commands log with the daemon's pid in their syslog tag
+	if (log_pid_file_write(config->tmpfsmountpoint, (int)getpid()) != 0) {
+		debug(LOG_WARNING, "Unable to write %s/%s", config->tmpfsmountpoint, LOG_PID_FILE);
+	}
+
 	// Test for Y2.038K bug
 
 	if (sizeof(time_t) == 4) {
@@ -924,73 +878,17 @@ setup_from_config(void)
 	}
 
 	// Now initialize the firewall
-	if (iptables_fw_init() != 0) {
+	if (firewall_init() != 0) {
 		debug(LOG_ERR, "Error initializing firewall rules! Cleaning up");
-		iptables_fw_destroy();
+		firewall_destroy();
 		debug(LOG_ERR, "Exiting because of error initializing firewall rules");
 		exit(1);
 	}
 
-	// Add rulesets
-	{
-		char *ruleset;
+	// The users_to_router, preauthenticated_users and authenticated_users rulesets are part of the firewall rules
 
-		ruleset = set_list_str("users_to_router", DEFAULT_USERS_TO_ROUTER, "2");
-		create_client_ruleset("users_to_router", ruleset);
-		free(ruleset);
-
-		ruleset = set_list_str("preauthenticated_users", DEFAULT_PREAUTHENTICATED_USERS, "2");
-		create_client_ruleset("preauthenticated_users", ruleset);
-		free(ruleset);
-
-		ruleset = set_list_str("authenticated_users", DEFAULT_AUTHENTICATED_USERS, "2");
-		create_client_ruleset("authenticated_users", ruleset);
-		free(ruleset);
-	}
-
-	// nft sets
-
-	// Clean up: If nftsets exist, destroy them.
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete walledgarden");
-	free(msg);
-
-	msg = safe_calloc(SMALL_BUF);
-	execute_ret_url_encoded(msg, SMALL_BUF - 1, "/usr/lib/opennds/libopennds.sh nftset delete blocklist");
-	free(msg);
-
-
-	// Set up the Walled Garden
-	msg = safe_calloc(SMALL_BUF);
-
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh nftset insert walledgarden") == 0) {
-		debug(LOG_INFO, "Walled Garden Setup Request sent");
-	}
-
-	free(msg);
-
-	// Set up the Block List
-	msg = safe_calloc(SMALL_BUF);
-
-	if (execute_ret_url_encoded(msg, SMALL_BUF, "/usr/lib/opennds/libopennds.sh nftset insert blocklist reject") == 0) {
-		debug(LOG_INFO, "Block List Setup Request sent");
-	}
-
-	free(msg);
-
-	// Reload dnsmasq again for nftsets, but this time we can do it in the background
-	dnscmd = safe_calloc(STATUS_BUF);
-	safe_snprintf(dnscmd, STATUS_BUF, "/usr/lib/opennds/dnsconfig.sh \"reload_only\" &");
-	debug(LOG_DEBUG, "reload command [ %s ]", dnscmd);
-	if (system(dnscmd) == 0) {
-		debug(LOG_INFO, "Dnsmasq reloading");
-	} else {
-		debug(LOG_ERR, "Dnsmasq reload failed!");
-	}
-
-	free(dnscmd);
-
-
+	// The walled garden and block list sets, filled by dnsmasq-full
+	fw_fqdn_sets_setup();
 }
 
 /**@internal
@@ -1000,11 +898,25 @@ static void
 main_loop(int argc, char **argv)
 {
 	int result = 0;
-	char *cmd;
 	pthread_t tid;
 	s_config *config;
 
 	config = config_get_config();
+
+	// Initialise the crypto library before anything uses it
+	if (crypto_init() != 0) {
+		debug(LOG_ERR, "Unable to initialise the crypto library (%s) - exiting", crypto_backend());
+		exit(1);
+	}
+
+	// The hash of the running daemon binary, for the status
+	status_identity_init();
+
+	// libuclient (FAS requests) and libubus share uloop. Set it up before any thread starts.
+	if (fetch_init() != 0) {
+		debug(LOG_ERR, "Unable to set up uloop - exiting");
+		exit(1);
+	}
 
 	// Initialize the config
 	config_init(argc, argv);
@@ -1022,6 +934,12 @@ main_loop(int argc, char **argv)
 		termination_handler(0);
 	}
 
+	// The email block list, and with email_enable 1 the email thread
+	email_start();
+
+	// Queue the sessions saved by the last run. The thread below restores them.
+	auth_restore_sessions();
+
 	// Start watchdog, client statistics and timeout clean-up thread
 	result = pthread_create(&tid_client_check, NULL, thread_client_timeout_check, NULL);
 	if (result != 0) {
@@ -1030,25 +948,33 @@ main_loop(int argc, char **argv)
 	}
 	pthread_detach(tid_client_check);
 
+	// Start the FAS thread (fas_secure_enabled 3, and FAS enrolment)
+	if (fas_start() != 0) {
+		debug(LOG_ERR, "FATAL: Failed to start the FAS thread - exiting");
+		termination_handler(1);
+	}
+
 	// Start control thread
-	result = pthread_create(&tid, NULL, thread_ndsctl, (void *)(config->ndsctl_sock));
+	result = pthread_create(&tid, NULL, thread_control, (void *)(config->control_sock));
 	if (result != 0) {
-		debug(LOG_ERR, "FATAL: Failed to create thread_ndsctl - exiting");
+		debug(LOG_ERR, "FATAL: Failed to create thread_control - exiting");
 		termination_handler(1);
 	}
 
 	debug(LOG_NOTICE, "openNDS is now running.\n");
 
 	// Let users reach the router through the system firewall. openNDS rules now control this access.
-	if (execute("/usr/lib/opennds/libopennds.sh users_to_router allow > /dev/null 2>&1") != 0) {
+	if (fw_users_to_router(1) != 0) {
 		debug(LOG_WARNING, "users_to_router allow failed");
 	}
 
-	safe_asprintf(&cmd, "/usr/lib/opennds/libopennds.sh \"auth_restore\" &");
-	if (system(cmd) != 0) {
-		debug(LOG_ERR, "failure: %s", cmd);
+	// Put back the openNDS table and the users_to_router rule if another program removes them
+	result = pthread_create(&tid_fw_check, NULL, thread_fw_check, NULL);
+	if (result != 0) {
+		debug(LOG_ERR, "FATAL: Failed to create thread_fw_check - exiting");
+		termination_handler(1);
 	}
-	free(cmd);
+	pthread_detach(tid_fw_check);
 
 	result = pthread_join(tid, NULL);
 
@@ -1075,14 +1001,23 @@ int main(int argc, char **argv)
 {
 	s_config *config = config_get_config();
 
+	// A first argument that is not an option is a command, eg "opennds status".
+	// Commands talk to the running daemon. They never start it.
+	if (argc > 1 && argv[1][0] != '-') {
+		return run_command(argc, argv);
+	}
+
 	// The signal handler writes this pipe. Open it before the handler is installed.
 	open_shutdown_pipe();
 
 	// Init the signals to catch chld/quit/etc
 	init_signals();
 
-	// Get the command line arguments
+	// Get the command line arguments. Help, version and "already running" exit here.
 	parse_commandline(argc, argv);
+
+	// This process is the daemon: start its own log at /tmp before the config is read
+	debug_daemon_start();
 
 	// Choose forground or background according to commandline arguments
 	if (config->daemon != 0) {

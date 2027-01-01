@@ -82,7 +82,7 @@ It can be manually started, restarted, stopped or disabled with the following co
 The status of openNDS can be checked with the following command:
 
 ```
- sudo ndsctl status
+ sudo opennds status
 
 ```
 

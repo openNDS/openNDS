@@ -1,0 +1,159 @@
+# openNDS v12 strings — Polski
+# Machine-assisted translation. Please have a native speaker review
+# this file, including plural forms for hours and minutes.
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+# Duration formats use abbreviated units (godz./min) to avoid Polish
+# plural rules, which are more involved than a single pattern.
+lang=pl
+dir=ltr
+name=Polski
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Portal captive openNDS
+footer.provided=Dostęp Wi-Fi zapewnia %1.
+fmt.title=%1 — %2
+fmt.time_hm=%1 godz. %2 min
+fmt.time_h=%1 godz.
+fmt.time_m=%1 min
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 dni
+fmt.days.one=%1 dzień
+fmt.days.few=%1 dni
+fmt.days.many=%1 dni
+fmt.hours=%1 godzin
+fmt.hours.one=%1 godzina
+fmt.hours.few=%1 godziny
+fmt.hours.many=%1 godzin
+fmt.weeks=%1 tygodni
+fmt.weeks.one=%1 tydzień
+fmt.weeks.few=%1 tygodnie
+fmt.weeks.many=%1 tygodni
+fmt.months=%1 miesięcy
+fmt.months.one=%1 miesiąc
+fmt.months.few=%1 miesiące
+fmt.months.many=%1 miesięcy
+fmt.years=%1 lat
+fmt.years.one=%1 rok
+fmt.years.few=%1 lata
+fmt.years.many=%1 lat
+
+# --- Welcome / splash ---
+splash.title=Witamy
+splash.lede=Połączono z siecią %1. Aby uzyskać dostęp do Internetu, musisz zaakceptować regulamin.
+splash.continue=Zaakceptuj regulamin
+splash.terms_link=Przeczytaj regulamin
+# --- Sign in / login ---
+login.kicker=Logowanie
+login.title=Przejdź online
+login.lede=Wprowadź swoje dane, aby uzyskać dostęp do Internetu w sieci %1.
+login.username=Nazwa użytkownika
+login.email=E-mail
+login.invalid=Niektóre dane są brakujące lub nieprawidłowe. Sprawdź je i spróbuj ponownie.
+login.email_blocked=Nie można użyć tego adresu e-mail. Wpisz inny adres e-mail.
+login.blacklisted=To urządzenie zostało zablokowane po wielokrotnych nieprawidłowych próbach logowania. Jeśli uważasz, że to pomyłka, skontaktuj się z operatorem sieci.
+login.attempts_left=Liczba pozostałych prób przed zablokowaniem tego urządzenia: %1
+login.password=Hasło
+login.terms_prefix=Akceptuję 
+login.terms_link=regulamin
+login.terms_suffix=.
+login.submit=Zaloguj się
+login.terms_heading=Regulamin
+login.terms_body=To przykładowy tekst regulaminu. Zastąp go warunkami operatora, zasadami fair use oraz informacją o prywatności, które należy zaakceptować przed uzyskaniem dostępu.
+
+# --- Status / CPI ---
+status.kicker=Status
+status.title=Jesteś online
+status.connected=Połączono
+status.lede=Szczegóły sesji tego urządzenia w sieci %1.
+status.time_left=Pozostały czas
+status.downloaded=Pobrano
+status.uploaded=Wysłano
+status.data_label=Zużyte dane
+status.data_used=Zużyto %1 z %2 (%3%%)
+
+status.data_of=%1 z %2
+status.data_total=Zużyto %1
+status.no_limit=Bez limitu
+status.logout=Wyloguj
+
+# --- Please wait ---
+wait.kicker=Proszę czekać
+wait.title=Łączenie
+wait.lede=%1 autoryzuje to urządzenie. Zwykle trwa to kilka sekund. Nie zamykaj tej strony.
+wait.aria=Autoryzacja, proszę czekać
+wait.caption=Nie zamykaj tego okna, dopóki nie będziesz online.
+
+# --- Error ---
+error.kicker=Błąd
+error.title=Coś poszło nie tak
+error.lede=%1 nie mogło autoryzować tego urządzenia. Możesz spróbować ponownie lub poprosić operatora sieci o pomoc, jeśli problem się powtarza.
+error.retry=Spróbuj ponownie
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Odmowa dostępu
+denied.lede=Nie masz uprawnień do korzystania z Internetu w tej sieci
+
+# --- Language selector ---
+ui.language=Język
+ui.language_go=OK
+
+# --- Terms of service page ---
+terms.kicker=Regulamin
+terms.title=Regulamin
+terms.back=Wstecz
+terms.fallback=Tłumaczenie tych warunków nie jest zainstalowane. Poniżej wyświetlany jest regulamin w języku angielskim.
+terms.informational=To tłumaczenie ma charakter informacyjny. W razie różnic obowiązuje wersja angielska.
+terms.contact_unset=operatorem sieci
+terms.retention_unset=90 dni
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Witamy
+welcome.title=Jesteś online
+welcome.lede=To urządzenie może teraz korzystać z Internetu przez %1. Przeglądarka i aplikacje działają jak zwykle.
+welcome.continue=Dalej
+
+# --- Status page details (added for openNDS) ---
+status.details=Więcej szczegółów
+status.device=To urządzenie
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online od
+status.ends=Koniec sesji
+status.speed_limit=Limit prędkości
+status.speed_now=Obecna prędkość
+status.allowance=Limit danych
+fmt.updown=Pobieranie %1, wysyłanie %2
+unit.kbps=kbit/s
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Konfiguracja portalu oczekuje.
+pending.lede=Jeśli to się utrzymuje, poinformuj osobę odpowiedzialną.
+pending.code=Kod parowania: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Witamy w %1
+mail.welcome.body=Dzień dobry,\n\nwitamy w usłudze internetowej %1. Jesteś teraz online.\n\nTa wiadomość została wysłana, ponieważ ten adres wpisano na stronie logowania.\nJeśli to nie Ty, możesz zignorować tę wiadomość.\n\nE-mail: %2\n
+mail.welcome_back.subject=Witamy ponownie w %1
+mail.welcome_back.body=Dzień dobry,\n\nwitamy ponownie w usłudze internetowej %1. Jesteś teraz online.\n\nTa wiadomość została wysłana, ponieważ ten adres wpisano na stronie logowania.\nJeśli to nie Ty, możesz zignorować tę wiadomość.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nowe logowanie do hotspota w %1
+mail.admin.login.body=Klient zalogował się do hotspota WiFi.
+mail.admin.blocked.subject=Nowe zablokowane logowanie w %1
+mail.admin.blocked.body=Próba logowania została odrzucona.
+mail.admin.blacklisted.subject=Nowe logowanie z zablokowanego urządzenia w %1
+mail.admin.blacklisted.body=Urządzenie osiągnęło limit zablokowanych prób i nie może już się zalogować.
+mail.admin.bounce.subject=Odrzucony adres w %1
+mail.admin.bounce.body=Wiadomość powitalna została odrzucona, więc tego adresu nie można już użyć do logowania.
+mail.admin.start.subject=Uruchomiono openNDS w %1
+mail.admin.start.body=openNDS został uruchomiony lub ponownie uruchomiony.

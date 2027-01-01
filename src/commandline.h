@@ -32,5 +32,8 @@
 /** @brief Parses the command line and set the config accordingly */
 void parse_commandline(int, char**);
 
+/** @brief Runs a command such as "opennds status" and returns the exit code */
+int run_command(int argc, char **argv);
+
 
 #endif /* _COMMANDLINE_H_ */

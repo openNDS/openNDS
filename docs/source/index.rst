@@ -63,6 +63,8 @@ Contents:
    :caption: Customising the Portal
 
    splash
+   pages
+   themes
    customize
    customparams
    themespec
@@ -72,7 +74,10 @@ Contents:
    :caption: Authentication and Integration
 
    binauth
+   email
    fas
+   fas_api
+   enrol
    libraries
    clientstatus
 
@@ -83,6 +88,12 @@ Contents:
    ndsctl
    debug
    faq
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Technical
+
+   nft
 
 .. toctree::
    :maxdepth: 2

@@ -1,0 +1,60 @@
+openNDS v12 portal pages
+========================
+
+These files come from Webby's approved v12 design kit. openNDS builds
+the portal pages from them (src/lib/pages.c). The kit's tools/render.py
+is the reference for how the placeholders are filled in, and
+tests/test_pages.c checks that openNDS gives the same pages as the
+kit's previews.
+
+templates/  The pages: splash (click to continue), login, terms,
+            status, wait, welcome (after login), error, pending
+            (FAS enrolment: waiting for approval, with the pairing code)
+            denied (login_option_enabled 4, trusted only: no login)
+            and blacklisted (a blacklisted device: no login).
+lang/       One strings file per language. English (en.txt) is the
+            source; a string missing from another file is shown in
+            English.
+terms/      The terms of service, one file per language. The main
+            package installs terms/en.txt only. The other languages
+            are in the opennds-terms-translations package.
+
+Changes from the kit:
+
+- login.html has no password field. The built-in login asks for a
+  name and an email address only, as v11 did, or for the fields of the
+  UCI list login_fields. The fields are built by openNDS and inserted
+  at {{v:login_fields_html}}; with the standard username and email
+  fields they are the kit's markup. After a refused login,
+  {{v:login_error_html}} holds a message (the string login.invalid),
+  which is empty otherwise. splash.css has the .msg--error .lede rule
+  for it.
+- status.html shows "No limit" when the session has no time limit,
+  and hides the data meter and shows only the amount used when there
+  is no data quota. It uses {{v:time_left}}, {{v:meter_hidden}} and
+  {{v:data_caption}}, which openNDS fills in.
+- Two strings were added for that: status.data_total and
+  status.no_limit. The translations of these two need a native
+  speaker's check.
+- welcome.html is new (not in the kit): the page shown once after a
+  login, with one Continue link, which always goes to the status page.
+  Its welcome.* strings need a native speaker's check.
+- status.html has {{v:details_html}} after the data caption: the
+  "More details" summary, built by openNDS from the status.details,
+  status.device, status.ipv4, status.ipv6 ... status.allowance, fmt.updown
+  and unit.kbps strings (these need a native speaker's check too). It is
+  empty for the kit's sample values, so the previews still match.
+- splash.css has a [hidden] rule and styles for .btn-row and the
+  details summary (.more, .facts, .fact).
+
+- Every template has {{v:theme_css_html}} after {{v:brand_style_html}}:
+  the <link> to a login option 5 theme's assets/theme.css, empty
+  otherwise, so the previews still match.
+- before.html is new (not in the kit): the page before login of a
+  login option 5 theme. It is only used from a theme folder (opennds
+  theme_copy puts a copy there), never from this folder. Its text is
+  the theme string theme.before.lede and its button is
+  {{v:before_continue_html}} (the string welcome.continue).
+
+The operator can put their own terms in /etc/opennds/terms/<code>.txt.
+Those are used before the shipped ones.

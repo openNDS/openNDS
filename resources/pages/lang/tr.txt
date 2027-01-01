@@ -1,0 +1,150 @@
+# openNDS v12 strings — Turkish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=tr
+dir=ltr
+name=Türkçe
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS yakalama portalı
+# %1 = gateway / network name
+footer.provided=Wi-Fi erişimini %1 sağlar.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 saat %2 dakika
+fmt.time_h=%1 saat
+fmt.time_m=%1 dakika
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 gün
+fmt.hours=%1 saat
+fmt.weeks=%1 hafta
+fmt.months=%1 ay
+fmt.years=%1 yıl
+fmt.days.one=%1 gün
+fmt.hours.one=%1 saat
+fmt.weeks.one=%1 hafta
+fmt.months.one=%1 ay
+fmt.years.one=%1 yıl
+# --- Welcome / splash ---
+splash.title=Hoş geldiniz
+# %1 = gateway name
+splash.lede=%1 ağına bağlandınız. İnternet’e erişmek için hizmet koşullarını kabul etmelisiniz.
+splash.continue=Hizmet koşullarını kabul edin
+splash.terms_link=Hizmet koşullarını okuyun
+# --- Sign in / login ---
+login.kicker=Oturum aç
+login.title=Çevrimiçi ol
+# %1 = gateway name
+login.lede=%1 üzerinde İnternet’e erişmek için bilgilerinizi girin.
+login.username=Kullanıcı adı
+login.email=E-posta
+login.invalid=Bazı bilgiler eksik veya geçersiz. Lütfen kontrol edip tekrar deneyin.
+login.email_blocked=Bu e-posta adresi kullanılamaz. Lütfen farklı bir e-posta adresi girin.
+login.blacklisted=Bu cihaz, tekrarlanan geçersiz oturum açma denemelerinden sonra engellendi. Bunun bir hata olduğunu düşünüyorsanız lütfen ağ işletmecisiyle iletişime geçin.
+login.attempts_left=Bu cihaz engellenmeden önce kalan deneme sayısı: %1
+login.password=Parola
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=
+login.terms_link=hizmet koşullarını
+login.terms_suffix= kabul ediyorum.
+login.submit=Oturum aç
+login.terms_heading=Hizmet koşulları
+login.terms_body=Bu, taslak için yer tutucu bir metindir. Erişim verilmeden önce kabul edilmesi gereken işletmeci koşulları, adil kullanım politikası ve gizlilik bildirimi ile değiştirin.
+# --- Status / CPI (user portal) ---
+status.kicker=Durum
+status.title=Çevrimiçisiniz
+status.connected=Bağlı
+# %1 = gateway name
+status.lede=Bu cihazın %1 üzerindeki oturum ayrıntıları.
+status.time_left=Kalan süre
+status.downloaded=İndirilen
+status.uploaded=Yüklenen
+status.data_label=Kullanılan veri
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 / %2 kullanıldı (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=%1 kullanıldı
+status.no_limit=Sınır yok
+status.logout=Oturumu kapat
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Hoş geldiniz
+welcome.title=Çevrimiçisiniz
+welcome.lede=Bu cihaz artık %1 üzerinden İnternet’i kullanabilir. Tarayıcınız ve uygulamalarınız her zamanki gibi çalışır.
+welcome.continue=Devam
+# --- Please wait ---
+wait.kicker=Lütfen bekleyin
+wait.title=Bağlanıyorsunuz
+# %1 = gateway name
+wait.lede=%1 bu cihazı yetkilendiriyor. Bu genellikle birkaç saniye sürer. Bu sayfayı açık bırakın.
+wait.aria=Yetkilendiriliyor, lütfen bekleyin
+wait.caption=Çevrimiçi olana kadar bu pencereyi kapatmayın.
+# --- Error ---
+error.kicker=Hata
+error.title=Bir sorun oluştu
+# %1 = gateway name
+error.lede=%1 bu cihazı yetkilendiremedi. Yeniden deneyebilir veya bu durum sürerse ağ işletmecisinden yardım isteyebilirsiniz.
+error.retry=Yeniden dene
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Erişim Reddedildi
+denied.lede=Bu ağda İnternet’e erişim yetkiniz yok
+
+# --- Language selector ---
+ui.language=Dil
+ui.language_go=Tamam
+# --- Terms of service page ---
+terms.kicker=Koşullar
+terms.title=Hizmet koşulları
+terms.back=Geri
+terms.fallback=Bu koşulların çevirisi yüklü değil. Aşağıda İngilizce metin gösterilir.
+terms.informational=Bu, bilgi amaçlı bir çeviridir. Bir fark olursa İngilizce sürüm geçerlidir.
+terms.contact_unset=ağ işletmecisi
+terms.retention_unset=90 gün
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Daha fazla ayrıntı
+status.device=Bu cihaz
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Çevrimiçi olduğu zaman
+status.ends=Oturum sonu
+status.speed_limit=Hız sınırı
+status.speed_now=Anlık hız
+status.allowance=Veri kotası
+fmt.updown=İndirme %1, yükleme %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portal yapılandırması henüz tamamlanmadı.
+pending.lede=Bu durum sürerse lütfen sorumlu bir kişiye bildirin.
+pending.code=Eşleme kodu: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=%1 hizmetine hoş geldiniz
+mail.welcome.body=Merhaba,\n\n%1 İnternet hizmetine hoş geldiniz. Artık çevrimiçisiniz.\n\nBu e-posta, bu adres oturum açma sayfasına girildiği için gönderildi.\nBunu siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\nE-posta: %2\n
+mail.welcome_back.subject=%1 hizmetine tekrar hoş geldiniz
+mail.welcome_back.body=Merhaba,\n\n%1 İnternet hizmetine tekrar hoş geldiniz. Artık çevrimiçisiniz.\n\nBu e-posta, bu adres oturum açma sayfasına girildiği için gönderildi.\nBunu siz yapmadıysanız bu e-postayı yok sayabilirsiniz.\n\nE-posta: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=%1 konumunda Yeni Hotspot Oturumu
+mail.admin.login.body=Bir istemci WiFi hotspot’una oturum açtı.
+mail.admin.blocked.subject=%1 konumunda Yeni Engellenen Oturum
+mail.admin.blocked.body=Bir oturum açma denemesi reddedildi.
+mail.admin.blacklisted.subject=%1 konumunda Engellenen Cihazdan Yeni Oturum
+mail.admin.blacklisted.body=Bir cihaz engellenen deneme sınırına ulaştı ve artık oturum açamaz.
+mail.admin.bounce.subject=%1 konumunda Geri Dönen Adres
+mail.admin.bounce.body=Bir hoş geldiniz e-postası geri döndü, bu nedenle bu adres artık oturum açmak için kullanılamaz.
+mail.admin.start.subject=%1 konumunda openNDS Başlatıldı
+mail.admin.start.body=openNDS başlatıldı veya yeniden başlatıldı.

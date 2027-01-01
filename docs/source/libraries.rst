@@ -26,29 +26,32 @@ By default, library utilities will be installed in the folder
 List of Library Utilities
 *************************
 
-get_client_interface.sh
-#######################
-This utility allows the interface a client is using to be determined from the client mac address.
+opennds clientif
+################
+This command gives the zone of a client (the connection it is using) from the client mac address.
+It replaces get_client_interface.sh, which has been removed.
 
-It can be used in ThemeSpec and local FAS scripts.
+It can be used in ThemeSpec and local FAS scripts. ``ndscfg get_client_interface`` runs it too.
 
 Its output is also sent to FAS in the encrypted query string as the variable "clientif"
 
-  Usage: get_client_interface.sh [clientmac]
+  Usage: opennds clientif [clientmac]
 
-  Returns: [local_interface] [meshnode_mac] [local_mesh_interface]
+  Returns: [local_interface] [node_mac] [node_interface]
 
   Where:
 
-    [local_interface] is the local interface the client is using.
+    [local_interface] is the openNDS gateway interface.
 
-    [meshnode_mac] is the mac address of the 802.11s meshnode the client is using (null if mesh not present).
+    [node_mac] is the mac address of the access point the client is using, if apmond is installed and knows the client (null otherwise).
 
-    [local_mesh_interface] is the local 802.11s interface the client is using (null if mesh not present).
+    [node_interface] is the access point interface (wireless) or bridge port (wired) the client is using on that access point (null if not known).
 
 libopennds.sh
 #############
-This utility controls many of the functions required for PreAuth/ThemeSpec scripts.
+In openNDS v12, libopennds.sh is a legacy helper: deprecated, kept for legacy compatibility, and due to be removed in a later version. openNDS runs it only for login_option 3 (a ThemeSpec); the built-in login pages (login_option 1 and 2) do not use it. Custom ThemeSpecs and custom statuspath scripts may still call its functions and the subcommands below. Most of them are thin calls to the ``opennds`` command, which you can use directly instead (``opennds help`` lists its commands).
+
+These subcommands were removed in v12: startdaemon, stopdaemon, daemon_auth and daemon_deauth (use ``opennds auth`` and ``opennds deauth``), ipt_to_nft, is_nodog, get_meshnode_list, ipv6_routing and set_key (use ``opennds faskey``). Each prints an error saying so and exits with code 1.
 
   Usage: libopennds arg1 arg2 ... argN
 
@@ -66,7 +69,7 @@ tmpfs:
 
 mhdcheck:
 ---------
-    **arg1**: "*mhdcheck*", checks if MHD is running (used by MHD watchdog)
+    **arg1**: "*mhdcheck*", checks if MHD is running. The daemon's own watchdog no longer uses it.
 
     *returns*: "1" if MHD is running, "2" if MHD is not running
 
@@ -183,24 +186,6 @@ syslog:
 
     *returns*: "done"
 
-startdaemon:
-------------
-
-    arg1: "startdaemon", Start a daemon process
-
-        arg2: contains the b64 encoded daemon startup command
-
-    *returns*: pid of the daemon and exit code 0 if successful. If unsuccessful or terminated immediately returns "0" or a status information string with code 1
-
-stopdaemon:
------------
-
-    arg1: "stopdaemon", Stop a daemon process
-
-        arg2: contains the pid of the daemon to stop
-
-    *returns*: "done" if sucessful or "nack" with exit code 1 if unsuccessful
-
 get_interface_by_ip:
 --------------------
 
@@ -213,9 +198,15 @@ get_interface_by_ip:
 write_log:
 ----------
 
-    arg1: "write_log", write a string to the openNDS log
+    arg1: "write_log", write a string to the client log ndslog.log, or another log in the log directory
 
         arg2: contains the string to log
+
+        arg3: optional log file name in the log directory (default ndslog.log)
+
+        arg4: if set, the date is left out
+
+    The line is written by ``opennds write_log``, which takes the same arguments.
 
     *returns*: "done"
 
@@ -240,19 +231,6 @@ deauth:
 
     *returns*: the status of the deauth request
 
-daemon_deauth:
---------------
-
-    arg1: "daemon_deauth", initiates a daemon process to deauth a client by ip or mac address
-
-        arg2: contains the ip or mac address
-
-    *Can be called from a binauth script*
-
-    *returns* the pid of the daemon_deauth process
-
-    The actual client deauth will be reported in the syslog if successful
-
 urlencode:
 ----------
 
@@ -274,7 +252,7 @@ urldecode:
 send_to_fas_deauthed:
 ---------------------
 
-**Note:** This library function is used by the default binauth_log.sh script. The default remote FAS script fas-aes-https.php writes the received deauthentication data to a deauth log.
+**Note:** openNDS sends this notice itself when a client is deauthenticated and fas_secure_enabled is 3. The library function hands the string to openNDS (``opennds send_to_fas_deauthed``), which sends it in the background. The default remote FAS script fas-aes-https.php writes the received deauthentication data to a deauth log.
 
     arg1: send_to_fas_deauthed, Sends deauthed notification to an https fas
         arg2: contains the deauthentication log.
@@ -283,9 +261,9 @@ send_to_fas_deauthed:
 
 ``method=[method], clientmac=[clientmac], bytes_incoming=[bytes_incoming],
 bytes_outgoing=[bytes_outgoing], session_start=[session_start],
-session_end=$6, token=[token], custom=[custom data as sent to binauth]``
+session_end=[session_end], token=[token], custom=[custom data as sent to binauth]``
 
-Returns exit code 0 if sent, 1 if failed
+Returns exit code 0 if handed to openNDS, 1 if not
 
 send_to_fas_custom:
 -------------------
@@ -294,75 +272,15 @@ send_to_fas_custom:
         arg2: contains the string to send
 
     The format of the custom string is not defined, so is fully customisable.
+    The same as ``opennds send_to_fas_custom "string"``. openNDS sends it in the background.
 
-Returns exit code 0 if sent, 1 if failed
+Returns exit code 0 if handed to openNDS, 1 if not
 
-users_to_router:
-----------------
-
-    arg1: users_to_router, sets allow or passthrough mode for users_to_router rules.
-
-        arg2: the mode to set (ie allow, passthrough or cleanup)
-
-
-    Passthrough facilitates chaining to lower priority nftables tables/chains (eg FW4 in OpenWrt)
-
-Returns exit code 0 if set, 1 if failed
-
-pre_setup:
-----------
-
-    arg1: pre_setup, creates/configures openNDS nftables base chains
-
-Returns exit code 0 if successful, 1 if failed
-
-delete_chains:
---------------
-
-    arg1: delete_chains, deletes the openNDS nftables base chains
-
-Returns exit code 0 always
-
-delete_client_rule:
--------------------
-
-    arg1: delete_client_rule, deletes a client rule
-
-        arg2: is the table
-
-        arg3: is the chain
-
-        arg4: is the verdict - accept, drop, queue, continue, return, jump, goto or all
-
-        arg5: is the client ip address
-
-Returns exit code 0 if successful
-
-replace_client_rule
--------------------
-
-    arg1: replace_client_rule, deletes a client rule
-
-        arg2: is the table
-
-        arg3: is the chain
-
-        arg4: is the verdict - accept, drop, queue, continue, return, jump, goto or all
-
-        arg5: is the client ip address
-
-Returns exit code 0 if successful
-
-nftset
-------
-
-    arg1: nftset, Creates walledgarden nftset
-
-        arg2: is add, insert or delete the rule
-
-        arg3: is the nftset name
-
-Returns exit code 0 if successful
+The firewall subcommands users_to_router, pre_setup, delete_chains,
+delete_client_rule, replace_client_rule, create_client_ruleset and
+gatewayroute_flowtables have been removed. openNDS sets up and looks after
+its own firewall rules (see :doc:`debug`). To remove them after openNDS has
+stopped, use ``opennds fw_cleanup``.
 
 pad_string
 ----------
@@ -380,27 +298,29 @@ Returns exit code 0 if successful
 write_to_syslog
 ---------------
 
-    arg1: write_to_syslog, write debug message to syslog
+    arg1: write_to_syslog, write a message to the openNDS log, and for emerg, err, warn and notice to the system log as well (see :ref:`opennds-log`)
 
         arg2: contains the string to log
 
         arg3: contains the debug level string: debug, info, warn, notice, err, emerg.
+
+    The message is written by ``opennds write_to_syslog``, which takes the same arguments.
+
+    In the system log the line is tagged ``opennds[<pid>]`` with the pid of the running openNDS daemon, which openNDS keeps in ``<tmpfs mountpoint>/opennds.pid`` while it runs. If openNDS is not running, the tag is ``opennds`` with the pid of the command that wrote the line. The message is prefixed with a count in square brackets, for example ``[1]``, the same count as in the openNDS log.
 
 Returns exit code 0 if successful
 
 check_heartbeat
 ---------------
 
-    arg1: check_heartbeat, check the openNDS heartbeat
+    arg1: check_heartbeat, check the openNDS heartbeat (the same as ``opennds check_heartbeat``)
 
 Returns the heartbeat status string and exit code 0 if alive, 1 if dead
 
 auth_restore
 ------------
 
-    arg1: auth_restore, restore the authentication of clients after a restart.
-
-        Reads the authenticated client database if created by Binauth
+    arg1: auth_restore, does nothing. openNDS restores the sessions it saved itself when it starts, with each client's own rates and remaining quotas.
 
 Returns exit code 0 always
 
@@ -411,28 +331,12 @@ configure_log_location
 
 Returns the directory into which log files should be stored and exit code 0 if successful
 
-is_nodog
---------
-
-    arg1: is_nodog, check if nodogsplash is installed
-
-Returns string nodog_yes and exit code 0 if it is, nodog_no and exit code >0 if it is not
-
 generate_key
 ------------
 
     arg1: generate_key, generate a pseudo-random hexadecimal key value
 
 Returns the pseudo-random hexadecimal key value
-
-set_key
--------
-
-    arg1: set_key, adds option faskey to config file
-
-    arg2: the key to set
-
-Returns exit code 0 always
 
 hash_str
 --------
@@ -443,29 +347,12 @@ hash_str
 
 Returns the hashed string and exit code 0 if successful
 
-wget_request
-------------
-
-    arg1: wget_request, send a request to a remote fas url
-
-    arg2: The url we want to send the request to
-
-    arg3: The requested action
-
-    arg4: The gatewayhash of this router
-
-    arg5: The user agent to send to the remote fas
-
-    arg6: The payload to send to the fas
-
-Returns the reply to the request from the remote fas and exit code 0 if successful
-
 preemptivemac
 -------------
 
-    arg1: preemptivemac, parses the preemptivemac list and authenticates clients in that list
+    arg1: preemptivemac, prints the preemptivemac list. openNDS reads the list itself every checkinterval and authenticates the clients in it that have a DHCP lease.
 
-    arg2: optional client mac address to immediately pre-emptively authenticate instead of parsing the list
+    arg2: optional client mac address to authenticate now (with opennds auth and the global limits) instead of printing the list
 
 Returns exit code 0 always
 
@@ -483,19 +370,12 @@ config_input_fields
 
 Returns html code for custom inputs and custom passthrough. Returns exit code 0 always.
 
-get_meshnode_list
------------------
-
-    arg1: get_meshnode_list, get a list of known mesh11sd meshnodes
-
-Returns a list of meshnode mac addresses. Returns exit code 0 always.
-
 get_next_preemptive_auth
 ------------------------
 
-    arg1: get_next_preemptive_auth, gets the auth string for the next client to reauthenticate after a restart. Deletes that clients record from the preemptive_auth database.
+    arg1: get_next_preemptive_auth, kept so old scripts do not fail. The pre-emptive auth queue is now kept in the memory of the daemon.
 
-Returns the auth string for the client. Returns exit code 0 always.
+Returns nothing and exit code 1.
 
 ?fas:
 -----

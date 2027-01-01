@@ -1,0 +1,57 @@
+# Téarmaí seirbhíse — aistriúchán tosaigh.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+Soláthraíonn {{v:operator_name}} an tseirbhís Wi-Fi seo. Trína húsáid, aontaíonn tú leis na téarmaí seo.
+
+Tá an t-oibreoir freagrach as a chinntiú go gcomhlíonann na téarmaí seo, agus an bealach a reáchtáiltear an tseirbhís, na dlíthe agus na rialacháin a bhaineann lena thír nó lena réigiún. Níl sa téacs réamhshocraithe seo ach pointe tosaigh. Ní comhairle dhlíthiúil é.
+
+## Príobháideachas
+
+Chun an tseirbhís a rith stórálaimid:
+
+- na sonraí a thugann tú nuair a shíníonn tú isteach, amhail ainm úsáideora nó seoladh ríomhphoist
+- sonraí teicniúla do ghléis a theastaíonn ón tseirbhís chun oibriú, amhail a seoltaí líonra
+
+Coinnímid an fhaisnéis seo ionas gur féidir leis an tseirbhís feidhmiú, le haghaidh tacaíochta, agus chun tú féin agus an t-oibreoir a chosaint. Stóráiltear í go slán agus ní roinntear í le tríú páirtithe ach amháin nuair a éilíonn an dlí é, nó nuair is gá í mar fhianaise ar mhí-úsáid.
+
+Coinnímid an fhaisnéis seo ar feadh {{v:data_retention}}. Le haghaidh ceisteanna faoi do shonraí, déan teagmháil le {{v:contact_email}}.
+
+## Úsáid inghlactha
+
+Deonaítear rochtain ar an tuiscint nach ndéanfaidh tú mí-úsáid ar an tseirbhís.
+
+Tá tú freagrach as slándáil do ghléis agus do shonraí féin.
+
+Ní fhéadfaidh tú an tseirbhís a úsáid ach chun an t-idirlíon a sholáthraítear anseo a rochtain. Ní féidir leat í a athdhíol, ná seoladh líonra eile a shannadh do do ghléas chun rialuithe a sheachaint.
+
+Ní féidir leat:
+
+- an oiread acmhainne a úsáid nach féidir le daoine eile seirbhís chothrom a fháil
+- iarracht a dhéanamh slándáil a bhriseadh, nó córais nó sonraí nach bhfuil cead agat a úsáid a rochtain
+- fógraí cóipchirt nó fógraí eile a bhaint
+- eolas a bhailiú faoi úsáideoirí eile gan chead
+- síniú isteach faoi bhréagriocht
+- turscar nó teachtaireachtaí nach dteastaíonn eile a sheoladh
+- malware nó bogearraí díobhálacha eile a sheoladh
+- an tseirbhís a úsáid le haghaidh aon ní atá mídhleathach, ciapach, maslach nó calaoiseach
+
+Féadfaidh an t-oibreoir trácht a bhac chun an tseirbhís agus úsáideoirí eile a chosaint. Inis do {{v:contact_email}} má thagann tú ar an eolas faoi úsáid neamhúdaraithe nó fadhb slándála.
+
+## Gan bharántas
+
+Ní rialaíonn an t-oibreoir, agus níl sé freagrach as, na sonraí, an t-ábhar, na seirbhísí nó na táirgí a shroicheann tú tríd an gceangal idirlín seo.
+
+Soláthraítear an tseirbhís mar atá. A mhéid is mó a cheadaíonn an dlí, séanann an t-oibreoir gach barántas, lena n-áirítear barántais intuigthe indíoltachta, oiriúnachta do chuspóir, agus neamhsháraithe.
+
+## Dliteanas
+
+A mhéid is mó a cheadaíonn an dlí, níl an t-oibreoir faoi dhliteanas as d’úsáid, do mhí-úsáid nó do thacaíocht ar an tseirbhís, ná as gníomhartha úsáideoirí eile (lena n-áirítear sárú cóipchirt nó cearta maoine intleachtúla eile). Féadfar sonraí logála isteach agus aitheantóirí gléis a choinneáil agus, nuair a cheadaíonn an dlí é, iad a úsáid mar fhianaise.
+
+Aontaíonn tú an t-oibreoir a shlánú in aghaidh éileamh ó dhaoine eile a eascraíonn as d’úsáid na seirbhíse.
+
+## Athruithe
+
+Féadfaidh an t-oibreoir an tseirbhís, nó na téarmaí seo, a athrú nó a thabhairt chun críche ag am ar bith. Nuair is réasúnach é, tabharfar fógra, ach b’fhéidir nach mbeidh sé seo indéanta i gcónaí. Léigh na téarmaí seo arís ó am go ham.
+
+Féadfaidh an t-oibreoir do rochtain a chur ar fionraí nó a thabhairt chun críche ag am ar bith freisin. Má tharlaíonn sin, tagann deireadh le do cheart an tseirbhís a úsáid.

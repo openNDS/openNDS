@@ -16,32 +16,26 @@ config opennds 'setup'
 	#
 	# Set gatewayinterface below, then set auto_run to 1.
 	# The change is picked up within about 15 seconds, or restart openNDS.
+	#
+	# For an installer, opennds auto_run test runs openNDS for this boot only
+	# (a reboot returns to the dormant state). opennds auto_run enable commits
+	# auto_run to 1 and starts openNDS if it is not already running.
+	# opennds auto_run disable commits auto_run to 0.
 	#option auto_run '1'
 	###########################################################################################
 
 	# debuglevel
 	# Set Debug Level (0-3)
-	# Default: 1
+	# Default: 3
 	# 0 : Silent (only initial startup, LOG_ERR, LOG_EMERG and LOG_CRIT messages will be seen, otherwise there will be no logging.)
-	# 1 : LOG_ERR, LOG_EMERG, LOG_CRIT, LOG_WARNING and LOG_NOTICE. (Level 1 is the default level.)
+	# 1 : LOG_ERR, LOG_EMERG, LOG_CRIT, LOG_WARNING and LOG_NOTICE.
 	# 2 : debuglevel 1  + LOG_INFO
-	# 3 : debuglevel 2 + LOG_DEBUG
+	# 3 : debuglevel 2 + LOG_DEBUG (Level 3 is the default level.)
 	#option debuglevel '2'
 	###########################################################################################
 
-	# fwhook_enabled
-	# Firewall Restart hook
-	# Default: 1 (enabled)
-	# It is required for OpenWrt Firewall 4 NFT (OpenWrt 22.03.0 and later)
-	#
-	# Warning: Disabling this option may soft brick your router
-	# This option should always be enabled.
-	#
-	#option fwhook_enabled '1'
-	###########################################################################################
-
 	# ndsctlsocket
-	# The socket name to use for ndsctl socket access, relative to the tmpfs mountpoint.
+	# The socket name to use for control socket access by the opennds command (and the deprecated ndsctl wrapper), relative to the tmpfs mountpoint.
 	# Any directory/folder specified must exist.
 	# Default: ndsctl.sock (Do not add a leading "/")
 	# Full default socket path would be /tmp/ndsctl.sock in OpenWrt
@@ -56,7 +50,10 @@ config opennds 'setup'
 	# Local logging can be directed to any storage accessible to the router eg USB drive, SSD etc
 	#
 	# **WARNING** - you cannot use the router's built in flash storage as this would cause
-	# excessive wear and eventual flash failure
+	# excessive wear and eventual flash failure. openNDS refuses a log_mountpoint that is not
+	# a mountpoint or is on the same device as / or /overlay, warns, and uses the tmpfs instead.
+	#
+	# The openNDS log is <log_mountpoint>/opennds/opennds_log.log. Read it with: opennds read_log [-f]
 	#
 	# Example:
 	#option log_mountpoint '/logs'
@@ -70,25 +67,191 @@ config opennds 'setup'
 	#
 	# 0. If FAS is not enabled, then this functions as mode 1
 	#
-	# 1.Default Dynamic Click to Continue
-	# The pre-installed dynamic login page is enabled by setting option login_option_enabled = '1'.
-	# It generates a Click to Continue page followed by a info/advertising page.
-	# User clicks on “Continue” are recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
+	# 1. Click to Continue (built in)
+	# A welcome page with a Continue button, and a link to the terms of service.
+	# Each Continue is recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
 	#
-	# 2. Username/Emailaddress Dynamic Login
-	# The pre-installed dynamic login page is enabled by setting option login_option_enabled = '2'.
-	# It generates a login page asking for username and email address followed by an info/advertising page.
-	# User logins are recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
+	# 2. Name and email login (built in)
+	# A page asking for a name and an email address, and agreement to the terms of service.
+	# Each login is recorded in the log file /[tmpfs_dir]/ndslog/ndslog.log
+	#
+	# Modes 1 and 2 show their pages in the visitor's language (see option language below).
+	#
+	# Login fields (mode 2 only)
+	# By default mode 2 asks for a username and an email address, both required.
+	# To ask for other things, list the fields, in the order to show them, one per line:
+	#   name|type|required|label|max length
+	# name: lower case letters, digits and _ (a letter first, 32 at most)
+	# type: text, email, tel, number or checkbox
+	# required: required or optional
+	# label: a language string key such as login.email, or plain text
+	# max length: 1 to 128 bytes (default 64)
+	# At most 8 fields. They are passed to BinAuth in the custom string as name=value pairs
+	# (username= and emailaddress= as before) and logged in the log file.
+	#
+	#list login_fields 'username|text|required|login.username|64'
+	#list login_fields 'email|email|required|login.email|128'
+	#list login_fields 'room|text|optional|Room number|16'
+	#list login_fields 'news|checkbox|optional|Send me news'
 	#
 	# 3. Use Theme defined in ThemeSpec path (option themespec_path)
+	# Deprecated: a themespec script is run by the legacy helper /usr/lib/opennds/libopennds.sh
 	#
 	#option login_option_enabled '3'
+	#
+	# 4. Trusted only (an access denied page; only trusted devices get through)
+	#
+	# 5. Use a theme folder (option theme_path): your own page templates, strings, terms and
+	# pictures, with a plain text fields file. Nothing in it is run. Start one with
+	# opennds theme_copy <name>, which makes /etc/opennds/themes/<name>.
+	#
+	#option login_option_enabled '5'
+	#option theme_path '/etc/opennds/themes/cafe'
+	#
+	# 6. DHCP clients only (built in)
+	# A client whose MAC address, and for IPv4 its IP address, is in the DHCP leases is logged in
+	# on its first request, with no page and no input. It is sent back to the page it asked for,
+	# or shown the status page if it asked the gateway itself (for example http://status.client/).
+	# Any other client, such as one with a static IP address, gets the access denied page.
+	# Session timeout, rates and quotas apply as for the other built-in logins.
+	# The DHCP leases file is set with dhcp_leases_file if it is not in the usual place.
+	# A device that never makes a web request is not logged in this way; use preemptivemac for it.
+	#
+	#option login_option_enabled '6'
+	###########################################################################################
+
+	# Email addresses on the login page (mode 2, or an email field of a mode 5 theme)
+	# An address is always checked: its form, the old minimum lengths (2 characters before
+	# the @ and in the first part of the domain, 6 before the @ for the big free providers),
+	# and the block lists: the shipped list /usr/lib/opennds/email_blocklist.default and
+	# your own list /etc/opennds/email_blocklist (see the comments in it; an allow: line
+	# there allows an entry of the shipped list). A refused address gets a message on the
+	# login page and a line in the log; the visitor can enter another address.
+	#
+	# Email (default: off). Nothing below runs unless email_enable is 1.
+	# Mail server settings and passwords are in /etc/config/opennds_email (mode 600), never here.
+	# Needs libustream-mbedtls (or -openssl or -wolfssl) and ca-bundle. TLS is always used.
+	# Test the mail server with: opennds email_test <your address>
+	# See the state with: opennds email_status
+	# Email events are in their own log, <log_mountpoint>/opennds/email_log.log, kept like the
+	# openNDS log (max_log_entries). Read it with: opennds read_email_log [-f]
+	#
+	#option email_enable '1'
+	#
+	# Send a welcome email to an address used to log in (at most one a day to an address;
+	# later ones are "welcome back"). Needs the smtp section.
+	# The text is the mail.welcome.* language strings, in the visitor's language, or your own
+	# text in /etc/opennds/email_welcome.txt and /etc/opennds/email_welcome_back.txt.
+	#option email_welcome '1'
+	#
+	# Learn addresses that bounce: after a welcome email, the mailbox is checked for a bounce
+	# for 48 hours, and an address that bounced cannot be used to log in again.
+	# The mailbox is searched in the background after an email is sent (not more than once in
+	# 5 minutes), and, while an address is pending, every sessiontimeout (at least 5 minutes).
+	# Needs the smtp and imap sections.
+	#option email_bounce_learn '1'
+	#
+	# Count blocked login attempts, and block a device (MAC address) after this many.
+	# 0 (the default) is off. 5 is suggested (the value of the old BlueWave portal): with
+	# fewer, some visitors are blocked before they have read the message.
+	# Each blocked attempt is also written to the mailbox if the imap section is set up, so
+	# routers sharing a mailbox share the counts. Records older than 90 days are deleted.
+	# You can also list MAC addresses to block in /etc/opennds/mac_blacklist, one per line.
+	# List, check or clear blacklisted devices with: opennds blacklist [<mac> [remove]]
+	# List, check or clear learned blocked addresses with: opennds blocklist [<address> [remove]]
+	#option email_blacklist_after '5'
+	#
+	# Send a digest of events (logins, blocked attempts, blocked devices, bounces, starts)
+	# to up to 5 addresses: every 20 events, or 24 hours after the first, in English.
+	#option email_notify '1'
+	#list email_notify_to 'manager@example.org'
+	###########################################################################################
+
+	# Language
+	# Default: en
+	# The language of the portal pages (welcome, login, terms of service, status and error pages),
+	# as the name of a file in /usr/lib/opennds/pages/lang without .txt, for example de or zh-Hans.
+	# Installed: en de fr es it nl pt pl ar zh-Hans
+	# A visitor can choose another language at the bottom of each page. Their choice is kept
+	# while they are connected.
+	#
+	#option language 'en'
+	###########################################################################################
+
+	# Languages
+	# Default: all installed languages
+	# The languages offered at the bottom of each page. With only one, the choice is not shown.
+	#
+	#list languages 'en'
+	#list languages 'de'
+	#list languages 'fr'
+	###########################################################################################
+
+	# Terms of Service
+	# The built-in terms of service page fills in these three details.
+	# Default: the gateway name, "the network operator" and "90 days" (in the visitor's language)
+	#
+	# The default terms are a starting point only. They are not legal advice.
+	# To use your own terms, write them in /etc/opennds/terms/<language>.txt, for example
+	# /etc/opennds/terms/en.txt (start from /usr/lib/opennds/pages/terms/en.txt).
+	# The terms in other languages are in the package opennds-terms-translations.
+	#
+	#option terms_operator 'Example Cafe'
+	#option terms_email 'wifi@example.com'
+	# Shown in the visitor's language (a duration such as 30 days or 24 hours)
+	#option terms_retention '30 days'
+	###########################################################################################
+
+	# Branding of the built-in pages
+	# brand_logo and brand_banner: a file under webroot (/etc/opennds/htdocs), or an http(s) address
+	# (a picture on another server must be in the walled garden to show before login).
+	# Defaults: images/logo.png and images/splash.jpg
+	# brand_text: a line of text under the header. brand_link and brand_link_text: a link in the footer.
+	#
+	#option brand_logo 'images/cafe-logo.png'
+	#option brand_banner 'images/cafe-banner.jpg'
+	#option brand_text 'Free Wi-Fi for our customers'
+	#option brand_link 'https://cafe.example.com/'
+	#option brand_link_text 'Our menu'
+	#
+	# brand_colour: the colour of the buttons and links, #rgb or #rrggbb. The button text is
+	# black or white, whichever reads better.
+	# brand_background_colour: the page background (only the background), #rgb or #rrggbb.
+	# brand_background_image: a picture for the page background, given as brand_logo.
+	# brand_footer_text: a line of text in the footer (at most 200 characters).
+	#
+	#option brand_colour '#1b4f86'
+	#option brand_background_colour '#e8eef5'
+	#option brand_background_image 'images/cafe-background.jpg'
+	#option brand_footer_text 'Example Cafe, 1 High Street'
+	#
+	# Brand pictures must be PNG, JPEG, GIF or WebP (SVG is not allowed), 1 MB or less,
+	# 16 to 4096 pixels a side, at most 8 megapixels, no wider or taller than 6 to 1 and at
+	# most 100 animation frames. A picture that fails is not used and a warning is logged.
+	###########################################################################################
+
+	# Prefetch resources
+	# Default: 0
+	# 1: brand pictures given as http(s) addresses are downloaded by the router into RAM
+	# ([tmpfs_dir]/ndsremote/brand) and served by openNDS, so their server does not need to be
+	# in the walled garden. The server's certificate is checked (install ca-bundle).
+	# They are downloaded again every remotes_refresh_interval minutes, if set.
+	# 0: the visitor's browser fetches them (their server must be in the walled garden).
+	#
+	#option prefetch_resources '1'
+	###########################################################################################
+
+	# Pages folder
+	# Default: /usr/lib/opennds/pages
+	# The folder with the page templates (templates), the language files (lang) and the terms of service (terms).
+	#
+	#option pagesdir '/usr/lib/opennds/pages'
 	###########################################################################################
 
 	# Allow Preemptive Authentication
 	# Default: 1 - Enabled
 	# Disable by setting to 0
-	# This allows the ndsctl utility to preemptively authorise **connected** clients
+	# This allows the opennds command to preemptively authorise **connected** clients
 	# that have not entered the preauthenticated state.
 	# This is used by default to re-authenticate clients after a restart.
 	# This is also useful for example with IoT devices that do not have CPD (captive portal detection)
@@ -101,8 +264,8 @@ config opennds 'setup'
 	# Default: None
 	# Required when when login_option_enabled is set to '3'
 	#
-	# Note: /usr/lib/opennds/theme_click-to-continue-basic.sh is used for login_option_enabled '1'
-	# and:  /usr/lib/opennds/theme_user-email-login-basic.sh is used for login_option_enabled '2'
+	# Note: login_option_enabled '1' and '2' are built in and need no themespec.
+	# The v11 example themespec scripts are in the openNDS source, in community/themespec/theme_v11_examples.
 	#
 	# Sets the ThemeSpec file path to be used when login_option_enabled '3'
 	#
@@ -138,7 +301,7 @@ config opennds 'setup'
 	#list fas_custom_parameters_list '<param_name2=param_value2>'
 	# etc.
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -177,7 +340,7 @@ config opennds 'setup'
 	#
 	# Numerous fields can be defined in each "input=" line, separated by a semicolon (;).
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -207,7 +370,7 @@ config opennds 'setup'
 	#
 	# "type" can be any recognised image file extension eg jpg, png, ico, etc.
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -236,7 +399,7 @@ config opennds 'setup'
 	#list fas_custom_files_list '<file_name2_[type]=file_url2>'
 	# "type" can be any recognised file extension that can be used to display web content eg txt, htm etc.
 	#
-	# The following Working Example applies to the installed ThemeSpec Files:
+	# The following Working Example applies to the example ThemeSpec Files (community/themespec/theme_v11_examples):
 	# theme_click-to-continue-custom-placeholders
 	# and
 	# theme_user-email-login-custom-placeholders
@@ -285,14 +448,16 @@ config opennds 'setup'
 	###########################################################################################
 
 	# Maximum number of Local Log Entries
-	# Default 100
 	# Minimum value 0
 	# Maximum value - limited only by free storage space on the logging mountpoint
 	#
 	# If set to '0' there is no limit
 	#
-	# This is the maximum number of local log entries allowed before log rotation begins
-	# Both ThemeSpec and Binauth log locally if they are enabled
+	# max_log_entries
+	# Default: 500
+	#
+	# This is the maximum number of local log entries kept in each log file
+	# The openNDS log, ThemeSpec and Binauth log locally
 	#
 	# **WARNING** - local logging is by default written to the tmpfs volatile storage
 	# If this option were to be set too high the router could run out of tmpfs storage and/or free RAM
@@ -387,12 +552,11 @@ config opennds 'setup'
 	###########################################################################################
 
 	# StatusPath
-	# Default: /usr/lib/opennds/client_params.sh
-	# This is the script used to generate the GatewayFQDN client status and Error511 pages
-	#
-	# A package upgrade replaces files under /usr/lib/opennds.
-	# Copy this script to a path outside /usr/lib/opennds and set statuspath to that copy.
-	# You may then safely edit that copy.
+	# Default: none (the built-in status and 511 pages)
+	# A custom script to make the client status page and the 511 (please log in) page.
+	# Custom status page scripts are supported in v12 only (legacy).
+	# The v11 script is in the openNDS source as community/statuspath/client_params.sh.
+	# Setting statuspath to '/usr/lib/opennds/client_params.sh' gives the built-in pages.
 	#
 	#option statuspath '/mycustomscripts/custom_client_params.sh'
 	###########################################################################################
@@ -403,17 +567,6 @@ config opennds 'setup'
 	# This should be less than or equal to the number of allowed DHCP leases
 	# For example:
 	#option maxclients '500'
-	###########################################################################################
-
-	# Fast Client Scan
-	# Default 1 (enabled)
-	# Enables fast client scanning to find the interface used by the client.
-	# Fast scanning skips search for actual wireless interface used.
-	# Useful when a mesh or other extended network is in use as otherwise the Client Scan
-	# could, for large networks, take many seconds to complete.
-	# Any scan delay effects the display rewrite speed of the splash page sequence.
-	# For example, to enable:
-	#option fast_client_scan '0'
 	###########################################################################################
 
 	# Client timeouts in minutes
@@ -427,6 +580,11 @@ config opennds 'setup'
 	# ie the client has not used the network access for this period
 	# Default 120 minutes
 	#option authidletimeout '180'
+	#
+	# A single client can have its own idle timeout (minutes) instead, given when it is authenticated:
+	# by BinAuth (idletimeout), a level 3 FAS (the last field of an auth list entry),
+	# opennds auth (the last argument), a ThemeSpec (idletimeout) or a preemptivemac entry (idletimeout=).
+	# 0 or not set means this authidletimeout value is used.
 
 	# Session Timeout is the interval after which clients are forced out (a value of 0 means never)
 	# Clients will be deauthenticated at the end of this period
@@ -451,7 +609,7 @@ config opennds 'setup'
 	# Values are in kb/s
 	# If set to 0, there is no upper limit
 	#
-	# Quotas and rates can also be set by FAS via Authmon Daemon, ThemeSpec scripts, BinAuth, and ndsctl auth.
+	# Quotas and rates can also be set by FAS via Authmon Daemon, ThemeSpec scripts, BinAuth, and opennds auth.
 	# Values set by these methods, will override values set in this config file.
 	#
 	# Rates:
@@ -460,79 +618,26 @@ config opennds 'setup'
 	#
 	###########################################################################################
 
-	# Bucket Ratio
-	# Default 10
+	# Rate limits
 	#
-	# Upload and Download bucket ratios can be defined.
-	# Allows control of upload rate limit threshold overrun per client.
-	# Used in conjunction with MaxDownloadBucketSize and MaxUploadBucketSize
-	# Facilitates calculation of a dynamic "bucket size" or "queue length" (in packets)
-	# to be used for buffering upload and download traffic to achieve rate restrictions
-	# defined in this config file or by FAS for individual clients.
-	# If a bucket becomes full, packets will overflow and be dropped to maintain the rate limit.
+	# uploadrate and downloadrate are thresholds, in kbit/s. At each check interval the
+	# client's average rate over the rate check window (see RateCheckWindow) is worked out.
+	# While the average is over the threshold the client is limited to the threshold rate,
+	# as a byte rate with a burst of a quarter of a second of that rate (at least 10000 bytes).
+	# When the average, at the end of a window, is well under the threshold (under 80% of it),
+	# the limit is removed. A limited client is held at its threshold, so a client that is
+	# still pushing as hard as it can stays limited.
+	# The same applies to the fup_upload_throttle_rate and fup_download_throttle_rate options.
+	# A short burst is therefore never limited, and a client that is under its threshold
+	# has no limit rules at all.
 	#
-	# To minimise the number of dropped packets the bucket ratio can be increased whilst
-	# still maintaining the configured rate restriction.
+	# The limits are in the netdev table "netdev opennds", on the gateway interface's ports,
+	# so they also hold for flows that are offloaded (flow_offloading_enable).
 	#
-	# ***CAUTION*** Large values may consume large amounts of memory per client.
-	#
-	# If the client's average rate does not exceed its configured value within the
-	# ratecheck window interval (See RateCheckWindow option), no memory is consumed.
-	#
-	# If the rate is set to 0, the Bucket Ratio setting has no meaning
-	# and no memory is consumed.
-	#
-	# option upload_bucket_ratio '1'
-	# option download_bucket_ratio '5'
-	###########################################################################################
-
-	# MaxDownloadBucketSize
-	# Allows control over download rate limiting packet loss at the expense of increased latency
-	# ***CAUTION*** Large values may consume large amounts of memory per client.
-	# Default 250
-	# Allowed Range 5 to 10000
-	#option max_download_bucket_size '100'
-	###########################################################################################
-
-	# MaxUploadBucketSize
-	# Allows control over upload rate limiting packet loss at the expense of increased latency
-	# ***CAUTION*** Large values may consume large amounts of memory per client.
-	# Default 250
-	# Allowed Range 5 to 10000
-	#
-	#option max_upload_bucket_size '100'
-	###########################################################################################
-
-	# DownLoadUnrestrictedBursting
-	# Default 0
-	# Enables / disables unrestricted bursting
-	# Setting to 0 disables
-	# Setting to 1 enables
-	#
-	# If enabled, a client is allowed unrestricted bursting until its average download
-	#	rate exceeds the set download rate threshold.
-	#	Unrestricted bursting minimises memory consumption
-	#	at the expense of potential short term bandwidth hogging
-	#
-	# If disabled, a client is not allowed unrestricted bursting.
-	#
-	# option download_unrestricted_bursting '1'
-	###########################################################################################
-
-	# UpLoadUnrestrictedBursting
-	# Default 0
-	# Enables / disables unrestricted bursting
-	# Setting to 0 disables
-	# Setting to 1 enables
-	#
-	# If enabled, a client is allowed unrestricted bursting until its average upload
-	#	rate exceeds the set upload rate threshold.
-	#	Unrestricted bursting minimises memory consumption
-	#	at the expense of potential short term bandwidth hogging
-	#
-	# If disabled, a client is not allowed unrestricted bursting.
-	#
-	# option upload_unrestricted_bursting '1'
+	# The options upload_bucket_ratio, download_bucket_ratio, max_upload_bucket_size,
+	# max_download_bucket_size, upload_unrestricted_bursting and download_unrestricted_bursting
+	# of the old packet bucket limiter are deprecated. They are accepted so that existing configs
+	# load, but they are ignored, and a notice is logged for each one that is set.
 	###########################################################################################
 
 	# RateCheckWindow
@@ -540,12 +645,15 @@ config opennds 'setup'
 	#
 	# The client data rate is calculated using a moving average.
 	#
-	# The moving average window size (or bursting interval) is equal to ratecheckwindow times checkinterval (seconds)
+	# The moving average window size is equal to ratecheckwindow times checkinterval (seconds).
+	# A client may use more than its rate threshold for about this long before it is limited,
+	# and is limited until its average rate over a window is well under the threshold (under 80% of it).
+	# A larger value allows longer bursts.
 	#
 	# All rate limits can be globally disabled by setting this option to 0 (zero)
 	#
 	# Example: Disable all rate quotas for all clients, overriding settings made in FAS via Authmon Daemon,
-	#	ThemeSpec scripts, BinAuth, and ndsctl auth:
+	#	ThemeSpec scripts, BinAuth, and opennds auth:
 	#option ratecheckwindow '0'
 	#
 	# Example: Set to 3 checkinterval periods:
@@ -581,15 +689,20 @@ config opennds 'setup'
 	# Flow Offloading
 	# Default 0 (disabled)
 	#
-	# If enabled, the flows of authenticated clients that have no rate limit and no quota
-	# are offloaded to an nftables flowtable, so their packets bypass the nftables chains.
+	# If enabled, the flows of authenticated clients are offloaded to an nftables flowtable,
+	# so their packets bypass the nftables chains.
 	# This mainly benefits slow legacy devices. It makes little difference on modern devices.
 	#
-	# The packets of offloaded flows are not counted, so the counters of those clients stop updating.
-	# ndsctl status, ndsctl json and the RFC 8910 login/status page then report stale data usage
-	# and data rates for them.
+	# Client usage is then counted from conntrack (the flowtable has the counter flag), so
+	# usage, data rates, rate thresholds and quotas stay correct. Rate limits are in the
+	# netdev table on the gateway interface's ports, ahead of the flowtable, so they hold
+	# for offloaded flows too. When a client is logged out, its conntrack entries are
+	# deleted, so flows it had offloaded are blocked from their next packet.
 	#
-	# Clients with a rate limit or a quota are never offloaded, so their limits always work.
+	# Flow offloading needs Linux kernel 6.18.45 or later. On older kernels (for example
+	# the 6.12 kernel of OpenWrt 25.12) software flow offload skips the netdev egress hook,
+	# so download rate limits would not hold for offloaded flows: there, '1' is refused with a warning in the
+	# log, and opennds status shows flow_offloading "Disabled by kernel".
 	#
 	# Note: fw4 flow offloading (the "flow_offloading" and "flow_offloading_hw" options in the
 	# system firewall config) bypasses openNDS client accounting, rate limits and quotas for all clients.
@@ -603,27 +716,30 @@ config opennds 'setup'
 	#
 	# Cannot be disabled
 	#
-	# Default: uses /usr/lib/opennds/binauth_log.sh
+	# BinAuth is built into openNDS.
 	#
-	# By default it manages the authenticated client database.
-	# In turn this database is used by openNDS to reauthenticate clients if a restart occurs.
-	# This is automatically achieved by a call to the auth_restore() library function.
-	# After openNDS has restarted, clients that have remaining session time are reauthenticated.
+	# It writes the binauthlog and authlog logs, checks reauth_interval
+	# and runs the custom binauth script if custombinauth_enable is 1 (see CustomBinAuth below).
 	#
-	# A custom script is called from the default binauth script.
-	# Set option custombinauth. See CustomBinAuth below.
-	#
-	####
-	# WARNING:
-	# The default binauth script can be replaced, but this will disable the auth_restore functionality.
-	####
-	#
-	#option binauth '/usr/lib/opennds/my_binauth_script.sh'
+	# openNDS itself saves each authenticated client's session, with its own rates and the
+	# quotas it has left, in the "sessions" file in the log directory.
+	# After openNDS has restarted, clients that have remaining session time are reauthenticated
+	# with what they had left.
 	###########################################################################################
 
 	# CustomBinAuth
+	# custombinauth_enable
+	# Default: 0 (disabled). The custom binauth script is never run unless this is 1.
+	# BinAuth itself is always on: it writes the logs and checks reauth_interval.
+	# If you already use your own custombinauth script (from before v12), set this to 1
+	# or that script will no longer be run.
+	#
+	#option custombinauth_enable '1'
+	#
+	# custombinauth
 	# Default: /usr/lib/opennds/custombinauth.sh
-	# Called by the default binauth script to add local policy.
+	# Run by BinAuth, when custombinauth_enable is 1, to add local policy: it can refuse a client,
+	# or set its session length, rates and quotas. It runs in its own shell.
 	#
 	# A package upgrade replaces files under /usr/lib/opennds.
 	# Copy this script to a path outside /usr/lib/opennds and set custombinauth to that copy.
@@ -660,9 +776,11 @@ config opennds 'setup'
 	# If set, this is the remote fully qualified domain name (FQDN) of the FAS.
 	# The protocol must NOT be prepended to the FQDN (ie http:// or https://)
 	# To prevent CPD or browser security errors NDS prepends the required http:// or https://
-	# before redirection, depending upon the fas_secure_enabled option.
+	# before redirection, depending upon the fas_secure_enabled option. A remote FAS always uses https (level 3).
 	#
-	# If set, DNS MUST resolve fasremotefqdn to be the same ip address as fasremoteip.
+	# Set fasremotefqdn for a remote FAS with a domain name. It is needed for https (level 3),
+	# so that the certificate matches the name. openNDS looks up the address itself.
+	# Do not set fasremoteip as well.
 	#
 	# Typical Remote Shared Hosting Example (replace this with your own FAS FQDN):
 	#option fasremotefqdn 'onboard-wifi.net'
@@ -676,9 +794,10 @@ config opennds 'setup'
 
 	# Option: fasremoteip
 	# Default: GatewayAddress (the IP of NDS)
-	# If set, this is the remote ip address of the FAS.
+	# Set fasremoteip only for a remote FAS that is reached by its ip address and has no domain name.
+	# Do not set fasremoteip when fasremotefqdn is set.
 	#
-	# Typical Remote Shared Hosting Example (replace this with your own remote FAS IP):
+	# Typical Remote Shared Hosting Example, reached by address only (replace this with your own remote FAS IP):
 	#option fasremoteip '46.32.240.41'
 	###########################################################################################
 
@@ -689,13 +808,13 @@ config opennds 'setup'
 	#
 	# In the following examples, replace with your own values for faspath
 	#
-	# Typical Remote Shared Hosting Example (if fasremotefqdn is not specified):
-	#option faspath '/remote_host_fqdn/fas/fas-hid.php'
+	# Typical Remote Shared Hosting Example, reached by address only (fasremoteip set, fasremotefqdn not set):
+	#option faspath '/remote_host_fqdn/fas/fas-name-email.php'
 	#
-	# Typical Remote Shared Hosting Example (ie BOTH fasremoteip AND fasremotefqdn set):
-	#option faspath '/fas/fas-hid.php'
+	# Typical Remote Shared Hosting Example, with a domain name (fasremotefqdn set, fasremoteip not set):
+	#option faspath '/fas/fas-name-email.php'
 	#
-	# Typical Locally Hosted Example (ie fasremoteip not set):
+	# Typical Locally Hosted Example (ie fasremoteip not set, a script copied to /www/fas/):
 	#option faspath '/fas/fas-hid.php'
 	###########################################################################################
 
@@ -710,70 +829,74 @@ config opennds 'setup'
 	#option faskey '328411b33fe55127421fa394995711658526ed47d0affad3fe56a0b3930c8689'
 	###########################################################################################
 
+	# Option: fas_enrol
+	# Default: 0
+	# Set to 1 for this router to get its faskey from the FAS, with an operator approving it on the FAS admin page.
+	# Only with a remote FAS (always fas_secure_enabled 3). While enrolment is on, a faskey set by hand is not used.
+	# Until it is approved, clients see "Portal configuration pending" with a pairing code,
+	# which is also shown by: opennds enrol status
+	#
+	#option fas_enrol '1'
+	#
+	# Option: fas_enrol_url
+	# Default: the FAS url. Must be an https url; only needed for an enrolment script at another url.
+	#
+	#option fas_enrol_url 'https://fas.example.com/enrol.php'
+	#
+	# Option: fas_enrol_ca
+	# Default: none. A CA certificate (PEM) to trust for the enrolment url, for a FAS with its own CA.
+	#
+	#option fas_enrol_ca '/etc/opennds/fas-ca.crt'
+	#
+	# Option: fas_enrol_poll_interval (10 to 3600 seconds, default 60): how often to ask while waiting for approval
+	# Option: fas_enrol_check_interval (60 to 86400 seconds, default 900): kept for compatibility; it was for
+	# the http levels of a remote FAS, which have been removed (level 3 polls carry the disabled notice)
+	#
+	#option fas_enrol_poll_interval '60'
+	#option fas_enrol_check_interval '900'
+	###########################################################################################
+
 	# Option: fas_secure_enabled
 	# Default: 1
+	#
+	# A remote FAS always uses level 3. Levels 1 and 2 (http) are for a FAS on this router,
+	# that is when fasremoteip is not set or is the gateway address, or fasremotefqdn is the gateway FQDN.
+	# A remote FAS set to 1, 2 or 4 is run at level 3.
+	#
+	# Removed in v12:
+	# Level 0 (the client token in clear): a remote FAS set to 0 is run at level 3, a FAS on this router at level 1.
+	#	The built-in login is chosen with login_option_enabled, not with level 0.
+	# Level 4: run at level 3.
 
-	# ****If set to "0"****
-	##!!!!!!!!
-	# WARNING This mode is insecure and is not recommended.
-	# It should be considered as deprecated and will be removed in a future version.
-	#
-	# The FAS is enforced by NDS to use http protocol.
-	# The client token is sent to the FAS in clear text in the query string of the redirect along with authaction and redir.
-	# Note: This level is insecure and can be easily bypassed
-	##!!!!!!!!
-
-	# ****If set to "1"****
-	# The FAS is enforced by NDS to use http protocol.
-	# The client token will be hashed and sent to the FAS along with other relevent information in a base 64 encoded string
-	#
-	# FAS must return the sha256sum of the concatenation of hid (the hashed original token), and faskey to be used by NDS for client authentication.
-	# This is returned to FAS for authentication
-	#
-
-	# ****If set to "2"****
-	# The FAS is enforced by NDS to use http protocol.
-	#
-	# The parameters clientip, clientmac, gatewayname, hid(the hashed original token), gatewayaddress, authdir, originurl and clientif
-	# are encrypted using faskey and passed to FAS in the query string.
-	#
-	# The query string will also contain a randomly generated initialization vector to be used by the FAS for decryption.
-	#
-	# The cipher used is "AES-256-CBC".
-	#
-	# The "php-cli" package and the "php-openssl" module must both be installed for fas_secure level 2 and 3.
-	#
-	# openNDS does not depend on this package and module, but will exit gracefully
-	# if this package and module are not installed when this level is set.
-	#
-	# The FAS must use the query string passed initialisation vector and the pre shared fas_key to decrypt the query string.
-	# An example FAS level 2 php script (fas-aes.php) is included in the /etc/opennds directory and also supplied in the source code.
-
-	# ****If set to "3"****
+	# ****If set to "3"**** (a remote FAS)
 	# The FAS is enforced by NDS to use https protocol.
 	#
-	# Level 3 is the same as level 2 except the use of https protocol is enforced for FAS.
+	# The parameters clientip, clientmac, gatewayname, hid (the hashed original token), gatewayaddress, authdir, originurl and clientif
+	# are encrypted using faskey (AES-256-CBC, done by openNDS itself) and passed to FAS in the query string,
+	# with a randomly generated initialization vector.
 	#
-	# In addition, the "authmon" daemon is loaded.
-	# This allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation
-	# to achieve NDS authentication without generating browser security warnings or errors.
-	# An example FAS level 3 php script (fas-aes-https.php) is included in the /etc/opennds directory and also supplied in the source code.
+	# In addition, openNDS asks the FAS every few seconds (see nat_traversal_poll_interval) for clients it should let in.
+	# This lets a FAS on the Internet log clients in even when it cannot reach the router directly,
+	# for example behind a firewall or address translation, and without browser security warnings.
+	# HTTPS needs the libustream-mbedtls (or libustream-openssl) and ca-bundle packages, which are in standard OpenWrt images.
+	# The questions and answers are described in the FAS API page of the documentation.
+	# The name/email FAS (forward_authentication_service/fas-name-email in the source code) is a level 3 FAS.
 
-	# ****If set to "4"****
-	# The FAS is enforced by NDS to use https protocol.
-	#
-	# Level 4 is the same as level 1 except the use of https protocol is enforced for FAS.
-	# The client token will be hashed and sent to the FAS along with other relevent information in a base 64 encoded string
+	# ****If set to "1"**** (a FAS on this router)
+	# The FAS is enforced by NDS to use http protocol.
+	# The client token will be hashed and sent to the FAS along with other relevant information in a base 64 encoded string
 	#
 	# FAS must return the sha256sum of the concatenation of hid (the hashed original token), and faskey to be used by NDS for client authentication.
+
+	# ****If set to "2"**** (a FAS on this router)
+	# The FAS is enforced by NDS to use http protocol.
+	# The same parameters as level 3 are encrypted using faskey and passed to FAS in the query string.
 	#
-	# In addition, the "authmon" daemon is loaded.
-	# This allows the external FAS, after client verification, to effectively traverse inbound firewalls and address translation
-	# to achieve NDS authentication without generating browser security warnings or errors.
-	# An example FAS level 4 php script (fas-hid-https.php) is included in the /etc/opennds directory and also supplied in the source code.
+	# The pre-v12 scripts for a FAS on this router, fas-hid.php (level 1) and fas-aes.php (level 2),
+	# are in community/legacy/fas in the source code. The package no longer installs them.
 
 	#
-	# Note: Option faskey must be pre shared with the FAS script in use (including any ThemeSpec local file) for fas secure levels 1, 2, 3 and 4.
+	# Note: Option faskey must be pre shared with the FAS script in use (including any ThemeSpec local file).
 	#
 	# Example:
 	#option fas_secure_enabled '3'
@@ -783,10 +906,10 @@ config opennds 'setup'
 	# Sets the polling interval for NAT Traversal in seconds
 	#
 	# Default 5 seconds
-	# Allowed values between 1 and 60 seconds inclusive
+	# Allowed values between 1 and 59 seconds inclusive
 	# Defaults to 5 seconds if set outside this range
 	#
-	# Effective only when option fas_secure_enabled is set to 3 or greater
+	# Effective only when option fas_secure_enabled is set to 3
 	#
 	# Example:
 	#option nat_traversal_poll_interval '2'
@@ -881,7 +1004,9 @@ config opennds 'setup'
 	# Autonomous Walled Garden configuration using a list of FQDNs and Ports.
 	#
 	# This has the advantage of discovering all ip addresses used by the Walled Garden sites.
-	# But it does require the dnsmasq-full package (and also the ipset package if dnsmasq does not support nftsets) to be installed
+	# But it does require the dnsmasq-full package to be installed (it replaces dnsmasq).
+	# Both IPv4 and IPv6 addresses of the sites are used.
+	# Without dnsmasq-full this list is not used, and a warning is logged every three checkintervals.
 	#
 	# Configuration is then a simple matter of adding two lists as follows:
 	# 
@@ -941,7 +1066,9 @@ config opennds 'setup'
 	# Autonomous Blocklist configuration using a list of FQDNs and Ports.
 	#
 	# This has the advantage of discovering all ip addresses used by the Blocklist sites.
-	# But it does require the dnsmasq-full package (and also the ipset package if dnsmasq does not support nftsets) to be installed
+	# But it does require the dnsmasq-full package to be installed (it replaces dnsmasq).
+	# Both IPv4 and IPv6 addresses of the sites are used.
+	# Without dnsmasq-full this list is not used, and a warning is logged every three checkintervals.
 	#
 	# Configuration is then a simple matter of adding two lists as follows:
 	#
@@ -1036,7 +1163,7 @@ config opennds 'setup'
 	#
 	# note: Be aware that most mobile devices randomise their mac address for each wireless network encountered.
 	#
-	# List parameters will be mac, sessiontimeout, uploadrate, downloadrate, uploadquota, downloadquota and custom. The ";" character is used as a parameter separator.
+	# List parameters will be mac, sessiontimeout, uploadrate, downloadrate, uploadquota, downloadquota, idletimeout (minutes) and custom. The ";" character is used as a parameter separator.
 	# List parameters set to "0" or omitted are set to the global or default value.
 	#
 	# Examples:
@@ -1044,6 +1171,7 @@ config opennds 'setup'
 	#list preemptivemac 'mac=00:00:C0:01:D0:01;sessiontimeout=1200;uploadrate=200;downloadrate=0;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac1'
 	#list preemptivemac 'mac=00:00:D0:01:D0:02;sessiontimeout=1000;uploadrate=200;downloadrate=800;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac2'
 	#list preemptivemac 'mac=00:00:E0:01:D0:03;sessiontimeout=4200;uploadrate=100;downloadrate=0;uploadquota=0;downloadquota=0;custom=custom_string_for_preemptivemac3'
+	#list preemptivemac 'mac=00:00:F0:01:D0:04;sessiontimeout=0;idletimeout=30'
 
 	###########################################################################################
 

@@ -1,0 +1,150 @@
+# openNDS v12 strings — Greek
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=el
+dir=ltr
+name=Ελληνικά
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=Πύλη αιχμαλωσίας openNDS
+# %1 = gateway / network name
+footer.provided=Η πρόσβαση Wi-Fi παρέχεται από το %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 ώρες %2 λεπτά
+fmt.time_h=%1 ώρες
+fmt.time_m=%1 λεπτά
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 ημέρες
+fmt.days.one=%1 ημέρα
+fmt.hours=%1 ώρες
+fmt.hours.one=%1 ώρα
+fmt.weeks=%1 εβδομάδες
+fmt.weeks.one=%1 εβδομάδα
+fmt.months=%1 μήνες
+fmt.months.one=%1 μήνας
+fmt.years=%1 χρόνια
+fmt.years.one=%1 χρόνος
+# --- Welcome / splash ---
+splash.title=Καλώς ήρθατε
+# %1 = gateway name
+splash.lede=Είστε συνδεδεμένοι στο %1. Για πρόσβαση στο διαδίκτυο πρέπει να αποδεχτείτε τους όρους υπηρεσίας.
+splash.continue=Αποδεχτείτε τους όρους υπηρεσίας
+splash.terms_link=Διαβάστε τους όρους υπηρεσίας
+# --- Sign in / login ---
+login.kicker=Σύνδεση
+login.title=Συνδεθείτε στο διαδίκτυο
+# %1 = gateway name
+login.lede=Εισαγάγετε τα στοιχεία σας για πρόσβαση στο διαδίκτυο στο %1.
+login.username=Όνομα χρήστη
+login.email=Email
+login.invalid=Ορισμένα στοιχεία λείπουν ή δεν είναι έγκυρα. Ελέγξτε τα και δοκιμάστε ξανά.
+login.email_blocked=Αυτή η διεύθυνση email δεν μπορεί να χρησιμοποιηθεί. Εισαγάγετε μια διαφορετική διεύθυνση email.
+login.blacklisted=Αυτή η συσκευή αποκλείστηκε μετά από επανειλημμένες μη έγκυρες προσπάθειες σύνδεσης. Αν πιστεύετε ότι πρόκειται για λάθος, επικοινωνήστε με τον διαχειριστή του δικτύου.
+login.attempts_left=Προσπάθειες που απομένουν πριν αποκλειστεί αυτή η συσκευή: %1
+login.password=Κωδικός
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Συμφωνώ με τους 
+login.terms_link=όρους υπηρεσίας
+login.terms_suffix=.
+login.submit=Σύνδεση
+login.terms_heading=Όροι υπηρεσίας
+login.terms_body=Αυτό είναι κείμενο όρων για το προσχέδιο. Αντικαταστήστε το με τους όρους του διαχειριστή, την πολιτική εύλογης χρήσης και οποιαδήποτε δήλωση απορρήτου πρέπει να γίνει αποδεκτή πριν από την παροχή πρόσβασης.
+# --- Status / CPI (user portal) ---
+status.kicker=Κατάσταση
+status.title=Είστε συνδεδεμένοι
+status.connected=Συνδεδεμένο
+# %1 = gateway name
+status.lede=Στοιχεία συνεδρίας για αυτήν τη συσκευή στο %1.
+status.time_left=Υπολειπόμενος χρόνος
+status.downloaded=Λήψεις
+status.uploaded=Αποστολές
+status.data_label=Δεδομένα που χρησιμοποιήθηκαν
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=Χρησιμοποιήθηκαν %1 από %2 (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 από %2
+status.data_total=Χρησιμοποιήθηκαν %1
+status.no_limit=Χωρίς όριο
+status.logout=Αποσύνδεση
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Καλώς ήρθατε
+welcome.title=Είστε συνδεδεμένοι
+welcome.lede=Αυτή η συσκευή μπορεί πλέον να χρησιμοποιεί το διαδίκτυο μέσω του %1. Το πρόγραμμα περιήγησης και οι εφαρμογές λειτουργούν κανονικά.
+welcome.continue=Συνέχεια
+# --- Please wait ---
+wait.kicker=Παρακαλώ περιμένετε
+wait.title=Σας συνδέουμε
+# %1 = gateway name
+wait.lede=Το %1 εξουσιοδοτεί αυτήν τη συσκευή. Συνήθως χρειάζονται λίγα δευτερόλεπτα. Αφήστε αυτή τη σελίδα ανοιχτή.
+wait.aria=Γίνεται εξουσιοδότηση, παρακαλώ περιμένετε
+wait.caption=Μην κλείσετε αυτό το παράθυρο μέχρι να συνδεθείτε.
+# --- Error ---
+error.kicker=Σφάλμα
+error.title=Κάτι πήγε στραβά
+# %1 = gateway name
+error.lede=Το %1 δεν μπόρεσε να εξουσιοδοτήσει αυτήν τη συσκευή. Μπορείτε να δοκιμάσετε ξανά ή να ζητήσετε βοήθεια από τον διαχειριστή του δικτύου αν αυτό συνεχίζεται.
+error.retry=Δοκιμάστε ξανά
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Δεν επιτρέπεται η πρόσβαση
+denied.lede=Δεν έχετε εξουσιοδότηση για πρόσβαση στο Διαδίκτυο σε αυτό το δίκτυο
+
+# --- Language selector ---
+ui.language=Γλώσσα
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Όροι
+terms.title=Όροι υπηρεσίας
+terms.back=Πίσω
+terms.fallback=Δεν έχει εγκατασταθεί μετάφραση αυτών των όρων. Οι αγγλικοί όροι εμφανίζονται παρακάτω.
+terms.informational=Αυτή είναι ενημερωτική μετάφραση. Σε περίπτωση διαφοράς, υπερισχύει η αγγλική έκδοση.
+terms.contact_unset=ο διαχειριστής του δικτύου
+terms.retention_unset=90 ημέρες
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Περισσότερες λεπτομέρειες
+status.device=Αυτή η συσκευή
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Σε σύνδεση από
+status.ends=Λήξη συνεδρίας
+status.speed_limit=Όριο ταχύτητας
+status.speed_now=Τρέχουσα ταχύτητα
+status.allowance=Όριο δεδομένων
+fmt.updown=Λήψη %1, αποστολή %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Η ρύθμιση της πύλης εκκρεμεί.
+pending.lede=Αν αυτό συνεχίζεται, ενημερώστε ένα υπεύθυνο άτομο.
+pending.code=Κωδικός αντιστοίχισης: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Καλώς ήρθατε στο %1
+mail.welcome.body=Γεια σας,\n\nκαλώς ήρθατε στην υπηρεσία Διαδικτύου του %1. Είστε πλέον συνδεδεμένοι.\n\nΑυτό το email στάλθηκε επειδή αυτή η διεύθυνση καταχωρίστηκε στη σελίδα σύνδεσης.\nΑν δεν ήσασταν εσείς, μπορείτε να αγνοήσετε αυτό το email.\n\nEmail: %2\n
+mail.welcome_back.subject=Καλώς ήρθατε ξανά στο %1
+mail.welcome_back.body=Γεια σας,\n\nκαλώς ήρθατε ξανά στην υπηρεσία Διαδικτύου του %1. Είστε πλέον συνδεδεμένοι.\n\nΑυτό το email στάλθηκε επειδή αυτή η διεύθυνση καταχωρίστηκε στη σελίδα σύνδεσης.\nΑν δεν ήσασταν εσείς, μπορείτε να αγνοήσετε αυτό το email.\n\nEmail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Νέα σύνδεση στο hotspot στο %1
+mail.admin.login.body=Ένας πελάτης συνδέθηκε στο hotspot WiFi.
+mail.admin.blocked.subject=Νέα αποκλεισμένη σύνδεση στο %1
+mail.admin.blocked.body=Μια προσπάθεια σύνδεσης απορρίφθηκε.
+mail.admin.blacklisted.subject=Νέα σύνδεση από αποκλεισμένη συσκευή στο %1
+mail.admin.blacklisted.body=Μια συσκευή έφτασε το όριο αποκλεισμένων προσπαθειών και δεν μπορεί πλέον να συνδεθεί.
+mail.admin.bounce.subject=Διεύθυνση που επιστράφηκε στο %1
+mail.admin.bounce.body=Ένα email καλωσορίσματος επιστράφηκε, οπότε αυτή η διεύθυνση δεν μπορεί πλέον να χρησιμοποιηθεί για σύνδεση.
+mail.admin.start.subject=Το openNDS ξεκίνησε στο %1
+mail.admin.start.body=Το openNDS ξεκίνησε ή επανεκκινήθηκε.

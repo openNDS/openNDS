@@ -1,0 +1,57 @@
+# Hizmet koşulları — ilk çeviri.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+{{v:operator_name}} bu Wi-Fi hizmetini sağlar. Hizmeti kullanarak bu koşulları kabul etmiş olursunuz.
+
+İşletmeci, bu koşulların ve hizmetin işleyişinin kendi ülke veya bölgesinde geçerli yasa ve düzenlemelere uymasını sağlamakla yükümlüdür. Bu varsayılan metin yalnızca bir başlangıçtır. Hukuki tavsiye değildir.
+
+## Gizlilik
+
+Hizmeti yürütmek için şunları saklarız:
+
+- oturum açarken verdiğiniz kullanıcı adı veya e-posta adresi gibi bilgiler
+- hizmetin çalışması için gereken, ağ adresleri gibi cihazınıza ait teknik bilgiler
+
+Bu bilgileri hizmetin işlemesi, destek sağlamak ve sizi ile işletmeciyi korumak için tutarız. Güvenli biçimde saklanır ve yasanın gerektirdiği veya kötüye kullanıma kanıt olarak ihtiyaç duyulduğu durumlar dışında üçüncü kişilerle paylaşılmaz.
+
+Bu bilgileri {{v:data_retention}} süreyle saklarız. Verileriniz hakkında sorular için {{v:contact_email}} ile iletişim kurun.
+
+## Kabul edilebilir kullanım
+
+Erişim, hizmeti kötüye kullanmayacağınız anlayışıyla verilir.
+
+Kendi cihazınızın ve verilerinizin güvenliğinden siz sorumlusunuz.
+
+Hizmeti yalnızca burada sağlanan İnternet’e erişmek için kullanabilirsiniz. Yeniden satamaz, denetimleri aşmak için cihazınıza farklı bir ağ adresi atayamazsınız.
+
+Şunları yapmamalısınız:
+
+- başkalarının adil hizmet alamayacağı kadar çok kapasite kullanmak
+- güvenliği kırmaya çalışmak veya kullanma izniniz olmayan sistemlere ya da verilere erişmek
+- telif hakkı veya diğer bildirimleri kaldırmak
+- izin olmadan diğer kullanıcılar hakkında bilgi toplamak
+- sahte kimlikle oturum açmak
+- istenmeyen ileti veya diğer istenmeyen iletiler göndermek
+- kötü amaçlı yazılım veya diğer zararlı yazılımlar göndermek
+- hizmeti yasa dışı, taciz edici, kötüye kullanıma yönelik veya dolandırıcılık amaçlı kullanmak
+
+İşletmeci, hizmeti ve diğer kullanıcıları korumak için trafiği engelleyebilir. Yetkisiz kullanım veya bir güvenlik sorunu fark ederseniz lütfen {{v:contact_email}} adresine bildirin.
+
+## Garanti verilmez
+
+İşletmeci, bu İnternet bağlantısı üzerinden ulaştığınız veri, içerik, hizmet veya ürünleri denetlemez ve bunlardan sorumlu değildir.
+
+Hizmet olduğu gibi sunulur. Yasanın izin verdiği en geniş ölçüde işletmeci, ticarete elverişlilik, belirli bir amaca uygunluk ve hak ihlali yapmama dâhil tüm zımni garantiler de içinde olmak üzere tüm garantileri reddeder.
+
+## Sorumluluk
+
+Yasanın izin verdiği en geniş ölçüde işletmeci, hizmeti kullanmanız, kötüye kullanmanız veya ona güvenmenizden, ya da diğer kullanıcıların eylemlerinden (telif hakkı veya diğer fikri mülkiyet ihlalleri dâhil) sorumlu değildir. Oturum açma bilgileri ve cihaz kimlikleri saklanabilir ve yasanın izin verdiği yerde kanıt olarak kullanılabilir.
+
+Hizmeti kullanımınızdan doğan başkalarının taleplerine karşı işletmeciyi tazmin etmeyi kabul edersiniz.
+
+## Değişiklikler
+
+İşletmeci hizmeti veya bu koşulları dilediği zaman değiştirebilir veya sona erdirebilir. Makul olduğunda bildirim yapılır, ancak bu her zaman mümkün olmayabilir. Lütfen bu koşulları zaman zaman yeniden okuyun.
+
+İşletmeci erişiminizi de dilediği zaman askıya alabilir veya sona erdirebilir. Bu durumda hizmeti kullanma hakkınız sona erer.

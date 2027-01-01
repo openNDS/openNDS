@@ -1,0 +1,57 @@
+# Telerau gwasanaeth — cyfieithiad cychwynnol.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+Mae {{v:operator_name}} yn darparu’r gwasanaeth Wi-Fi hwn. Drwy ei ddefnyddio, rydych yn cytuno â’r telerau hyn.
+
+Y gweithredwr sy’n gyfrifol am sicrhau bod y telerau hyn, a’r ffordd y caiff y gwasanaeth ei redeg, yn cydymffurfio â’r cyfreithiau a’r rheoliadau sy’n berthnasol yn ei wlad neu ranbarth. Dim ond man cychwyn yw’r testun diofyn hwn. Nid yw’n gyngor cyfreithiol.
+
+## Preifatrwydd
+
+Er mwyn rhedeg y gwasanaeth rydym yn storio:
+
+- y manylion a rowch pan fyddwch yn mewngofnodi, megis enw defnyddiwr neu gyfeiriad e-bost
+- manylion technegol eich dyfais y mae’r gwasanaeth eu hangen i weithio, megis ei chyfeiriadau rhwydwaith
+
+Rydym yn cadw’r wybodaeth hon fel y gall y gwasanaeth weithredu, i helpu gyda chymorth, ac i’ch diogelu chi a’r gweithredwr. Fe’i storir yn ddiogel ac ni chaiff ei rhannu â thrydydd partïon ac eithrio lle mae’r gyfraith yn ei gwneud yn ofynnol, neu lle mae ei hangen fel tystiolaeth o gamddefnydd.
+
+Rydym yn cadw’r wybodaeth hon am {{v:data_retention}}. Am gwestiynau am eich data, cysylltwch â {{v:contact_email}}.
+
+## Defnydd derbyniol
+
+Rhoddir mynediad ar yr amod na fyddwch yn camddefnyddio’r gwasanaeth.
+
+Chi sy’n gyfrifol am ddiogelwch eich dyfais a’ch data eich hun.
+
+Dim ond i gyrraedd y rhyngrwyd a ddarperir yma y cewch ddefnyddio’r gwasanaeth. Ni chewch ei ailwerthu, nac aseinio cyfeiriad rhwydwaith gwahanol i’ch dyfais er mwyn osgoi rheolaethau.
+
+Ni chewch:
+
+- ddefnyddio cymaint o gapasiti nes na all eraill gael gwasanaeth teg
+- geisio torri diogelwch, neu gyrraedd systemau neu ddata nad oes gennych hawl i’w defnyddio
+- dynnu hysbysiadau hawlfraint neu hysbysiadau eraill
+- gasglu gwybodaeth am ddefnyddwyr eraill heb ganiatâd
+- fewngofnodi dan rith
+- anfon sbam neu negeseuon diangen eraill
+- anfon meddalwedd faleisus neu feddalwedd niweidiol arall
+- ddefnyddio’r gwasanaeth at unrhyw bwrpas anghyfreithlon, aflonyddu, camdriniol neu dwyllodrus
+
+Gall y gweithredwr rwystro traffig i ddiogelu’r gwasanaeth a defnyddwyr eraill. Dywedwch wrth {{v:contact_email}} os byddwch yn ymwybodol o ddefnydd anawdurdodedig neu broblem ddiogelwch.
+
+## Dim gwarant
+
+Nid yw’r gweithredwr yn rheoli nac yn gyfrifol am y data, y cynnwys, y gwasanaethau na’r cynhyrchion y byddwch yn eu cyrraedd trwy’r cysylltiad rhyngrwyd hwn.
+
+Darperir y gwasanaeth fel y mae. I’r graddau llawnaf a ganiateir gan y gyfraith, mae’r gweithredwr yn ymwadu â phob gwarant, gan gynnwys gwarantau ymhlyg o farchnadwyedd, addasrwydd at bwrpas, a pheidio â thorri hawliau.
+
+## Atebolrwydd
+
+I’r graddau llawnaf a ganiateir gan y gyfraith, nid yw’r gweithredwr yn atebol am eich defnydd, camddefnydd neu ddibyniaeth ar y gwasanaeth, nac am weithredoedd defnyddwyr eraill (gan gynnwys torri hawlfraint neu hawliau eiddo deallusol eraill). Gellir cadw manylion mewngofnodi a dynodwyr dyfeisiau a, lle mae’r gyfraith yn caniatáu, eu defnyddio fel tystiolaeth.
+
+Rydych yn cytuno i wneud iawn â’r gweithredwr yn erbyn hawliadau gan eraill sy’n deillio o’ch defnydd o’r gwasanaeth.
+
+## Newidiadau
+
+Gall y gweithredwr newid neu ddod â’r gwasanaeth, neu’r telerau hyn, i ben ar unrhyw adeg. Lle bo’n rhesymol, rhoddir hysbysiad, ond efallai na fydd hyn bob amser yn bosibl. Darllenwch y telerau hyn eto o dro i dro.
+
+Gall y gweithredwr hefyd atal neu ddod â’ch mynediad i ben ar unrhyw adeg. Os bydd hynny’n digwydd, daw eich hawl i ddefnyddio’r gwasanaeth i ben.

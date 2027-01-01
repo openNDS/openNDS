@@ -1,0 +1,150 @@
+# openNDS v12 strings — Finnish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=fi
+dir=ltr
+name=Suomi
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS-vangitsemisportaali
+# %1 = gateway / network name
+footer.provided=Wi-Fi-yhteyden tarjoaa %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 tuntia %2 minuuttia
+fmt.time_h=%1 tuntia
+fmt.time_m=%1 minuuttia
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 päivää
+fmt.days.one=%1 päivä
+fmt.hours=%1 tuntia
+fmt.hours.one=%1 tunti
+fmt.weeks=%1 viikkoa
+fmt.weeks.one=%1 viikko
+fmt.months=%1 kuukautta
+fmt.months.one=%1 kuukausi
+fmt.years=%1 vuotta
+fmt.years.one=%1 vuosi
+# --- Welcome / splash ---
+splash.title=Tervetuloa
+# %1 = gateway name
+splash.lede=Olet yhteydessä verkkoon %1. Jotta voit käyttää internetiä, sinun on hyväksyttävä käyttöehdot.
+splash.continue=Hyväksy käyttöehdot
+splash.terms_link=Lue käyttöehdot
+# --- Sign in / login ---
+login.kicker=Kirjaudu
+login.title=Siirry verkkoon
+# %1 = gateway name
+login.lede=Anna tietosi, jotta voit käyttää internetiä verkossa %1.
+login.username=Käyttäjätunnus
+login.email=Sähköposti
+login.invalid=Joitakin tietoja puuttuu tai ne eivät kelpaa. Tarkista ne ja yritä uudelleen.
+login.email_blocked=Tätä sähköpostiosoitetta ei voi käyttää. Anna toinen sähköpostiosoite.
+login.blacklisted=Tämä laite on estetty toistuvien virheellisten kirjautumisyritysten jälkeen. Jos uskot, että kyseessä on virhe, ota yhteyttä verkon operaattoriin.
+login.attempts_left=Yrityksiä jäljellä ennen tämän laitteen estämistä: %1
+login.password=Salasana
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Hyväksyn 
+login.terms_link=käyttöehdot
+login.terms_suffix=.
+login.submit=Kirjaudu
+login.terms_heading=Käyttöehdot
+login.terms_body=Tämä on mallin paikkamerkkiehdoteksti. Korvaa se operaattorin ehdoilla, kohtuullisen käytön periaatteella ja mahdollisella tietosuojailmoituksella, joka on hyväksyttävä ennen pääsyn myöntämistä.
+# --- Status / CPI (user portal) ---
+status.kicker=Tila
+status.title=Olet verkossa
+status.connected=Yhdistetty
+# %1 = gateway name
+status.lede=Tämän laitteen istuntotiedot verkossa %1.
+status.time_left=Aikaa jäljellä
+status.downloaded=Ladattu
+status.uploaded=Lähetetty
+status.data_label=Käytetty data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 / %2 käytetty (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=%1 käytetty
+status.no_limit=Ei rajaa
+status.logout=Kirjaudu ulos
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Tervetuloa
+welcome.title=Olet verkossa
+welcome.lede=Tämä laite voi nyt käyttää internetiä verkon %1 kautta. Selain ja sovellukset toimivat tavalliseen tapaan.
+welcome.continue=Jatka
+# --- Please wait ---
+wait.kicker=Odota
+wait.title=Yhdistetään
+# %1 = gateway name
+wait.lede=%1 valtuuttaa tämän laitteen. Tämä kestää yleensä muutaman sekunnin. Pidä tämä sivu avoinna.
+wait.aria=Valtuutetaan, odota
+wait.caption=Älä sulje tätä ikkunaa, ennen kuin olet verkossa.
+# --- Error ---
+error.kicker=Virhe
+error.title=Jokin meni pieleen
+# %1 = gateway name
+error.lede=%1 ei voinut valtuuttaa tätä laitetta. Voit yrittää uudelleen tai pyytää apua verkon operaattorilta, jos tämä toistuu.
+error.retry=Yritä uudelleen
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Pääsy estetty
+denied.lede=Sinulla ei ole oikeutta käyttää internetiä tässä verkossa
+
+# --- Language selector ---
+ui.language=Kieli
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Ehdot
+terms.title=Käyttöehdot
+terms.back=Takaisin
+terms.fallback=Näiden ehtojen käännöstä ei ole asennettu. Englanninkieliset ehdot näkyvät alla.
+terms.informational=Tämä on informatiivinen käännös. Eroavuuksissa noudatetaan englanninkielistä versiota.
+terms.contact_unset=verkon operaattori
+terms.retention_unset=90 päivää
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Lisätietoja
+status.device=Tämä laite
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Verkossa alkaen
+status.ends=Istunto päättyy
+status.speed_limit=Nopeusrajoitus
+status.speed_now=Nykyinen nopeus
+status.allowance=Datakiintiö
+fmt.updown=Alas %1, ylös %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portaalin määritys on vielä kesken.
+pending.lede=Jos tämä jatkuu, ilmoita asiasta vastuuhenkilölle.
+pending.code=Parituskoodi: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Tervetuloa: %1
+mail.welcome.body=Hei,\n\ntervetuloa internet-palveluun: %1. Olet nyt verkossa.\n\nTämä sähköposti lähetettiin, koska tämä osoite annettiin kirjautumissivulla.\nJos et tehnyt sitä itse, voit jättää tämän viestin huomiotta.\n\nSähköposti: %2\n
+mail.welcome_back.subject=Tervetuloa takaisin: %1
+mail.welcome_back.body=Hei,\n\ntervetuloa takaisin internet-palveluun: %1. Olet nyt verkossa.\n\nTämä sähköposti lähetettiin, koska tämä osoite annettiin kirjautumissivulla.\nJos et tehnyt sitä itse, voit jättää tämän viestin huomiotta.\n\nSähköposti: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Uusi hotspot-kirjautuminen: %1
+mail.admin.login.body=Asiakas kirjautui WiFi-hotspotiin.
+mail.admin.blocked.subject=Uusi estetty kirjautuminen: %1
+mail.admin.blocked.body=Kirjautumisyritys hylättiin.
+mail.admin.blacklisted.subject=Uusi kirjautuminen estetystä laitteesta: %1
+mail.admin.blacklisted.body=Laite saavutti estettyjen yritysten rajan eikä voi enää kirjautua.
+mail.admin.bounce.subject=Osoite palautui: %1
+mail.admin.bounce.body=Tervetulosähköposti palautui, joten tätä osoitetta ei voi enää käyttää kirjautumiseen.
+mail.admin.start.subject=openNDS käynnistyi: %1
+mail.admin.start.body=openNDS käynnistyi tai käynnistyi uudelleen.

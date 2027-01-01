@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>⁨⁨登录⁩ — ⁨Example Network⁩⁩</title>
+  <link rel="stylesheet" href="../../splash.css">
+  <link rel="icon" href="../../images/favicon.png" type="image/png">
+</head>
+<body>
+  <div class="wrap">
+    <header class="brand">
+      <img class="logo" src="../../images/logo.png" width="200" height="99" alt="openNDS">
+      <p class="brand__name">⁨Example Network⁩</p>
+    </header>
+    <main>
+      <p class="kicker">登录</p>
+      <h1 class="title">上网</h1>
+      <p class="lede">⁨请输入您的信息，以通过 ⁨Example Network⁩ 访问互联网。⁩</p>
+      <form class="form" method="get" action="status.html">
+        <!-- openNDS: hidden FAS / auth fields are inserted here -->
+        <div class="field">
+          <label for="username">用户名</label>
+          <input class="input" type="text" id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="" required>
+        </div>
+        <div class="field">
+          <label for="email">电子邮箱</label>
+          <input class="input" type="email" id="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" value="" required>
+        </div>
+        <div class="field">
+          <label for="password">密码</label>
+          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="terms" value="yes" required>
+          <span>我同意服务条款。</span>
+        </label>
+        <button class="btn" type="submit" name="show_terms" value="yes" formnovalidate>阅读服务条款</button>
+        <button class="btn" type="submit">登录</button>
+      </form>
+    </main>
+    <footer class="foot">
+      <form class="langform" method="get" action="login.html">
+        <!-- openNDS: hidden FAS / auth fields must be carried here too, so the session is kept when the language changes -->
+        <label class="langform__label" for="ui-lang">语言</label>
+        <select class="langform__select" id="ui-lang" name="lang">
+          <option value="cs" lang="cs" dir="ltr">Čeština</option>
+          <option value="cy" lang="cy" dir="ltr">Cymraeg</option>
+          <option value="da" lang="da" dir="ltr">Dansk</option>
+          <option value="de" lang="de" dir="ltr">Deutsch</option>
+          <option value="el" lang="el" dir="ltr">Ελληνικά</option>
+          <option value="en" lang="en" dir="ltr">English</option>
+          <option value="es" lang="es" dir="ltr">Español</option>
+          <option value="fi" lang="fi" dir="ltr">Suomi</option>
+          <option value="fr" lang="fr" dir="ltr">Français</option>
+          <option value="ga" lang="ga" dir="ltr">Gaeilge</option>
+          <option value="gd" lang="gd" dir="ltr">Gàidhlig</option>
+          <option value="hi" lang="hi" dir="ltr">हिन्दी</option>
+          <option value="hu" lang="hu" dir="ltr">Magyar</option>
+          <option value="id" lang="id" dir="ltr">Indonesia</option>
+          <option value="it" lang="it" dir="ltr">Italiano</option>
+          <option value="ja" lang="ja" dir="ltr">日本語</option>
+          <option value="ko" lang="ko" dir="ltr">한국어</option>
+          <option value="nb" lang="nb" dir="ltr">Norsk Bokmål</option>
+          <option value="nl" lang="nl" dir="ltr">Nederlands</option>
+          <option value="pl" lang="pl" dir="ltr">Polski</option>
+          <option value="pt" lang="pt" dir="ltr">Português</option>
+          <option value="ro" lang="ro" dir="ltr">Română</option>
+          <option value="ru" lang="ru" dir="ltr">Русский</option>
+          <option value="sv" lang="sv" dir="ltr">Svenska</option>
+          <option value="tr" lang="tr" dir="ltr">Türkçe</option>
+          <option value="uk" lang="uk" dir="ltr">Українська</option>
+          <option value="vi" lang="vi" dir="ltr">Tiếng Việt</option>
+          <option value="zh-Hans" lang="zh-Hans" dir="ltr" selected>简体中文</option>
+          <option value="zh-Hant" lang="zh-Hant" dir="ltr">繁體中文</option>
+          <option value="ar" lang="ar" dir="rtl">العربية</option>
+        </select>
+        <button class="langform__go" type="submit">确定</button>
+      </form>
+      <p>⁨无线网络由 ⁨Example Network⁩ 提供。⁩</p>
+    </footer>
+  </div>
+</body>
+</html>

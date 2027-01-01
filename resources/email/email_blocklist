@@ -1,0 +1,18 @@
+# openNDS email block list.
+# One entry per line. Lines starting with # are comments.
+# An address typed on the login page (login option 2, or an email field of an option 5 theme)
+# is refused if it matches an entry here or in the shipped default list
+# /usr/lib/opennds/email_blocklist.default.
+# Entry forms:
+#   user:<local part>    this part before the @, at any domain
+#   provider:<label>     this first label of the domain (gnail matches gnail.com)
+#   domain:<domain>      this whole domain
+#   domain:*.<domain>    the subdomains of this domain
+#   <address>            this exact address
+#   allow:<entry>        allow an entry of the shipped list, e.g. allow:user:info
+# Entries are not case sensitive. No wildcards except domain:*.
+#
+# Example:
+# user:test
+# provider:mailinator
+# fred@example.org

@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** @file faskey.h
+    @brief The FAS key: generate, store, show once, export, rotate and sign
+    @author Copyright (C) 2026 BlueWave Projects and Services <opennds@blue-wave.net>
+
+    openNDS generates a strong random FAS key and keeps it in the opennds
+    UCI config as option faskey, as v11 does. The key is never logged.
+
+    v11-compatible FAS (fas_secure_enabled 3 and the PHP examples) uses the
+    key itself: rhid = sha256(hid + faskey), and requests are signed with
+    HMAC-SHA256(faskey, action "\n" gatewayhash "\n" payload).
+
+    With FAS enrolment (fas_enrol), the FAS gives the router its key
+    instead, and the router stores it as option faskey.
+*/
+
+#ifndef _NDS_FASKEY_H_
+#define _NDS_FASKEY_H_
+
+#include <stddef.h>
+
+/* A generated key is 32 random bytes as 64 lowercase hex characters, the v11 format */
+#define FASKEY_BYTES 32
+#define FASKEY_HEX_SIZE 65
+
+/* The key is option faskey of the first opennds section of /etc/config/opennds.
+ * It is written with cfg_commit_option (libuci), as v11 wrote it with uci.
+ */
+
+/* The marker that the key has been shown once */
+#ifndef FASKEY_SHOWN_MARKER
+#define FASKEY_SHOWN_MARKER "/etc/opennds/faskey.shown"
+#endif
+
+/* The longest key accepted */
+#define FASKEY_MAX_LEN 128
+
+/** @brief Generate a new key: 32 bytes from getrandom() as lowercase hex. Returns 0 or -1. */
+int faskey_generate(char out[FASKEY_HEX_SIZE]);
+
+/** @brief Is key acceptable for storing and for the CLI: 1 to FASKEY_MAX_LEN letters and digits? */
+int faskey_valid(const char *key);
+
+/** @brief Write key and a newline to a new file, mode 0600. An existing file is not overwritten.
+ *
+ * Returns 0, or -1 (errno set) on failure.
+ */
+int faskey_export(const char *path, const char *key);
+
+/** @brief Record that the key has been shown, by creating the marker file
+ *
+ * Returns 0 if this call created the marker (so the key may be shown now),
+ * 1 if it was already shown, or -1 on failure.
+ */
+int faskey_mark_shown(const char *marker);
+
+/** @brief Remove the marker, so a new key can be shown once. Returns 0 or -1. */
+int faskey_clear_shown(const char *marker);
+
+/** @brief Is gatewayhash 64 lowercase hex characters? */
+int faskey_valid_gatewayhash(const char *gatewayhash);
+
+/** @brief The v11 FAS request signature, as the PHP FAS examples check it
+ *
+ * HMAC-SHA256(key, action "\n" gatewayhash "\n" payload_b64) as lowercase
+ * hex. payload_b64 is the base64 payload as sent. Returns 0 or -1.
+ */
+int faskey_sign_v11(const char *key, const char *action, const char *gatewayhash, const char *payload_b64,
+	char out[FASKEY_HEX_SIZE]);
+
+#endif /* _NDS_FASKEY_H_ */

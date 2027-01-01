@@ -45,11 +45,25 @@ typedef struct _t_counters {
 	time_t last_updated;				/**< @brief Last update of the counters */
 } t_counters;
 
+/** @brief The most IPv6 addresses kept for one client; when full, the oldest is dropped */
+#define CLIENT_IP6_MAX 8
+
+/** @brief Room for one IPv6 address as text */
+#define CLIENT_IP6_SIZE 46
+
+/** @brief client_note_address: the client's IPv4 address has changed (or it now has one) */
+#define CLIENT_ADDR_IP4_CHANGED 1
+
+/** @brief client_note_address: a new IPv6 address was added */
+#define CLIENT_ADDR_IP6_NEW 2
+
 /** Client node for the connected client linked list.
  */
 typedef struct _t_client {
 	struct _t_client *next;				/**< @brief Pointer to the next client */
-	char *ip;					/**< @brief Client IP address */
+	char *ip;					/**< @brief Client IPv4 address, or its first IPv6 address until it has an IPv4 one */
+	char ip6[CLIENT_IP6_MAX][CLIENT_IP6_SIZE];	/**< @brief The client's global and ULA IPv6 addresses, oldest first */
+	int ip6_count;					/**< @brief How many of ip6 are in use */
 	char *mac;					/**< @brief Client MAC address */
 	char *token;					/**< @brief Client token */
 	char *hid;					/**< @brief Client hid */
@@ -57,15 +71,18 @@ typedef struct _t_client {
 	char *custom;					/**< @brief Client custom string sent from FAS and sent to BinAuth */
 	char *client_type;				/**< @brief Client type, cpd (cpd_can), rfc8910-cpi (cpi_url) or rfc8908-cpi (cpi_api)  */
 	char *cpi_query;				/**< @brief RFC8910-cpi query string  */
+	char lang[32];					/**< @brief Language chosen on the pages, or "" */
+	char origin_url[512];				/**< @brief Where the client was going before the portal (welcome page link), or "" */
 	unsigned int fw_connection_state;		/**< @brief Client Connection state in the firewall */
 	time_t session_start;				/**< @brief Actual Time the client was authenticated */
 	time_t window_start;				/**< @brief Actual Time the client rate check window begins */
 	time_t session_end;				/**< @brief Scheduled Time the client will be deauthenticated */
 	int session_end_explicit;			/**< @brief 1 if ndsctl auth gave a duration, binauth must not replace it */
+	int idle_timeout;				/**< @brief Minutes this authenticated client may be idle, 0 for the authidletimeout option */
+	int restored;					/**< @brief 1 while a saved session is restored: its own limits are kept */
 	t_counters counters;				/**< @brief Counters for input/output of the client. */
 	int window_counter;				/**< @brief Rate Check Window counter */
 	int rate_exceeded;				/**< @brief Rate Exceeded Check flag */
-	int initial_loop;				/**< @brief Check client initial loop flag */
 	int upload_limiting;				/**< @brief Limiting status flag */
 	int download_limiting;				/**< @brief Limiting status flag */
 	unsigned long long int upload_rate;		/**< @brief Client Upload rate limit, kb/s */
@@ -74,12 +91,10 @@ typedef struct _t_client {
 	unsigned long long int downrate;		/**< @brief Client Download rate, kb/s */
 	unsigned long long int upload_quota;		/**< @brief Client Upload quota, kB */
 	unsigned long long int download_quota;		/**< @brief Client Download quota, kB */
-	unsigned long long int download_bucket_size;	/**< @brief Client Download Bucket size, packets */
-	unsigned long long int upload_bucket_size;	/**< @brief Client Upload Bucket size, packets */
-	unsigned long long int inc_packet_limit;	/**< @brief Incoming packet limit */
-	unsigned long long int out_packet_limit;	/**< @brief Outgoing packet limit */
-	int offload_skip;				/**< @brief 1 if the client is in the ndsftSKIP sets, so its flows are not offloaded */
-	int ipv6_allowed;				/**< @brief 1 if the client MAC is in the ndsAUTH6 set, so its IPv6 packets are forwarded */
+	unsigned long long int inc_byte_limit;		/**< @brief Download limit now applied, bytes/s (0: not limited now) */
+	unsigned long long int out_byte_limit;		/**< @brief Upload limit now applied, bytes/s (0: not limited now) */
+	unsigned long long int download_burst;		/**< @brief Burst of the download limit now applied, bytes */
+	unsigned long long int upload_burst;		/**< @brief Burst of the upload limit now applied, bytes */
 	unsigned id;
 	unsigned int refcount;				/**< @brief Requests currently using this node */
 	int dead;					/**< @brief Unlinked; free when refcount reaches 0 */
@@ -101,17 +116,31 @@ t_client *client_list_add_client(const char mac[], const char ip[]);
 /** @brief Finds a client by its MAC, IP or token */
 t_client *client_list_find_by_any(const char mac[], const char ip[], const char token[]);
 
-/** @brief Finds a client by its MAC and IP */
+/** @brief Finds a client by its MAC (one record per MAC; ip is not used to match) */
 t_client * client_list_find(const char mac[], const char ip[]);
+
+/** @brief Add an IPv6 address to a client (link-local and known ones are left out). Returns 1 if added, 0 if not. */
+int client_add_ip6(t_client *client, const char *ip6);
+
+/** @brief Note an address a request from this client came from
+ *
+ * A new IPv4 address replaces ip (as does the first IPv4 address of a client
+ * known by IPv6 until now); a new IPv6 address is added to ip6.
+ * Returns 0, CLIENT_ADDR_IP4_CHANGED or CLIENT_ADDR_IP6_NEW.
+ */
+int client_note_address(t_client *client, const char *ip);
+
+/** @brief 1 if ip is the client's IPv4 address or one of its IPv6 addresses, however it is written */
+int client_has_address(const t_client *client, const char *ip);
 
 /** @brief Finds a client by its client id */
 t_client * client_list_find_by_id(const unsigned id);
 
 /** @brief Finds a client only by its IP */
-t_client *client_list_find_by_ip(const char ip[]); /* needed by fw_iptables.c, auth.c * and ndsctl_thread.c */
+t_client *client_list_find_by_ip(const char ip[]); /* needed by firewall.c, auth.c * and control_thread.c */
 
 /** @brief Finds a client only by its MAC */
-t_client *client_list_find_by_mac(const char mac[]); /* needed by ndsctl_thread.c */
+t_client *client_list_find_by_mac(const char mac[]); /* needed by control_thread.c */
 
 /** @brief Finds a client by its token */
 t_client *client_list_find_by_token(const char token[]);

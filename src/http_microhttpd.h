@@ -42,6 +42,12 @@ int arp_get(char mac_addr[18], const char req_ip[]);
 void start_mhd(void);
 void stop_mhd(void);
 
+/** @brief Start the IPv6 web server if it is not running and there is now a gateway IPv6 address */
+void http_ip6_server_update(void);
+
+/** @brief Is the IPv6 web server running? Returns 1 or 0. */
+int http_ip6_server_running(void);
+
 enum MHD_Result libmicrohttpd_cb (void *cls,
 					struct MHD_Connection *connection,
 					const char *url,

@@ -40,6 +40,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/random.h>
+#include <arpa/inet.h>
 
 #include "safe.h"
 #include "debug.h"
@@ -47,8 +48,10 @@
 #include "common.h"
 #include "client_list.h"
 #include "http_microhttpd.h"
-#include "fw_iptables.h"
+#include "firewall.h"
 #include "util.h"
+#include "lib/crypto.h"
+#include "lib/faskey.h"
 
 
 // Client counter
@@ -156,6 +159,7 @@ _client_list_append(const char mac[], const char ip[])
 
 	client->mac = safe_strdup(mac);
 	client->ip = safe_strdup(ip);
+	client_add_ip6(client, ip);
 	client->counters.last_updated = time(NULL);
 
 	// Create new token and hid
@@ -183,8 +187,8 @@ _client_list_append(const char mac[], const char ip[])
 	}
 
 	client->id = client_id;
-	client->out_packet_limit = 0;
-	client->inc_packet_limit = 0;
+	client->out_byte_limit = 0;
+	client->inc_byte_limit = 0;
 
 	debug(LOG_NOTICE, "Adding %s %s token %s to client list",
 		client->ip, client->mac, client->token ? client->token : "none");
@@ -210,16 +214,9 @@ _client_list_append(const char mac[], const char ip[])
 static int
 client_dhcp_allocated(const char *ip)
 {
-	int rc = -1;
-	char *libcmd;
-	char *msg;
+	int rc;
 
-	libcmd = safe_calloc(SMALL_BUF);
-	safe_snprintf(libcmd, SMALL_BUF, "/usr/lib/opennds/libopennds.sh dhcpcheck \"%s\"", ip);
-	msg = safe_calloc(SMALL_BUF);
-	rc = execute_ret_url_encoded(msg, SMALL_BUF, libcmd);
-	free(libcmd);
-	free(msg);
+	rc = dhcp_lease_check(ip);
 
 	if (rc > 0) {
 		debug(LOG_NOTICE, "IP not allocated by dhcp [%s]", ip);
@@ -240,6 +237,7 @@ client_list_find_or_append(const char mac[], const char ip[])
 		client = _client_list_append(mac, ip);
 	} else {
 		debug(LOG_INFO, "Client %s %s token %s already on client list", ip, mac, client->token);
+		client_note_address(client, ip);
 	}
 
 	return client;
@@ -260,8 +258,9 @@ client_list_add_client(const char mac[], const char ip[])
 		return NULL;
 	}
 
-	// Caller holds the list lock. The dhcp check is a popen under that lock.
-	if (!client_dhcp_allocated(ip)) {
+	// Caller holds the list lock. IPv6 addresses (SLAAC or DHCPv6) have no lease to check:
+	// the MAC was found for the address in the neighbour table on the gateway interface.
+	if (strchr(ip, ':') == NULL && !client_dhcp_allocated(ip)) {
 		return NULL;
 	}
 
@@ -283,8 +282,8 @@ client_list_add_client_pinned(const char mac[], const char ip[])
 		return NULL;
 	}
 
-	/* The dhcp script must run before the list lock is taken. */
-	if (!client_dhcp_allocated(ip)) {
+	/* The dhcp check must run before the list lock is taken. IPv6 has no lease to check. */
+	if (strchr(ip, ':') == NULL && !client_dhcp_allocated(ip)) {
 		return NULL;
 	}
 
@@ -330,15 +329,111 @@ client_list_find(const char mac[], const char ip[])
 {
 	t_client *ptr;
 
+	(void)ip;
 	ptr = firstclient;
+
 	while (ptr) {
-		if (!strcasecmp(ptr->mac, mac) && !strcmp(ptr->ip, ip)) {
+		if (!strcasecmp(ptr->mac, mac)) {
 			return ptr;
 		}
+
 		ptr = ptr->next;
 	}
 
 	return NULL;
+}
+
+int
+client_add_ip6(t_client *client, const char *ip6)
+{
+	struct in6_addr addr;
+	char text[CLIENT_IP6_SIZE];
+	int i;
+
+	if (ip6 == NULL || inet_pton(AF_INET6, ip6, &addr) != 1) {
+		return 0;
+	}
+
+	// fe80::/10 is link-local: never forwarded, so not kept
+	if (addr.s6_addr[0] == 0xfe && (addr.s6_addr[1] & 0xc0) == 0x80) {
+		return 0;
+	}
+
+	if (inet_ntop(AF_INET6, &addr, text, sizeof(text)) == NULL) {
+		return 0;
+	}
+
+	for (i = 0; i < client->ip6_count; i++) {
+		if (strcmp(client->ip6[i], text) == 0) {
+			return 0;
+		}
+	}
+
+	if (client->ip6_count == CLIENT_IP6_MAX) {
+		// Drop the oldest: privacy addresses come and go
+		memmove(client->ip6[0], client->ip6[1], sizeof(client->ip6[0]) * (CLIENT_IP6_MAX - 1));
+		client->ip6_count--;
+	}
+
+	snprintf(client->ip6[client->ip6_count], sizeof(client->ip6[0]), "%s", text);
+	client->ip6_count++;
+	return 1;
+}
+
+int
+client_note_address(t_client *client, const char *ip)
+{
+	struct in_addr addr4;
+
+	if (ip == NULL) {
+		return 0;
+	}
+
+	if (inet_pton(AF_INET, ip, &addr4) == 1) {
+		if (strcmp(client->ip, ip) == 0) {
+			return 0;
+		}
+
+		debug(LOG_INFO, "Client %s: IPv4 address is now %s (was %s)", client->mac, ip, client->ip);
+		free(client->ip);
+		client->ip = safe_strdup(ip);
+		return CLIENT_ADDR_IP4_CHANGED;
+	}
+
+	if (client_add_ip6(client, ip)) {
+		debug(LOG_INFO, "Client %s: IPv6 address %s added", client->mac, ip);
+		return CLIENT_ADDR_IP6_NEW;
+	}
+
+	return 0;
+}
+
+int
+client_has_address(const t_client *client, const char *ip)
+{
+	struct in6_addr want;
+	struct in6_addr have;
+	int i;
+
+	if (ip == NULL || client->ip == NULL) {
+		return 0;
+	}
+
+	if (strcmp(client->ip, ip) == 0) {
+		return 1;
+	}
+
+	if (inet_pton(AF_INET6, ip, &want) != 1) {
+		return 0;
+	}
+
+	for (i = 0; i < client->ip6_count; i++) {
+		if (inet_pton(AF_INET6, client->ip6[i], &have) == 1 && memcmp(&want, &have, sizeof(want)) == 0) {
+			return 1;
+		}
+	}
+
+	return 0;
 }
 
 /**
@@ -373,10 +468,12 @@ client_list_find_by_ip(const char ip[])
 	t_client *ptr;
 
 	ptr = firstclient;
+
 	while (ptr) {
-		if (!strcmp(ptr->ip, ip)) {
+		if (client_has_address(ptr, ip)) {
 			return ptr;
 		}
+
 		ptr = ptr->next;
 	}
 
@@ -413,10 +510,9 @@ t_client *
 client_list_find_by_token(const char token[])
 {
 	t_client *ptr;
-	s_config *config;
-	config = config_get_config();
 	char *rhid;
 	char *rhidraw = NULL;
+	char faskey[FASKEY_MAX_LEN + 1];
 
 	ptr = firstclient;
 
@@ -425,7 +521,9 @@ client_list_find_by_token(const char token[])
 		if (strlen(token) > 8) {
 			// hid mode
 			rhidraw = safe_calloc(SMALL_BUF);
-			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", ptr->hid, config->fas_key);
+			config_fas_key(faskey, sizeof(faskey));
+			safe_snprintf(rhidraw, SMALL_BUF, "%s%s", ptr->hid, faskey);
+			crypto_wipe(faskey, sizeof(faskey));
 
 			rhid = safe_calloc(SMALL_BUF);
 			hash_str(rhid, SMALL_BUF, rhidraw);
@@ -464,22 +562,11 @@ static void
 _client_list_free_node(t_client *client)
 {
 
-	char *msg;
-	char *cidinfo;
-
 	debug(LOG_DEBUG, "Freeing client node [ %lu ] [ %s ]", client, client->mac);
 
-	if (client->cid) {
-
-		// Remove any existing cidfile:
-		if (strlen(client->cid) > 0) {
-			msg = safe_calloc(SMALL_BUF);
-			cidinfo = safe_calloc(MID_BUF);
-			safe_snprintf(cidinfo, MID_BUF, "cid=\"%s\"", client->cid);
-			write_client_info(msg, SMALL_BUF, "rmcid", client->cid, cidinfo);
-			free(msg);
-			free(cidinfo);
-		}
+	// Remove any existing cidfile
+	if (client->cid && client->cid[0] != '\0') {
+		cid_remove(client->cid);
 	}
 
 	free(client->ip);

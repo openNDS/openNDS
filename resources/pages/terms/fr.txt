@@ -1,0 +1,57 @@
+# Machine-assisted translation. Please have a native speaker review.
+# This is an informational translation; the English version prevails.
+# Starting point only, not legal advice.
+
+{{v:operator_name}} fournit ce service Wi-Fi. En l’utilisant, vous acceptez les présentes conditions.
+
+L’opérateur est responsable de s’assurer que ces conditions, et la manière dont le service est exploité, respectent les lois et règlements applicables dans son pays ou sa région. Ce texte par défaut n’est qu’un point de départ. Il ne constitue pas un conseil juridique.
+
+## Confidentialité
+
+Pour faire fonctionner le service, nous conservons :
+
+- les informations que vous fournissez lors de la connexion, telles qu’un nom d’utilisateur ou une adresse e-mail
+- les données techniques de votre appareil dont le service a besoin pour fonctionner, telles que ses adresses réseau
+
+Nous conservons ces informations pour que le service puisse fonctionner, pour l’assistance, et pour vous protéger ainsi que l’opérateur. Elles sont stockées de manière sécurisée et ne sont pas communiquées à des tiers, sauf lorsque la loi l’exige ou lorsqu’elles sont nécessaires comme preuve d’une utilisation abusive.
+
+Nous conservons ces informations pendant {{v:data_retention}}. Pour toute question concernant vos données, contactez {{v:contact_email}}.
+
+## Usage acceptable
+
+L’accès est accordé à la condition que vous n’utilisiez pas le service de manière abusive.
+
+Vous êtes responsable de la sécurité de votre propre appareil et de vos données.
+
+Vous ne pouvez utiliser le service que pour accéder à Internet comme prévu ici. Vous ne devez pas le revendre, ni attribuer une autre adresse réseau à votre appareil pour contourner les contrôles.
+
+Vous ne devez pas :
+
+- utiliser autant de capacité que d’autres personnes ne puissent plus bénéficier d’un service équitable
+- tenter de contourner la sécurité, ou d’accéder à des systèmes ou des données que vous n’êtes pas autorisé à utiliser
+- retirer des mentions de droit d’auteur ou d’autres avis
+- collecter des informations sur d’autres utilisateurs sans autorisation
+- vous connecter sous une fausse identité
+- envoyer des courriers indésirables ou d’autres messages non sollicités
+- envoyer des logiciels malveillants ou d’autres programmes nuisibles
+- utiliser le service à des fins illégales, de harcèlement, d’abus ou de fraude
+
+L’opérateur peut bloquer le trafic pour protéger le service et les autres utilisateurs. Veuillez informer {{v:contact_email}} si vous avez connaissance d’une utilisation non autorisée ou d’un problème de sécurité.
+
+## Absence de garantie
+
+L’opérateur ne contrôle pas et n’est pas responsable des données, contenus, services ou produits auxquels vous accédez via cette connexion Internet.
+
+Le service est fourni en l’état. Dans toute la mesure permise par la loi, l’opérateur exclut toute garantie, y compris les garanties implicites de qualité marchande, d’adéquation à un usage particulier et de non-contrefaçon.
+
+## Responsabilité
+
+Dans toute la mesure permise par la loi, l’opérateur n’est pas responsable de votre utilisation, de votre mauvaise utilisation ou de votre confiance dans le service, ni des actes d’autres utilisateurs (y compris la violation du droit d’auteur ou d’autres droits de propriété intellectuelle). Les identifiants de connexion et d’appareil peuvent être conservés et, lorsque la loi le permet, utilisés comme preuve.
+
+Vous acceptez d’indemniser l’opérateur contre les réclamations de tiers découlant de votre utilisation du service.
+
+## Modifications
+
+L’opérateur peut modifier ou mettre fin au service, ou à ces conditions, à tout moment. Un avis sera donné lorsque cela est raisonnable, mais ce n’est pas toujours possible. Veuillez relire ces conditions de temps à autre.
+
+L’opérateur peut aussi suspendre ou mettre fin à votre accès à tout moment. Dans ce cas, votre droit d’utiliser le service prend fin.

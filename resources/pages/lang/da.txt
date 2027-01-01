@@ -1,0 +1,150 @@
+# openNDS v12 strings — Danish
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=da
+dir=ltr
+name=Dansk
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS captive portal
+# %1 = gateway / network name
+footer.provided=Wi-Fi-adgang leveres af %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 timer %2 minutter
+fmt.time_h=%1 timer
+fmt.time_m=%1 minutter
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 dage
+fmt.days.one=%1 dag
+fmt.hours=%1 timer
+fmt.hours.one=%1 time
+fmt.weeks=%1 uger
+fmt.weeks.one=%1 uge
+fmt.months=%1 måneder
+fmt.months.one=%1 måned
+fmt.years=%1 år
+fmt.years.one=%1 år
+# --- Welcome / splash ---
+splash.title=Velkommen
+# %1 = gateway name
+splash.lede=Du er tilsluttet %1. For at få adgang til internettet skal du acceptere servicevilkårene.
+splash.continue=Accepter servicevilkårene
+splash.terms_link=Læs servicevilkårene
+# --- Sign in / login ---
+login.kicker=Log ind
+login.title=Kom online
+# %1 = gateway name
+login.lede=Angiv dine oplysninger for at få adgang til internettet på %1.
+login.username=Brugernavn
+login.email=E-mail
+login.invalid=Nogle oplysninger mangler eller er ugyldige. Kontrollér dem, og prøv igen.
+login.email_blocked=Denne e-mailadresse kan ikke bruges. Indtast venligst en anden e-mailadresse.
+login.blacklisted=Denne enhed er blevet blokeret efter gentagne ugyldige loginforsøg. Hvis du mener, at det er en fejl, bedes du kontakte netværksoperatøren.
+login.attempts_left=%1 forsøg tilbage, før denne enhed bliver blokeret
+login.password=Adgangskode
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Jeg accepterer 
+login.terms_link=servicevilkårene
+login.terms_suffix=.
+login.submit=Log ind
+login.terms_heading=Servicevilkår
+login.terms_body=Dette er pladsholdertekst til vilkår i skitsen. Erstat den med operatørens betingelser, politik for rimelig brug og en eventuel privatlivserklæring, der skal accepteres, før der gives adgang.
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=Du er online
+status.connected=Tilsluttet
+# %1 = gateway name
+status.lede=Sessionsoplysninger for denne enhed på %1.
+status.time_left=Tid tilbage
+status.downloaded=Downloadet
+status.uploaded=Uploadet
+status.data_label=Brugt data
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 af %2 brugt (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 af %2
+status.data_total=%1 brugt
+status.no_limit=Ingen grænse
+status.logout=Log ud
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Velkommen
+welcome.title=Du er online
+welcome.lede=Denne enhed kan nu bruge internettet via %1. Din browser og dine apps virker som sædvanligt.
+welcome.continue=Fortsæt
+# --- Please wait ---
+wait.kicker=Vent venligst
+wait.title=Du tilsluttes
+# %1 = gateway name
+wait.lede=%1 godkender denne enhed. Det tager normalt nogle sekunder. Lad denne side være åben.
+wait.aria=Godkender, vent venligst
+wait.caption=Luk ikke dette vindue, før du er online.
+# --- Error ---
+error.kicker=Fejl
+error.title=Noget gik galt
+# %1 = gateway name
+error.lede=%1 kunne ikke godkende denne enhed. Du kan prøve igen, eller bede netværksoperatøren om hjælp, hvis det bliver ved.
+error.retry=Prøv igen
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Adgang nægtet
+denied.lede=Du har ikke tilladelse til at få adgang til internettet på dette netværk
+
+# --- Language selector ---
+ui.language=Sprog
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Vilkår
+terms.title=Servicevilkår
+terms.back=Tilbage
+terms.fallback=En oversættelse af disse vilkår er ikke installeret. De engelske vilkår vises nedenfor.
+terms.informational=Dette er en informativ oversættelse. Ved forskelle gælder den engelske version.
+terms.contact_unset=netværksoperatøren
+terms.retention_unset=90 dage
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=Flere oplysninger
+status.device=Denne enhed
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online siden
+status.ends=Sessionen slutter
+status.speed_limit=Hastighedsgrænse
+status.speed_now=Aktuel hastighed
+status.allowance=Datamængde
+fmt.updown=Ned %1, op %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portalens konfiguration er endnu ikke færdig.
+pending.lede=Hvis dette fortsætter, så giv en ansvarlig person besked.
+pending.code=Parringskode: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Velkommen til %1
+mail.welcome.body=Hej,\n\nvelkommen til internettjenesten hos %1. Du er nu online.\n\nDenne e-mail blev sendt, fordi denne adresse blev indtastet på loginsiden.\nHvis det ikke var dig, kan du se bort fra denne e-mail.\n\nE-mail: %2\n
+mail.welcome_back.subject=Velkommen tilbage til %1
+mail.welcome_back.body=Hej,\n\nvelkommen tilbage til internettjenesten hos %1. Du er nu online.\n\nDenne e-mail blev sendt, fordi denne adresse blev indtastet på loginsiden.\nHvis det ikke var dig, kan du se bort fra denne e-mail.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Nyt hotspot-login hos %1
+mail.admin.login.body=En klient loggede ind på WiFi-hotspottet.
+mail.admin.blocked.subject=Nyt blokeret login hos %1
+mail.admin.blocked.body=Et loginforsøg blev afvist.
+mail.admin.blacklisted.subject=Nyt login fra en sortlistet enhed hos %1
+mail.admin.blacklisted.body=En enhed nåede grænsen for blokerede forsøg og kan ikke længere logge ind.
+mail.admin.bounce.subject=Adresse afvist hos %1
+mail.admin.bounce.body=En velkomstmail blev afvist, så denne adresse kan ikke længere bruges til at logge ind.
+mail.admin.start.subject=openNDS startet hos %1
+mail.admin.start.body=openNDS blev startet eller genstartet.

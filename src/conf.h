@@ -31,7 +31,9 @@
 #ifndef _CONF_H_
 #define _CONF_H_
 
-#define VERSION "11.2.0"
+#include "lib/loginfields.h"
+
+#define VERSION "12.0.0beta"
 
 /*
  * Defines how many times should we try detecting the interface with the default route (in seconds).
@@ -51,7 +53,7 @@
 #define DEFAULT_DAEMON "0"
 #define DEFAULT_ENABLED "1"
 #define DEFAULT_AUTO_RUN "0"
-#define DEFAULT_DEBUGLEVEL "1"
+#define DEFAULT_DEBUGLEVEL "3"
 #define DEFAULT_MAXCLIENTS "250"
 #define DEFAULT_ONLINE_STATUS "0"
 #define DEFAULT_GATEWAYINTERFACE "br-lan"
@@ -61,20 +63,37 @@
 #define DEFAULT_GATEWAYPORT "2050"
 #define DEFAULT_GATEWAYFQDN "status.client"
 #define DEFAULT_DHCP_DEFAULT_URL_ENABLE "1"
-#define DEFAULT_STATUSPATH "/usr/lib/opennds/client_params.sh"
-#define DEFAULT_LOG_MOUNTPOINT "/tmp"
+// No statuspath: the built-in status page. The v11 default script path also means built-in.
+#define DEFAULT_STATUSPATH ""
+#define LEGACY_STATUSPATH "/usr/lib/opennds/client_params.sh"
+#define DEFAULT_PAGESDIR "/usr/lib/opennds/pages"
+#define DEFAULT_LANGUAGE "en"
+#define DEFAULT_LANGUAGES ""
+/* Empty: the logs go on the tmpfs mountpoint, as the scripts have always put them */
+#define DEFAULT_LOG_MOUNTPOINT ""
 #define DEFAULT_MAX_PAGE_SIZE "10240"
 #define DEFAULT_FASPORT "443"
 #define DEFAULT_LOGIN_OPTION_ENABLED "1"
-#define DEFAULT_MAX_LOG_ENTRIES "100"
+
+/* login_option_enabled 4: trusted only. Built-in page, nobody is logged in by the portal. */
+#define LOGIN_OPTION_TRUSTED_ONLY 4
+
+/* login_option_enabled 5: a theme folder (option theme_path) of the operator's own templates, strings and pictures */
+#define LOGIN_OPTION_THEME 5
+
+/* login_option_enabled 6: DHCP clients only. A client with a DHCP lease is logged in on its first
+ * request, with no page and no input; any other client gets the access denied page. */
+#define LOGIN_OPTION_DHCP_AUTO 6
+#define DEFAULT_MAX_LOG_ENTRIES "500"
 #define DEFAULT_USE_OUTDATED_MHD "0"
 #define DEFAULT_ALLOW_PREEMPTIVE_AUTHENTICATION "1"
 #define DEFAULT_FLOW_OFFLOADING_ENABLE "0"
+#define DEFAULT_USERS_TO_ROUTER_PASSTHROUGH "0"
 #define DEFAULT_FAS_SECURE_ENABLED "1"
 #define DEFAULT_FASPATH "/"
 #define DEFAULT_FASKEY ""
-#define DEFAULT_BINAUTH "/usr/lib/opennds/binauth_log.sh"
 #define DEFAULT_CUSTOMBINAUTH "/usr/lib/opennds/custombinauth.sh"
+#define DEFAULT_CUSTOMBINAUTH_ENABLE "0"
 #define DEFAULT_CHECKINTERVAL "15"
 #define DEFAULT_SESSIONTIMEOUT "1440"
 #define DEFAULT_PREAUTH_IDLE_TIMEOUT "30"
@@ -90,25 +109,23 @@
 #define DEFAULT_RATE_CHECK_WINDOW "2" // The data rate check moving average window size multiply this by CHECKINTERVAL to give window size (or burst interval) in seconds
 #define DEFAULT_UPLOAD_RATE "0" // 0 means no limit
 #define DEFAULT_DOWNLOAD_RATE "0" // 0 means no limit
-#define DEFAULT_UPLOAD_BUCKET_RATIO "1" // Allows control of upload rate limit threshold overrun per client
-#define DEFAULT_DOWNLOAD_BUCKET_RATIO "1" // Allows control of download rate limit threshold overrun per client
-#define DEFAULT_MAX_UPLOAD_BUCKET_SIZE "250" // Allows control over upload rate limiting packet loss at the expense of increased latency
-#define DEFAULT_MAX_DOWNLOAD_BUCKET_SIZE "250" // Allows control over download rate limiting packet loss at the expense of increased latency
 #define DEFAULT_UPLOAD_QUOTA "0" // 0 means no limit
 #define DEFAULT_DOWNLOAD_QUOTA "0" // 0 means no limit
 #define DEFAULT_FUP_UPLOAD_THROTTLE_RATE "0" // 0 means BLOCK the client until deauthed
 #define DEFAULT_FUP_DOWNLOAD_THROTTLE_RATE "0" // 0 means BLOCK the client until deauthed
-#define DEFAULT_UPLOAD_UNRESTRICTED_BURSTING "0" // 0 means disabled, 1 means enabled
-#define DEFAULT_DOWNLOAD_UNRESTRICTED_BURSTING "0" // 0 means disabled, 1 means enabled
-#define DEFAULT_NDSCTL_SOCK "ndsctl.sock"
+#define DEFAULT_CONTROL_SOCK "ndsctl.sock"
 #define DEFAULT_FW_MARK_AUTHENTICATED "0x30000"
 #define DEFAULT_FW_MARK_AUTH_BLOCKED "0x30001"
 #define DEFAULT_AUTHENTICATION_MARK "0x00030000"
 #define DEFAULT_FW_MARK_TRUSTED "0x20000"
 #define DEFAULT_THEMESPEC_PATH ""
+#define DEFAULT_THEME_PATH ""
 #define DEFAULT_FAS_REMOTEFQDN "disabled"
 #define DEFAULT_FAS_REMOTEIP "disabled"
-#define DEFAULT_FAS_SSL "wget"
+#define DEFAULT_FASKEY_DERIVED "0"
+#define DEFAULT_FAS_ENROL "0"
+#define DEFAULT_FAS_ENROL_POLL_INTERVAL 60
+#define DEFAULT_FAS_ENROL_CHECK_INTERVAL 900
 
 /* N.B.: default policies here must be ACCEPT, REJECT, or RETURN
  * In the .conf file, they must be allow, block, or passthrough
@@ -196,7 +213,7 @@ typedef struct _FASFILE_t {
 // Configuration structure
 typedef struct {
 	char configfile[255];					//@brief name of the config file
-	char *ndsctl_sock;					//@brief ndsctl path to socket
+	char *control_sock;					//@brief control socket: option ndsctlsocket, then the full path under the tmpfs
 	char *internal_sock;					//@brief internal path to socket
 	int enabled;						//@brief if openNDS is enabled
 	int daemon;						//@brief if daemon != 0, use daemon mode
@@ -209,32 +226,72 @@ typedef struct {
 	char *url_encoded_gw_name;				//@brief url encoded name of the gateway used as variable in Preauth
 	char *gw_interface;					//@brief Interface we will manage
 	char *ext_gateway;					//@brief The interfaces and IP addresses of upstream gateways
-	char *gw_iprange;					//@brief IP range on gw_interface we will manage
+	char *gw_iprange;					//@brief gateway_iprange, still read so that old configs load. It does not change the firewall or the status.
 	char *gw_ip;						//@brief Internal IP (v4 or v6) for our web server
 	char *gw_address;					//@brief Internal IP with port for our web server
+	char *gw_ip6;						//@brief The gateway interface's IPv6 address for IPv6 clients, or NULL
+	char *gw_host6;						//@brief [gw_ip6], or NULL
+	char *gw_address6;					//@brief [gw_ip6]:port, or NULL
+	char *fas_url4;						//@brief fas_url with gw_ip, when the FAS is this router by the gateway FQDN, or NULL
+	char *fas_url6;						//@brief fas_url with [gw_ip6] for IPv6 clients, when the FAS is this router, or NULL
+	int gw_ip6_kind;					//@brief The kind of gw_ip6: NET_IP6_GLOBAL, NET_IP6_ROUTER_ULA, NET_IP6_OTHER_ULA or NET_IP6_NONE
+	char *ula_prefix;					//@brief The router's ULA prefix (network.globals.ula_prefix), or ""
+	char *gw_fqdn_dns;					//@brief The gateway FQDN dnsmasq answers with the gateway addresses, or NULL
+	int fas_local_ip6;					//@brief 1 if the FAS is this router reached by address, so fas_url6 is used
 	char *gw_mac;						//@brief MAC address of the interface we manage
 	char *gw_fqdn;						//@brief FQDN of the client status page
-	char *status_path;					//@brief Path to the client status page script
+	char *status_path;					//@brief Path to a custom client status page script, or "" for the built-in page
+	char *pages_dir;					//@brief Folder with the page templates, language files and terms
+	char *language;						//@brief Default language code for the pages
+	char *languages;					//@brief Space separated codes offered in the language selector, or "" for all
+	char *terms_operator;					//@brief Operator name in the terms of service, or "" for the gateway name
+	char *terms_email;					//@brief Contact email in the terms of service, or ""
+	char *terms_retention;					//@brief How long data is kept, in the terms of service, or ""
+	char *brand_logo;					//@brief Logo for the built-in pages: a file under webroot or an http(s) address, or ""
+	char *brand_banner;					//@brief Banner picture for the built-in pages, as brand_logo, or ""
+	char *brand_text;					//@brief A line of text under the header of the built-in pages, or ""
+	char *brand_link;					//@brief An http(s) link in the footer of the built-in pages, or ""
+	char *brand_link_text;					//@brief The text of brand_link, or "" for the address itself
+	char *brand_colour;					//@brief Main colour of the buttons and links, "#rrggbb", or ""
+	char *brand_background_colour;				//@brief Page background colour, "#rrggbb", or ""
+	char *brand_background_image;				//@brief Page background picture: a file under webroot or an http(s) address, or ""
+	char *brand_footer_text;				//@brief A line of text in the footer (at most 200 characters), or ""
+	int prefetch_resources;					//@brief 1: download remote brand pictures into the RAM cache, 0: the browser fetches them
+	int builtin_login;					//@brief Built-in login page: 0 none, 1 click to continue, 2 name and email, 4 trusted only (access denied page, no login), 5 theme folder
 	int dhcp_default_url_enable;				//@brief Enable DHCP default-url (code 114 - RFC8910)
 	unsigned int gw_port;					//@brief Port the webserver will run on
 	unsigned int fas_port;					//@brief Port the fas server will run on
-	int login_option_enabled;				//@brief Use default PreAuth Login script
+	struct loginfields login_fields;			//@brief The fields of the login page for login option 2 (login_fields), username and email if not set
+	int login_fields_custom;				//@brief 1 if login_fields is set: the custom string has URL-encoded values and the log line has all the fields
+	int login_option_enabled;				//@brief 0 FAS or click to continue, 1 click to continue, 2 name and email, 3 ThemeSpec, 4 trusted only, 5 theme folder
 	unsigned long long int max_log_entries;			//@brief set the maximum number of log entries
 	int use_outdated_mhd;					//@brief Use outdated libmicrohttpd
 	unsigned long long int max_page_size;			//@brief Max page size to be served by libmicrohttpd
 	int allow_preemptive_authentication;			//@brief Allow Preemptive Authentication using the ndsctl utility
 	int flow_offloading_enable;				//@brief Offload the flows of clients with no rate limit or quota
+	int flow_offloading_kernel_refused;			//@brief 1 if flow_offloading_enable is 1 but the kernel is too old, so offload is off
+	char flow_offloading_kernel[65];			//@brief The kernel release (uname -r) the flow offload check looked at
+	int users_to_router_passthrough;			//@brief 1: no users_to_router rule in fw4, its own rules apply too
 	int fas_secure_enabled;					//@brief Enable Secure FAS
 	char *fas_path;						//@brief Path to forward authentication page of FAS
 	char *fas_key;						//@brief AES key for FAS
 	char *fas_remoteip;					//@brief IP addess of a remote FAS
 	char *fas_remotefqdn;					//@brief FQDN of a remote FAS
 	char *fas_url;						//@brief URL of a remote FAS
-	char *fas_ssl;						//@brief SSL provider for FAS
+	int fas_key_derived;					//@brief The removed option faskey_derived, only read to say it is ignored
+	int fas_enrol;						//@brief 1: get the FAS key from the FAS (FAS enrolment)
+	char *fas_enrol_url;					//@brief The https url of the enrolment script, empty for the FAS url
+	char *fas_enrol_ca;					//@brief A CA file to trust for the enrolment url, as well as ca-bundle
+	unsigned int fas_enrol_poll_interval;			//@brief Seconds between asks while waiting for approval
+	unsigned int fas_enrol_check_interval;			//@brief Levels 1 and 2: seconds between checks that the router is not disabled
+	char *fas_gatewayhash;					//@brief SHA-256 of the urlencoded gatewayname, as the FAS sees it
 	char *fas_hid;						//@brief Hash provider for FAS
 	char *themespec_path;					//@brief Path to the ThemeSpec file to use for login_option_enabled = 3
+	char *theme_path;					//@brief The theme folder for login_option_enabled = 5
 	char *tmpfsmountpoint;					//@brief Mountpoint of the tmpfs drive eg /tmp etc.
-	char *log_mountpoint;					//@brief Mountpoint of the log drive eg a USB drive mounted at /logs
+	char *log_mountpoint;					//@brief Where logs go: the log_mountpoint option if it passed the checks, otherwise the tmpfs
+	char *log_mountpoint_refused;				//@brief The log_mountpoint option if it was refused, otherwise NULL
+	int log_mountpoint_problem;				//@brief Why it was refused, a LOG_MP value
 	char *webroot;						//@brief Directory containing splash pages, etc.
 	char *authdir;						//@brief Notional relative dir for authentication URL
 	char *denydir;						//@brief Notional relative dir for denial URL
@@ -250,16 +307,10 @@ typedef struct {
 	int rate_check_window;					//@brief window size in multiples of checkinterval for rate check moving average
 	unsigned long long int download_rate;			//@brief Download rate, kb/s
 	unsigned long long int upload_rate;			//@brief Upload rate, kb/s
-	unsigned long long int download_bucket_ratio;		//@brief Allows control of download rate limit threshold overrun per client
-	unsigned long long int upload_bucket_ratio;		//@brief Allows control of upload rate limit threshold overrun per client
-	unsigned long long int max_upload_bucket_size;		//@brief control upload rate limiting packet loss at the expense of increased latency
-	unsigned long long int max_download_bucket_size;	//@brief control download rate limiting packet loss at the expense of increased latency
 	unsigned long long int download_quota;			//@brief Download quota, kB
 	unsigned long long int upload_quota;			//@brief Upload quota, kB
 	unsigned long long int fup_download_throttle_rate;	//@brief Fair Useage Policy Download throttle rate, kb/s, activated when quota exceeded
 	unsigned long long int fup_upload_throttle_rate;	//@brief Fair Usage Policy Upload throttle rate, kb/s, activated when quota exceeded
-	int download_unrestricted_bursting;			//@brief Enable/disable unrestriced bursting
-	int upload_unrestricted_bursting;			//@brief Enable/disable unrestriced bursting
 	int syslog_facility;					//@brief facility to use when using syslog for logging
 	int macmechanism; 					//@brief mechanism wrt MAC addrs
 	t_MAC *trustedmaclist;					//@brief list of trusted macs
@@ -276,10 +327,10 @@ typedef struct {
 	char *authentication_mark;				//@brief Padded authentication mark
 	unsigned int fw_mark_trusted;				//@brief nftables mark for trusted packets
 	int ip6;						//@brief enable IPv6
-	char *binauth;						//@brief external postauthentication program
+	int custombinauth_enable;				//@brief 1 to run the custom binauth script, 0 (default) never to run it
 	char *custombinauth;					//@brief external custom postauthentication program
 	char *preauth;						//@brief external preauthentication program
-	int lockfd;						//@brief ndsctl lockfile file descriptor
+	int lockfd;						//@brief control lockfile file descriptor
 } s_config;
 
 // @brief Get the current gateway configuration
@@ -287,6 +338,15 @@ s_config *config_get_config(void);
 
 // @brief Initialise the conf system
 void config_init(int argc, char **argv);
+
+// @brief Copy the key shared with the FAS into out. Returns 0, or -1 if there is no key (eg while enrolling).
+int config_fas_key(char *out, size_t out_size);
+
+// @brief Set the key shared with the FAS, or clear it with NULL. Safe to call from any thread.
+void config_set_fas_key(const char *key);
+
+// @brief Make and save a random faskey if none is set (not with FAS enrolment)
+void config_generate_faskey(void);
 void parse_trusted_mac_list(const char[]);
 void parse_fas_custom_parameters_list(const char[]);
 void parse_fas_custom_variables_list(const char[]);
@@ -315,6 +375,9 @@ int set_debuglevel(const char[]);
 	pthread_mutex_unlock(&config_mutex); \
 	debug(LOG_DEBUG, "Config unlocked"); \
 } while (0)
+
+/** @brief If option log_mountpoint was refused, log a warning saying why and where logs go instead */
+void log_mountpoint_warn(void);
 
 #endif // _CONF_H_
 

@@ -1,0 +1,150 @@
+# openNDS v12 strings — Hungarian
+# Source language is lang/en.txt. Missing keys fall back to English.
+# Initial translation; native speakers are welcome to correct it.
+
+lang=hu
+dir=ltr
+name=Magyar
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS fogadóportál
+# %1 = gateway / network name
+footer.provided=A Wi-Fi-hozzáférést a(z) %1 biztosítja.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 óra %2 perc
+fmt.time_h=%1 óra
+fmt.time_m=%1 perc
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 nap
+fmt.hours=%1 óra
+fmt.weeks=%1 hét
+fmt.months=%1 hónap
+fmt.years=%1 év
+fmt.days.one=%1 nap
+fmt.hours.one=%1 óra
+fmt.weeks.one=%1 hét
+fmt.months.one=%1 hónap
+fmt.years.one=%1 év
+# --- Welcome / splash ---
+splash.title=Üdvözöljük
+# %1 = gateway name
+splash.lede=Csatlakozott a(z) %1 hálózathoz. Az internet eléréséhez el kell fogadnia a szolgáltatási feltételeket.
+splash.continue=Fogadja el a szolgáltatási feltételeket
+splash.terms_link=Olvassa el a szolgáltatási feltételeket
+# --- Sign in / login ---
+login.kicker=Bejelentkezés
+login.title=Lépjen online
+# %1 = gateway name
+login.lede=Adja meg az adatait, hogy internetezhessen a(z) %1 hálózaton.
+login.username=Felhasználónév
+login.email=E-mail
+login.invalid=Néhány adat hiányzik vagy érvénytelen. Ellenőrizze őket, és próbálja újra.
+login.email_blocked=Ez az e-mail-cím nem használható. Kérjük, adjon meg egy másik e-mail-címet.
+login.blacklisted=Ez az eszköz ismételt érvénytelen bejelentkezési kísérletek után le lett tiltva. Ha úgy gondolja, hogy ez tévedés, kérjük, lépjen kapcsolatba a hálózat üzemeltetőjével.
+login.attempts_left=Hátralévő próbálkozások az eszköz letiltása előtt: %1
+login.password=Jelszó
+# Linked sentence: prefix + <a>link</a> + suffix.
+login.terms_prefix=Elfogadom a 
+login.terms_link=szolgáltatási feltételeket
+login.terms_suffix=.
+login.submit=Bejelentkezés
+login.terms_heading=Szolgáltatási feltételek
+login.terms_body=Ez a feltételek helyőrző szövege a látványtervhez. Cserélje le az üzemeltető feltételeire, a méltányos használat szabályaira és a hozzáférés előtt elfogadandó adatvédelmi tájékoztatóra.
+# --- Status / CPI (user portal) ---
+status.kicker=Állapot
+status.title=Online van
+status.connected=Csatlakozva
+# %1 = gateway name
+status.lede=Ennek az eszköznek a munkamenet-adatai a(z) %1 hálózaton.
+status.time_left=Hátralévő idő
+status.downloaded=Letöltve
+status.uploaded=Feltöltve
+status.data_label=Felhasznált adat
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 / %2 felhasználva (%3%%)
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 / %2
+status.data_total=%1 felhasználva
+status.no_limit=Nincs korlát
+status.logout=Kijelentkezés
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=Üdvözöljük
+welcome.title=Online van
+welcome.lede=Ez az eszköz mostantól a(z) %1 hálózaton keresztül használhatja az internetet. A böngésző és az alkalmazások a megszokott módon működnek.
+welcome.continue=Folytatás
+# --- Please wait ---
+wait.kicker=Kérjük, várjon
+wait.title=Csatlakoztatjuk
+# %1 = gateway name
+wait.lede=A(z) %1 éppen engedélyezi ezt az eszközt. Ez általában néhány másodpercig tart. Hagyja nyitva ezt az oldalt.
+wait.aria=Engedélyezés folyamatban, kérjük, várjon
+wait.caption=Ne zárja be ezt az ablakot, amíg online nem lesz.
+# --- Error ---
+error.kicker=Hiba
+error.title=Valami hiba történt
+# %1 = gateway name
+error.lede=A(z) %1 nem tudta engedélyezni ezt az eszközt. Próbálja meg újra, vagy kérjen segítséget a hálózat üzemeltetőjétől, ha ez ismétlődik.
+error.retry=Újra
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Hozzáférés megtagadva
+denied.lede=Ön nem jogosult az internet elérésére ezen a hálózaton
+
+# --- Language selector ---
+ui.language=Nyelv
+ui.language_go=OK
+# --- Terms of service page ---
+terms.kicker=Feltételek
+terms.title=Szolgáltatási feltételek
+terms.back=Vissza
+terms.fallback=Ezeknek a feltételeknek a fordítása nincs telepítve. Az angol feltételek lent láthatók.
+terms.informational=Ez tájékoztató jellegű fordítás. Eltérés esetén az angol változat az irányadó.
+terms.contact_unset=a hálózat üzemeltetője
+terms.retention_unset=90 nap
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=További részletek
+status.device=Ez az eszköz
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online ettől
+status.ends=A munkamenet vége
+status.speed_limit=Sebességkorlát
+status.speed_now=Jelenlegi sebesség
+status.allowance=Adatkeret
+fmt.updown=Le %1, fel %2
+unit.kbps=kbit/s
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=A portál beállítása még nem fejeződött be.
+pending.lede=Ha ez továbbra is fennáll, értesítsen egy felelős személyt.
+pending.code=Párosítási kód: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Üdvözöljük itt: %1
+mail.welcome.body=Üdvözöljük!\n\nüdvözöljük a(z) %1 internetszolgáltatásában. Mostantól online van.\n\nEzt az e-mailt azért küldtük, mert ezt a címet adták meg a bejelentkezési oldalon.\nHa ezt nem Ön tette, figyelmen kívül hagyhatja ezt az e-mailt.\n\nE-mail: %2\n
+mail.welcome_back.subject=Üdvözöljük újra itt: %1
+mail.welcome_back.body=Üdvözöljük!\n\nüdvözöljük újra a(z) %1 internetszolgáltatásában. Mostantól online van.\n\nEzt az e-mailt azért küldtük, mert ezt a címet adták meg a bejelentkezési oldalon.\nHa ezt nem Ön tette, figyelmen kívül hagyhatja ezt az e-mailt.\n\nE-mail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=Új hotspot-bejelentkezés itt: %1
+mail.admin.login.body=Egy kliens bejelentkezett a WiFi hotspotra.
+mail.admin.blocked.subject=Új letiltott bejelentkezés itt: %1
+mail.admin.blocked.body=Egy bejelentkezési kísérletet elutasítottunk.
+mail.admin.blacklisted.subject=Új bejelentkezés letiltott eszközről itt: %1
+mail.admin.blacklisted.body=Egy eszköz elérte a letiltott kísérletek korlátját, és már nem tud bejelentkezni.
+mail.admin.bounce.subject=Visszapattant cím itt: %1
+mail.admin.bounce.body=Egy üdvözlő e-mail visszapattant, ezért ez a cím már nem használható bejelentkezésre.
+mail.admin.start.subject=Az openNDS elindult itt: %1
+mail.admin.start.body=Az openNDS elindult vagy újraindult.

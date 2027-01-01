@@ -12,6 +12,18 @@
 # WARNING - DO NOT delete or rename this file				#
 ########################################################################
 
+# openNDS v12: this is the legacy helper, deprecated and kept for legacy
+# compatibility. It is due to be removed in a later version.
+#
+# openNDS itself no longer runs it, except for login_option 3 (a
+# themespec). Custom themespecs and custom statuspath scripts may use its
+# functions and subcommands; most of them are thin calls to the opennds
+# command. The built-in pages (login_option 1 and 2) do not use it.
+#
+# Removed in v12: startdaemon, stopdaemon, daemon_auth, daemon_deauth,
+# ipt_to_nft, is_nodog, get_meshnode_list, ipv6_routing and set_key.
+# They print an error saying so and exit with code 1.
+
 # Customisation of the sequence of portal pages will normally be done in a corresponding themespec file.
 # This script imports a themespec file for defining the dynamically generated portal sequence presented to the client
 # The themespec file to be imported is defined in the openNDS config file
@@ -27,27 +39,19 @@
 
 # functions:
 
+# A subcommand removed in openNDS v12
+removed_in_v12() {
+	printf "libopennds.sh %s was removed in openNDS v12: %s\n" "$1" "$2" >&2
+	exit 1
+}
+
 # Write debug message to syslog
 # $syslogmessage contains the string to log
 # $debugtype contains the debug level string: debug, info, warn, notice, err, emerg.
 write_to_syslog() {
 
-	if [ ! -z "$syslogmessage" ]; then
-		get_debuglevel
-
-		case $debugtype in
-			"emerg") debugnum=0;;
-			"err") debugnum=0;;
-			"notice") debugnum=1;;
-			"warn") debugnum=1;;
-			"info") debugnum=2;;
-			"debug") debugnum=3;;
-			*) debugnum=1; debugtype="notice";;
-		esac
-
-		if [ "$debuglevel" -ge "$debugnum" ]; then
-			echo -n "libopennds - [$syslogmessage]" | logger -p "daemon.$debugtype" -t "opennds[$ndspid]"
-		fi
+	if [ -n "$syslogmessage" ]; then
+		/usr/bin/opennds write_to_syslog "libopennds - [$syslogmessage]" "$debugtype" > /dev/null
 	fi
 }
 
@@ -64,23 +68,12 @@ get_debuglevel() {
 
 # Encode the custom string
 encode_custom() {
-	do_ndsctl b64encode "$binauth_custom"
+	do_opennds b64encode "$binauth_custom"
 
 	if [ "$ndsstatus" = "ready" ]; then
-		custom=$ndsctlout
+		custom=$cliout
 	else
 		custom=""
-	fi
-}
-
-# Download external file
-webget() {
-	fetch=$(type -t uclient-fetch)
-
-	if [ -z "$fetch" ]; then
-		wret="wget -q $spider $checkcert -t 1 -T 4"
-	else
-		wret="uclient-fetch -q $spider $checkcert -T 4"
 	fi
 }
 
@@ -126,73 +119,7 @@ get_image_file() {
 	evalimg=$(echo "$customimageroot/""$filename")
 	eval $forename=$evalimg
 
-	if [ "$refresh" -ne 3 ]; then
-		if [ ! -f "$mountpoint/ndsremote/$filename" ] || [ "$refresh" -eq 1 ]; then
-			# get protocol
-			protocol=$(echo "$imageurl" | awk -F'://' '{printf("%s", $1)}')
-
-			syslogmessage="protocol [$protocol]"
-			debugtype="debug"
-			write_to_syslog
-
-			if [ "$protocol" = "http" ]; then
-				#Try to download using http
-				spider="--spider"
-				checkcert=""
-				webget
-
-				retrieve=$($wret -v -O "$mountpoint/ndsremote/$filename" "$imageurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-				else
-					echo "http transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-
-			elif [ "$protocol" = "https" ]; then
-				#Try to download using https
-				spider="--spider"
-				checkcert=""
-				webget
-				retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					checkcert=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-
-				else
-					spider="--spider"
-					checkcert="--no-check-certificate "
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-					retcode="$?"
-
-					if [ "$retcode" = 0 ];then
-						spider=""
-						checkcert="--no-check-certificate "
-						webget
-						retrieve=$($wret -q -O "$mountpoint/ndsremote/$filename" "$imageurl")
-					else
-						echo "https transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-					fi
-				fi
-
-			elif [ "$protocol" = "file" ]; then
-				sourcefile=$(echo "$imageurl" | awk -F'://' '{printf("%s", $2)}')
-				destinationfile="$mountpoint/ndsremote/$filename"
-				cp "$sourcefile" "$destinationfile"
-			else
-				unsupported="Unsupported protocol [$protocol] or invalid URL for [$filename]in url [$imageurl] - skipping download"
-				echo "$unsupported" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-			fi
-		fi
-	fi
+	# The daemon downloads the images with "opennds download"
 
 	if [ ! -e "$mountpoint$evalimg" ]; then
 		eval $forename="/images/splash.jpg"
@@ -230,87 +157,21 @@ get_data_file() {
 	evaldata=$(echo "$mountpoint/ndsdata/""$filename")
 	eval $forename=$evaldata
 
-	if [ "$refresh" -ne 3 ]; then
-		if [ ! -f "$mountpoint/ndsdata/$filename" ] || [ "$refresh" -eq 1 ]; then
-			# get protocol
-			protocol=$(echo "$dataurl" | awk -F'://' '{printf("%s", $1)}')
-
-			syslogmessage="protocol [$protocol]"
-			debugtype="debug"
-			write_to_syslog
-
-			if [ "$protocol" = "http" ]; then
-				#Try to download using http
-				spider="--spider"
-				checkcert=""
-				webget
-
-				retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				else
-					echo "http transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-
-			elif [ "$protocol" = "https" ]; then
-				#Try to download using https
-				spider="--spider"
-				checkcert=""
-				webget
-				retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				retcode="$?"
-
-				if [ "$retcode" = 0 ];then
-					spider=""
-					checkcert=""
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-				else
-					spider="--spider"
-					checkcert="--no-check-certificate "
-					webget
-					retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-					retcode="$?"
-
-					if [ "$retcode" = 0 ];then
-						spider=""
-						checkcert="--no-check-certificate "
-						webget
-						retrieve=$($wret -q -O "$mountpoint/ndsdata/$filename" "$dataurl")
-					else
-						echo "https transfer failed - skipping download of $filename" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-					fi
-				fi
-
-			elif [ "$protocol" = "file" ]; then
-				sourcefile=$(echo "$dataurl" | awk -F'://' '{printf("%s", $2)}')
-				destinationfile="$mountpoint/ndsdata/$filename"
-				cp "$sourcefile" "$destinationfile"
-			else
-				unsupported="Unsupported protocol [$protocol] or invalid URL for [$filename]in url [$dataurl] - skipping download"
-				echo "$unsupported" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-			fi
-		fi
-	fi
-
+	# The daemon downloads the files with "opennds download"
 }
 
 # Function to send commands to openNDS:
-# The ndsctl command and each of its arguments are passed as separate arguments, eg:
-# do_ndsctl b64decode "$b64frag"
-# They are passed to ndsctl unchanged and are never evaluated as shell code.
-do_ndsctl () {
+# The opennds command and each of its arguments are passed as separate arguments, eg:
+# do_opennds b64decode "$b64frag"
+# They are passed to opennds unchanged and are never evaluated as shell code.
+do_opennds () {
 	local timeout=16
 
 	for tic in $(seq $timeout); do
 		ndsstatus="ready"
-		ndsctlout=$(ndsctl "$@")
+		cliout=$(opennds "$@")
 
-		for keyword in $ndsctlout; do
+		for keyword in $cliout; do
 
 			if [ "$keyword" = "locked" ] || [ "$keyword" = "busy," ]; then
 				ndsstatus="busy"
@@ -358,6 +219,11 @@ do_ndsctl () {
 			break
 		fi
 	done
+}
+
+# Old name of do_opennds, kept so custom ThemeSpec and statuspath scripts that call it keep working
+do_ndsctl () {
+	do_opennds "$@"
 }
 
 get_theme_environment() {
@@ -475,9 +341,9 @@ get_theme_environment() {
 			fi
 
 			#base64 decode the current fragment
-			do_ndsctl b64decode "$b64frag"
-			frag=$ndsctlout
-			ndsctlout=""
+			do_opennds b64decode "$b64frag"
+			frag=$cliout
+			cliout=""
 
 			# parse variables in this fragment (each time round this loop we will add more parsed variables)
 			query="$frag"
@@ -548,33 +414,19 @@ parse_variables() {
 }
 
 configure_log_location() {
-	# Generate the Logfile location; use the tmpfs "temporary" directory to prevent flash wear.
-	# Alternately you may choose to manually override the settings generated here.
-	# For example mount a USB storage device and manually set logdir and logname instead of this code
-	#
-	# DEFAULT Location depends upon OS distro in use:
-	tempdir="/tmp /run /var"
+	# The tmpfs mountpoint and the log folder, as openNDS uses them.
+	# You may override logdir and logname afterwards, for example for a USB stick.
+	mountpoint=$(/usr/bin/opennds tmpfs)
 
-	# set default values
-	mountpoint="/tmp"
-	logdir="/tmp/ndslog/"
+	if [ -z "$mountpoint" ]; then
+		mountpoint="/tmp"
+	fi
 
 	if [ -z "$logname" ]; then
 		logname="ndslog.log"
 	fi
 
-	for var in $tempdir; do
-		_mountpoint=$(df | awk -F ' ' '$1=="tmpfs" && $6=="'$var'" {print $6}')
-		if [ "$_mountpoint" = "$var" ]; then
-			mountpoint="$var"
-			logdir="$mountpoint/ndslog/"
-			break
-		fi
-	done
-
-	# Check if config overrides mountpoint for logdir
 	option="log_mountpoint"
-
 	get_option_from_config
 
 	if [ -z "$log_mountpoint" ]; then
@@ -582,9 +434,6 @@ configure_log_location() {
 	fi
 
 	logdir="$log_mountpoint/ndslog/"
-
-	# Get PID For syslog
-	ndspid=$(pgrep -f '/usr/bin/opennds')
 }
 
 check_authenticated() {
@@ -609,93 +458,37 @@ check_authenticated() {
 }
 
 urlencode() {
-	entitylist="
-		s/%/%25/g
-		s/\s/%20/g
-		s/\"/%22/g
-		s/>/%3E/g
-		s/</%3C/g
-		s/'/%27/g
-		s/\`/%60/g
-	"
-	local buffer="$1"
+	urlencoded=""
 
-	for entity in $entitylist; do
-		urlencoded=$(echo "$buffer" | sed "$entity")
-		buffer=$urlencoded
-	done
-
-	urlencoded=$(echo "$buffer" | awk '{ gsub(/\$/, "\\%24"); print }')
+	if [ -n "$1" ]; then
+		urlencoded=$(/usr/bin/opennds urlencode "$1")
+	fi
 }
 
 urldecode() {
-	entitylist="
-		s/%22/\"/g
-		s/%3E/>/g
-		s/%3C/</g
-		s/%27/'/g
-		s/%60/\`/g
-		s/%25/%/g
-	"
-	local buffer="$1"
+	urldecoded=""
 
-	for entity in $entitylist; do
-		urldecoded=$(echo "$buffer" | sed "$entity")
-		buffer=$urldecoded
-	done
-
-	buffer=$(echo "$buffer" | awk '{ gsub(/%24/, "$"); print }')
-	urldecoded=$(echo "$buffer" | awk '{ gsub(/%20/, " "); print }')
+	if [ -n "$1" ]; then
+		urldecoded=$(/usr/bin/opennds urldecode "$1")
+	fi
 }
 
 
 htmlentityencode() {
-	entitylist="
-		s/\"/\&quot;/g
-		s/;/\&#59;/g
-		s/>/\&gt;/g
-		s/</\&lt;/g
-		s/%/\&#37;/g
-		s/'/\&#39;/g
-		s/\`/\&#96;/g
-		s/?/\&#63;/g
-	"
-	local buffer="$1"
+	entityencoded=""
 
-	for entity in $entitylist; do
-		entityencoded=$(echo "$buffer" | sed "$entity")
-		buffer=$entityencoded
-	done
-
-	buffer=$(echo "$buffer" | awk '{ gsub(/\$/, "\\&#36;"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/\//, "\\&#47;"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/\\/, "\\&#92;"); print }')
-	entityencoded="$buffer"
+	if [ -n "$1" ]; then
+		entityencoded=$(/usr/bin/opennds htmlentityencode "$1")
+	fi
 }
 
 
 htmlentitydecode() {
-	entitylist="
-		s/\&quot;/\"/g
-		s/\&#59;/;/g
-		s/\&gt;/>/g
-		s/\&lt;/</g
-		s/\&#37;/%/g
-		s/\&#39;/'/g
-		s/\&#96;/\`/g
-		s/\&#63;/?/g
-	"
-	local buffer="$1"
+	entitydecoded=""
 
-	for entity in $entitylist; do
-		entitydecoded=$(echo "$buffer" | sed "$entity")
-		buffer=$entitydecoded
-	done
-
-	buffer=$(echo "$buffer" | awk '{ gsub(/&#36;/, "\\$"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/&#47;/, "\/"); print }')
-	buffer=$(echo "$buffer" | awk '{ gsub(/&#92;/, "\\"); print }')
-	entitydecoded="$buffer"
+	if [ -n "$1" ]; then
+		entitydecoded=$(/usr/bin/opennds htmlentitydecode "$1")
+	fi
 }
 
 get_client_zone () {
@@ -706,7 +499,7 @@ get_client_zone () {
 
 	if [ -z "$client_zone" ]; then
 		client_mac=$clientmac
-		client_if_string=$(/usr/lib/opennds/get_client_interface.sh $client_mac)
+		client_if_string=$(/usr/bin/opennds clientif "$client_mac")
 		failcheck=$(echo "$client_if_string" | grep -w  "get_client_interface")
 
 		if [ -z "$failcheck" ]; then
@@ -774,19 +567,29 @@ auth_log () {
 			;;
 	esac
 
+	# idletimeout is optional: the minutes this client may be idle. 0 or unset is the authidletimeout option.
+	case "$idletimeout" in
+		""|0|*[!0-9]*)
+			idletimeout=""
+			;;
+	esac
+
 	# quotas is a space separated list of numbers set by the ThemeSpec, so it is split into arguments.
 	set -f
 
-	if [ -z "$custom" ]; then
-		do_ndsctl auth "$rhid" $quotas
+	if [ -n "$idletimeout" ]; then
+		# The idle timeout follows the custom string, which may be empty
+		do_opennds auth "$rhid" $quotas "$custom" "$idletimeout"
+	elif [ -z "$custom" ]; then
+		do_opennds auth "$rhid" $quotas
 	else
-		do_ndsctl auth "$rhid" $quotas "$custom"
+		do_opennds auth "$rhid" $quotas "$custom"
 	fi
 
 	set +f
 
-	authstat=$ndsctlout
-	# $authstat contains the response from do_ndsctl
+	authstat=$cliout
+	# $authstat contains the response from do_opennds
 
 	loginfo="$userinfo, status=$authstat, mac=$clientmac, ip=$clientip, client_type=$client_type, cpi_query=$cpi_query, zone=$client_zone, ua=$user_agent"
 	write_log
@@ -794,79 +597,9 @@ auth_log () {
 }
 
 write_log () {
-
+	# The log is written by opennds itself, so the daemon and scripts never write it at the same time
 	configure_log_location
-
-	mountcheck=$(df | grep -w  "$log_mountpoint")
-
-	if [ ! -z "$logname" ]; then
-
-		if [ ! -d "$logdir" ]; then
-			mkdir -p "$logdir"
-		fi
-
-
-		logfile="$logdir""$logname"
-
-		awkcmd="awk ""'\$6==""\"$log_mountpoint\"""{print \$4}'"
-
-		if [ -z "$date_inhibit" ];then
-			datetime=$(date)
-			datetime="$datetime, "
-
-			if [ ! -f "$logfile" ]; then
-				echo "$datetime""New log file created" > $logfile
-			fi
-		else
-			touch $logfile
-		fi
-
-		if [ ! -z "$mountcheck" ]; then
-			# Truncate the log file if max_log_entries is set
-			max_log_entries=""
-			option="max_log_entries"
-			get_option_from_config
-
-			if [ -z "$max_log_entries" ]; then
-				max_log_entries=100
-			fi
-
-			if [ "$max_log_entries" -gt 0 ]; then
-				max_log_entries=$((max_log_entries - 1))
-				mv "$logfile" "$logfile.cut"
-				tail -n "$max_log_entries" "$logfile.cut" >> "$logfile"
-				rm "$logfile.cut"
-			fi
-
-			available=$(df | grep -w  "$log_mountpoint" | eval "$awkcmd")
-
-			if [ "$log_mountpoint" = "$mountpoint" ]; then
-				# Check the logfile is not too big
-				min_freespace_to_log_ratio=10
-				filesize=$(ls -s -1 $logfile | awk -F' ' '{print $1}')
-
-				if [ $filesize -eq 0 ]; then
-					filesize=1
-				fi
-				sizeratio=$(($available/$filesize))
-
-				if [ $sizeratio -ge $min_freespace_to_log_ratio ]; then
-					echo "$datetime""$loginfo" >> $logfile
-				else
-					echo "Log file too big, please archive contents and reduce max_log_entries" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-			else
-				if [ "$available" -gt 10 ]; then
-					echo "$datetime""$loginfo" >> $logfile
-				else
-					echo "Log file too big, please archive contents and reduce max_log_entries" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-				fi
-			fi
-		else
-			echo "Log location is NOT a mountpoint - logs would fill storage space - logging disabled" | logger -p "daemon.err" -s -t "opennds[$ndspid]: "
-		fi
-	fi
-
+	/usr/bin/opennds write_log "$loginfo" "$logname" "$date_inhibit" > /dev/null
 }
 
 default_header() {
@@ -880,7 +613,7 @@ default_header() {
 		<meta charset=\"utf-8\">
 		<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
 		<link rel=\"shortcut icon\" href=\"/images/splash.jpg\" type=\"image/x-icon\">
-		<link rel=\"stylesheet\" type=\"text/css\" href=\"/splash.css\">
+		<link rel=\"stylesheet\" type=\"text/css\" href=\"/splash-v11.css\">
 		<title>$gatewayname</title>
 		</head>
 		<body>
@@ -1091,7 +824,7 @@ check_mhd() {
 }
 
 nft_get_status() {
-	nfttest=$(nft -a list chain inet nds_filter ndsNET 2> /dev/null)
+	nfttest=$(nft list chain inet opennds ndsMARK 2> /dev/null)
 
 	if [ ! -z "$nfttest" ]; then
 		nftstatus="1"
@@ -1117,61 +850,36 @@ mhd_get_status() {
 
 
 get_option_from_config() {
+	# Sets param, and a variable named after the option, to the option value, urlencoded
 
-	type uci &> /dev/null
-	uci_status=$?
+	case "$option" in
+		""|[0-9]*|*[!A-Za-z0-9_]*)
+			return 1
+			;;
+	esac
 
-	if [ -z "$option" ]; then
-		return 1
-	fi
-
-	if [ $uci_status -eq 0 ]; then
-		param=$(uci export opennds | grep -w "option" | grep -w "$option" | awk -F"'" 'NF > 1 {printf "%s ", $2}')
-	else
-		param=$(cat /etc/config/opennds | grep -w "option" | grep -w "$option" | awk -F"#" '{printf "%s\n", $1}' | awk -F"'" 'NF > 1 {printf "%s ", $2}')
-	fi
-
-	# remove trailing space character
-	param=$(echo "$param" | sed 's/[[:space:]]*$//')
-
-	# urlencode
-	urlencode "$param"
-	param=$urlencoded
-	eval $option="$param" &>/dev/null
+	param=$(/usr/bin/opennds get_option_from_config "$option")
+	eval "$option=\$param"
 }
 
 
 get_list_from_config() {
+	# Sets param, and a variable named after the list, to the list values:
+	# urlencoded and separated by spaces, or as they are, one per line, if newline is set
 
-	type uci &> /dev/null
-	uci_status=$?
-
-	# get list with urlencoded spaces
-
-	if [ $uci_status -eq 0 ]; then
-		param=$(uci export opennds | grep -w "list" | grep -w "$list" | awk -F"'" 'NF > 1 {print $2}' | awk '{printf "%s*", $0}')
-	else
-		param=$(cat /etc/config/opennds | grep -w "list" | grep -w "$list" | awk -F"#" '{printf "%s\n", $1}' | awk -F"'" 'NF > 1 {print $2}' | awk '{printf "%s*", $0}')
-	fi
-
-	# urlencode the entire list set
-	urlencode "$param"
-	param="$urlencoded"
-
-	# Restore spaces or newlines between list blocks
+	case "$list" in
+		""|[0-9]*|*[!A-Za-z0-9_]*)
+			return 1
+			;;
+	esac
 
 	if [ -z "$newline" ]; then
-		param=$(echo "$param" | sed "s/*/\ /g")
-		# remove trailing space character
-		param=$(echo "$param" | sed 's/[[:space:]]*$//')
+		param=$(/usr/bin/opennds get_list_from_config "$list")
 	else
-		# urldecode
-		urldecode "$param"
-		param="$urldecoded"
-		param=$(echo "$param" | tr "*" "\n")
+		param=$(/usr/bin/opennds get_list_from_config "$list" newline)
 	fi
 
-	eval $list="$param" &>/dev/null
+	eval "$list=\$param"
 }
 
 
@@ -1275,17 +983,6 @@ dhcp_check() {
 	fi
 }
 
-normalise_devices() {
-	# Return a device list as a sorted, comma separated list with no duplicates
-	# $1 is a device list, either comma separated or as listed by nft
-	echo "$1" |
-		tr ',{}";' '     ' |
-		xargs -n1 |
-		sort -u |
-		tr '\n' ',' |
-		sed 's/,$//'
-}
-
 wait_for_interface () {
 	local ifname="$1"
 	local timeout=30
@@ -1314,841 +1011,12 @@ wait_for_interface () {
 	done
 }
 
-users_to_router () {
-
-	fw4=$(type fw4)
-	ret=$?
-
-	if [ $ret -ne 0 ]; then
-		syslogmessage="Library call \"users_to_router\" not supported on this system - passthrough mode is on"
-		debugtype="warn"
-		write_to_syslog
-	else
-		option="users_to_router_passthrough"
-		get_option_from_config
-
-		if [ "$users_to_router_passthrough" = "1" ] || [ "$mode" = "cleanup" ]; then
-			mode="passthrough"
-		fi
-
-		option="gatewayinterface"
-		get_option_from_config
-
-		if [ -z "$gatewayinterface" ]; then
-			gatewayinterface="br-lan"
-		fi
-
-		inputchain=$(nft list table inet fw4 2> /dev/null | grep -w "$gatewayinterface" | grep "jump input"\
-			| awk -F" jump " '{print $2}' | awk -F" " '{print $1}')
-
-		rulehandle=$(nft -a list chain inet fw4 "$inputchain" 2> /dev/null | grep -w "users_to_router" | awk -F" " '{printf "%s", $NF}')
-
-		if [ ! -z "$rulehandle" ]; then
-			nft delete rule inet fw4 "$inputchain" handle "$rulehandle" 2> /dev/null
-		fi
-
-		if [ "$mode" != "passthrough" ]; then
-			nft insert rule inet fw4 "$inputchain" counter accept comment "\"!opennds: users_to_router\"" 2> /dev/null
-			ret=$?
-		fi
-	fi
-}
-
-delete_chains () {
-	# If upgrading from 9.9.1 or earlier we need to clear our rules from legacy chains
-	table="filter"; src_chain="FORWARD"; dst_chain="ndsNET"
-	delete_rule
-
-	table="filter"; src_chain="INPUT"; dst_chain="ndsRTR"
-	delete_rule
-
-	table="nat"; src_chain="PREROUTING"; dst_chain="ndsOUT"
-	delete_rule
-
-	table="mangle"; src_chain="PREROUTING"; dst_chains="ndsTRU ndsBLK ndsALW ndsOUT"
-
-	for dst_chain in $dst_chains; do
-		delete_rule
-	done
-
-	table="mangle"; src_chain="POSTROUTING"; dst_chain="ndsINC"
-	delete_rule
-
-	# now we can delete our chains - the quickest way is to delete our tables:
-	nft delete table inet nds_filter 2> /dev/null
-	nft delete table inet nds_mangle 2> /dev/null
-	nft delete table inet nds_nat 2> /dev/null
-}
-
-delete_rule () {
-	# Requires table, src_chain and dst_chain variables
-	rule=$(nft -a list table inet "$table" 2> /dev/null | grep -w -A 30 "chain $src_chain" | grep -w "jump $dst_chain" | awk -F "handle " '{printf "%s", $2}')
-
-	if [ ! -z "$rule" ]; then
-		nft delete rule inet "$table" "$src_chain" handle "$rule"
-	fi
-}
-
-fw4_flow_offloading_disable () {
-	# fw4 flow offloading moves forwarded flows to the fw4 flowtable.
-	# Offloaded packets bypass the openNDS chains, so client accounting,
-	# rate limits and quotas no longer work. If it is enabled, disable it.
-	#
-	# fw_include.sh changes only the two firewall defaults options. It does
-	# not use "uci commit firewall", so firewall changes staged by other
-	# packages are not committed and stay staged.
-	type uci &> /dev/null
-	uci_status=$?
-
-	type fw4 &> /dev/null
-	fw4_status=$?
-
-	if [ $uci_status -ne 0 ] || [ $fw4_status -ne 0 ]; then
-		return 0
-	fi
-
-	fwoffload=$(uci -q get firewall.@defaults[0].flow_offloading)
-	fwoffloadhw=$(uci -q get firewall.@defaults[0].flow_offloading_hw)
-
-	if [ "$fwoffload" != "1" ] && [ "$fwoffloadhw" != "1" ]; then
-		return 0
-	fi
-
-	/usr/lib/opennds/fw_include.sh offload_off
-
-	# A change staged by another package still overrides the saved setting
-	fwoffload=$(uci -q get firewall.@defaults[0].flow_offloading)
-	fwoffloadhw=$(uci -q get firewall.@defaults[0].flow_offloading_hw)
-
-	if [ "$fwoffload" = "1" ] || [ "$fwoffloadhw" = "1" ]; then
-		syslogmessage="WARNING: fw4 flow offloading is enabled. It bypasses openNDS client accounting, rate limits and quotas and is a security risk. It could not be disabled, as an uncommitted firewall change enables it. Disable it in the system firewall settings."
-		debugtype="err"
-		write_to_syslog
-		return 0
-	fi
-
-	# Reload fw4 only if it is running. If not, it reads the new setting when it starts.
-	nft list table inet fw4 &> /dev/null
-	fw4_status=$?
-
-	if [ $fw4_status -eq 0 ]; then
-		/etc/init.d/firewall reload &> /dev/null
-	fi
-
-	syslogmessage="WARNING: fw4 flow offloading was enabled. It bypasses openNDS client accounting, rate limits and quotas and is a security risk. It has been disabled."
-	debugtype="err"
-	write_to_syslog
-}
-
-pre_setup () {
-	nft=$(type nft)
-	ret=$?
-
-	if [ $ret -ne 0 ]; then
-		syslogmessage="The nftables package is required - unable to continue"
-		debugtype="warn"
-		write_to_syslog
-
-		uci=$(type uci)
-
-		if [ -z "$uci" ]; then
-			systemctl stop opennds
-		else
-			/etc/init.d/opennds stop
-		fi
-
-		exit 1
-
-	fi
-
-	# fw4 flow offloading bypasses client accounting, rate limits and quotas
-	fw4_flow_offloading_disable
-
-	option="gatewayinterface"
-	get_option_from_config
-
-	if [ -z "$gatewayinterface" ]; then
-		gatewayinterface="br-lan"
-	fi
-
-	# Delete any legacy iptables chains left from previous versions and any of our tables left in limbo
-	delete_chains
-
-	# Create our tables:
-	ndstables="nds_filter nds_mangle nds_nat"
-
-	for ndstable in $ndstables; do
-		nft list table inet "$ndstable" &>/dev/null
-		ret=$?
-
-		if [ $ret -gt 0 ]; then
-			# Table does not exist
-			nft add table inet $ndstable
-			ret=$?
-
-			if [ $ret -gt 0 ]; then
-				break
-			fi
-		fi
-	done
-
-	# add required chains
-	nft add chain inet nds_filter ndsINP "{ type filter hook input priority -100 ; }" 2> /dev/null
-	nft add chain inet nds_filter ndsFWD "{ type filter hook forward priority -100 ; }" 2> /dev/null
-	nft add chain inet nds_nat ndsPRE "{ type nat hook prerouting priority -100 ; }"
-	nft add chain inet nds_mangle ndsPRE "{ type filter hook prerouting priority -100 ; }"
-	nft add chain inet nds_mangle ndsPOST "{ type filter hook forward priority -100 ; }"
-	nft add chain inet nds_mangle ndsINC
-	nft add chain inet nds_mangle nds_ft_INC
-	nft add chain inet nds_filter nds_ft_OUT
-
-	# clients with a rate limit or a quota are added to these sets, so their flows are not offloaded
-	nft add set inet nds_mangle ndsftSKIP "{ type ipv4_addr ; }"
-	nft add set inet nds_filter ndsftSKIP "{ type ipv4_addr ; }"
-
-	# authenticated clients with no rate limit and no quota are added to this set, so their ipv6 packets are forwarded
-	nft add set inet nds_mangle ndsAUTH6 "{ type ether_addr ; }"
-
-	nft add chain inet nds_filter nds_allow_INP "{ type filter hook input priority 100 ; }"
-	nft add chain inet nds_filter nds_allow_FWD "{ type filter hook forward priority 100 ; }"
-
-	# add initial rules
-	nft insert rule inet nds_filter nds_allow_INP iifname "\"$gatewayinterface\"" counter accept comment "\"!opennds: allow input\""
-	nft insert rule inet nds_filter nds_allow_FWD iifname "\"$gatewayinterface\"" counter accept comment "\"!opennds: allow forward\""
-
-	ret=$?
-
-}
-
-ipt_to_nft () {
-	nftstr=$($cmd $cmdstr)
-	retval=$($nftstr)
-	ret=$?
-	nds_date=$(date)
-	configure_log_location
-	echo "$nds_date: $cmdstr | $nftstr [ $ret ]" >> "$mountpoint/translate"
-}
-
-delete_client_rule () {
-
-	if [ "$nds_verdict" = "all" ]; then
-		local handles=$(nft -a list chain inet "$nds_table" "$nds_chain" | grep -w "$client_ip" | awk -F"handle " '{printf "%s ", $2}')
-	else
-		local handles=$(nft -a list chain inet "$nds_table" "$nds_chain" | grep -w "$client_ip" | grep -w "$nds_verdict" | awk -F"handle " '{printf "%s ", $2}')
-	fi
-
-	for rulehandle in $handles; do
-		nft delete rule inet $nds_table "$nds_chain" handle "$rulehandle" 2> /dev/null
-	done
-}
-
-replace_client_rule () {
-
-	if [ "$nds_verdict" = "all" ]; then
-		local handles=$(nft -a list chain inet "$nds_table" "$nds_chain" | grep -w "$client_ip" | awk -F"handle " '{printf "%s ", $2}')
-	else
-		local handles=$(nft -a list chain inet "$nds_table" "$nds_chain" | grep -w "$client_ip" | grep -w "$nds_verdict" | awk -F"handle " '{printf "%s ", $2}')
-	fi
-
-	for rulehandle in $handles; do
-		nft replace rule inet $nds_table "$nds_chain" handle "$rulehandle" "$new_rule" 2> /dev/null
-	done
-}
-
-get_dnsmasq_section() {
-	# Use the shared helper in dnsconfig.sh (see issue #770 / #582)
-	dnsmasq_section=$(/usr/lib/opennds/dnsconfig.sh get_dnsmasq_section)
-
-	if [ -z "$dnsmasq_section" ]; then
-		dnsmasq_section="@dnsmasq[0]"
-	fi
-}
-
-nft_set () {
-	# Check for dnsmasq compiled options
-	dnsmasq --version | grep ' nftset ' &>/dev/null
-	optnftset=$?
-
-	dnsmasq --version | grep ' ipset ' &>/dev/null
-	optipset=$?
-
-
-	if [ $optnftset -eq 1 ]; then
-		debugtype="warn"
-		syslogmessage="Warning: dnsmasq nftset complile option not available - Upgrade to dnsmasq-full version. Trying ipset option...."
-		write_to_syslog
-
-		if [ $optipset -eq 1 ]; then
-			debugtype="warn"
-			syslogmessage="Warning: dnsmasq ipset complile option not available -- Upgrade to dnsmasq-full version. Unable to configure $nftsetname...."
-			write_to_syslog
-			exit 0
-		fi
-
-		if [ $optnftset -eq 1 ] && [ $optipset -eq 0 ]; then
-			# we have ipset option only, so check for ipset utility
-			type ipset &>/dev/null
-			have_ipset=$?
-
-			if [ $have_ipset -eq 1 ]; then
-				debugtype="warn"
-				syslogmessage="Warning: ipset utility not not available -- Install ipset utility. Unable to configure $nftsetname...."
-				write_to_syslog
-				exit 0
-			else
-				debugtype="warn"
-				syslogmessage="Warning: using deprecated legacy ipset utility -- Upgrade dnsmasq to version supporting nftsets. Configuring $nftsetname...."
-				write_to_syslog
-			fi
-		fi
-	fi
-
-	# Define the dnsmask config file location for generic Linux
-	# Edit this if your non-uci system uses a non standard location:
-	conflocation="/etc/dnsmasq.conf"
-
-	uciconfig=$(uci show dhcp 2>/dev/null)
-
-	if [ "$nftsetmode" = "delete" ]; then
-		# Delete rules using the set, the set itself and the Dnsmasq config
-
-		if [ -z "$uciconfig" ]; then
-			# Generic Linux
-			linnum=$(cat /etc/dnsmasq.conf | grep -n -w "$nftsetname" | awk -F":" '{printf "%s", $1}')
-			sed "$linnum""d" "/etc/dnsmasq.conf" &>/dev/null
-		else
-			uci -q delete dhcp.nds_nftset
-			get_dnsmasq_section
-			uci -q delete dhcp.$dnsmasq_section.ipset
-
-			if [ "$dnsmasq_section" != "@dnsmasq[0]" ]; then
-				uci -q delete dhcp.@dnsmasq[0].ipset
-			fi
-		fi
-
-		ipset destroy "$nftsetname" &>/dev/null
-	else
-
-		if [ "$nftsetmode" = "add" ] || [ "$nftsetmode" = "insert" ]; then
-			# Add the set, add/insert the rule and the Dnsmasq config
-			nft add set inet nds_filter "$nftsetname" { type ipv4_addr\; size 128\; }
-			ret=$?
-
-			if [ "$ret" -ne 0 ]; then
-				debugtype="warn"
-				syslogmessage="Unable to create nftset [ $nftsetname ]"
-				write_to_syslog
-			fi
-
-
-			if [ $have_ipset ]; then
-				ipset create "$nftsetname" hash:ip &>/dev/null
-			fi
-
-			list="$nftsetname""_fqdn_list"
-			get_list_from_config
-			fqdns=$param
-			urldecode "$fqdns"
-			fqdns="$urldecoded"
-			debugtype="debug"
-			syslogmessage="list $list is [ $fqdns ]"
-			write_to_syslog
-			fqdnlist=""
-
-			for fqdn in $fqdns; do
-				htmlentityencode "$fqdn"
-
-				if [ "$entityencoded" = "$fqdn" ]; then
-					fqdnlist="$fqdnlist $fqdn"
-				else
-					debugtype="warn"
-					syslogmessage="fqdn [ $fqdn ] is invalid, please remove it."
-					write_to_syslog
-				fi
-			done
-
-			fqdns="$fqdnlist"
-
-			list="$nftsetname""_port_list"
-			get_list_from_config
-			ports=$param
-			urldecode "$ports"
-			ports="$urldecoded"
-
-			if [ ! -z "$ports" ]; then
-				debugtype="debug"
-				syslogmessage="list $list is [ $ports ]"
-				write_to_syslog
-			fi
-
-			if [ -z "$ports" ]; then
-				nft $nftsetmode rule inet nds_filter ndsNET counter ip daddr "@$nftsetname" "$nftruletype"
-
-			else
-				numports=$(echo $ports | tr -d "'" | awk '{printf NF}')
-
-				if [ "$numports" -gt 1 ]; then
-					ports=$(printf "$ports" | tr -d "'" | tr -s " " ",")
-				fi
-
-				nft $nftsetmode rule inet nds_filter ndsNET counter ip daddr "@$nftsetname" tcp dport {"$ports"} "$nftruletype"
-			fi
-
-
-			##### If nftset support is available, then use it ####
-			if [ $optnftset -eq 0 ]; then
-				# using nftset support in dnsmasq
-
-				if [ -z "$uciconfig" ]; then
-					# Generic Linux
-					nftsetconf="nftset="
-
-					for fqdn in $fqdns; do
-						nftsetconf="$nftsetconf/$fqdn"
-					done
-
-					if [ ! -z "$nftsetconf" ]; then
-						nftsetconf="$nftsetconf/4#ip#nds_filter#$nftsetname"
-						echo "$nftsetconf" >> "$conflocation"
-					fi
-
-				else
-					# OpenWrt
-					ucicmd="del dhcp.nds_$nftsetname"
-					echo $ucicmd | uci -q batch
-					ucicmd="set dhcp.nds_$nftsetname='ipset'"
-					echo $ucicmd | uci -q batch
-					ucicmd="add_list dhcp.nds_$nftsetname.name='$nftsetname'"
-					echo $ucicmd | uci -q batch
-					ucicmd="set dhcp.nds_$nftsetname.table='nds_filter'"
-					echo $ucicmd | uci -q batch
-					ucicmd="set dhcp.nds_$nftsetname.table_family='inet'"
-					echo $ucicmd | uci -q batch
-
-					domains=$fqdns
-
-					for domain in $domains; do
-						ucicmd="add_list dhcp.nds_$nftsetname.domain='$domain'"
-						echo $ucicmd | uci -q batch
-					done
-
-				fi
-
-			elif [ $optipset -eq 0 ] && [ $optnftset -eq 1 ]; then
-				#### If ipset support is available BUT nft support is NOT available then we have no choice but to use ipset support ####
-
-				if [ -z "$uciconfig" ]; then
-					# Generic Linux
-					ipsetconf="ipset="
-
-					for fqdn in $fqdns; do
-						ipsetconf="$ipsetconf/$fqdn"
-					done
-
-					if [ ! -z "$ipsetconf" ]; then
-						ipsetconf="$ipsetconf/$nftsetname"
-						config=$(grep -v "$nftsetname" "$conflocation")
-						echo "$config" > "$conflocation"
-						echo "$ipsetconf" >> "$conflocation"
-					fi
-				else
-					# OpenWrt
-					# Note we do not commit here so that the config changes do NOT survive a reboot and can be reverted without writing to config files
-
-					for fqdn in $fqdns; do
-						ipsetconf="$ipsetconf/$fqdn"
-					done
-
-					if [ ! -z "$ipsetconf" ]; then
-						ipsetconf="$ipsetconf/$nftsetname"
-
-						get_dnsmasq_section
-						del_ipset="del_list dhcp.$dnsmasq_section.ipset='$ipsetconf'"
-						add_ipset="add_list dhcp.$dnsmasq_section.ipset='$ipsetconf'"
-						echo $del_ipset | uci -q batch
-						echo $add_ipset | uci -q batch
-
-						if [ "$dnsmasq_section" != "@dnsmasq[0]" ]; then
-							echo "del_list dhcp.@dnsmasq[0].ipset='$ipsetconf'" | uci -q batch
-						fi
-					fi
-				fi
-			fi
-		else
-			# invalid nftsetmode
-			exit 4
-		fi
-	fi
-}
 
 pad_str () {
 	if [ "$hand" = "right" ]; then
 		padded=$(printf "%s%s" "$m" "${p:${#m}}")
 	elif [ "$hand" = "left" ]; then
 		padded=$(printf "%s%s" "${p:${#m}}" "$m")
-	fi
-}
-
-check_heartbeat () {
-	option="checkinterval"
-	get_option_from_config
-
-	if [ -z "$checkinterval" ]; then
-		checkinterval=15
-	fi
-	configure_log_location
-	heartbeatpath="$mountpoint/ndscids/heartbeat"
-
-	if [ -f "$heartbeatpath" ]; then
-
-		local timeout=5
-
-		for tic in $(seq $timeout); do
-			lastbeat=$(cat "$heartbeatpath")
-			timenow=$(date +%s)
-
-			elapsed_time=$(($timenow - $lastbeat))
-
-			if [ $elapsed_time -le $checkinterval ]; then
-				dead=0
-				break
-			else
-				dead=1
-				sleep 1
-			fi
-		done
-
-		exitmessage="Time since last heartbeat is $elapsed_time second(s)"
-	else
-		exitmessage="No heartbeat found"
-		dead=1
-	fi
-}
-
-auth_restore () {
-	configure_log_location
-
-	authlog="$logdir""authlog.log"
-	preemptive_auth="$mountpoint/ndscids/preemptive_auth"
-
-	if [ ! -e "$authlog" ]; then
-		mkdir -p "$logdir"
-		touch "$authlog"
-	fi
-	
-	binauthlog="$logdir""binauthlog.log"
-
-	if [ ! -e "$binauthlog" ]; then
-		mkdir -p "$logdir"
-		touch "$binauthlog"
-	fi
-
-	if [ ! -e "$preemptive_auth" ]; then
-		mkdir -p "$preemptive_auth"
-	fi
-
-	# Get default quotas
-	option="sessiontimeout"
-	get_option_from_config
-
-	if [ -z "$sessiontimeout" ]; then
-		sessiontimeout=1440
-	fi
-
-	option="uploadquota"
-	get_option_from_config
-
-	if [ -z "$uploadquota" ]; then
-		uploadquota=0
-	fi
-
-	option="downloadquota"
-	get_option_from_config
-
-	if [ -z "$downloadquota" ]; then
-		downloadquota=0
-	fi
-
-	option="uploadrate"
-	get_option_from_config
-
-	if [ -z "$uploadrate" ]; then
-		uploadrate=0
-	fi
-
-	option="downloadrate"
-	get_option_from_config
-
-	if [ -z "$downloadrate" ]; then
-		downloadrate=0
-	fi
-
-	# Check if opennds is running
-	local timeout=15
-
-	for tic in $(seq $timeout); do
-		check_heartbeat
-
-		if [ $dead -eq 0 ]; then
-			break
-		fi
-
-		sleep 1
-	done
-
-	if [ $dead -ne 0 ]; then
-		# we should give up
-		echo "opennds failed to become ready - aborting auth_restore"
-		exit 1
-	fi
-
-	# Scan authlog for clients to re-auth:
-	while read -r client; do
-		b64mac="$(echo "$client" | awk -F"=" '{printf("%s", $1)}')""=="
-		client_mac=$(ndsctl b64decode "$b64mac")
-
-		if [ -z "$client_mac" ]; then
-			continue
-		fi
-
-		# Skip client if it is in preemptivemac list
-		list="preemptivemac"
-		get_list_from_config
-
-		status=$(echo "$param" | grep -q "$client_mac"; echo $?)
-
-		if [ "$status" -eq 0 ]; then
-			# skip this client
-			continue
-		fi
-
-		now=$(date +%s)
-		session_end="$(echo "$client" | awk -F"=" '{printf("%s", $2)}')"
-
-		if [ -z "$session_end" ]; then
-			continue
-		fi
-
-		# A session_end of 0 means no time limit (global sessiontimeout of 0), so restore with the global value
-		if [ "$session_end" -eq 0 ]; then
-			sessiontimeout=0
-		else
-			session_left=$(($session_end - $now))
-
-			# Do not restore an expired session or one with less than a minute left.
-			# An empty or zero duration would make ndsctl auth use the global sessiontimeout
-			if [ $session_left -lt 60 ]; then
-				continue
-			fi
-
-			sessiontimeout=$(($session_left / 60))
-		fi
-
-		was_authed=$(grep "$client_mac" "$binauthlog" | tail -1 | awk -F"method=" '{print $2}' | awk -F", " '{print $1}' | grep "deauth")
-
-		reauth=0
-
-		if [ -z "$was_authed" ]; then
-			reauth=1
-		else
-			was_shutdown_deauthed=$(grep "$client_mac" "$binauthlog" | tail -1 | awk -F"method=" '{print $2}' | awk -F", " '{print $1}' | grep "shutdown_deauth")
-
-			if [ ! -z "$was_shutdown_deauthed" ]; then
-				reauth=1
-			fi
-		fi
-
-		if [ $reauth -eq 1 ]; then
-			mac="$client_mac"
-			custom="auth_restore"
-			custom=$(ndsctl b64encode "$custom")
-
-			authstr="$mac,$sessiontimeout,$uploadrate,$downloadrate,$uploadquota,$downloadquota,$custom"
-			macstr=$(echo "$mac" | awk -F":" '{printf "%s%s%s%s%s%s", $1, $2, $3, $4, $5, $6}')
-
-			# Create a file for OpenNDS to use for pre-emptive logins - gets deleted once processed
-			echo -n "$authstr" > "$preemptive_auth/$macstr"
-		fi
-
-	done < $authlog
-}
-
-create_client_ruleset () {
-	status=0
-
-	# Check for user_to_router essentials and append if missing
-	if [ "$ruleset_name" = "users_to_router" ]; then
-		essentials="allow%20udp%20port%2053 allow%20tcp%20port%2053 allow%20udp%20port%2067 allow%20tcp%20port%2022 allow%20tcp%20port%20443"
-		newrules=""
-
-		for rule in $ruleset; do
-			checkrule=$(echo "$essentials" | grep "$rule")
-
-			if [ -z "$checkrule" ]; then
-				newrules="$newrules $rule"
-			fi
-		done
-
-		ruleset="$essentials $newrules"
-
-	fi
-
-	# Check for authenticated_users and reverse the order of rules
-	if [ "$ruleset_name" = "authenticated_users" ]; then
-		ruleset=$(echo "$ruleset" | awk '{ for (i = NF; i > 0; i = i - 1) printf("%s ", $i) }')
-	fi
-
-
-
-	for rule in $ruleset; do
-		urldecode $rule
-		rule=$urldecoded
-		count=0
-		proto=""
-		port=""
-		portnum=""
-		to_from=""
-		ipaddr=""
-
-		for param in $rule; do
-
-			case $count in
-				0)
-					case $param in
-						"allow") verdict="accept";;
-						"passthrough") verdict="accept";;
-						"block") verdict="drop";;
-						*) verdict="drop";;
-					esac
-					;;
-				1)
-					case $param in
-						"all") proto="";;
-						"tcp") proto="tcp";;
-						"udp") proto="udp";;
-						"port") port="port";;
-						"to") to_from="to";;
-						"from") to_from="from";;
-						*) ;;
-					esac
-					;;
-				2) #port=$param;;
-					if [ "$port" = "port" ]; then
-						portnum=$param
-					fi
-
-					if [ "$to_from" = "to" ] || [ "$to_from" = "from" ]; then
-						ipaddr=$param
-					fi
-
-					case $param in
-						"port") port="port";;
-						"to") to_from="to";;
-						"from") to_from="from";;
-						*) ;;
-					esac
-					;;
-				3) #portnum=$param;;
-					if [ "$port" = "port" ]; then
-						portnum=$param
-					fi
-
-					if [ "$to_from" = "to" ] || [ "$to_from" = "from" ]; then
-						ipaddr=$param
-					fi
-
-					case $param in
-						"to") to_from="to";;
-						"from") to_from="from";;
-						*) ;;
-					esac
-					;;
-				4) #to_from=$param;;
-					if [ "$to_from" = "to" ] || [ "$to_from" = "from" ]; then
-						ipaddr=$param
-					fi
-
-					case $param in
-						"to") to_from="to";;
-						"from") to_from="from";;
-						*) ;;
-					esac
-					;;
-				5) ipaddr=$param;;
-				*) ;;
-			esac
-
-			count=$((++count))
-		done
-
-		case $ruleset_name in
-			"authenticated_users") chain="ndsAUT";;
-			"preauthenticated_users") chain="ndsNET";;
-			"users_to_router") chain="ndsRTR";;
-		esac
-
-		if [ "$proto" = "all" ] || [ -z "$proto" ] || [ "$port" != "port" ]; then
-			proto=""
-			sdport=""
-			portnum=""
-		fi
-
-		if [ -z "$to_from" ]; then
-			sdaddr=""
-		fi
-
-		if [ "$to_from" = "to" ]; then
-
-			if [ ! -z "$portnum" ]; then
-				sdport="dport"
-			fi
-
-			sdaddr="daddr"
-
-		elif [ "$to_from" = "from" ]; then
-
-			if [ ! -z "$portnum" ]; then
-				sdport="sport"
-			fi
-
-			sdaddr="saddr"
-
-		elif [ -z "$to_from" ] && [ ! -z "$portnum" ]; then
-			sdport="dport"
-		fi
-
-		if [ -z "$ipaddr" ]; then
-			ipstr=""
-		else
-			ipstr="ip $sdaddr $ipaddr"
-		fi
-
-		if [ "$ruleset_name" = "authenticated_users" ]; then
-			nft insert rule inet nds_filter $chain index 2 "$ipstr" "$proto" "$sdport" "$portnum" counter "$verdict"
-			status=$?
-		fi
-
-		if [ "$ruleset_name" = "preauthenticated_users" ]; then
-			nft insert rule inet nds_filter $chain index 2 "$ipstr" "$proto" "$sdport" "$portnum" counter "$verdict"
-			status=$?
-		fi
-
-		if [ "$ruleset_name" = "users_to_router" ]; then
-			nft add rule inet nds_filter $chain "$ipstr" "$proto" "$sdport" "$portnum" counter "$verdict"
-			status=$?
-		fi
-
-	done
-
-	if [ "$ruleset_name" = "users_to_router" ]; then
-		# allow ping4 max 4 per second
-		nft insert rule inet nds_filter ndsRTR icmp type echo-request counter drop
-		nft insert rule inet nds_filter ndsRTR icmp type echo-request limit rate 4/second counter accept
-		# allow ipv6 neighbour discovery, router solicitation and dhcpv6, needed for ipv6 on the client link
-		nft insert rule inet nds_filter ndsRTR icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } counter accept
-		nft insert rule inet nds_filter ndsRTR udp dport 547 counter accept
-		# Block everything else
-		nft add rule inet nds_filter $chain counter reject
 	fi
 }
 
@@ -2165,186 +1033,20 @@ hash_str () {
 	fi
 }
 
-# HMAC-SHA256 of "$2" under key "$1". Sets hmac_hex. Uses sha256sum, which openNDS already requires.
-# Each key byte is read with printf's leading-quote form, which BusyBox and POSIX printf provide.
-hmac_sha256() {
-	keystr="$1"
-	msgstr="$2"
-	keylen=${#keystr}
-	keyhex=""
-	ipadhex=""
-	opadhex=""
-	i=0
-
-	if [ "$keylen" -gt 64 ]; then
-		keystr=$(printf '%s' "$keystr" | sha256sum | awk '{print $1}')
-		keystr=$(printf '%b' "$(printf '%s' "$keystr" | sed 's/../\\x&/g')")
-	fi
-
-	while [ -n "$keystr" ]; do
-		c=${keystr%"${keystr#?}"}
-		keystr=${keystr#?}
-		keyhex="${keyhex}$(printf '%02x' "'${c}")"
-	done
-
-	while [ "${#keyhex}" -lt 128 ]; do
-		keyhex="${keyhex}00"
-	done
-
-	keyhex=${keyhex:0:128}
-
-	while [ "$i" -lt 128 ]; do
-		byte=$((0x${keyhex:$i:2}))
-		ipadhex="${ipadhex}$(printf '%02x' $((byte ^ 0x36)))"
-		opadhex="${opadhex}$(printf '%02x' $((byte ^ 0x5c)))"
-		i=$((i + 2))
-	done
-
-	inner=$(printf '%b%s' "$(printf '%s' "$ipadhex" | sed 's/../\\x&/g')" "$msgstr" | sha256sum | awk '{print $1}')
-	hmac_hex=$(printf '%b' "$(printf '%s%s' "$opadhex" "$inner" | sed 's/../\\x&/g')" | sha256sum | awk '{print $1}')
-}
-
-wget_request () {
-	spider=""
-	checkcert=""
-	payload_enc=""
-
-	do_ndsctl b64encode "$payload"
-
-	payload=$ndsctlout
-	get_key_from_config
-	authmsg=$(printf '%s\n%s\n%s' "$action" "$gatewayhash" "$payload")
-	hmac_sha256 "$key" "$authmsg"
-	payload_enc=$(printf '%s' "$payload" | sed -e 's/%/%25/g' -e 's/+/%2B/g' -e 's/\//%2F/g' -e 's/=/%3D/g' -e 's/ /%20/g' -e 's/&/%26/g' -e 's/?/%3F/g' -e 's/#/%23/g')
-
-	webget
-	retval=$($wret -O - -U "$user_agent" "$url?auth_get=$action&gatewayhash=$gatewayhash&payload=$payload_enc&authmac=$hmac_hex")
-	status=$?
- 
-	if [ $status -ne 0 ]; then
-		# Warning message for status and URL
-		syslogmessage="$wret failed with status $status on FAS URL $url."
-		debugtype="warn"
-		write_to_syslog
-
-		# Debug messages for additional details
-		syslogmessage="Action: $action"
-		debugtype="debug"
-		write_to_syslog
-
-		syslogmessage="Gateway Hash: $gatewayhash"
-		debugtype="debug"
-		write_to_syslog
-
-		syslogmessage="Payload: $payload"
-		debugtype="debug"
-		write_to_syslog
-	fi
-}
-
-send_post_data () {
-	configure_log_location
-	option="fas_secure_enabled"
-	get_option_from_config
-
-	if [ ! -z "$fas_secure_enabled" ] && [ "$fas_secure_enabled" -ge 3 ] && [ -f "$mountpoint/ndscids/authmonargs" ]; then
-		. $mountpoint/ndscids/ndsinfo
-		. $mountpoint/ndscids/authmonargs
-
-		# Only $remoterequest is parsed by eval. The single quoted arguments are expanded as data.
-		returned_data=$(eval "$remoterequest" '"$url"' '"$action"' '"$gatewayhash"' '"$user_agent"' '"$payload"')
-
-		syslogmessage="send_post_data - action [$action], payload [$payload], fas_response [$returned_data]."
-		debugtype="info"
-		write_to_syslog
-	fi
-}
-
 preemptivemac() {
-	configure_log_location
-	binauthlog="$logdir""binauthlog.log"
-	preemptive_auth="$mountpoint/ndscids/preemptive_auth"
-
-	if [ ! -e "$binauthlog" ]; then
-		mkdir -p "$logdir"
-		touch "$binauthlog"
-	fi
-
-	# Get default quotas
-	option="sessiontimeout"
-	get_option_from_config
-
-	if [ -z "$sessiontimeout" ]; then
-		sessiontimeout=1440
-	fi
-
-	option="uploadquota"
-	get_option_from_config
-
-	if [ -z "$uploadquota" ]; then
-		uploadquota=0
-	fi
-
-	option="downloadquota"
-	get_option_from_config
-
-	if [ -z "$downloadquota" ]; then
-		downloadquota=0
-	fi
-
-	option="uploadrate"
-	get_option_from_config
-
-	if [ -z "$uploadrate" ]; then
-		uploadrate=0
-	fi
-
-	option="downloadrate"
-	get_option_from_config
-
-	if [ -z "$downloadrate" ]; then
-		downloadrate=0
-	fi
-
+	# The daemon reads the preemptivemac list itself every checkinterval.
+	# $1 is an optional client mac to authenticate now, with the global limits.
 	if [ -z "$1" ] || [ "$1" = "quiet" ]; then
 		list="preemptivemac"
 		get_list_from_config
-
-		if [ -z "$param" ]; then
-			return 0
-		fi
-	else
-		param="mac=\"$1\";sessiontimeout=$sessiontimeout;uploadrate=$uploadrate;downloadrate=$downloadrate;uploadquota=$uploadquota;downloadquota=$downloadquota;custom=\"preemptivemac-$1\""
+		return 0
 	fi
 
-	for listblock in $param; do
-		mac=""
-		eval $listblock
-		custom=$(ndsctl b64encode "$custom")
-
-		# skip this client if not in dhcp database
-		iptocheck="$mac"
-		dhcp_check
-
-		if [ -z "$dhcprecord" ]; then
-			continue
-		fi
-
-		# skip this client if already authenticated
-		is_authed=$(grep "$mac" "$binauthlog" | tail -1 | awk -F"method=" '{print $2}' | awk -F", " '{printf "%s", $1}')
-
-		if [ "$is_authed" = "\"ndsctl_auth\"" ] || [ "$is_authed" = "\"preemptive_auth\"" ]; then
-			continue
-		fi
-
-		authstr="$mac,$sessiontimeout,$uploadrate,$downloadrate,$uploadquota,$downloadquota,$custom"
-		macstr=$(echo "$mac" | awk -F":" '{printf "%s%s%s%s%s%s", $1, $2, $3, $4, $5, $6}')
-		echo -n "$authstr" > "$preemptive_auth/$macstr"
-
-		#b64authstr=$(ndsctl b64encode "$authstr")
-
-		#/usr/lib/opennds/libopennds.sh daemon_auth "$b64authstr" "quiet"
-	done
+	# Not a portal page, so a busy daemon must not print the busy page
+	libcall="yes"
+	do_opennds b64encode "preemptivemac-$1"
+	custom=$cliout
+	do_opennds auth "$1" 0 0 0 0 0 "$custom" > /dev/null
 }
 
 resolve_fqdn() {
@@ -2366,19 +1068,6 @@ resolve_fqdn() {
 	fi
 }
 
-get_meshnode_list() {
-	type mesh11sd &>/dev/null && meshnode_list=$(mesh11sd stations | grep -w "Station" | awk '{printf "%s ", $2}')
-	local converted_maclist=""
-
-	if [ ! -z "$meshnode_list" ]; then
-		for nodemac in $meshnode_list; do
-			convert_from_la $nodemac
-			converted_maclist="$converted_maclist $mac_from_la"
-		done
-	fi
-
-	meshnode_list="$converted_maclist"
-}
 
 convert_to_la() {
 	local mac_to_convert="$1"
@@ -2415,7 +1104,7 @@ convert_from_la() {
 get_quotas_by_mac() {
 	quotas="0 0 0 0 0"
 	configure_log_location
-	# Cid files are regular files in ndscids. Do not read preemptive_auth: those files are not shell.
+	# Cid files are regular files in ndscids.
 	cidfile=""
 
 	if [ -n "$clientmac" ]; then
@@ -2520,7 +1209,7 @@ if [ "$query_type" = "%3ffas%3d" ]; then
 	# Client Custom String
 	custom=""
 	# You can choose to define a custom string. This will be b64 encoded and sent to openNDS.
-	# There it will be made available to be displayed in the output of ndsctl json as well as being sent
+	# There it will be made available to be displayed in the output of opennds clients as well as being sent
 	#	to the BinAuth post authentication processing script if enabled.
 	# Set the variable $binauth_custom to the desired value.
 	# Values set here can be overridden by the themespec file
@@ -2557,6 +1246,10 @@ if [ "$query_type" = "%3ffas%3d" ]; then
 	download_quota="0"
 
 	quotas="$sessiontimeout $upload_rate $download_rate $upload_quota $download_quota"
+
+	# Optional: the minutes this client may be idle before it is deauthenticated.
+	# If set to 0 (or not set) the global authidletimeout value is used.
+	idletimeout="0"
 	#########################################
 
 	# The list of Parameters sent from openNDS:
@@ -2674,15 +1367,6 @@ elif [ "$1" = "get_list_from_config" ]; then
 	#fi
 
 	exit 0
-
-elif [ "$1" = "create_client_ruleset" ]; then
-	# Create the nftables client ruleset
-	# $2 is the client ruleset name
-	# $3 is the ruleset
-	ruleset_name=$2
-	ruleset=$3
-	create_client_ruleset
-	exit $status
 
 elif [ "$1" = "clean" ]; then
 	# Do a cleanup if asked and reply with tmpfs mountpoint
@@ -2863,133 +1547,6 @@ elif [ "$1" = "gatewayroute" ]; then
 	fi
 
 	printf "$gatewayinterfaces"
-
-	option="flow_offloading_enable"
-	get_option_from_config
-
-	if [ "$flow_offloading_enable" != "1" ]; then
-		# Flow offloading is disabled, so there must be no flowtables.
-		# Delete any that exist. A flowtable cannot be deleted while
-		# a rule references it, so flush the chain first.
-		handle=$(nft -a list flowtables | grep -w "ndsftINC" | awk -F "handle " '{printf "%s", $2}')
-
-		if [ ! -z "$handle" ]; then
-			nft flush chain inet nds_mangle nds_ft_INC
-			nft delete flowtable inet nds_mangle handle "$handle"
-		fi
-
-		handle=$(nft -a list flowtables | grep -w "ndsftOUT" | awk -F "handle " '{printf "%s", $2}')
-
-		if [ ! -z "$handle" ]; then
-			nft flush chain inet nds_filter nds_ft_OUT
-			nft delete flowtable inet nds_filter handle "$handle"
-		fi
-
-		# the flowtable chains only return
-		ftruletest=$(nft list chain inet nds_mangle nds_ft_INC 2> /dev/null | grep -q -w "return"; echo $?)
-
-		if [ $ftruletest -gt 0 ]; then
-			nft add rule inet nds_mangle nds_ft_INC counter return
-		fi
-
-		ftruletest=$(nft list chain inet nds_filter nds_ft_OUT 2> /dev/null | grep -q -w "return"; echo $?)
-
-		if [ $ftruletest -gt 0 ]; then
-			nft add rule inet nds_filter nds_ft_OUT counter return
-		fi
-
-		exit 0
-	fi
-
-	if [ ! -z "$gatewayinterfaces" ]; then
-		# check if flowtables exist and create or update them as required
-
-		# configure download flowtable
-
-		wandevices=""
-
-		for gatewayroute in $gatewayinterfaces; do
-			wandevice=$(echo "$gatewayroute" | awk -F "," '{printf "%s", $2}')
-			if [ -z "$wandevices" ]; then
-				wandevices="$wandevice"
-			else
-				wandevices="$wandevices, $wandevice"
-			fi
-		done
-
-		# the flowtable must also own the gateway device: the
-		# nds_ft_INC flow-add rule matches egress on it
-		wandevices="$wandevices, $ifname"
-
-		# nft lists flowtable devices in sorted order, so build the
-		# create string and the comparisons from one sorted list
-		wandevices=$(normalise_devices "$wandevices")
-
-		handle=$(nft -a list flowtables | grep -w "ndsftINC" | awk -F "handle " '{printf "%s", $2}')
-
-		if [ ! -z "$handle" ]; then
-			ftdevices=$(nft -a list flowtables | grep -w -A 4 "ndsftINC" | awk -F "devices = " 'NF>1 {printf "%s", $2}')
-
-			ftdevices=$(normalise_devices "$ftdevices")
-
-			if [ "$ftdevices" != "$wandevices" ]; then
-
-				# flush the chain first: the flowtable cannot be
-				# deleted while the offload rule references it
-				nft flush chain inet nds_mangle nds_ft_INC
-				nft delete flowtable inet nds_mangle handle "$handle"
-				nft add flowtable inet nds_mangle ndsftINC "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-				# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
-				nft add rule inet nds_mangle nds_ft_INC ip daddr @ndsftSKIP counter return
-				nft add rule inet nds_mangle nds_ft_INC meta l4proto { tcp, udp } flow offload @ndsftINC counter
-				nft add rule inet nds_mangle nds_ft_INC counter return
-			fi
-		else
-			nft add flowtable inet nds_mangle ndsftINC "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-			# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
-			nft add rule inet nds_mangle nds_ft_INC ip daddr @ndsftSKIP counter return
-			nft add rule inet nds_mangle nds_ft_INC meta l4proto { tcp, udp } flow offload @ndsftINC counter
-			nft add rule inet nds_mangle nds_ft_INC counter return
-		fi
-	fi
-
-	# add or update the upload flowtable the same way, so upload
-	# flows own the full path too and a table created before the
-	# WAN route existed does not stay gateway-only forever
-
-	handle=$(nft -a list flowtables | grep -w "ndsftOUT" | awk -F "handle " '{printf "%s", $2}')
-
-	if [ ! -z "$handle" ]; then
-		ftdevices=$(nft -a list flowtables | grep -w -A 4 "ndsftOUT" | awk -F "devices = " 'NF>1 {printf "%s", $2}')
-
-		ftdevices=$(normalise_devices "$ftdevices")
-
-		if [ "$ftdevices" != "$wandevices" ]; then
-
-			# flush the chain first: the flowtable cannot be
-			# deleted while the offload rule references it; the
-			# rule block below re-lands the two rules
-			nft flush chain inet nds_filter nds_ft_OUT
-			nft delete flowtable inet nds_filter handle "$handle"
-			nft add flowtable inet nds_filter ndsftOUT "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-		fi
-	else
-		if [ -z "$wandevices" ]; then
-			wandevices="$ifname"
-		fi
-
-		nft add flowtable inet nds_filter ndsftOUT "{ hook ingress priority -100 ; devices = { $wandevices } ; }" 2> /dev/null
-	fi
-
-	ftruletest=$(nft list chain inet nds_filter nds_ft_OUT 2> /dev/null | grep -q -w "meta l4proto"; echo $?)
-
-	if [ $ftruletest -gt 0 ]; then
-		# clients with a rate limit or a quota must not be offloaded, or their packets are not counted
-		nft add rule inet nds_filter nds_ft_OUT ip saddr @ndsftSKIP counter return
-		nft add rule inet nds_filter nds_ft_OUT meta l4proto { tcp, udp } flow offload @ndsftOUT counter
-		nft add rule inet nds_filter nds_ft_OUT counter return
-	fi
-
 	exit 0
 
 elif [ "$1" = "clientaddress" ]; then
@@ -3081,41 +1638,11 @@ elif [ "$1" = "parse" ]; then
 	exit 0
 
 elif [ "$1" = "download" ]; then
-	# Download files required for themespec
-	# $2 contains the themespec path
-	# $3 contains the image list
-	# $4 contains the file list
+	# Download the remote images and files (fas_custom_images_list and fas_custom_files_list).
+	# This is now done by "opennds download <refresh>"; $2, $3, $4 and $6 are no longer used.
 	# $5 contains the refresh flag, set to 0 to download if missing, 1 to refresh downloads, 3 to skip downloads
-	# $6 contains the webroot
-
-	if [ -z "$2" ]; then
-		printf "%s" "Bad ThemeSpec"
-		exit 1
-	fi
-
-	if [ -z "$6" ]; then
-		webroot="/etc/opennds/htdocs"
-	else
-		webroot="$6"
-	fi
-
-	refresh="$5"
-	configure_log_location
-
-	# name=value pairs separated by ", ". The name is an identifier; the value is not evaluated.
-	assign_config_list "$3"
-	assign_config_list "$4"
-
-	# Include the Theme:
-	themespecpath="$2"
-	. "$themespecpath"
-
-	type download_image_files &>/dev/null && download_image_files
-	type download_data_files &>/dev/null && download_data_files
-
-	printf "%s" "done"
-
-	exit 0
+	opennds download "${5:-0}"
+	exit $?
 
 elif [ "$1" = "debuglevel" ]; then
 	# Sets the debuglevel for externals
@@ -3157,67 +1684,10 @@ elif [ "$1" = "syslog" ]; then
 
 
 elif [ "$1" = "startdaemon" ]; then
-	# Start a daemon process
-	# $2 contains the b64 encoded daemon startup command
-	do_ndsctl b64decode "$2"
-
-	if [ "$ndsstatus" = "ready" ]; then
-		daemoncmd="$ndsctlout </dev/null &>/dev/null &"
-		shelldetect=$(head -1 "/usr/lib/opennds/libopennds.sh")
-
-		if [ "$shelldetect" = "#!/bin/sh" ]; then
-			shell="/bin/sh"
-		else
-			shell="/bin/bash"
-		fi
-
-		echo "$daemoncmd" | $shell
-
-		#sleep 1
-		daemonpid=$(pgrep -f "$shell $ndsctlout")
-
-		if [ -z "$daemonpid" ]; then
-			syslogmessage="daemon ran to termination"
-			debugtype="debug"
-			write_to_syslog
-		else
-			syslogmessage="daemonpid is [$daemonpid]"
-			debugtype="debug"
-			write_to_syslog
-			printf "%s" "$daemonpid"
-		fi
-
-		exit 0
-	else
-		printf %s "$ndsstatus"
-		exit 1
-	fi
+	removed_in_v12 "startdaemon" "opennds starts its own helpers"
 
 elif [ "$1" = "stopdaemon" ]; then
-	# Stop a daemon process
-	# $2 contains the pid of the daemon to stop
-
-	status=1
-
-	case "$2" in
-		""|*[!0-9]*)
-			status=1
-			;;
-		*)
-			if [ "$2" -ne 0 ]; then
-				kill "$2"
-				status=$?
-			fi
-			;;
-	esac
-
-	if [ "$status" = "0" ]; then
-		printf "%s" "done"
-	else
-		printf "%s" "nack"
-	fi
-
-	exit $status
+	removed_in_v12 "stopdaemon" "opennds stops its own helpers"
 
 elif [ "$1" = "get_interface_by_ip" ]; then
 	# $2 contains the ip to check
@@ -3281,13 +1751,13 @@ elif [ "$1" = "auth" ]; then
 		exit 1
 	else
 
-		authstr=$(ndsctl b64decode "$2")
+		authstr=$(opennds b64decode "$2")
 
 		libcall="yes"
 
 		# authstr is a space separated list of fields, so it is split into arguments.
 		set -f
-		do_ndsctl auth $authstr
+		do_opennds auth $authstr
 		set +f
 
 		if [ "$ndsstatus" = "authenticated" ]; then
@@ -3296,39 +1766,14 @@ elif [ "$1" = "auth" ]; then
 			debugtype="debug"
 		fi
 
-		syslogmessage="$ndsctlout"
+		syslogmessage="$cliout"
 		write_to_syslog
 	fi
 
 	exit 0
 
 elif [ "$1" = "daemon_auth" ]; then
-	# Initiates a daemon process to auth a client by ip or mac address
-	# Can be called from a binauth script
-	# $2 contains the b64 encoded auth-string which has the format:
-	# mac|ip sessiontimeout uploadrate downloadrate uploadquota downloadquota encoded_customstring
-	# Returns the pid of the daemon_deauth process
-	# The actual client deauth will be reported in the syslog if sucessful
-	# $3 contains the verbosity
-
-	if [ -z "$2" ]; then
-		exit 1
-	else
-
-		b64authstr="$2"
-
-		daemoncmd="/usr/lib/opennds/libopennds.sh auth $b64authstr"
-		do_ndsctl b64encode "$daemoncmd"
-
-		daemon_pid=$(/usr/lib/opennds/libopennds.sh "startdaemon" "$ndsctlout")
-
-		if [ -z "$3" ]; then
-			# return the daemon pid
-			printf "%s" "$daemon_pid"
-		fi
-	fi
-
-	exit 0
+	removed_in_v12 "daemon_auth" "use: opennds auth (or ndsctl auth)"
 
 elif [ "$1" = "deauth" ]; then
 	# Deauths a client by ip or mac address
@@ -3340,36 +1785,17 @@ elif [ "$1" = "deauth" ]; then
 	else
 		clientaddress=$2
 		libcall="yes"
-		do_ndsctl deauth "$clientaddress"
+		do_opennds deauth "$clientaddress"
 
-		authstat=$ndsctlout
-		# $authstat contains the response from do_ndsctl
+		authstat=$cliout
+		# $authstat contains the response from do_opennds
 		echo "$authstat"
 	fi
 
 	exit 0
 
 elif [ "$1" = "daemon_deauth" ]; then
-	# Initiates a daemon process to deauth a client by ip or mac address
-	# Can be called from a binauth script
-	# $2 contains the ip or mac address
-	# Returns the pid of the daemon_deauth process
-	# The actual client deauth will be reported in the syslog if sucessful
-
-	if [ -z "$2" ]; then
-		exit 1
-	else
-		clientaddress=$2
-		daemoncmd="/usr/lib/opennds/libopennds.sh deauth $clientaddress"
-		do_ndsctl b64encode "$daemoncmd"
-
-		daemon_pid=$(/usr/lib/opennds/libopennds.sh "startdaemon" "$ndsctlout")
-
-		# return the daemon pid
-		echo "$daemon_pid"
-	fi
-
-	exit 0
+	removed_in_v12 "daemon_deauth" "use: opennds deauth (or ndsctl deauth)"
 
 elif [ "$1" = "urlencode" ]; then
 	# Urlencodes a string
@@ -3424,193 +1850,39 @@ elif [ "$1" = "htmlentitydecode" ]; then
 	fi
 
 elif [ "$1" = "send_to_fas_deauthed" ]; then
-	# Sends deauthed notification to an https fas (usually called by binauth)
-	# $2 contains the deauthentication log. (will be b64encoded by send_post_data)
-	#
-	# The deauthentication log should be of the format:
+	# Sends a deauthed notice to the FAS (FAS levels 3 and 4).
+	# $2 contains the deauthentication log, of the format:
 	# method=[method], clientmac=[clientmac], bytes_incoming=[bytes_incoming],
 	#	bytes_outgoing=[bytes_outgoing], session_start=[session_start],
 	#	session_end=[session_end], token=[token], custom=[custom data as sent to binauth]
 	#
-	# Returns exit code 0 if sent, 1 if failed
+	# openNDS sends these notices itself. This command hands the string to
+	# the daemon, which sends it in the background.
+	# Returns exit code 0 if handed over, 1 if not
 
 	if [ -z "$2" ]; then
 		exit 1
-	else
-		payload="$2"
-		action="deauthed"
-		send_post_data
-		printf "%s" "$returned_data"
-		exit 0
 	fi
+
+	/usr/bin/opennds send_to_fas_deauthed "$2"
+	exit $?
 
 elif [ "$1" = "send_to_fas_custom" ]; then
-	# Sends a custom string to an https fas
-	# $2 contains the string to send. (will be b64encoded by send_post_data)
+	# Sends a custom string to the FAS (FAS levels 3 and 4).
+	# $2 contains the string to send. Its format is up to you.
 	#
-	# The format of the custom string is not defined, so is fully customisable.
-	#
-	# Returns exit code 0 if sent, 1 if failed
+	# The daemon sends it in the background.
+	# Returns exit code 0 if handed over, 1 if not
 
 	if [ -z "$2" ]; then
 		exit 1
-	else
-		payload=$2
-		action="custom"
-		send_post_data
-		printf "%s" "$returned_data"
-		exit 0
 	fi
 
-elif [ "$1" = "users_to_router" ]; then
-	# Sets allow or passthrough mode for users_to_router rules.
-	# Allow: (default) OpenNDS firewall controls all access for users to the router.
-	# Passthrough: Facilitates chaining to lower priority nftables tables/chains (eg FW4 in OpenWrt)
-	#
-	# $2 is the mode to set (ie allow, passthrough or cleanup)
-	#
-	# Returns exit code 0 if set, 1 if failed
-
-	if [ -z "$2" ]; then
-		mode="allow"
-	else
-		mode=$2
-		users_to_router "$mode"
-	fi
-
-	exit $ret
-
-elif [ "$1" = "pre_setup" ]; then
-	# creates/configures openNDS nftables base chains
-	# Returns exit code 0 if done, 1 if failed
-
-	pre_setup
-
-	exit $ret
-
-elif [ "$1" = "delete_chains" ]; then
-	# Deletes the openNDS nftables base chains
-
-	delete_chains
-
-	exit 0
-
-elif [ "$1" = "delete_client_rule" ]; then
-	# Deletes a client rule
-	# $2 is the table
-	# $3 is the chain
-	# $4 is the verdict - accept, drop, queue, continue, return, jump, goto or all
-	# $5 is the client ip address
-
-	nds_table=$2
-	nds_chain=$3
-	nds_verdict=$4
-	client_ip=$5
-
-	verdicts="accept drop queue continue return jump goto all"
-
-	for verdict in $verdicts; do
-
-		if [ "$verdict" = "$nds_verdict" ]; then
-			delete_client_rule
-			exit 0
-		fi
-	done
-
-	# bad verdict
-	exit 1
-
-elif [ "$1" = "replace_client_rule" ]; then
-	# Deletes a client rule
-	# $2 is the table
-	# $3 is the chain
-	# $4 is the verdict - accept, drop, queue, continue, return, jump, goto or all
-	# $5 is the client ip address
-
-	nds_table="$2"
-	nds_chain="$3"
-	nds_verdict="$4"
-	client_ip="$5"
-	new_rule="$6"
-
-	verdicts="accept drop queue continue return jump goto all"
-
-	for verdict in $verdicts; do
-
-		if [ "$verdict" = "$nds_verdict" ]; then
-			replace_client_rule
-			exit 0
-		fi
-	done
-
-	# bad verdict
-	exit 1
+	/usr/bin/opennds send_to_fas_custom "$2"
+	exit $?
 
 elif [ "$1" = "ipt_to_nft" ]; then
-	# Translates ipt to nft and executes
-	# $2 is the command name
-	# $3 is the ipt command string
-	#  Note: The generated nft command recorded in /[log_mountpoint]/translate and is executed
-	#	This funcion is intended only for development work and requires iptables-nft to be installed.
-	#
-
-	if [ -z "$2" ]; then
-		exit 4
-	fi
-
-	if [ -z "$3" ]; then
-		exit 4
-	fi
-
-	cmd=$2
-	cmdstr=$3
-	
-	ipt_to_nft
-
-	exit $ret
-
-elif [ "$1" = "nftset" ]; then
-	# Creates walledgarden or blocklist nftset
-	# $2 is add, insert or delete the rule
-	# $3 is the nftset name
-	# $4 is the rule type (accept, drop or reject)
-
-	if [ -z "$2" ]; then
-		exit 4
-	fi
-
-	nftsetmode=$2
-
-	if [ -z "$3" ]; then
-		exit 4
-	fi
-
-	if [ -z "$4" ]; then
-		nftruletype="accept"
-	else
-		case $4 in
-			"accept") nftruletype="accept";;
-			"drop") nftruletype="drop";;
-			"reject") nftruletype="reject";;
-			*) nftruletype="accept";;
-		esac
-	fi
-
-	if [ "$3" = "walledgarden" ] && [ "$nftruletype" = "accept" ]; then
-		nftsetname="walledgarden"
-	elif [ "$3" = "blocklist" ]; then
-		nftsetname="blocklist"
-
-		if [ -z "$nftruletype" ]; then
-			nftruletype="block"
-		fi
-	else
-		exit 4
-	fi
-
-	nft_set
-
-	exit $ret
+	removed_in_v12 "ipt_to_nft" "openNDS has its own nftables table"
 
 elif [ "$1" = "pad_string" ]; then
 	# Pads a string to a length given by the length of the pad string, with extra characters from the pad string
@@ -3649,15 +1921,11 @@ elif [ "$1" = "check_heartbeat" ]; then
 	# Check the openNDS heartbeat
 	# Returns the heartbeat status string
 	# and exit code 0 if alive, 1 if dead
-	check_heartbeat
-	echo "$exitmessage"
-	exit $dead
+	/usr/bin/opennds check_heartbeat
+	exit $?
 
 elif [ "$1" = "auth_restore" ]; then
-	# Restore the authentication of clients after a restart
-	# Reads the authenticated client database if created by Binauth
-	auth_restore
-
+	# The daemon restores the sessions it saved when it starts, so there is nothing to do here
 	exit 0
 
 elif [ "$1" = "configure_log_location" ]; then
@@ -3669,18 +1937,7 @@ elif [ "$1" = "configure_log_location" ]; then
 	exit 0
 
 elif [ "$1" = "is_nodog" ]; then
-	# Check if nodogsplash is installed
-	# Returns string nodog_yes and exit code 0 if it is, nodog_no and exit code >0 if it is not
-	type nodogsplash &>/dev/null
-	nodog=$?
-
-	if [ "$nodog" -eq 0 ]; then
-		echo "nodog_yes"
-	else
-		echo "nodog_no"
-	fi
-
-	exit $nodog
+	removed_in_v12 "is_nodog" "openNDS checks for nodogsplash itself"
 
 elif [ "$1" = "generate_key" ]; then
 	# Generate a key
@@ -3691,18 +1948,7 @@ elif [ "$1" = "generate_key" ]; then
 	exit 0
 
 elif [ "$1" = "set_key" ]; then
-	cmd="echo \"	option faskey '$2'\" >> /etc/config/opennds"
-	shelldetect=$(head -1 "/usr/lib/opennds/libopennds.sh")
-
-	if [ "$shelldetect" = "#!/bin/sh" ]; then
-		shell="/bin/sh"
-	else
-		shell="/bin/bash"
-	fi
-
-	echo "$cmd" | $shell
-
-	exit 0
+	removed_in_v12 "set_key" "use: opennds faskey"
 
 elif [ "$1" = "hash_str" ]; then
 
@@ -3713,23 +1959,6 @@ elif [ "$1" = "hash_str" ]; then
 	strtohash="$2"
 	hash_str
 	printf "%s" "$hashedstr"
-	exit "$status"
-
-elif [ "$1" = "wget_request" ]; then
-
-	if [ -z "$2" ]; then
-		exit 1
-	fi
-
-	url="$2"
-	action="$3"
-	gatewayhash="$4"
-	user_agent="$5"
-	payload="$6"
-
-	wget_request
-
-	printf "%s" "$retval"
 	exit "$status"
 
 elif [ "$1" = "preemptivemac" ]; then
@@ -3761,58 +1990,14 @@ elif [ "$1" = "config_input_fields" ]; then
 	exit 0
 
 elif [ "$1" = "get_meshnode_list" ]; then
-	get_meshnode_list
-	echo "$meshnode_list"
-
-	exit 0
+	removed_in_v12 "get_meshnode_list" "use: opennds clientif <mac>"
 
 elif [ "$1" = "get_next_preemptive_auth" ]; then
-	configure_log_location
-	preemptive_auth="$mountpoint/ndscids/preemptive_auth"
-
-	# One restore file per call. Skip names that are not files. An empty directory leaves the glob literal, so the loop exits 1.
-	for auth_file in "$preemptive_auth"/*; do
-		if [ -f "$auth_file" ]; then
-			cat "$auth_file"
-			rm -f "$auth_file"
-			exit 0
-		fi
-	done
-
+	# The pre-emptive auth queue is kept in the daemon's memory
 	exit 1
 
 elif [ "$1" = "ipv6_routing" ]; then
-
-	is_uci=$(type uci &>/dev/null; echo $?)
-	wan6_save="/tmp/opennds.wan6.proto"
-
-	if [ -z "$2" ] || [ "$is_uci" -gt 0 ]; then
-		# not OpenWrt compatible
-		exit 0
-
-	elif [ "$2" = "block" ]; then
-		# Keep the first saved proto so a second block does not record "none".
-		if [ ! -f "$wan6_save" ]; then
-			wan6_proto=$(uci -q get network.wan6.proto)
-			printf '%s\n' "${wan6_proto:-none}" > "$wan6_save"
-		fi
-
-		uci set network.wan6.proto='none'
-		service network reload
-
-	elif [ "$2" = "allow" ]; then
-		if [ -f "$wan6_save" ]; then
-			wan6_proto=$(cat "$wan6_save")
-			rm -f "$wan6_save"
-
-			if [ -n "$wan6_proto" ]; then
-				uci set network.wan6.proto="$wan6_proto"
-				service network reload
-			fi
-		fi
-	fi
-
-	exit 0
+	removed_in_v12 "ipv6_routing" "openNDS handles IPv6 clients itself"
 
 elif [ "$1" = "get_quotas_by_mac" ]; then
 	clientmac="$2"

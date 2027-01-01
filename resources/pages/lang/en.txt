@@ -1,0 +1,180 @@
+# openNDS v12 strings — English (source language)
+#
+# Format (UTF-8, no BOM):
+#   - Lines starting with # are comments.
+#   - Blank lines are ignored.
+#   - Other lines are key=value, split at the first '='.
+#   - Keys are [a-z0-9_.]+ only.
+#   - Values run to the end of the line. Leading and trailing
+#     spaces in a value are significant (needed for terms_prefix).
+#   - Write a newline in a value as the two characters \n.
+#     Write a literal backslash as \\. Write a literal percent as %%.
+#   - %1, %2, ... are ordered slots; the translator may reorder them.
+#   - Values are plain text. The page generator HTML-escapes them.
+#     Do not put HTML markup in a value. For a sentence around a
+#     phrase, use the prefix / link / suffix keys (see login.terms_*).
+#
+# Missing keys in other files fall back to this one.
+# Meta: lang (BCP 47), dir (ltr or rtl), name (name of this language).
+
+lang=en
+dir=ltr
+name=English
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=openNDS captive portal
+# %1 = gateway / network name
+footer.provided=Wi-Fi access provided by %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display
+fmt.time_hm=%1 hours %2 minutes
+fmt.time_h=%1 hours
+fmt.time_m=%1 minutes
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 days
+fmt.days.one=%1 day
+fmt.hours=%1 hours
+fmt.hours.one=%1 hour
+fmt.weeks=%1 weeks
+fmt.weeks.one=%1 week
+fmt.months=%1 months
+fmt.months.one=%1 month
+fmt.years=%1 years
+fmt.years.one=%1 year
+
+# --- Welcome / splash ---
+splash.title=Welcome
+# %1 = gateway name
+splash.lede=You are connected to %1. To access the Internet you must accept the Terms of Service.
+splash.continue=Accept Terms of Service
+splash.terms_link=Read Terms of Service
+
+# --- Sign in / login ---
+login.kicker=Sign in
+login.title=Go online
+# %1 = gateway name
+login.lede=Enter your details to access the Internet on %1.
+login.username=Username
+login.email=Email
+login.invalid=Some details are missing or not valid. Please check them and try again.
+# Email (login with an email address). login.attempts_left: %1 = a number
+login.email_blocked=This email address cannot be used. Please enter a different email address.
+login.blacklisted=This device has been blocked after repeated invalid login attempts. If you think this is a mistake, please contact the network operator.
+login.attempts_left=%1 attempt(s) left before this device is blocked
+login.password=Password
+# Agreement sentence, shown as plain text: prefix + link + suffix.
+# Keep the trailing space on the prefix so the words do not run together.
+login.terms_prefix=I agree to the 
+login.terms_link=terms of service
+login.terms_suffix=.
+login.submit=Sign in
+login.terms_heading=Terms of service
+login.terms_body=This is placeholder terms text for the mockup. Replace it with the operator’s conditions, fair-use policy and any privacy notice that must be accepted before access is granted.
+
+# --- Status / CPI (user portal) ---
+status.kicker=Status
+status.title=You are online
+status.connected=Connected
+# %1 = gateway name
+status.lede=Session details for this device on %1.
+status.time_left=Time left
+status.downloaded=Downloaded
+status.uploaded=Uploaded
+status.data_label=Data used
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=%1 of %2 used (%3%%)
+
+# %1 = amount used (with unit), %2 = quota (with unit)
+status.data_of=%1 of %2
+# Added for openNDS: shown when the session has no data quota (%1 = amount used)
+status.data_total=%1 used
+# Added for openNDS: shown as the time left when the session has no time limit
+status.no_limit=No limit
+status.logout=Log out
+
+# --- Welcome after login (added for openNDS) ---
+# Shown once after a built-in login. %1 = gateway name in lede, the web address in origin
+welcome.kicker=Welcome
+welcome.title=You are online
+welcome.lede=This device can now use the Internet through %1. Your browser and apps work as usual.
+welcome.continue=Continue
+
+# --- Please wait ---
+wait.kicker=Please wait
+wait.title=Connecting you
+# %1 = gateway name
+wait.lede=%1 is authorising this device. This usually takes a few seconds. Leave this page open.
+wait.aria=Authorising, please wait
+wait.caption=Do not close this window until you are online.
+
+# --- Error ---
+error.kicker=Error
+error.title=Something went wrong
+# %1 = gateway name
+error.lede=%1 could not authorise this device. You can try again, or ask the network operator for help if this keeps happening.
+error.retry=Try again
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=Access Denied
+denied.lede=You are not authorised to access the Internet on this network
+
+# --- Language selector ---
+ui.language=Language
+ui.language_go=Go
+
+# --- Terms of service page ---
+terms.kicker=Terms
+terms.title=Terms of service
+terms.back=Back
+terms.fallback=A translation of these terms is not installed. The English terms are shown below.
+terms.informational=This is an informational translation. If there is any difference, the English version prevails.
+terms.contact_unset=the network operator
+terms.retention_unset=90 days
+
+# --- Status page details (added for openNDS) ---
+# status.ipv4 and status.ipv6 keep the words IPv4 and IPv6. fmt.updown: %1 = download, %2 = upload
+status.details=More details
+status.device=This device
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=Online since
+status.ends=Session ends
+status.speed_limit=Speed limit
+status.speed_now=Current speed
+status.allowance=Data allowance
+fmt.updown=Down %1, up %2
+unit.kbps=kbit/s
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=Portal configuration pending.
+pending.lede=If this persists, please inform a responsible person.
+pending.code=Pairing code: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=Welcome to %1
+mail.welcome.body=Hello,\n\nWelcome to the Internet service at %1. You are now online.\n\nThis email was sent because this address was entered on the login page.\nIf that was not you, you can ignore this email.\n\nEmail: %2\n
+mail.welcome_back.subject=Welcome back to %1
+mail.welcome_back.body=Hello,\n\nWelcome back to the Internet service at %1. You are now online.\n\nThis email was sent because this address was entered on the login page.\nIf that was not you, you can ignore this email.\n\nEmail: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=New Hotspot Login at %1
+mail.admin.login.body=A client logged in to the WiFi Hotspot.
+mail.admin.blocked.subject=New Blocked Login at %1
+mail.admin.blocked.body=A login attempt was refused.
+mail.admin.blacklisted.subject=New Blacklisted Login at %1
+mail.admin.blacklisted.body=A device reached the blocked attempt limit and can no longer log in.
+mail.admin.bounce.subject=Address Bounced at %1
+mail.admin.bounce.body=A welcome email bounced, so this address can no longer be used to log in.
+mail.admin.start.subject=openNDS Started at %1
+mail.admin.start.body=openNDS started or restarted.

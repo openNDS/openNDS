@@ -1,0 +1,181 @@
+# openNDS v12 strings — العربية
+# RTL demo. Please have a native speaker review this file, including
+# plural forms for hours/minutes (the format strings use a simple
+# one-pattern substitution, not full Arabic plural rules).
+# Source language is lang/en.txt. Missing keys fall back to English.
+
+lang=ar
+dir=rtl
+name=العربية
+
+# --- Shared ---
+logo.alt=openNDS
+hero.alt=بوابة openNDS المقيدة
+# %1 = gateway / network name
+footer.provided=يتم توفير خدمة الواي فاي من قبل %1.
+# %1 = page title, %2 = gateway name
+fmt.title=%1 — %2
+# Durations: %1 and %2 are numbers already formatted for display.
+# A native speaker should refine these for dual/plural forms.
+fmt.time_hm=%1 ساعة و%2 دقيقة
+fmt.time_h=%1 ساعة
+fmt.time_m=%1 دقيقة
+# Data amount: %1 = number, %2 = unit (from unit.*)
+fmt.data=%1 %2
+unit.kb=KB
+unit.mb=MB
+unit.gb=GB
+# Retention duration in the terms: %1 = number.
+# Optional .one / .two / .few / .many / .zero are used where the language has those forms.
+fmt.days=%1 يوم
+fmt.days.one=يوم واحد
+fmt.days.two=يومان
+fmt.days.few=%1 أيام
+fmt.days.many=%1 يومًا
+fmt.days.zero=%1 يوم
+fmt.hours=%1 ساعة
+fmt.hours.one=ساعة واحدة
+fmt.hours.two=ساعتان
+fmt.hours.few=%1 ساعات
+fmt.hours.many=%1 ساعة
+fmt.hours.zero=%1 ساعة
+fmt.weeks=%1 أسبوع
+fmt.weeks.one=أسبوع واحد
+fmt.weeks.two=أسبوعان
+fmt.weeks.few=%1 أسابيع
+fmt.weeks.many=%1 أسبوعًا
+fmt.weeks.zero=%1 أسبوع
+fmt.months=%1 شهر
+fmt.months.one=شهر واحد
+fmt.months.two=شهران
+fmt.months.few=%1 أشهر
+fmt.months.many=%1 شهرًا
+fmt.months.zero=%1 شهر
+fmt.years=%1 سنة
+fmt.years.one=سنة واحدة
+fmt.years.two=سنتان
+fmt.years.few=%1 سنوات
+fmt.years.many=%1 سنة
+fmt.years.zero=%1 سنة
+
+# --- Welcome / splash ---
+splash.title=مرحباً
+# %1 = gateway name
+splash.lede=أنت متصل بشبكة %1. للوصول إلى الإنترنت يجب عليك قبول شروط الخدمة.
+splash.continue=قبول شروط الخدمة
+splash.terms_link=قراءة شروط الخدمة
+# --- Sign in / login ---
+login.kicker=تسجيل الدخول
+login.title=الاتصال بالإنترنت
+# %1 = gateway name
+login.lede=أدخل بياناتك للوصول إلى الإنترنت عبر شبكة %1.
+login.username=اسم المستخدم
+login.email=البريد الإلكتروني
+login.invalid=بعض التفاصيل ناقصة أو غير صالحة. يرجى التحقق منها والمحاولة مرة أخرى.
+login.email_blocked=لا يمكن استخدام عنوان البريد الإلكتروني هذا. يرجى إدخال عنوان بريد إلكتروني آخر.
+login.blacklisted=تم حظر هذا الجهاز بعد محاولات تسجيل دخول غير صالحة متكررة. إذا كنت تعتقد أن هذا خطأ، يرجى التواصل مع مشغّل الشبكة.
+login.attempts_left=عدد المحاولات المتبقية قبل حظر هذا الجهاز: %1
+login.password=كلمة المرور
+# Linked sentence: prefix + <a>link</a> + suffix. Keep the trailing space
+# on the prefix so the link does not run into the previous word.
+login.terms_prefix=أوافق على 
+login.terms_link=شروط الخدمة
+login.terms_suffix=.
+login.submit=تسجيل الدخول
+login.terms_heading=شروط الخدمة
+login.terms_body=هذا نص تجريبي لشروط الخدمة. استبدله بشروط المشغّل وسياسة الاستخدام العادل وإشعار الخصوصية التي يجب قبولها قبل منح الوصول.
+
+# --- Status / CPI (user portal) ---
+status.kicker=الحالة
+status.title=أنت متصل
+status.connected=متصل
+# %1 = gateway name
+status.lede=تفاصيل الجلسة لهذا الجهاز على شبكة %1.
+status.time_left=الوقت المتبقي
+status.downloaded=التنزيل
+status.uploaded=الرفع
+status.data_label=البيانات المستخدمة
+# %1 = amount used (with unit), %2 = quota (with unit), %3 = percent
+status.data_used=تم استخدام %1 من %2 (%3%%)
+
+status.data_of=%1 من %2
+status.data_total=تم استخدام %1
+status.no_limit=غير محدود
+status.logout=تسجيل الخروج
+
+# --- Please wait ---
+wait.kicker=يرجى الانتظار
+wait.title=جارٍ توصيلك
+# %1 = gateway name
+wait.lede=تقوم شبكة %1 بالتصريح لهذا الجهاز. عادةً ما يستغرق ذلك بضع ثوانٍ. أبقِ هذه الصفحة مفتوحة.
+wait.aria=جارٍ التصريح، يرجى الانتظار
+wait.caption=لا تغلق هذه النافذة حتى تصبح متصلاً.
+
+# --- Error ---
+error.kicker=خطأ
+error.title=حدث خطأ ما
+# %1 = gateway name
+error.lede=تعذر على شبكة %1 التصريح لهذا الجهاز. يمكنك المحاولة مرة أخرى، أو طلب المساعدة من مشغّل الشبكة إذا استمر ذلك.
+error.retry=حاول مرة أخرى
+
+# --- Access denied (login_option_enabled 4, trusted only) ---
+denied.title=تم رفض الوصول
+denied.lede=غير مصرّح لك بالوصول إلى الإنترنت على هذه الشبكة
+
+# --- Language selector ---
+ui.language=اللغة
+ui.language_go=موافق
+
+# --- Terms of service page ---
+terms.kicker=الشروط
+terms.title=شروط الخدمة
+terms.back=رجوع
+terms.fallback=لا تتوفر ترجمة مثبتة لهذه الشروط. تظهر أدناه النسخة الإنجليزية.
+terms.informational=هذه ترجمة للإطلاع. في حال وجود أي اختلاف، تسود النسخة الإنجليزية.
+terms.contact_unset=مشغّل الشبكة
+terms.retention_unset=90 يومًا
+
+# --- Welcome after login (added for openNDS) ---
+welcome.kicker=مرحبًا
+welcome.title=أنت متصل
+welcome.lede=يمكن لهذا الجهاز الآن استخدام الإنترنت عبر %1. يعمل المتصفح والتطبيقات كالمعتاد.
+welcome.continue=متابعة
+
+# --- Status page details (added for openNDS) ---
+status.details=مزيد من التفاصيل
+status.device=هذا الجهاز
+status.ipv4=IPv4
+status.ipv6=IPv6
+status.since=متصل منذ
+status.ends=تنتهي الجلسة
+status.speed_limit=حد السرعة
+status.speed_now=السرعة الحالية
+status.allowance=حصة البيانات
+fmt.updown=تنزيل %1، رفع %2
+unit.kbps=كيلوبت/ث
+
+# --- FAS enrolment waiting page (added for openNDS) ---
+# pending.code: %1 = the pairing code, eg 1234 5678
+pending.title=إعداد البوابة قيد الانتظار.
+pending.lede=إذا استمر ذلك، يرجى إبلاغ شخص مسؤول.
+pending.code=رمز الاقتران: %1
+
+# --- Email messages (email_enable 1) ---
+# To the visitor, in the language chosen on the splash page: %1 = venue (gateway name), %2 = the visitor's address.
+# /etc/opennds/email_welcome.txt and email_welcome_back.txt, if present, replace the two bodies.
+# Plain text; write a line break as \n. Keep the line with %2: it helps match a bounce to the address.
+mail.welcome.subject=مرحبًا بك في %1
+mail.welcome.body=مرحبًا،\n\nمرحبًا بك في خدمة الإنترنت لدى %1. أنت الآن متصل بالإنترنت.\n\nأُرسلت هذه الرسالة لأن هذا العنوان أُدخل في صفحة تسجيل الدخول.\nإذا لم تكن أنت من أدخلها، يمكنك تجاهل هذه الرسالة.\n\nالبريد الإلكتروني: %2\n
+mail.welcome_back.subject=مرحبًا بعودتك إلى %1
+mail.welcome_back.body=مرحبًا،\n\nمرحبًا بعودتك إلى خدمة الإنترنت لدى %1. أنت الآن متصل بالإنترنت.\n\nأُرسلت هذه الرسالة لأن هذا العنوان أُدخل في صفحة تسجيل الدخول.\nإذا لم تكن أنت من أدخلها، يمكنك تجاهل هذه الرسالة.\n\nالبريد الإلكتروني: %2\n
+# To the operator, in English (the digest): one heading and one line for each event. %1 = gateway name
+mail.admin.login.subject=تسجيل دخول جديد إلى نقطة الاتصال في %1
+mail.admin.login.body=سجّل أحد العملاء الدخول إلى نقطة اتصال WiFi.
+mail.admin.blocked.subject=تسجيل دخول محظور جديد في %1
+mail.admin.blocked.body=رُفضت محاولة تسجيل دخول.
+mail.admin.blacklisted.subject=تسجيل دخول جديد من جهاز محظور في %1
+mail.admin.blacklisted.body=بلغ أحد الأجهزة الحد الأقصى للمحاولات المحظورة ولم يعد بإمكانه تسجيل الدخول.
+mail.admin.bounce.subject=ارتدّ عنوان بريد في %1
+mail.admin.bounce.body=ارتدّت رسالة ترحيب، لذلك لم يعد من الممكن استخدام هذا العنوان لتسجيل الدخول.
+mail.admin.start.subject=بدأ openNDS في %1
+mail.admin.start.body=بدأ openNDS أو أُعيد تشغيله.

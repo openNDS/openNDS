@@ -1,0 +1,57 @@
+# Szolgáltatási feltételek — kezdeti fordítás.
+# Initial translation of the default terms. Not legal advice.
+# Native speakers are welcome to correct it. Please have it checked locally.
+
+A(z) {{v:operator_name}} ezt a Wi-Fi-szolgáltatást nyújtja. A használatával elfogadja ezeket a feltételeket.
+
+Az üzemeltető felelős azért, hogy ezek a feltételek és a szolgáltatás működtetése megfeleljenek az adott országban vagy régióban alkalmazandó törvényeknek és előírásoknak. Ez az alapértelmezett szöveg csupán kiindulópont. Nem minősül jogi tanácsadásnak.
+
+## Adatvédelem
+
+A szolgáltatás működtetéséhez a következőket tároljuk:
+
+- a bejelentkezéskor megadott adatokat, például felhasználónevet vagy e-mail-címet
+- az eszközének azokat a műszaki adatait, amelyekre a szolgáltatásnak a működéshez szüksége van, például a hálózati címeit
+
+Ezeket az információkat azért őrizzük, hogy a szolgáltatás működhessen, a támogatáshoz, valamint az Ön és az üzemeltető védelme érdekében. Biztonságosan tároljuk őket, és harmadik felekkel nem osztjuk meg, kivéve, ha a törvény azt előírja, vagy ha visszaélés bizonyítékaként szükségesek.
+
+Ezeket az információkat {{v:data_retention}} ideig őrizzük. Adataival kapcsolatos kérdésekben lépjen kapcsolatba a következő címen: {{v:contact_email}}.
+
+## Elfogadható használat
+
+A hozzáférést azzal a feltétellel biztosítjuk, hogy nem él vissza a szolgáltatással.
+
+Saját eszköze és adatai biztonságáért Ön felel.
+
+A szolgáltatást csak az itt biztosított internetelérésre használhatja. Nem adhatja tovább, és nem rendelhet az eszközéhez más hálózati címet a korlátozások megkerülésére.
+
+Tilos:
+
+- annyi kapacitást használni, hogy mások ne juthassanak méltányos szolgáltatáshoz
+- megkísérelni a biztonság feltörését, vagy olyan rendszerekhez vagy adatokhoz hozzáférni, amelyekre nincs jogosultsága
+- szerzői jogi vagy egyéb közleményeket eltávolítani
+- engedély nélkül más felhasználókról adatokat gyűjteni
+- hamis minőségben bejelentkezni
+- kéretlen levelet vagy más nem kívánt üzenetet küldeni
+- kártevőt vagy más káros szoftvert küldeni
+- a szolgáltatást bármilyen jogellenes, zaklató, sértő vagy csalárd célra használni
+
+Az üzemeltető a szolgáltatás és a többi felhasználó védelme érdekében forgalmat tilthat. Ha illetéktelen használatról vagy biztonsági problémáról szerez tudomást, jelezze a következő címen: {{v:contact_email}}.
+
+## Jótállás kizárása
+
+Az üzemeltető nem ellenőrzi, és nem felelős azokért az adatokért, tartalmakért, szolgáltatásokért vagy termékekért, amelyeket ezen az internetkapcsolaton keresztül ér el.
+
+A szolgáltatást adott állapotában nyújtjuk. A törvény által megengedett legnagyobb mértékben az üzemeltető kizár minden jótállást, ideértve a forgalomképességre, adott célra való alkalmasságra és a jogsértésmentességre vonatkozó hallgatólagos jótállásokat is.
+
+## Felelősség
+
+A törvény által megengedett legnagyobb mértékben az üzemeltető nem felelős a szolgáltatás Ön általi használatáért, visszaéléséért vagy arra való hagyatkozásáért, sem más felhasználók cselekményeiért (ideértve a szerzői jog vagy más szellemi tulajdon jogainak megsértését). A bejelentkezési adatok és az eszközazonosítók megőrizhetők, és ahol a törvény engedi, bizonyítékként felhasználhatók.
+
+Ön vállalja, hogy kártalanítja az üzemeltetőt a szolgáltatás Ön általi használatából eredő, mások által támasztott igényekkel szemben.
+
+## Változások
+
+Az üzemeltető bármikor módosíthatja vagy megszüntetheti a szolgáltatást vagy ezeket a feltételeket. Ahol indokolt, értesítést adunk, de ez nem mindig lehetséges. Időről időre olvassa el újra ezeket a feltételeket.
+
+Az üzemeltető a hozzáférését is bármikor felfüggesztheti vagy megszüntetheti. Ha ez megtörténik, a szolgáltatás használatához való joga megszűnik.

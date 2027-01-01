@@ -1,0 +1,65 @@
+# Default Terms of Service for openNDS.
+# Operators should edit this for their location and take local legal
+# advice. This is a starting point, not legal advice.
+#
+# Markup (plain UTF-8, no BOM):
+#   # at the start of a line is a comment (except headings).
+#   A line starting with "## " is a heading.
+#   A line starting with "- " is a bullet. "1. ", "2. ", ... are
+#   numbered list items. A blank line starts a new paragraph.
+#   {{v:operator_name}}, {{v:contact_email}} and {{v:data_retention}}
+#   are filled from UCI (see README).
+
+{{v:operator_name}} provides this Wi-Fi service. By using it, you agree to these terms.
+
+The operator is responsible for making sure these terms, and the way this service is run, comply with the laws and regulations that apply in their country or region. This default text is a starting point only. It is not legal advice.
+
+## Privacy
+
+To run the service we store:
+
+- the details you give when you log in, such as a username or email address
+- technical details of your device that the service needs in order to work, such as its network addresses
+
+We keep this information so the service can function, to help with support, and to protect you and the operator. It is stored securely and is not shared with third parties except where the law requires it, or where it is needed as evidence of misuse.
+
+We keep this information for {{v:data_retention}}. For questions about your data, contact {{v:contact_email}}.
+
+## Acceptable use
+
+Access is granted on the understanding that you will not misuse the service.
+
+You are responsible for the security of your own device and data.
+
+You may use the service only to access the Internet as provided here. You must not resell it, or assign a different network address to your device in order to bypass controls.
+
+You must not:
+
+- use so much capacity that other people cannot get a fair service
+- try to break security, or access systems or data you are not allowed to use
+- remove copyright or other notices
+- collect information about other users without permission
+- log in under false pretences
+- send spam or other unwanted messages
+- send malware or other harmful software
+- use the service for anything unlawful, harassing, abusive or fraudulent
+
+The operator may block traffic to protect the service and other users. Please tell {{v:contact_email}} if you become aware of unauthorised use or a security problem.
+
+## No warranty
+
+The operator does not control and is not responsible for the data, content, services or products you reach through this Internet connection.
+
+The service is provided as is. To the fullest extent permitted by law, the operator disclaims all warranties, including implied warranties of merchantability, fitness for a purpose, and non-infringement.
+
+## Liability
+
+To the fullest extent permitted by law, the operator is not liable for your use, misuse or reliance on the service, or for the acts of other users (including copyright or other intellectual-property infringement). Login details and device identifiers may be kept and, where the law allows, used as evidence.
+
+You agree to indemnify the operator against claims by others that arise from your use of the service.
+
+## Changes
+
+The operator may change or end the service, or these terms, at any time. Where reasonable, notice will be given, but this may not always be possible. Please read these terms again from time to time.
+
+The operator may also suspend or end your access at any time. If that happens, your right to use the service ends.

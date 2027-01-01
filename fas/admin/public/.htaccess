@@ -1,0 +1,28 @@
+# openNDS v12 FAS admin (Apache / LiteSpeed, as on most cPanel hosts)
+Options -Indexes
+DirectoryIndex admin.php
+
+# config.php only names the private folder, but there is no need to serve it
+<Files "config.php">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order allow,deny
+		Deny from all
+	</IfModule>
+</Files>
+
+# HTTPS only (the scripts refuse plain http as well)
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteCond %{HTTPS} !=on
+	RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+	RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+	Header always set X-Content-Type-Options "nosniff"
+	Header always set Referrer-Policy "no-referrer"
+	Header always set X-Frame-Options "DENY"
+</IfModule>
